@@ -1,0 +1,6 @@
+{
+  "name": "FokusPost",
+  "description": "Moderne E-Mail-App im Material You Design mit automatischer Sortierung in Relevant und Sonstiges, Dunkelmodus, Push-Benachrichtigungen und Unterstützung für alle gängigen Mail-Anbieter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

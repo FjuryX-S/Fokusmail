@@ -1,0 +1,22 @@
+{
+  "appId": "de.fokuspost.mail",
+  "appName": "FokusPost",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0F141B"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_fokuspost",
+      "iconColor": "#1A5F9E"
+    },
+    "StatusBar": {
+      "overlaysWebView": false
+    }
+  }
+}

@@ -1,0 +1,287 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* ============================================================
+   Material You Dynamic Theme Tokens (5 Seed Palettes + Light/Dark)
+   ============================================================ */
+:root {
+  /* Neutral Canvas (Ocean Cool tint < 4% saturation) */
+  --md-bg: #f4f7fb;
+  --md-surface: #ffffff;
+  --md-surface-subtle: #edf2f8;
+  --md-surface-container: #e8eef6;
+  --md-surface-container-high: #dde6f2;
+  --md-outline: rgba(15, 28, 46, 0.09);
+  --md-outline-strong: rgba(15, 28, 46, 0.16);
+  --md-text: #101d2e;
+  --md-text-secondary: #435368;
+  --md-text-muted: #64758b;
+
+  /* Default Accent: Ozeanblau */
+  --md-primary: #1a5f9e;
+  --md-primary-hover: #154e83;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #d3e5fb;
+  --md-on-primary-container: #0c355c;
+  --md-fab-bg: #c6dff9;
+  --md-fab-fg: #0b3257;
+  --md-nav-indicator: #d3e5fb;
+  --md-unread-bar: #1a5f9e;
+  --md-selected-row: #e6f0fc;
+}
+
+:root[data-accent="sage"] {
+  --md-primary: #2f6d4f;
+  --md-primary-hover: #255940;
+  --md-primary-container: #cfead9;
+  --md-on-primary-container: #0f3a24;
+  --md-fab-bg: #c1e4cf;
+  --md-fab-fg: #0c321e;
+  --md-nav-indicator: #cfead9;
+  --md-unread-bar: #2f6d4f;
+  --md-selected-row: #e4f2e9;
+}
+
+:root[data-accent="amber"] {
+  --md-primary: #9a5216;
+  --md-primary-hover: #824410;
+  --md-primary-container: #fae0c8;
+  --md-on-primary-container: #4a2304;
+  --md-fab-bg: #f6d5b7;
+  --md-fab-fg: #441f03;
+  --md-nav-indicator: #fae0c8;
+  --md-unread-bar: #9a5216;
+  --md-selected-row: #f8ece0;
+}
+
+:root[data-accent="plum"] {
+  --md-primary: #5e489c;
+  --md-primary-hover: #4e3b85;
+  --md-primary-container: #e3dbf9;
+  --md-on-primary-container: #2a1d54;
+  --md-fab-bg: #dad0f6;
+  --md-fab-fg: #261a4d;
+  --md-nav-indicator: #e3dbf9;
+  --md-unread-bar: #5e489c;
+  --md-selected-row: #ece7fa;
+}
+
+:root[data-accent="teal"] {
+  --md-primary: #0f6b74;
+  --md-primary-hover: #0a575e;
+  --md-primary-container: #cdebf0;
+  --md-on-primary-container: #06353a;
+  --md-fab-bg: #bee4ea;
+  --md-fab-fg: #052f34;
+  --md-nav-indicator: #cdebf0;
+  --md-unread-bar: #0f6b74;
+  --md-selected-row: #e1f1f4;
+}
+
+/* Dark Mode Surface & Text Tokens */
+.dark {
+  --md-bg: #0f141b;
+  --md-surface: #151c25;
+  --md-surface-subtle: #1a232e;
+  --md-surface-container: #1f2a37;
+  --md-surface-container-high: #263343;
+  --md-outline: rgba(226, 236, 248, 0.08);
+  --md-outline-strong: rgba(226, 236, 248, 0.16);
+  --md-text: #eaf0f8;
+  --md-text-secondary: #b5c3d4;
+  --md-text-muted: #8b9bb0;
+
+  --md-primary: #8dc2f7;
+  --md-primary-hover: #a6d1fa;
+  --md-on-primary: #0a2a4a;
+  --md-primary-container: #1a4168;
+  --md-on-primary-container: #d3e7fc;
+  --md-fab-bg: #204b78;
+  --md-fab-fg: #dcecff;
+  --md-nav-indicator: #1f4266;
+  --md-unread-bar: #8dc2f7;
+  --md-selected-row: #1b2c3f;
+}
+
+.dark[data-accent="sage"] {
+  --md-primary: #8fd4ae;
+  --md-primary-hover: #a8dfc1;
+  --md-on-primary: #0a331d;
+  --md-primary-container: #1c4d35;
+  --md-on-primary-container: #d0f0de;
+  --md-fab-bg: #21573c;
+  --md-fab-fg: #d9f5e6;
+  --md-nav-indicator: #1f4f37;
+  --md-unread-bar: #8fd4ae;
+  --md-selected-row: #182e24;
+}
+
+.dark[data-accent="amber"] {
+  --md-primary: #f3b582;
+  --md-primary-hover: #f7c7a0;
+  --md-on-primary: #452002;
+  --md-primary-container: #63340c;
+  --md-on-primary-container: #fce3cc;
+  --md-fab-bg: #6f3b0e;
+  --md-fab-fg: #fde8d5;
+  --md-nav-indicator: #5c310d;
+  --md-unread-bar: #f3b582;
+  --md-selected-row: #2d2117;
+}
+
+.dark[data-accent="plum"] {
+  --md-primary: #c5b4f6;
+  --md-primary-hover: #d4c7f9;
+  --md-on-primary: #2a1959;
+  --md-primary-container: #433275;
+  --md-on-primary-container: #e8e1fc;
+  --md-fab-bg: #4b3882;
+  --md-fab-fg: #ede8fd;
+  --md-nav-indicator: #403070;
+  --md-unread-bar: #c5b4f6;
+  --md-selected-row: #241e36;
+}
+
+.dark[data-accent="teal"] {
+  --md-primary: #7cd4dd;
+  --md-primary-hover: #97e0e7;
+  --md-on-primary: #043238;
+  --md-primary-container: #144d54;
+  --md-on-primary-container: #d2f1f5;
+  --md-fab-bg: #17575f;
+  --md-fab-fg: #dcf5f8;
+  --md-nav-indicator: #164e55;
+  --md-unread-bar: #7cd4dd;
+  --md-selected-row: #172b30;
+}
+
+@layer base {
+  html {
+    background-color: var(--md-bg);
+    color: var(--md-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none;
+  }
+
+  .dark body {
+    letter-spacing: 0.008em;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, input, textarea, select {
+    outline-color: var(--md-primary);
+  }
+}
+
+/* Smooth Material 3 Compositor-Only Animations */
+@keyframes m3FadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes m3SlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes m3ScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes m3SlideRight {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.anim-fade-up {
+  animation: m3FadeUp 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.anim-slide-up {
+  animation: m3SlideUp 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.anim-scale-in {
+  animation: m3ScaleIn 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.anim-slide-right {
+  animation: m3SlideRight 190ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* Power Saver Mode & Reduced Motion */
+.power-saver *,
+.power-saver *::before,
+.power-saver *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+  backdrop-filter: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Clean Scrollbars */
+.mail-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.mail-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.mail-scroll::-webkit-scrollbar-thumb {
+  background: var(--md-outline-strong);
+  border-radius: 999px;
+}
+.mail-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--md-text-muted);
+}
+
+/* Safe area padding for Android gesture navigation */
+.pb-safe {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}

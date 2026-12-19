@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FokusPost</string>
+    <string name="title_activity_main">FokusPost</string>
+    <string name="package_name">de.fokuspost.mail</string>
+    <string name="custom_url_scheme">de.fokuspost.mail</string>
+</resources>

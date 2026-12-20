@@ -6,7 +6,15 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['src/lib/security.ts', 'src/lib/format.ts', 'src/lib/categorizer.ts'],
+      include: [
+        'src/lib/security.ts',
+        'src/lib/format.ts',
+        'src/lib/categorizer.ts',
+        'src/lib/learning.ts',
+        'src/lib/intelligence.ts',
+        'src/lib/htmlMailRenderer.ts',
+        'src/lib/imapClient.ts',
+      ],
       reporter: ['text', 'html'],
     },
   },

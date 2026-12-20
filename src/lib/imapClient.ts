@@ -16,6 +16,9 @@ interface FokusMailNativeResult {
   message: string;
   inboxTotal?: number;
   inboxUnseen?: number;
+  totalUids?: number;
+  hasMore?: boolean;
+  nextOffset?: number;
   items?: FokusMailNativeRawItem[];
 }
 
@@ -38,6 +41,7 @@ interface FokusMailNativeAPI {
     username: string;
     password: string;
     limit?: number;
+    offset?: number;
   }): Promise<FokusMailNativeResult>;
   sendMail(options: {
     host: string;
@@ -104,6 +108,9 @@ export interface FetchInboxResponse {
   status: 'ok' | 'auth_failed' | 'server_error' | 'offline_no_server';
   message: string;
   inboxTotal?: number;
+  totalUids?: number;
+  hasMore?: boolean;
+  nextOffset?: number;
   messages: ParsedIncomingMail[];
 }
 
@@ -291,18 +298,18 @@ function extractReadableBody(rawBody: string): {text: string; hasExternalImages:
       if (isHtml && !htmlCandidate) htmlCandidate = partContent.trim();
     }
 
-    if (plainCandidate) return {text: plainCandidate.slice(0, 12_000), hasExternalImages};
-    if (htmlCandidate) return {text: stripHtmlToText(htmlCandidate).slice(0, 12_000), hasExternalImages};
+    if (plainCandidate) return {text: plainCandidate.slice(0, 8_000), hasExternalImages};
+    if (htmlCandidate) return {text: stripHtmlToText(htmlCandidate).slice(0, 8_000), hasExternalImages};
   }
 
-  let body = rawBody.trim();
+  let body = bounded.trim();
   if (/=\r?\n|=[0-9A-F]{2}/.test(body)) {
     body = decodeQuotedPrintableBytes(body, 'utf-8');
   }
   if (/<(html|body|div|table|p|br)\b/i.test(body)) {
-    return {text: stripHtmlToText(body).slice(0, 12_000), hasExternalImages};
+    return {text: stripHtmlToText(body).slice(0, 8_000), hasExternalImages};
   }
-  return {text: body.slice(0, 12_000), hasExternalImages};
+  return {text: body.slice(0, 8_000), hasExternalImages};
 }
 
 function parseRawFetchedMessage(item: FokusMailNativeRawItem): ParsedIncomingMail {
@@ -574,7 +581,7 @@ export async function verifySmtpLogin(
  * Fetches recent INBOX messages non-destructively (BODY.PEEK) over TLS 1.2+.
  */
 export async function fetchRealInbox(
-  req: ImapVerifyRequest & {limit?: number}
+  req: ImapVerifyRequest & {limit?: number; offset?: number}
 ): Promise<FetchInboxResponse> {
   if (Capacitor.isNativePlatform()) {
     try {
@@ -583,7 +590,8 @@ export async function fetchRealInbox(
         port: req.imapPort,
         username: req.username,
         password: req.password,
-        limit: req.limit ?? 20,
+        limit: req.limit ?? 50,
+        offset: req.offset ?? 0,
       });
       if (res.ok) {
         const rawItems = Array.isArray(res.items) ? res.items : [];
@@ -592,6 +600,9 @@ export async function fetchRealInbox(
           status: 'ok',
           message: res.message || 'Posteingang abgerufen.',
           inboxTotal: typeof res.inboxTotal === 'number' ? res.inboxTotal : undefined,
+          totalUids: typeof res.totalUids === 'number' ? res.totalUids : undefined,
+          hasMore: Boolean(res.hasMore),
+          nextOffset: typeof res.nextOffset === 'number' ? res.nextOffset : undefined,
           messages: rawItems.map(parseRawFetchedMessage),
         };
       }
@@ -612,7 +623,7 @@ export async function fetchRealInbox(
   }
 
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 22_000);
+  const timeout = window.setTimeout(() => controller.abort(), 30_000);
 
   try {
     const res = await fetch('/api/imap/fetch', {
@@ -626,7 +637,8 @@ export async function fetchRealInbox(
         imapPort: req.imapPort,
         username: req.username,
         password: req.password,
-        limit: req.limit ?? 20,
+        limit: req.limit ?? 50,
+        offset: req.offset ?? 0,
       }),
       signal: controller.signal,
       cache: 'no-store',
@@ -647,6 +659,9 @@ export async function fetchRealInbox(
       code?: string;
       message?: string;
       inboxTotal?: number;
+      totalUids?: number;
+      hasMore?: boolean;
+      nextOffset?: number;
       items?: FokusMailNativeRawItem[];
     };
 
@@ -657,6 +672,9 @@ export async function fetchRealInbox(
         status: 'ok',
         message: data.message || 'Posteingang abgerufen.',
         inboxTotal: typeof data.inboxTotal === 'number' ? data.inboxTotal : undefined,
+        totalUids: typeof data.totalUids === 'number' ? data.totalUids : undefined,
+        hasMore: Boolean(data.hasMore),
+        nextOffset: typeof data.nextOffset === 'number' ? data.nextOffset : undefined,
         messages: rawItems.map(parseRawFetchedMessage),
       };
     }

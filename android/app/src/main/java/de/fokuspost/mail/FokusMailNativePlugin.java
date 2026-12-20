@@ -50,11 +50,11 @@ import javax.net.ssl.SSLSocketFactory;
 public class FokusMailNativePlugin extends Plugin {
 
     private static final int CONNECT_TIMEOUT_MS = 10_000;
-    private static final int READ_TIMEOUT_MS = 15_000;
-    private static final int MAX_LINE_BYTES = 131_072;
-    private static final int MAX_FETCH_LIMIT = 40;
-    private static final int DEFAULT_FETCH_LIMIT = 20;
-    private static final int BODY_PEEK_BYTES = 24_576;
+    private static final int READ_TIMEOUT_MS = 25_000;
+    private static final int MAX_LINE_BYTES = 262_144;
+    private static final int MAX_FETCH_LIMIT = 100;
+    private static final int DEFAULT_FETCH_LIMIT = 50;
+    private static final int BODY_PEEK_BYTES = 16_384;
 
     private static final Pattern HOSTNAME_PATTERN = Pattern.compile(
         "^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}$"
@@ -68,6 +68,8 @@ public class FokusMailNativePlugin extends Plugin {
     private static final Pattern STATUS_UNSEEN_PATTERN = Pattern.compile("UNSEEN\\s+(\\d+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern SMTP_CODE_PATTERN = Pattern.compile("^(\\d{3})(\\s|$)");
     private static final Pattern UID_DIGITS_PATTERN = Pattern.compile("\\b(\\d+)\\b");
+    private static final Pattern FETCH_START_PATTERN = Pattern.compile("^\\*\\s+\\d+\\s+FETCH\\s*\\(", Pattern.CASE_INSENSITIVE);
+    private static final Pattern UID_ATTR_PATTERN = Pattern.compile("\\bUID\\s+(\\d+)\\b", Pattern.CASE_INSENSITIVE);
 
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
@@ -227,6 +229,8 @@ public class FokusMailNativePlugin extends Plugin {
         final String password = call.getString("password", "");
         final int rawLimit = call.getInt("limit", DEFAULT_FETCH_LIMIT);
         final int limit = Math.max(1, Math.min(MAX_FETCH_LIMIT, rawLimit));
+        final int rawOffset = call.getInt("offset", 0);
+        final int offset = Math.max(0, Math.min(50_000, rawOffset));
 
         if (!isValidPublicHostname(host)) {
             resolveError(call, "INVALID_HOST", "Ungültiger oder blockierter IMAP-Server-Hostname.");
@@ -283,37 +287,42 @@ public class FokusMailNativePlugin extends Plugin {
 
                 sendCommand(out, "A3 UID SEARCH ALL");
                 ImapCommandResult searchRes = readImapUntilTag(in, "A3");
-                List<String> uids = new ArrayList<>();
+                List<String> allUids = new ArrayList<>();
                 for (String line : searchRes.untaggedLines) {
                     if (line.toUpperCase(Locale.ROOT).startsWith("* SEARCH")) {
                         String rest = line.length() > 8 ? line.substring(8) : "";
                         Matcher m = UID_DIGITS_PATTERN.matcher(rest);
                         while (m.find()) {
-                            uids.add(m.group(1));
+                            allUids.add(m.group(1));
                         }
                     }
                 }
 
-                // Newest UIDs first, capped at limit
-                Collections.reverse(uids);
-                if (uids.size() > limit) {
-                    uids = new ArrayList<>(uids.subList(0, limit));
-                }
+                // Newest UIDs first, paginate by offset & limit
+                Collections.reverse(allUids);
+                int totalUids = allUids.size();
+                int start = Math.min(offset, totalUids);
+                int end = Math.min(start + limit, totalUids);
+                List<String> pageUids = start < end
+                    ? new ArrayList<>(allUids.subList(start, end))
+                    : new ArrayList<>();
 
                 JSArray items = new JSArray();
-                int cmdIdx = 10;
-                for (String uid : uids) {
-                    String tag = "F" + (cmdIdx++);
+                if (!pageUids.isEmpty()) {
+                    // Fetch the entire batch in one fast RFC 3501 UID FETCH round-trip
+                    StringBuilder uidSet = new StringBuilder();
+                    for (int i = 0; i < pageUids.size(); i++) {
+                        if (i > 0) uidSet.append(',');
+                        uidSet.append(pageUids.get(i));
+                    }
+                    String tag = "F10";
                     // Use BODY.PEEK so unread mails stay unread on the mail server
                     sendCommand(
                         out,
-                        tag + " UID FETCH " + uid +
-                        " (FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE)] BODY.PEEK[TEXT]<0." + BODY_PEEK_BYTES + ">)"
+                        tag + " UID FETCH " + uidSet.toString() +
+                        " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE)] BODY.PEEK[TEXT]<0." + BODY_PEEK_BYTES + ">)"
                     );
-                    JSObject fetched = readImapFetchItem(in, tag, uid);
-                    if (fetched != null) {
-                        items.put(fetched);
-                    }
+                    items = readImapFetchBatch(in, tag);
                 }
 
                 try {
@@ -322,11 +331,15 @@ public class FokusMailNativePlugin extends Plugin {
                     // ignore logout write error
                 }
 
+                boolean hasMore = end < totalUids;
                 JSObject ret = new JSObject();
                 ret.put("ok", true);
                 ret.put("code", "OK");
                 ret.put("message", "Posteingang erfolgreich abgerufen.");
                 ret.put("items", items);
+                ret.put("totalUids", totalUids);
+                ret.put("hasMore", hasMore);
+                ret.put("nextOffset", end);
                 if (inboxTotal >= 0) ret.put("inboxTotal", inboxTotal);
                 call.resolve(ret);
             } catch (BlockedHostException e) {
@@ -675,32 +688,70 @@ public class FokusMailNativePlugin extends Plugin {
         }
     }
 
-    private JSObject readImapFetchItem(BufferedInputStream in, String tag, String uid) throws IOException {
+    private JSArray readImapFetchBatch(BufferedInputStream in, String tag) throws IOException {
         String upperTag = tag.toUpperCase(Locale.ROOT);
+        JSArray results = new JSArray();
+        boolean inItem = false;
+        String curUid = "";
         StringBuilder headers = new StringBuilder();
         StringBuilder body = new StringBuilder();
         boolean isRead = false;
-        boolean sawOk = false;
         boolean pendingHeader = false;
         boolean pendingBody = false;
 
         while (true) {
             String line = readLineCrlf(in);
             if (line == null) {
-                throw new IOException("IMAP connection closed during fetch.");
+                if (inItem && !curUid.isEmpty()) {
+                    JSObject obj = new JSObject();
+                    obj.put("uid", curUid);
+                    obj.put("isRead", isRead);
+                    obj.put("rawHeaders", headers.toString());
+                    obj.put("rawBody", body.toString());
+                    results.put(obj);
+                }
+                break;
             }
             String upper = line.toUpperCase(Locale.ROOT);
 
-            if (upper.startsWith(upperTag + " OK")) {
-                sawOk = true;
-                break;
-            }
-            if (upper.startsWith(upperTag + " NO") || upper.startsWith(upperTag + " BAD")) {
+            if (upper.startsWith(upperTag + " OK") || upper.startsWith(upperTag + " NO") || upper.startsWith(upperTag + " BAD")) {
+                if (inItem && !curUid.isEmpty()) {
+                    JSObject obj = new JSObject();
+                    obj.put("uid", curUid);
+                    obj.put("isRead", isRead);
+                    obj.put("rawHeaders", headers.toString());
+                    obj.put("rawBody", body.toString());
+                    results.put(obj);
+                }
                 break;
             }
 
-            if (upper.contains("FLAGS (") && upper.contains("\\SEEN")) {
-                isRead = true;
+            if (FETCH_START_PATTERN.matcher(line).find()) {
+                if (inItem && !curUid.isEmpty()) {
+                    JSObject obj = new JSObject();
+                    obj.put("uid", curUid);
+                    obj.put("isRead", isRead);
+                    obj.put("rawHeaders", headers.toString());
+                    obj.put("rawBody", body.toString());
+                    results.put(obj);
+                }
+                inItem = true;
+                curUid = "";
+                headers.setLength(0);
+                body.setLength(0);
+                isRead = false;
+                pendingHeader = false;
+                pendingBody = false;
+            }
+
+            if (inItem) {
+                Matcher uidMatch = UID_ATTR_PATTERN.matcher(line);
+                if (uidMatch.find()) {
+                    curUid = uidMatch.group(1);
+                }
+                if (upper.contains("FLAGS (") && upper.contains("\\SEEN")) {
+                    isRead = true;
+                }
             }
 
             Matcher lit = LITERAL_LEN_PATTERN.matcher(line);
@@ -708,31 +759,27 @@ public class FokusMailNativePlugin extends Plugin {
                 int len = parseIntSafe(lit.group(1), 0);
                 if (len > 0 && len <= 262_144) {
                     byte[] data = readExactBytes(in, len);
-                    String text = new String(data, StandardCharsets.UTF_8);
-                    if (upper.contains("BODY[HEADER")) {
-                        headers.append(text);
-                        pendingHeader = false;
-                    } else if (upper.contains("BODY[TEXT]") || pendingBody) {
-                        body.append(text);
-                        pendingBody = false;
-                    } else if (pendingHeader) {
-                        headers.append(text);
-                        pendingHeader = false;
+                    if (inItem) {
+                        String text = new String(data, StandardCharsets.UTF_8);
+                        if (upper.contains("BODY[HEADER")) {
+                            headers.append(text);
+                            pendingHeader = false;
+                        } else if (upper.contains("BODY[TEXT]") || pendingBody) {
+                            body.append(text);
+                            pendingBody = false;
+                        } else if (pendingHeader) {
+                            headers.append(text);
+                            pendingHeader = false;
+                        }
                     }
                 }
-            } else {
+            } else if (inItem) {
                 if (upper.contains("BODY[HEADER")) pendingHeader = true;
                 if (upper.contains("BODY[TEXT]")) pendingBody = true;
             }
         }
 
-        if (!sawOk) return null;
-        JSObject obj = new JSObject();
-        obj.put("uid", uid);
-        obj.put("isRead", isRead);
-        obj.put("rawHeaders", headers.toString());
-        obj.put("rawBody", body.toString());
-        return obj;
+        return results;
     }
 
     private SmtpReply readSmtpReply(BufferedInputStream in) throws IOException {

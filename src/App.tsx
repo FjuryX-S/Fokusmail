@@ -164,6 +164,10 @@ const DEFAULT_ACCOUNTS: MailAccount[] = IS_BUILT_APP ? [] : INITIAL_ACCOUNTS;
 const DEFAULT_MESSAGES: MailMessage[] = IS_BUILT_APP ? [] : INITIAL_MESSAGES;
 const DEFAULT_RULES: SortingRule[] = IS_BUILT_APP ? [] : INITIAL_RULES;
 const DEFAULT_SENDERS: SenderProfile[] = IS_BUILT_APP ? [] : INITIAL_SENDERS;
+const IMAP_BATCH_SIZE = 50;
+const MAX_SYNC_MESSAGES_PER_ACCOUNT = 2000;
+const PULL_REFRESH_THRESHOLD = 62;
+const PULL_MAX_DISTANCE = 92;
 
 export default function App() {
   const [vaultReady, setVaultReady] = useState(false);
@@ -187,6 +191,13 @@ export default function App() {
   const [dragOverFolder, setDragOverFolder] = useState<MailFolder | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncProgress, setSyncProgress] = useState<{
+    loaded: number;
+    total?: number;
+    accountName?: string;
+  } | null>(null);
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isPullDragging, setIsPullDragging] = useState(false);
   const [toast, setToast] = useState<ToastNotice | null>(null);
   const [notificationPermission, setNotificationPermission] =
     useState<BrowserNotificationState>(() => getNotificationPermission());
@@ -203,6 +214,13 @@ export default function App() {
   const simIndexRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const syncInFlightRef = useRef(false);
+  const mailListRef = useRef<HTMLDivElement | null>(null);
+  const pullStartYRef = useRef<number | null>(null);
+  const pullStartXRef = useRef<number | null>(null);
+  const pullLockedRef = useRef<'vertical' | 'horizontal' | null>(null);
+  const pullVibratedRef = useRef(false);
+  const pullDistanceRef = useRef(0);
 
   // Decrypt vault on boot (automatically migrates & removes any old plaintext localStorage keys)
   useEffect(() => {
@@ -1456,7 +1474,12 @@ export default function App() {
     setSuggestions((prev) => prev.filter((s) => s.id !== id));
   };
 
-  const syncAccounts = async (targetAccounts: MailAccount[]) => {
+  const syncAccounts = async (
+    targetAccounts: MailAccount[],
+    options?: {forceFull?: boolean}
+  ) => {
+    if (syncInFlightRef.current) return;
+
     const enabled = targetAccounts.filter((a) => a.enabled);
     const syncTargets: Array<{acc: MailAccount; username: string; password: string}> = [];
     for (const acc of enabled) {
@@ -1480,121 +1503,198 @@ export default function App() {
       return;
     }
 
+    syncInFlightRef.current = true;
     setIsSyncing(true);
-    const existingIds = new Set(messages.map((m) => m.id));
-    const newMsgs: MailMessage[] = [];
+    setSyncProgress({loaded: 0});
+
+    let workingMessages = [...messages];
+    const existingIds = new Set(workingMessages.map((m) => m.id));
+    const allNewMsgs: MailMessage[] = [];
     let firstError = '';
     let syncedCount = 0;
+    let totalInboxKnown = 0;
+    let hasTotalKnown = false;
 
-    for (const {acc, username, password} of syncTargets) {
-      const res = await fetchRealInbox({
-        imapHost: acc.imapHost,
-        imapPort: acc.imapPort,
-        username,
-        password,
-        limit: 20,
-      });
-      if (!res.ok) {
-        firstError = firstError || `${acc.displayName}: ${res.message}`;
-        if (res.status === 'auth_failed') {
-          setAccounts((prev) =>
-            prev.map((a) => (a.id === acc.id ? {...a, authStatus: 'failed'} : a))
-          );
-        }
-        continue;
-      }
-      syncedCount += 1;
-      setAccounts((prev) =>
-        prev.map((a) =>
-          a.id === acc.id
-            ? {
-                ...a,
-                authStatus: 'verified',
-                lastSyncedAt: new Date().toISOString(),
-                inboxTotal: res.inboxTotal ?? a.inboxTotal,
-              }
-            : a
-        )
-      );
-
-      for (const parsed of res.messages) {
-        const msgId = `imap-${acc.id}-${parsed.uid}`;
-        if (existingIds.has(msgId)) continue;
-        existingIds.add(msgId);
-
-        const classification = classifyMessage(
-          {
-            fromEmail: parsed.fromEmail,
-            fromName: parsed.fromName,
-            toEmail: parsed.toEmail || acc.email,
-            subject: parsed.subject,
-            body: parsed.body,
-            hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
-          },
-          rules,
-          settings.sortingSensitivity,
-          senderProfiles
+    try {
+      for (const {acc, username, password} of syncTargets) {
+        const accountPrefix = `imap-${acc.id}-`;
+        const accountLabel = syncTargets.length > 1 ? acc.displayName : undefined;
+        let offset = 0;
+        let accountSynced = false;
+        let accountTotal: number | undefined;
+        let localAccountCount = workingMessages.reduce(
+          (sum, m) => (m.id.startsWith(accountPrefix) ? sum + 1 : sum),
+          0
         );
 
-        let initialFolder: MailFolder = 'inbox';
-        if (classification.appliedActions?.targetFolder) {
-          initialFolder = classification.appliedActions.targetFolder;
-        } else if (classification.appliedActions?.archive) {
-          initialFolder = 'archive';
+        while (offset < MAX_SYNC_MESSAGES_PER_ACCOUNT) {
+          const res = await fetchRealInbox({
+            imapHost: acc.imapHost,
+            imapPort: acc.imapPort,
+            username,
+            password,
+            limit: IMAP_BATCH_SIZE,
+            offset,
+          });
+
+          if (!res.ok) {
+            firstError = firstError || `${acc.displayName}: ${res.message}`;
+            if (res.status === 'auth_failed') {
+              setAccounts((prev) =>
+                prev.map((a) => (a.id === acc.id ? {...a, authStatus: 'failed'} : a))
+              );
+            }
+            break;
+          }
+
+          if (!accountSynced) {
+            accountSynced = true;
+            syncedCount += 1;
+          }
+
+          const serverTotal = res.totalUids ?? res.inboxTotal;
+          if (typeof serverTotal === 'number' && Number.isFinite(serverTotal)) {
+            accountTotal = serverTotal;
+          }
+
+          setAccounts((prev) =>
+            prev.map((a) =>
+              a.id === acc.id
+                ? {
+                    ...a,
+                    authStatus: 'verified',
+                    lastSyncedAt: new Date().toISOString(),
+                    inboxTotal: res.inboxTotal ?? serverTotal ?? a.inboxTotal,
+                  }
+                : a
+            )
+          );
+
+          const batchNewMsgs: MailMessage[] = [];
+          for (const parsed of res.messages) {
+            const msgId = `${accountPrefix}${parsed.uid}`;
+            if (existingIds.has(msgId)) continue;
+            existingIds.add(msgId);
+            localAccountCount += 1;
+
+            const classification = classifyMessage(
+              {
+                fromEmail: parsed.fromEmail,
+                fromName: parsed.fromName,
+                toEmail: parsed.toEmail || acc.email,
+                subject: parsed.subject,
+                body: parsed.body,
+                hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
+              },
+              rules,
+              settings.sortingSensitivity,
+              senderProfiles
+            );
+
+            let initialFolder: MailFolder = 'inbox';
+            if (classification.appliedActions?.targetFolder) {
+              initialFolder = classification.appliedActions.targetFolder;
+            } else if (classification.appliedActions?.archive) {
+              initialFolder = 'archive';
+            }
+
+            batchNewMsgs.push({
+              id: msgId,
+              accountId: acc.id,
+              fromName: parsed.fromName,
+              fromEmail: parsed.fromEmail,
+              toEmail: parsed.toEmail || acc.email,
+              cc: parsed.cc,
+              subject: parsed.subject,
+              preview: parsed.body.replace(/\s+/g, ' ').slice(0, 100),
+              body: parsed.body,
+              receivedAt: parsed.receivedAt,
+              folder: initialFolder,
+              category: classification.category,
+              smartCategory: classification.smartCategory,
+              categoryScore: classification.score,
+              importance: classification.importance,
+              urgency: classification.urgency,
+              needsReply: classification.needsReply,
+              categoryReason: classification.reason,
+              scoreFactors: classification.factors,
+              categorySource: classification.source,
+              isRead: parsed.isRead || Boolean(classification.appliedActions?.markRead),
+              isStarred: Boolean(classification.appliedActions?.markStarred),
+              labels: classification.appliedActions?.label
+                ? [classification.appliedActions.label]
+                : undefined,
+              hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
+              hasExternalImages: parsed.hasExternalImages,
+              attachments: [],
+            });
+          }
+
+          if (batchNewMsgs.length > 0) {
+            allNewMsgs.push(...batchNewMsgs);
+            workingMessages = [...batchNewMsgs, ...workingMessages].sort(
+              (a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt)
+            );
+            reapplyRules(
+              workingMessages,
+              rules,
+              settings.sortingSensitivity,
+              senderProfiles
+            );
+          }
+
+          const fetchedUpTo = offset + res.messages.length;
+          setSyncProgress({
+            loaded:
+              accountTotal !== undefined
+                ? Math.min(accountTotal, fetchedUpTo)
+                : fetchedUpTo,
+            total: accountTotal,
+            accountName: accountLabel,
+          });
+
+          if (res.messages.length === 0) break;
+
+          // Smart early stop: if this newest batch had zero brand-new UIDs and we already
+          // hold at least as many UIDs locally as the server reports, skip older pages.
+          if (
+            !options?.forceFull &&
+            batchNewMsgs.length === 0 &&
+            accountTotal !== undefined &&
+            localAccountCount >= accountTotal
+          ) {
+            break;
+          }
+
+          if (!res.hasMore) break;
+          if (res.nextOffset === undefined || res.nextOffset <= offset) break;
+          offset = res.nextOffset;
         }
 
-        newMsgs.push({
-          id: msgId,
-          accountId: acc.id,
-          fromName: parsed.fromName,
-          fromEmail: parsed.fromEmail,
-          toEmail: parsed.toEmail || acc.email,
-          cc: parsed.cc,
-          subject: parsed.subject,
-          preview: parsed.body.replace(/\s+/g, ' ').slice(0, 100),
-          body: parsed.body,
-          receivedAt: parsed.receivedAt,
-          folder: initialFolder,
-          category: classification.category,
-          smartCategory: classification.smartCategory,
-          categoryScore: classification.score,
-          importance: classification.importance,
-          urgency: classification.urgency,
-          needsReply: classification.needsReply,
-          categoryReason: classification.reason,
-          scoreFactors: classification.factors,
-          categorySource: classification.source,
-          isRead: parsed.isRead || Boolean(classification.appliedActions?.markRead),
-          isStarred: Boolean(classification.appliedActions?.markStarred),
-          labels: classification.appliedActions?.label
-            ? [classification.appliedActions.label]
-            : undefined,
-          hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
-          hasExternalImages: parsed.hasExternalImages,
-          attachments: [],
-        });
+        if (accountTotal !== undefined) {
+          hasTotalKnown = true;
+          totalInboxKnown += accountTotal;
+        }
       }
-    }
 
-    if (newMsgs.length > 0) {
-      const combined = [...newMsgs, ...messages].sort(
-        (a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt)
-      );
-      reapplyRules(combined, rules, settings.sortingSensitivity, senderProfiles);
-      const importantNew = newMsgs.filter(
-        (m) =>
-          !m.isRead && shouldNotifyForCategory(m.category, settings, m.smartCategory)
-      );
-      if (importantNew.length > 0) {
-        const first = importantNew[0];
-        const bodyText = settings.notificationPreview
-          ? `${first.fromName}: ${first.subject}`
-          : `${importantNew.length} neue wichtige Nachricht(en).`;
-        await dispatchPushNotification('FokusMail · Neue E-Mail', bodyText);
+      if (allNewMsgs.length > 0) {
+        const importantNew = allNewMsgs.filter(
+          (m) =>
+            !m.isRead && shouldNotifyForCategory(m.category, settings, m.smartCategory)
+        );
+        if (importantNew.length > 0) {
+          const first = importantNew[0];
+          const bodyText = settings.notificationPreview
+            ? `${first.fromName}: ${first.subject}`
+            : `${importantNew.length} neue wichtige Nachricht(en).`;
+          await dispatchPushNotification('FokusMail · Neue E-Mail', bodyText);
+        }
       }
+    } finally {
+      syncInFlightRef.current = false;
+      setSyncProgress(null);
+      setIsSyncing(false);
     }
-
-    setIsSyncing(false);
 
     if (syncedCount === 0 && firstError) {
       showToast({
@@ -1602,14 +1702,20 @@ export default function App() {
         description: firstError,
         tone: 'warning',
       });
-    } else if (newMsgs.length > 0) {
+    } else if (allNewMsgs.length > 0) {
       showToast({
-        title: `${newMsgs.length} neue ${newMsgs.length === 1 ? 'E-Mail' : 'E-Mails'} abgerufen`,
-        description: firstError || 'Verschlüsselt über TLS 1.2+ synchronisiert.',
+        title: `${allNewMsgs.length} neue ${allNewMsgs.length === 1 ? 'E-Mail' : 'E-Mails'} abgerufen`,
+        description:
+          firstError ||
+          (hasTotalKnown
+            ? `Vollständig synchronisiert (${totalInboxKnown} im Posteingang · TLS 1.2+).`
+            : 'Verschlüsselt über TLS 1.2+ synchronisiert.'),
       });
     } else {
       showToast({
-        title: 'Posteingang ist aktuell',
+        title: hasTotalKnown
+          ? `Vollständiger Posteingang ist aktuell (${totalInboxKnown})`
+          : 'Posteingang ist aktuell',
         description: firstError || 'Keine neuen Nachrichten vorhanden.',
       });
     }
@@ -1617,6 +1723,88 @@ export default function App() {
 
   const handleSyncAll = async () => {
     await syncAccounts(accounts);
+  };
+
+  const handlePullTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (
+      e.touches.length !== 1 ||
+      syncInFlightRef.current ||
+      isSyncing ||
+      selectedIds.size > 0
+    ) {
+      return;
+    }
+    const scroller = mailListRef.current;
+    if (scroller && scroller.scrollTop > 0) return;
+
+    const touch = e.touches[0];
+    pullStartXRef.current = touch.clientX;
+    pullStartYRef.current = touch.clientY;
+    pullLockedRef.current = null;
+    pullVibratedRef.current = false;
+  };
+
+  const handlePullTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const startX = pullStartXRef.current;
+    const startY = pullStartYRef.current;
+    if (startX === null || startY === null || syncInFlightRef.current) return;
+
+    const scroller = mailListRef.current;
+    if (scroller && scroller.scrollTop > 2 && pullDistanceRef.current === 0) {
+      pullStartXRef.current = null;
+      pullStartYRef.current = null;
+      pullLockedRef.current = null;
+      return;
+    }
+
+    const touch = e.touches[0];
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+
+    if (pullLockedRef.current === null) {
+      if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+      if (dy > 6 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+        pullLockedRef.current = 'vertical';
+        setIsPullDragging(true);
+      } else if (Math.abs(dx) >= Math.abs(dy)) {
+        pullLockedRef.current = 'horizontal';
+        return;
+      } else {
+        return;
+      }
+    }
+
+    if (pullLockedRef.current !== 'vertical') return;
+
+    const damped = Math.min(PULL_MAX_DISTANCE, Math.max(0, dy * 0.48));
+    pullDistanceRef.current = damped;
+    setPullDistance(damped);
+
+    if (damped >= PULL_REFRESH_THRESHOLD && !pullVibratedRef.current) {
+      pullVibratedRef.current = true;
+      try {
+        navigator.vibrate?.(12);
+      } catch {
+        // Ignore unsupported vibration API
+      }
+    } else if (damped < PULL_REFRESH_THRESHOLD - 8) {
+      pullVibratedRef.current = false;
+    }
+  };
+
+  const handlePullTouchEnd = () => {
+    const finalDist = pullDistanceRef.current;
+    pullStartXRef.current = null;
+    pullStartYRef.current = null;
+    pullLockedRef.current = null;
+    pullVibratedRef.current = false;
+    pullDistanceRef.current = 0;
+    setIsPullDragging(false);
+    setPullDistance(0);
+
+    if (finalDist >= PULL_REFRESH_THRESHOLD && !syncInFlightRef.current && !isSyncing) {
+      void handleSyncAll();
+    }
   };
 
   // Accounts handlers
@@ -2140,6 +2328,50 @@ export default function App() {
                   </button>
                 </div>
 
+                {/* Live Full-Inbox Sync Progress Strip */}
+                {syncProgress && (
+                  <div className="mt-2 px-1 space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-medium text-[var(--md-primary)] tabular-nums">
+                      <span className="truncate">
+                        {syncProgress.accountName
+                          ? `${syncProgress.accountName} · Lade Posteingang…`
+                          : 'Lade Posteingang…'}
+                      </span>
+                      <span className="shrink-0 ml-2">
+                        {syncProgress.total
+                          ? `${syncProgress.loaded} / ${syncProgress.total}`
+                          : syncProgress.loaded > 0
+                            ? `${syncProgress.loaded} geladen`
+                            : 'Verbinde…'}
+                      </span>
+                    </div>
+                    <div className="h-1 w-full rounded-full bg-[var(--md-surface-subtle)] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full bg-[var(--md-primary)] transition-[width] duration-300 ease-out ${
+                          syncProgress.total ? '' : 'w-2/5 animate-pulse'
+                        }`}
+                        style={
+                          syncProgress.total
+                            ? {
+                                width: `${Math.min(
+                                  100,
+                                  Math.max(
+                                    6,
+                                    Math.round(
+                                      (syncProgress.loaded /
+                                        Math.max(1, syncProgress.total)) *
+                                        100
+                                    )
+                                  )
+                                )}%`,
+                              }
+                            : undefined
+                        }
+                      />
+                    </div>
+                  </div>
+                )}
+
                 {/* Combined Advanced Search Filter Panel */}
                 {filterPanelOpen && (
                   <div className="mt-2 rounded-2xl bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] p-3 space-y-2.5 text-xs">
@@ -2446,8 +2678,74 @@ export default function App() {
                 </div>
               )}
 
-              {/* Grouped scrollable mail list */}
-              <div className="flex-1 overflow-y-auto mail-scroll pb-24 lg:pb-6">
+              {/* Grouped scrollable mail list with Pull-to-Refresh */}
+              <div
+                ref={mailListRef}
+                onTouchStart={handlePullTouchStart}
+                onTouchMove={handlePullTouchMove}
+                onTouchEnd={handlePullTouchEnd}
+                onTouchCancel={handlePullTouchEnd}
+                className="flex-1 overflow-y-auto mail-scroll pb-24 lg:pb-6"
+              >
+                {/* Animated Material You Pull-to-Refresh Indicator */}
+                {(() => {
+                  const pullRatio = Math.min(1, pullDistance / PULL_REFRESH_THRESHOLD);
+                  const readyToRefresh = pullRatio >= 1 && !isSyncing;
+                  const indicatorHeight =
+                    pullDistance > 0 ? pullDistance : isSyncing ? 56 : 0;
+                  const label = isSyncing
+                    ? syncProgress?.total
+                      ? `Lade Posteingang… ${syncProgress.loaded} / ${syncProgress.total}`
+                      : syncProgress && syncProgress.loaded > 0
+                        ? `Lade Posteingang… ${syncProgress.loaded}`
+                        : 'Synchronisiere…'
+                    : readyToRefresh
+                      ? 'Loslassen zum Aktualisieren'
+                      : 'Zum Aktualisieren ziehen';
+                  return (
+                    <div
+                      aria-live="polite"
+                      className="overflow-hidden flex items-center justify-center shrink-0"
+                      style={{
+                        height: `${indicatorHeight}px`,
+                        opacity:
+                          indicatorHeight > 0 ? (isSyncing ? 1 : Math.min(1, pullRatio * 1.15)) : 0,
+                        transition: isPullDragging
+                          ? 'none'
+                          : 'height 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease',
+                      }}
+                    >
+                      <div
+                        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium shadow-sm transition-colors ${
+                          readyToRefresh || isSyncing
+                            ? 'bg-[var(--md-primary-container)] border-[var(--md-primary)]/25 text-[var(--md-on-primary-container)]'
+                            : 'bg-[var(--md-surface)] border-[var(--md-outline)] text-[var(--md-text-secondary)]'
+                        }`}
+                        style={{
+                          transform: isSyncing
+                            ? 'scale(1)'
+                            : `scale(${(0.84 + pullRatio * 0.16).toFixed(3)})`,
+                          transition: isPullDragging
+                            ? 'none'
+                            : 'transform 220ms cubic-bezier(0.2, 0, 0, 1)',
+                        }}
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 shrink-0 ${
+                            isSyncing ? 'animate-spin' : ''
+                          } ${readyToRefresh || isSyncing ? 'text-[var(--md-primary)]' : ''}`}
+                          style={
+                            isSyncing
+                              ? undefined
+                              : {transform: `rotate(${Math.round(pullRatio * 270)}deg)`}
+                          }
+                        />
+                        <span className="whitespace-nowrap tabular-nums">{label}</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {groupedMessages.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full px-8 py-16 text-center">
                     <div className="h-14 w-14 rounded-3xl bg-[var(--md-surface-subtle)] flex items-center justify-center text-[var(--md-text-muted)]">

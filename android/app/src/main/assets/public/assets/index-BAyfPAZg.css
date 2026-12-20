@@ -131,7 +131,9 @@
     --radius-xl: .75rem;
     --radius-2xl: 1rem;
     --radius-3xl: 1.5rem;
+    --ease-out: cubic-bezier(0, 0, .2, 1);
     --animate-spin: spin 1s linear infinite;
+    --animate-pulse: pulse 2s cubic-bezier(.4, 0, .6, 1) infinite;
     --blur-sm: 8px;
     --blur-md: 12px;
     --default-transition-duration: .15s;
@@ -706,6 +708,10 @@
     margin-left: calc(var(--spacing) * 1.5);
   }
 
+  .ml-2 {
+    margin-left: calc(var(--spacing) * 2);
+  }
+
   .ml-2\.5 {
     margin-left: calc(var(--spacing) * 2.5);
   }
@@ -747,6 +753,10 @@
 
   .inline-flex {
     display: inline-flex;
+  }
+
+  .h-1 {
+    height: var(--spacing);
   }
 
   .h-2 {
@@ -887,6 +897,10 @@
 
   .w-2\.5 {
     width: calc(var(--spacing) * 2.5);
+  }
+
+  .w-2\/5 {
+    width: 40%;
   }
 
   .w-3 {
@@ -1090,6 +1104,10 @@
 
   .transform {
     transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, );
+  }
+
+  .animate-pulse {
+    animation: var(--animate-pulse);
   }
 
   .animate-spin {
@@ -1347,8 +1365,14 @@
     border-color: var(--md-outline-strong);
   }
 
-  .border-\[var\(--md-primary\)\] {
+  .border-\[var\(--md-primary\)\], .border-\[var\(--md-primary\)\]\/25 {
     border-color: var(--md-primary);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .border-\[var\(--md-primary\)\]\/25 {
+      border-color: color-mix(in oklab, var(--md-primary) 25%, transparent);
+    }
   }
 
   .border-amber-200 {
@@ -2059,6 +2083,12 @@
     transition-duration: var(--tw-duration, var(--default-transition-duration));
   }
 
+  .transition-\[width\] {
+    transition-property: width;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+
   .transition-colors {
     transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
     transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
@@ -2082,9 +2112,19 @@
     transition-duration: .2s;
   }
 
+  .duration-300 {
+    --tw-duration: .3s;
+    transition-duration: .3s;
+  }
+
   .ease-\[cubic-bezier\(0\.2\,0\,0\,1\)\] {
     --tw-ease: cubic-bezier(.2,0,0,1);
     transition-timing-function: cubic-bezier(.2, 0, 0, 1);
+  }
+
+  .ease-out {
+    --tw-ease: var(--ease-out);
+    transition-timing-function: var(--ease-out);
   }
 
   .select-none {
@@ -3240,5 +3280,11 @@
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: .5;
   }
 }

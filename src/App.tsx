@@ -74,7 +74,9 @@ import {
   exportEncryptedBackup,
   importEncryptedBackup,
   loadEncrypted,
+  loadEncryptedHtml,
   saveEncrypted,
+  saveEncryptedHtmlBatch,
   wipeAllSecureData,
 } from './lib/secureStorage';
 import {
@@ -197,8 +199,11 @@ export default function App() {
     total?: number;
     accountName?: string;
   } | null>(null);
-  const [pullDistance, setPullDistance] = useState(0);
-  const [isPullDragging, setIsPullDragging] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(50);
+  const [selectedHtmlBody, setSelectedHtmlBody] = useState<{
+    id: string;
+    html: string;
+  } | null>(null);
   const [toast, setToast] = useState<ToastNotice | null>(null);
   const [notificationPermission, setNotificationPermission] =
     useState<BrowserNotificationState>(() => getNotificationPermission());
@@ -214,6 +219,7 @@ export default function App() {
 
   const simIndexRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
+  const messagesSaveTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const syncInFlightRef = useRef(false);
   const mailListRef = useRef<HTMLDivElement | null>(null);
@@ -222,6 +228,10 @@ export default function App() {
   const pullLockedRef = useRef<'vertical' | 'horizontal' | null>(null);
   const pullVibratedRef = useRef(false);
   const pullDistanceRef = useRef(0);
+  const pullWrapRef = useRef<HTMLDivElement | null>(null);
+  const pullPillRef = useRef<HTMLDivElement | null>(null);
+  const pullIconRef = useRef<SVGSVGElement | null>(null);
+  const pullLabelRef = useRef<HTMLSpanElement | null>(null);
 
   // Decrypt vault on boot (automatically migrates & removes any old plaintext localStorage keys)
   useEffect(() => {
@@ -260,11 +270,24 @@ export default function App() {
         loadedSenders
       );
 
+      const legacyHtmlEntries: Array<{id: string; html: string}> = [];
+      const lightMsgs = evaluated.messages.map((m) => {
+        if (m.bodyHtml) {
+          legacyHtmlEntries.push({id: m.id, html: m.bodyHtml});
+          const {bodyHtml: _omit, ...rest} = m;
+          return {...rest, hasHtmlBody: true};
+        }
+        return m;
+      });
+      if (legacyHtmlEntries.length > 0) {
+        void saveEncryptedHtmlBatch(legacyHtmlEntries);
+      }
+
       setAccounts(loadedAcc);
       setSettings(loadedSettings);
       setSenderProfiles(loadedSenders);
       setRules(evaluated.rules);
-      setMessages(evaluated.messages);
+      setMessages(lightMsgs);
       if (savedSuggestions) setSuggestions(savedSuggestions);
       setVaultReady(true);
     });
@@ -279,9 +302,25 @@ export default function App() {
     void saveEncrypted(STORAGE_KEYS.accounts, accounts);
   }, [vaultReady, accounts]);
 
+  // Debounce & slim messages persistence so clicking/reading/syncing never stalls the UI thread
   useEffect(() => {
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.messages, messages);
+    if (messagesSaveTimerRef.current) {
+      window.clearTimeout(messagesSaveTimerRef.current);
+    }
+    messagesSaveTimerRef.current = window.setTimeout(() => {
+      const light = messages.map((m) => {
+        if (!m.bodyHtml) return m;
+        const {bodyHtml: _omit, ...rest} = m;
+        return {...rest, hasHtmlBody: true};
+      });
+      void saveEncrypted(STORAGE_KEYS.messages, light);
+    }, 700);
+    return () => {
+      if (messagesSaveTimerRef.current) {
+        window.clearTimeout(messagesSaveTimerRef.current);
+      }
+    };
   }, [vaultReady, messages]);
 
   useEffect(() => {
@@ -634,10 +673,16 @@ export default function App() {
     senderMap,
   ]);
 
-  // Grouped by day
+  // Reset progressive list window when switching folder/view/account/search
+  useEffect(() => {
+    setVisibleLimit(50);
+  }, [activeFolder, activeView, activeAccountId, quickFilter, searchQuery, hasActiveFilters]);
+
+  // Grouped by day (progressively windowed for 60 FPS Android WebView scrolling)
   const groupedMessages = useMemo(() => {
     const groups: Array<{label: string; items: MailMessage[]}> = [];
-    for (const msg of visibleMessages) {
+    const slice = visibleMessages.slice(0, visibleLimit);
+    for (const msg of slice) {
       const label = getDateGroupLabel(msg.receivedAt);
       const last = groups[groups.length - 1];
       if (last && last.label === label) {
@@ -647,12 +692,38 @@ export default function App() {
       }
     }
     return groups;
-  }, [visibleMessages]);
+  }, [visibleMessages, visibleLimit]);
 
-  const selectedMessage = useMemo(
+  const rawSelectedMessage = useMemo(
     () => messages.find((m) => m.id === selectedMailId) || null,
     [messages, selectedMailId]
   );
+
+  // Lazy-load encrypted HTML body from IndexedDB (0ms cache hit after first open)
+  useEffect(() => {
+    if (!rawSelectedMessage || rawSelectedMessage.bodyHtml || !rawSelectedMessage.hasHtmlBody) {
+      return;
+    }
+    let active = true;
+    const msgId = rawSelectedMessage.id;
+    void loadEncryptedHtml(msgId).then((html) => {
+      if (active && html) {
+        setSelectedHtmlBody({id: msgId, html});
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [rawSelectedMessage]);
+
+  const selectedMessage = useMemo(() => {
+    if (!rawSelectedMessage) return null;
+    if (rawSelectedMessage.bodyHtml) return rawSelectedMessage;
+    if (selectedHtmlBody && selectedHtmlBody.id === rawSelectedMessage.id) {
+      return {...rawSelectedMessage, bodyHtml: selectedHtmlBody.html};
+    }
+    return rawSelectedMessage;
+  }, [rawSelectedMessage, selectedHtmlBody]);
 
   // Actions
   const handleSelectMail = useCallback(
@@ -1572,6 +1643,7 @@ export default function App() {
           );
 
           const batchNewMsgs: MailMessage[] = [];
+          const batchHtmlEntries: Array<{id: string; html: string}> = [];
           for (const parsed of res.messages) {
             const msgId = `${accountPrefix}${parsed.uid}`;
             if (existingIds.has(msgId)) continue;
@@ -1609,7 +1681,7 @@ export default function App() {
               subject: parsed.subject,
               preview: parsed.body.replace(/\s+/g, ' ').slice(0, 100),
               body: parsed.body,
-              bodyHtml: parsed.bodyHtml,
+              hasHtmlBody: Boolean(parsed.bodyHtml),
               receivedAt: parsed.receivedAt,
               folder: initialFolder,
               category: classification.category,
@@ -1630,6 +1702,13 @@ export default function App() {
               hasExternalImages: parsed.hasExternalImages,
               attachments: [],
             });
+            if (parsed.bodyHtml) {
+              batchHtmlEntries.push({id: msgId, html: parsed.bodyHtml});
+            }
+          }
+
+          if (batchHtmlEntries.length > 0) {
+            void saveEncryptedHtmlBatch(batchHtmlEntries);
           }
 
           if (batchNewMsgs.length > 0) {
@@ -1637,12 +1716,8 @@ export default function App() {
             workingMessages = [...batchNewMsgs, ...workingMessages].sort(
               (a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt)
             );
-            reapplyRules(
-              workingMessages,
-              rules,
-              settings.sortingSensitivity,
-              senderProfiles
-            );
+            // Stream newly classified messages immediately without O(N^2) rule recompute per batch
+            setMessages(workingMessages);
           }
 
           const fetchedUpTo = offset + res.messages.length;
@@ -1680,6 +1755,13 @@ export default function App() {
       }
 
       if (allNewMsgs.length > 0) {
+        // Run full rule hit-count recompute exactly once at the end of the sync
+        reapplyRules(
+          workingMessages,
+          rules,
+          settings.sortingSensitivity,
+          senderProfiles
+        );
         const importantNew = allNewMsgs.filter(
           (m) =>
             !m.isRead && shouldNotifyForCategory(m.category, settings, m.smartCategory)
@@ -1696,6 +1778,19 @@ export default function App() {
       syncInFlightRef.current = false;
       setSyncProgress(null);
       setIsSyncing(false);
+      if (pullWrapRef.current) {
+        pullWrapRef.current.style.transition =
+          'height 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease';
+        pullWrapRef.current.style.height = '0px';
+        pullWrapRef.current.style.opacity = '0';
+      }
+      if (pullPillRef.current) {
+        pullPillRef.current.dataset.ready = '0';
+        pullPillRef.current.style.transform = '';
+      }
+      if (pullIconRef.current) {
+        pullIconRef.current.style.transform = '';
+      }
     }
 
     if (syncedCount === 0 && firstError) {
@@ -1746,6 +1841,40 @@ export default function App() {
     pullVibratedRef.current = false;
   };
 
+  const updatePullDom = (dist: number, dragging: boolean) => {
+    const wrap = pullWrapRef.current;
+    const pill = pullPillRef.current;
+    const icon = pullIconRef.current;
+    const label = pullLabelRef.current;
+    const ratio = Math.min(1, dist / PULL_REFRESH_THRESHOLD);
+    const ready = ratio >= 1;
+    if (wrap) {
+      wrap.style.transition = dragging
+        ? 'none'
+        : 'height 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease';
+      wrap.style.height = `${dist > 0 ? dist : syncInFlightRef.current ? 56 : 0}px`;
+      wrap.style.opacity =
+        dist > 0 ? `${Math.min(1, ratio * 1.15)}` : syncInFlightRef.current ? '1' : '0';
+    }
+    if (pill) {
+      pill.style.transition = dragging
+        ? 'none'
+        : 'transform 220ms cubic-bezier(0.2, 0, 0, 1)';
+      pill.style.transform = syncInFlightRef.current
+        ? 'scale(1)'
+        : `scale(${(0.84 + ratio * 0.16).toFixed(3)})`;
+      pill.dataset.ready = ready ? '1' : '0';
+    }
+    if (icon && !syncInFlightRef.current) {
+      icon.style.transform = `rotate(${Math.round(ratio * 270)}deg)`;
+    }
+    if (label && !syncInFlightRef.current) {
+      label.textContent = ready
+        ? 'Loslassen zum Aktualisieren'
+        : 'Zum Aktualisieren ziehen';
+    }
+  };
+
   const handlePullTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     const startX = pullStartXRef.current;
     const startY = pullStartYRef.current;
@@ -1767,7 +1896,6 @@ export default function App() {
       if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
       if (dy > 6 && Math.abs(dy) > Math.abs(dx) * 1.4) {
         pullLockedRef.current = 'vertical';
-        setIsPullDragging(true);
       } else if (Math.abs(dx) >= Math.abs(dy)) {
         pullLockedRef.current = 'horizontal';
         return;
@@ -1780,7 +1908,7 @@ export default function App() {
 
     const damped = Math.min(PULL_MAX_DISTANCE, Math.max(0, dy * 0.48));
     pullDistanceRef.current = damped;
-    setPullDistance(damped);
+    updatePullDom(damped, true);
 
     if (damped >= PULL_REFRESH_THRESHOLD && !pullVibratedRef.current) {
       pullVibratedRef.current = true;
@@ -1801,11 +1929,22 @@ export default function App() {
     pullLockedRef.current = null;
     pullVibratedRef.current = false;
     pullDistanceRef.current = 0;
-    setIsPullDragging(false);
-    setPullDistance(0);
 
     if (finalDist >= PULL_REFRESH_THRESHOLD && !syncInFlightRef.current && !isSyncing) {
+      updatePullDom(56, false);
       void handleSyncAll();
+    } else {
+      updatePullDom(0, false);
+    }
+  };
+
+  const handleMailListScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (
+      visibleMessages.length > visibleLimit &&
+      el.scrollHeight - el.scrollTop - el.clientHeight < 320
+    ) {
+      setVisibleLimit((prev) => prev + 50);
     }
   };
 
@@ -2680,73 +2819,53 @@ export default function App() {
                 </div>
               )}
 
-              {/* Grouped scrollable mail list with Pull-to-Refresh */}
+              {/* Grouped scrollable mail list with zero-rerender Pull-to-Refresh */}
               <div
                 ref={mailListRef}
+                onScroll={handleMailListScroll}
                 onTouchStart={handlePullTouchStart}
                 onTouchMove={handlePullTouchMove}
                 onTouchEnd={handlePullTouchEnd}
                 onTouchCancel={handlePullTouchEnd}
                 className="flex-1 overflow-y-auto mail-scroll pb-24 lg:pb-6"
               >
-                {/* Animated Material You Pull-to-Refresh Indicator */}
-                {(() => {
-                  const pullRatio = Math.min(1, pullDistance / PULL_REFRESH_THRESHOLD);
-                  const readyToRefresh = pullRatio >= 1 && !isSyncing;
-                  const indicatorHeight =
-                    pullDistance > 0 ? pullDistance : isSyncing ? 56 : 0;
-                  const label = isSyncing
-                    ? syncProgress?.total
-                      ? `Lade Posteingang… ${syncProgress.loaded} / ${syncProgress.total}`
-                      : syncProgress && syncProgress.loaded > 0
-                        ? `Lade Posteingang… ${syncProgress.loaded}`
-                        : 'Synchronisiere…'
-                    : readyToRefresh
-                      ? 'Loslassen zum Aktualisieren'
-                      : 'Zum Aktualisieren ziehen';
-                  return (
-                    <div
-                      aria-live="polite"
-                      className="overflow-hidden flex items-center justify-center shrink-0"
-                      style={{
-                        height: `${indicatorHeight}px`,
-                        opacity:
-                          indicatorHeight > 0 ? (isSyncing ? 1 : Math.min(1, pullRatio * 1.15)) : 0,
-                        transition: isPullDragging
-                          ? 'none'
-                          : 'height 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease',
-                      }}
-                    >
-                      <div
-                        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium shadow-sm transition-colors ${
-                          readyToRefresh || isSyncing
-                            ? 'bg-[var(--md-primary-container)] border-[var(--md-primary)]/25 text-[var(--md-on-primary-container)]'
-                            : 'bg-[var(--md-surface)] border-[var(--md-outline)] text-[var(--md-text-secondary)]'
-                        }`}
-                        style={{
-                          transform: isSyncing
-                            ? 'scale(1)'
-                            : `scale(${(0.84 + pullRatio * 0.16).toFixed(3)})`,
-                          transition: isPullDragging
-                            ? 'none'
-                            : 'transform 220ms cubic-bezier(0.2, 0, 0, 1)',
-                        }}
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 shrink-0 ${
-                            isSyncing ? 'animate-spin' : ''
-                          } ${readyToRefresh || isSyncing ? 'text-[var(--md-primary)]' : ''}`}
-                          style={
-                            isSyncing
-                              ? undefined
-                              : {transform: `rotate(${Math.round(pullRatio * 270)}deg)`}
-                          }
-                        />
-                        <span className="whitespace-nowrap tabular-nums">{label}</span>
-                      </div>
-                    </div>
-                  );
-                })()}
+                {/* Animated Material You Pull-to-Refresh Indicator (DOM-ref driven = 60 FPS) */}
+                <div
+                  ref={pullWrapRef}
+                  aria-live="polite"
+                  className="overflow-hidden flex items-center justify-center shrink-0"
+                  style={{
+                    height: isSyncing ? '56px' : '0px',
+                    opacity: isSyncing ? 1 : 0,
+                    transition: 'height 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease',
+                  }}
+                >
+                  <div
+                    ref={pullPillRef}
+                    data-ready={isSyncing ? '1' : '0'}
+                    className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium shadow-sm transition-colors ${
+                      isSyncing
+                        ? 'bg-[var(--md-primary-container)] border-[var(--md-primary)]/25 text-[var(--md-on-primary-container)]'
+                        : 'bg-[var(--md-surface)] border-[var(--md-outline)] text-[var(--md-text-secondary)] data-[ready=1]:bg-[var(--md-primary-container)] data-[ready=1]:border-[var(--md-primary)]/25 data-[ready=1]:text-[var(--md-on-primary-container)]'
+                    }`}
+                  >
+                    <RefreshCw
+                      ref={pullIconRef}
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isSyncing ? 'animate-spin text-[var(--md-primary)]' : ''
+                      }`}
+                    />
+                    <span ref={pullLabelRef} className="whitespace-nowrap tabular-nums">
+                      {isSyncing
+                        ? syncProgress?.total
+                          ? `Lade Posteingang… ${syncProgress.loaded} / ${syncProgress.total}`
+                          : syncProgress && syncProgress.loaded > 0
+                            ? `Lade Posteingang… ${syncProgress.loaded}`
+                            : 'Synchronisiere…'
+                        : 'Zum Aktualisieren ziehen'}
+                    </span>
+                  </div>
+                </div>
 
                 {groupedMessages.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full px-8 py-16 text-center">
@@ -2825,6 +2944,18 @@ export default function App() {
                       ))}
                     </div>
                   ))
+                )}
+                {visibleMessages.length > visibleLimit && (
+                  <div className="py-4 px-4 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit((prev) => prev + 50)}
+                      className="min-h-[38px] px-4 rounded-full bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-xs font-medium text-[var(--md-text-secondary)] cursor-pointer tabular-nums"
+                    >
+                      Weitere {Math.min(50, visibleMessages.length - visibleLimit)} von{' '}
+                      {visibleMessages.length - visibleLimit} Nachrichten laden
+                    </button>
+                  </div>
                 )}
               </div>
             </section>

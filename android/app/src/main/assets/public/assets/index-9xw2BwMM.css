@@ -2471,6 +2471,24 @@
     }
   }
 
+  .data-\[ready\=1\]\:border-\[var\(--md-primary\)\]\/25[data-ready="1"] {
+    border-color: var(--md-primary);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .data-\[ready\=1\]\:border-\[var\(--md-primary\)\]\/25[data-ready="1"] {
+      border-color: color-mix(in oklab, var(--md-primary) 25%, transparent);
+    }
+  }
+
+  .data-\[ready\=1\]\:bg-\[var\(--md-primary-container\)\][data-ready="1"] {
+    background-color: var(--md-primary-container);
+  }
+
+  .data-\[ready\=1\]\:text-\[var\(--md-on-primary-container\)\][data-ready="1"] {
+    color: var(--md-on-primary-container);
+  }
+
   @media (min-width: 40rem) {
     .sm\:col-span-2 {
       grid-column: span 2 / span 2;

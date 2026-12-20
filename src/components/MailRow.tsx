@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import {SMART_CATEGORY_LABELS} from '../lib/categorizer';
 import {formatMailTime} from '../lib/format';
-import {detectPhishingSignals} from '../lib/intelligence';
+import {detectQuickPhishingLevel} from '../lib/intelligence';
 import {
   MailAccount,
   MailMessage,
@@ -71,7 +71,7 @@ function getSwipeMeta(action: SwipeAction, category: MailMessage['category']) {
   }
 }
 
-export const MailRow: React.FC<MailRowProps> = ({
+export const MailRow: React.FC<MailRowProps> = React.memo(({
   message,
   account,
   isSelected,
@@ -98,7 +98,8 @@ export const MailRow: React.FC<MailRowProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const startRef = useRef<{x: number; y: number; locked: boolean; horizontal: boolean} | null>(null);
 
-  const phishing = detectPhishingSignals(message);
+  const phishingLevel = detectQuickPhishingLevel(message);
+  const phishing = {level: phishingLevel};
 
   const runSwipeAction = (action: SwipeAction) => {
     if (action === 'archive') onArchive();
@@ -482,4 +483,5 @@ export const MailRow: React.FC<MailRowProps> = ({
       )}
     </div>
   );
-};
+});
+MailRow.displayName = 'MailRow';

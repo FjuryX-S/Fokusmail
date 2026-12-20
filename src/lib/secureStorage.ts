@@ -6,9 +6,12 @@
  */
 
 const DB_NAME = 'fokuspost_vault';
+const DB_VERSION = 2;
 const STORE_NAME = 'keys';
+const HTML_STORE_NAME = 'html_bodies';
 const KEY_ID = 'device_aes_gcm_256';
 const ENC_PREFIX = 'fokuspost_enc_';
+const htmlMemoryCache = new Map<string, string>();
 
 interface EncryptedPayload {
   v: 1;
@@ -27,11 +30,13 @@ function isWebCryptoAvailable(): boolean {
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
+  const CHUNK_SIZE = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.byteLength; i += CHUNK_SIZE) {
+    const slice = bytes.subarray(i, Math.min(i + CHUNK_SIZE, bytes.byteLength));
+    parts.push(String.fromCharCode(...slice));
   }
-  return btoa(binary);
+  return btoa(parts.join(''));
 }
 
 function base64ToBytes(b64: string): Uint8Array {
@@ -45,11 +50,14 @@ function base64ToBytes(b64: string): Uint8Array {
 
 function openKeyDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME);
+      }
+      if (!db.objectStoreNames.contains(HTML_STORE_NAME)) {
+        db.createObjectStore(HTML_STORE_NAME);
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -166,8 +174,124 @@ export async function loadEncrypted<T>(
   return null;
 }
 
+export async function saveEncryptedHtmlBatch(
+  entries: Array<{id: string; html: string}>
+): Promise<void> {
+  if (entries.length === 0) return;
+  for (const e of entries) {
+    htmlMemoryCache.set(e.id, e.html);
+  }
+  const key = await getOrCreateDeviceKey();
+  if (!key) return;
+  try {
+    const enc = new TextEncoder();
+    const encrypted: Array<{id: string; record: EncryptedPayload}> = [];
+    for (const e of entries) {
+      const iv = window.crypto.getRandomValues(new Uint8Array(12));
+      const cipherBuf = await window.crypto.subtle.encrypt(
+        {name: 'AES-GCM', iv},
+        key,
+        enc.encode(e.html)
+      );
+      encrypted.push({
+        id: e.id,
+        record: {
+          v: 1,
+          iv: bytesToBase64(iv),
+          ct: bytesToBase64(new Uint8Array(cipherBuf)),
+        },
+      });
+    }
+    const db = await openKeyDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(HTML_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(HTML_STORE_NAME);
+      for (const item of encrypted) {
+        store.put(item.record, item.id);
+      }
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+    });
+  } catch {
+    /* ignore IndexedDB write failure */
+  }
+}
+
+export async function loadEncryptedHtml(msgId: string): Promise<string | null> {
+  const mem = htmlMemoryCache.get(msgId);
+  if (mem !== undefined) return mem;
+  const key = await getOrCreateDeviceKey();
+  if (!key) return null;
+  try {
+    const db = await openKeyDb();
+    const payload = await new Promise<EncryptedPayload | undefined>((resolve) => {
+      const tx = db.transaction(HTML_STORE_NAME, 'readonly');
+      const req = tx.objectStore(HTML_STORE_NAME).get(msgId);
+      req.onsuccess = () => {
+        db.close();
+        resolve(req.result as EncryptedPayload | undefined);
+      };
+      req.onerror = () => {
+        db.close();
+        resolve(undefined);
+      };
+    });
+    if (payload?.v === 1 && payload.iv && payload.ct) {
+      const iv = base64ToBytes(payload.iv);
+      const ct = base64ToBytes(payload.ct);
+      const plainBuf = await window.crypto.subtle.decrypt(
+        {name: 'AES-GCM', iv: iv.buffer as ArrayBuffer},
+        key,
+        ct.buffer as ArrayBuffer
+      );
+      const html = new TextDecoder().decode(plainBuf);
+      // Bound memory cache to last 60 opened HTML mails
+      if (htmlMemoryCache.size > 60) {
+        const firstKey = htmlMemoryCache.keys().next().value;
+        if (firstKey) htmlMemoryCache.delete(firstKey);
+      }
+      htmlMemoryCache.set(msgId, html);
+      return html;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export async function deleteEncryptedHtmlBatch(msgIds: string[]): Promise<void> {
+  if (msgIds.length === 0) return;
+  for (const id of msgIds) htmlMemoryCache.delete(id);
+  if (!isWebCryptoAvailable()) return;
+  try {
+    const db = await openKeyDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(HTML_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(HTML_STORE_NAME);
+      for (const id of msgIds) store.delete(id);
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function wipeAllSecureData(): Promise<void> {
   cachedKeyPromise = null;
+  htmlMemoryCache.clear();
   try {
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {

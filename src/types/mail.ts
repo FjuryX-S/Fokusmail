@@ -136,6 +136,8 @@ export interface MailMessage {
   body: string;
   /** Optional raw HTML body (always sanitized via DOMPurify inside a sandboxed iframe before rendering) */
   bodyHtml?: string;
+  /** True when the encrypted HTML body is persisted in IndexedDB html_bodies store */
+  hasHtmlBody?: boolean;
   receivedAt: string; // ISO string
   folder: MailFolder;
   /** Primary tab (backwards compatible) */

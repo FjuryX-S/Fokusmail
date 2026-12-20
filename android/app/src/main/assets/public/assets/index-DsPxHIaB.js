@@ -13596,17 +13596,24 @@ var X = createLucideIcon(__iconData);
 * is written to localStorage.
 */
 var DB_NAME = "fokuspost_vault";
+var DB_VERSION = 2;
 var STORE_NAME = "keys";
+var HTML_STORE_NAME = "html_bodies";
 var KEY_ID = "device_aes_gcm_256";
 var ENC_PREFIX = "fokuspost_enc_";
+var htmlMemoryCache = /* @__PURE__ */ new Map();
 var cachedKeyPromise = null;
 function isWebCryptoAvailable() {
 	return typeof window !== "undefined" && !!window.crypto?.subtle && typeof indexedDB !== "undefined";
 }
 function bytesToBase64(bytes) {
-	let binary = "";
-	for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
-	return btoa(binary);
+	const CHUNK_SIZE = 32768;
+	const parts = [];
+	for (let i = 0; i < bytes.byteLength; i += CHUNK_SIZE) {
+		const slice = bytes.subarray(i, Math.min(i + CHUNK_SIZE, bytes.byteLength));
+		parts.push(String.fromCharCode(...slice));
+	}
+	return btoa(parts.join(""));
 }
 function base64ToBytes(b64) {
 	const binary = atob(b64);
@@ -13616,10 +13623,11 @@ function base64ToBytes(b64) {
 }
 function openKeyDb() {
 	return new Promise((resolve, reject) => {
-		const req = indexedDB.open(DB_NAME, 1);
+		const req = indexedDB.open(DB_NAME, DB_VERSION);
 		req.onupgradeneeded = () => {
 			const db = req.result;
 			if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+			if (!db.objectStoreNames.contains(HTML_STORE_NAME)) db.createObjectStore(HTML_STORE_NAME);
 		};
 		req.onsuccess = () => resolve(req.result);
 		req.onerror = () => reject(req.error);
@@ -13707,8 +13715,86 @@ async function loadEncrypted(logicalKey, legacyPlaintextKey) {
 	}
 	return null;
 }
+async function saveEncryptedHtmlBatch(entries) {
+	if (entries.length === 0) return;
+	for (const e of entries) htmlMemoryCache.set(e.id, e.html);
+	const key = await getOrCreateDeviceKey();
+	if (!key) return;
+	try {
+		const enc = new TextEncoder();
+		const encrypted = [];
+		for (const e of entries) {
+			const iv = window.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(12));
+			const cipherBuf = await window.crypto.subtle.encrypt({
+				name: "AES-GCM",
+				iv
+			}, key, enc.encode(e.html));
+			encrypted.push({
+				id: e.id,
+				record: {
+					v: 1,
+					iv: bytesToBase64(iv),
+					ct: bytesToBase64(new Uint8Array(cipherBuf))
+				}
+			});
+		}
+		const db = await openKeyDb();
+		await new Promise((resolve) => {
+			const tx = db.transaction(HTML_STORE_NAME, "readwrite");
+			const store = tx.objectStore(HTML_STORE_NAME);
+			for (const item of encrypted) store.put(item.record, item.id);
+			tx.oncomplete = () => {
+				db.close();
+				resolve();
+			};
+			tx.onerror = () => {
+				db.close();
+				resolve();
+			};
+		});
+	} catch {}
+}
+async function loadEncryptedHtml(msgId) {
+	const mem = htmlMemoryCache.get(msgId);
+	if (mem !== void 0) return mem;
+	const key = await getOrCreateDeviceKey();
+	if (!key) return null;
+	try {
+		const db = await openKeyDb();
+		const payload = await new Promise((resolve) => {
+			const req = db.transaction(HTML_STORE_NAME, "readonly").objectStore(HTML_STORE_NAME).get(msgId);
+			req.onsuccess = () => {
+				db.close();
+				resolve(req.result);
+			};
+			req.onerror = () => {
+				db.close();
+				resolve(void 0);
+			};
+		});
+		if (payload?.v === 1 && payload.iv && payload.ct) {
+			const iv = base64ToBytes(payload.iv);
+			const ct = base64ToBytes(payload.ct);
+			const plainBuf = await window.crypto.subtle.decrypt({
+				name: "AES-GCM",
+				iv: iv.buffer
+			}, key, ct.buffer);
+			const html = new TextDecoder().decode(plainBuf);
+			if (htmlMemoryCache.size > 60) {
+				const firstKey = htmlMemoryCache.keys().next().value;
+				if (firstKey) htmlMemoryCache.delete(firstKey);
+			}
+			htmlMemoryCache.set(msgId, html);
+			return html;
+		}
+	} catch {
+		return null;
+	}
+	return null;
+}
 async function wipeAllSecureData() {
 	cachedKeyPromise = null;
+	htmlMemoryCache.clear();
 	try {
 		const keysToRemove = [];
 		for (let i = 0; i < localStorage.length; i++) {
@@ -16794,7 +16880,38 @@ function extractAndAnalyzeLinks(msg) {
 	};
 	return reports.sort((a, b) => rank[a.risk] - rank[b.risk]);
 }
+var quickPhishingCache = /* @__PURE__ */ new WeakMap();
+var fullPhishingCache = /* @__PURE__ */ new WeakMap();
+/**
+* Ultra-fast list-row phishing check (zero DOMParser, zero HTML parsing, WeakMap-cached).
+* Full anchor/HTML inspection runs exclusively in ReadingPane via detectPhishingSignals().
+*/
+function detectQuickPhishingLevel(msg) {
+	const cached = quickPhishingCache.get(msg);
+	if (cached) return cached;
+	let score = 0;
+	const domain = (msg.fromEmail || "").toLowerCase().split("@")[1] || "";
+	const text = `${msg.subject}\n${msg.preview || ""}`;
+	if (domain && SUSPICIOUS_TLDS.test(domain)) score += 35;
+	if (domain && domain.includes("xn--")) score += 55;
+	if (PHISHING_URGENCY.test(text)) score += 35;
+	if (domain) {
+		const reg = getRegistrableDomain(domain);
+		for (const brand of IMPERSONATED_BRANDS) if (brand.pattern.test(msg.fromName) || brand.pattern.test(msg.subject)) {
+			if (!brand.domains.some((d) => reg === d || domain === d || domain.endsWith(`.${d}`))) {
+				score += 50;
+				break;
+			}
+		}
+	}
+	if (msg.attachments.some((a) => isRiskyAttachment(a).risky)) score += 25;
+	const level = score >= 50 ? "danger" : score >= 25 ? "caution" : "safe";
+	quickPhishingCache.set(msg, level);
+	return level;
+}
 function detectPhishingSignals(msg) {
+	const cached = fullPhishingCache.get(msg);
+	if (cached) return cached;
 	const reasons = [];
 	let score = 0;
 	const domain = (msg.fromEmail || "").toLowerCase().split("@")[1] || "";
@@ -16842,8 +16959,9 @@ function detectPhishingSignals(msg) {
 		reasons.push("Anhang mit prüfungsbedürftigem Dateityp");
 	}
 	const uniqueReasons = Array.from(new Set(reasons));
-	return {
-		level: score >= 50 ? "danger" : score >= 25 ? "caution" : "safe",
+	const level = score >= 50 ? "danger" : score >= 25 ? "caution" : "safe";
+	const result = {
+		level,
 		score: Math.min(100, score),
 		reasons: uniqueReasons,
 		links,
@@ -16851,6 +16969,9 @@ function detectPhishingSignals(msg) {
 		cautionLinkCount: cautionLinks.length,
 		hasHiddenForm
 	};
+	fullPhishingCache.set(msg, result);
+	quickPhishingCache.set(msg, level);
+	return result;
 }
 /**
 * 100% local, privacy-first text analysis (zero external API calls, zero data leaves the device).
@@ -16960,12 +17081,12 @@ function getSwipeMeta(action, category) {
 		default: return null;
 	}
 }
-var MailRow = ({ message, account, isSelected, isChecked, selectionMode, showAvatar, showCategoryReason, compact, isVip, swipeRight, swipeLeft, onSelect, onToggleCheck, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory, onSnooze, onSetSenderDisposition }) => {
+var MailRow = import_react.memo(({ message, account, isSelected, isChecked, selectionMode, showAvatar, showCategoryReason, compact, isVip, swipeRight, swipeLeft, onSelect, onToggleCheck, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory, onSnooze, onSetSenderDisposition }) => {
 	const [offsetX, setOffsetX] = import_react.useState(0);
 	const [swiping, setSwiping] = import_react.useState(false);
 	const [menuOpen, setMenuOpen] = import_react.useState(false);
 	const startRef = import_react.useRef(null);
-	const phishing = detectPhishingSignals(message);
+	const phishing = { level: detectQuickPhishingLevel(message) };
 	const runSwipeAction = (action) => {
 		if (action === "archive") onArchive();
 		else if (action === "delete") onDelete();
@@ -17287,7 +17408,8 @@ var MailRow = ({ message, account, isSelected, isChecked, selectionMode, showAva
 			})] })
 		]
 	});
-};
+});
+MailRow.displayName = "MailRow";
 // src/hooks/useOnlineStatus.ts
 function useOnlineStatus() {
 	const [isOnline, setIsOnline] = import_react.useState(typeof navigator !== "undefined" ? navigator.onLine : true);
@@ -23240,7 +23362,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-eVsRlGk9.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-BNrrqUbZ.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokuspost_mail";
 var channelInitialized = false;
@@ -23465,8 +23587,8 @@ function App() {
 	const [mobileDrawerOpen, setMobileDrawerOpen] = import_react.useState(false);
 	const [isSyncing, setIsSyncing] = import_react.useState(false);
 	const [syncProgress, setSyncProgress] = import_react.useState(null);
-	const [pullDistance, setPullDistance] = import_react.useState(0);
-	const [isPullDragging, setIsPullDragging] = import_react.useState(false);
+	const [visibleLimit, setVisibleLimit] = import_react.useState(50);
+	const [selectedHtmlBody, setSelectedHtmlBody] = import_react.useState(null);
 	const [toast, setToast] = import_react.useState(null);
 	const [notificationPermission, setNotificationPermission] = import_react.useState(() => getNotificationPermission());
 	const [composeOpen, setComposeOpen] = import_react.useState(false);
@@ -23479,6 +23601,7 @@ function App() {
 	});
 	import_react.useRef(0);
 	const toastTimerRef = import_react.useRef(null);
+	const messagesSaveTimerRef = import_react.useRef(null);
 	const searchInputRef = import_react.useRef(null);
 	const syncInFlightRef = import_react.useRef(false);
 	const mailListRef = import_react.useRef(null);
@@ -23487,6 +23610,10 @@ function App() {
 	const pullLockedRef = import_react.useRef(null);
 	const pullVibratedRef = import_react.useRef(false);
 	const pullDistanceRef = import_react.useRef(0);
+	const pullWrapRef = import_react.useRef(null);
+	const pullPillRef = import_react.useRef(null);
+	const pullIconRef = import_react.useRef(null);
+	const pullLabelRef = import_react.useRef(null);
 	import_react.useEffect(() => {
 		let active = true;
 		Promise.all([
@@ -23508,11 +23635,27 @@ function App() {
 			const loadedRules = savedRules ?? DEFAULT_RULES;
 			const loadedSenders = savedSenders ?? DEFAULT_SENDERS;
 			const evaluated = applyRulesToMessages(savedMsg ?? DEFAULT_MESSAGES, loadedRules, loadedSettings.sortingSensitivity, loadedSenders);
+			const legacyHtmlEntries = [];
+			const lightMsgs = evaluated.messages.map((m) => {
+				if (m.bodyHtml) {
+					legacyHtmlEntries.push({
+						id: m.id,
+						html: m.bodyHtml
+					});
+					const { bodyHtml: _omit, ...rest } = m;
+					return {
+						...rest,
+						hasHtmlBody: true
+					};
+				}
+				return m;
+			});
+			if (legacyHtmlEntries.length > 0) saveEncryptedHtmlBatch(legacyHtmlEntries);
 			setAccounts(loadedAcc);
 			setSettings(loadedSettings);
 			setSenderProfiles(loadedSenders);
 			setRules(evaluated.rules);
-			setMessages(evaluated.messages);
+			setMessages(lightMsgs);
 			if (savedSuggestions) setSuggestions(savedSuggestions);
 			setVaultReady(true);
 		});
@@ -23526,7 +23669,21 @@ function App() {
 	}, [vaultReady, accounts]);
 	import_react.useEffect(() => {
 		if (!vaultReady) return;
-		saveEncrypted(STORAGE_KEYS.messages, messages);
+		if (messagesSaveTimerRef.current) window.clearTimeout(messagesSaveTimerRef.current);
+		messagesSaveTimerRef.current = window.setTimeout(() => {
+			const light = messages.map((m) => {
+				if (!m.bodyHtml) return m;
+				const { bodyHtml: _omit, ...rest } = m;
+				return {
+					...rest,
+					hasHtmlBody: true
+				};
+			});
+			saveEncrypted(STORAGE_KEYS.messages, light);
+		}, 700);
+		return () => {
+			if (messagesSaveTimerRef.current) window.clearTimeout(messagesSaveTimerRef.current);
+		};
 	}, [vaultReady, messages]);
 	import_react.useEffect(() => {
 		if (!vaultReady) return;
@@ -23787,9 +23944,20 @@ function App() {
 		pendingFollowUpIds,
 		senderMap
 	]);
+	import_react.useEffect(() => {
+		setVisibleLimit(50);
+	}, [
+		activeFolder,
+		activeView,
+		activeAccountId,
+		quickFilter,
+		searchQuery,
+		hasActiveFilters
+	]);
 	const groupedMessages = import_react.useMemo(() => {
 		const groups = [];
-		for (const msg of visibleMessages) {
+		const slice = visibleMessages.slice(0, visibleLimit);
+		for (const msg of slice) {
 			const label = getDateGroupLabel(msg.receivedAt);
 			const last = groups[groups.length - 1];
 			if (last && last.label === label) last.items.push(msg);
@@ -23799,8 +23967,31 @@ function App() {
 			});
 		}
 		return groups;
-	}, [visibleMessages]);
-	const selectedMessage = import_react.useMemo(() => messages.find((m) => m.id === selectedMailId) || null, [messages, selectedMailId]);
+	}, [visibleMessages, visibleLimit]);
+	const rawSelectedMessage = import_react.useMemo(() => messages.find((m) => m.id === selectedMailId) || null, [messages, selectedMailId]);
+	import_react.useEffect(() => {
+		if (!rawSelectedMessage || rawSelectedMessage.bodyHtml || !rawSelectedMessage.hasHtmlBody) return;
+		let active = true;
+		const msgId = rawSelectedMessage.id;
+		loadEncryptedHtml(msgId).then((html) => {
+			if (active && html) setSelectedHtmlBody({
+				id: msgId,
+				html
+			});
+		});
+		return () => {
+			active = false;
+		};
+	}, [rawSelectedMessage]);
+	const selectedMessage = import_react.useMemo(() => {
+		if (!rawSelectedMessage) return null;
+		if (rawSelectedMessage.bodyHtml) return rawSelectedMessage;
+		if (selectedHtmlBody && selectedHtmlBody.id === rawSelectedMessage.id) return {
+			...rawSelectedMessage,
+			bodyHtml: selectedHtmlBody.html
+		};
+		return rawSelectedMessage;
+	}, [rawSelectedMessage, selectedHtmlBody]);
 	const handleSelectMail = import_react.useCallback((msg) => {
 		if (msg.folder === "drafts") {
 			setComposeDraft({
@@ -24491,6 +24682,7 @@ function App() {
 						inboxTotal: res.inboxTotal ?? serverTotal ?? a.inboxTotal
 					} : a));
 					const batchNewMsgs = [];
+					const batchHtmlEntries = [];
 					for (const parsed of res.messages) {
 						const msgId = `${accountPrefix}${parsed.uid}`;
 						if (existingIds.has(msgId)) continue;
@@ -24517,7 +24709,7 @@ function App() {
 							subject: parsed.subject,
 							preview: parsed.body.replace(/\s+/g, " ").slice(0, 100),
 							body: parsed.body,
-							bodyHtml: parsed.bodyHtml,
+							hasHtmlBody: Boolean(parsed.bodyHtml),
 							receivedAt: parsed.receivedAt,
 							folder: initialFolder,
 							category: classification.category,
@@ -24536,11 +24728,16 @@ function App() {
 							hasExternalImages: parsed.hasExternalImages,
 							attachments: []
 						});
+						if (parsed.bodyHtml) batchHtmlEntries.push({
+							id: msgId,
+							html: parsed.bodyHtml
+						});
 					}
+					if (batchHtmlEntries.length > 0) saveEncryptedHtmlBatch(batchHtmlEntries);
 					if (batchNewMsgs.length > 0) {
 						allNewMsgs.push(...batchNewMsgs);
 						workingMessages = [...batchNewMsgs, ...workingMessages].sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt));
-						reapplyRules(workingMessages, rules, settings.sortingSensitivity, senderProfiles);
+						setMessages(workingMessages);
 					}
 					const fetchedUpTo = offset + res.messages.length;
 					setSyncProgress({
@@ -24560,6 +24757,7 @@ function App() {
 				}
 			}
 			if (allNewMsgs.length > 0) {
+				reapplyRules(workingMessages, rules, settings.sortingSensitivity, senderProfiles);
 				const importantNew = allNewMsgs.filter((m) => !m.isRead && shouldNotifyForCategory(m.category, settings, m.smartCategory));
 				if (importantNew.length > 0) {
 					const first = importantNew[0];
@@ -24570,6 +24768,16 @@ function App() {
 			syncInFlightRef.current = false;
 			setSyncProgress(null);
 			setIsSyncing(false);
+			if (pullWrapRef.current) {
+				pullWrapRef.current.style.transition = "height 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease";
+				pullWrapRef.current.style.height = "0px";
+				pullWrapRef.current.style.opacity = "0";
+			}
+			if (pullPillRef.current) {
+				pullPillRef.current.dataset.ready = "0";
+				pullPillRef.current.style.transform = "";
+			}
+			if (pullIconRef.current) pullIconRef.current.style.transform = "";
 		}
 		if (syncedCount === 0 && firstError) showToast({
 			title: "Synchronisierung fehlgeschlagen",
@@ -24598,6 +24806,26 @@ function App() {
 		pullLockedRef.current = null;
 		pullVibratedRef.current = false;
 	};
+	const updatePullDom = (dist, dragging) => {
+		const wrap = pullWrapRef.current;
+		const pill = pullPillRef.current;
+		const icon = pullIconRef.current;
+		const label = pullLabelRef.current;
+		const ratio = Math.min(1, dist / PULL_REFRESH_THRESHOLD);
+		const ready = ratio >= 1;
+		if (wrap) {
+			wrap.style.transition = dragging ? "none" : "height 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease";
+			wrap.style.height = `${dist > 0 ? dist : syncInFlightRef.current ? 56 : 0}px`;
+			wrap.style.opacity = dist > 0 ? `${Math.min(1, ratio * 1.15)}` : syncInFlightRef.current ? "1" : "0";
+		}
+		if (pill) {
+			pill.style.transition = dragging ? "none" : "transform 220ms cubic-bezier(0.2, 0, 0, 1)";
+			pill.style.transform = syncInFlightRef.current ? "scale(1)" : `scale(${(.84 + ratio * .16).toFixed(3)})`;
+			pill.dataset.ready = ready ? "1" : "0";
+		}
+		if (icon && !syncInFlightRef.current) icon.style.transform = `rotate(${Math.round(ratio * 270)}deg)`;
+		if (label && !syncInFlightRef.current) label.textContent = ready ? "Loslassen zum Aktualisieren" : "Zum Aktualisieren ziehen";
+	};
 	const handlePullTouchMove = (e) => {
 		const startX = pullStartXRef.current;
 		const startY = pullStartYRef.current;
@@ -24614,10 +24842,8 @@ function App() {
 		const dy = touch.clientY - startY;
 		if (pullLockedRef.current === null) {
 			if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
-			if (dy > 6 && Math.abs(dy) > Math.abs(dx) * 1.4) {
-				pullLockedRef.current = "vertical";
-				setIsPullDragging(true);
-			} else if (Math.abs(dx) >= Math.abs(dy)) {
+			if (dy > 6 && Math.abs(dy) > Math.abs(dx) * 1.4) pullLockedRef.current = "vertical";
+			else if (Math.abs(dx) >= Math.abs(dy)) {
 				pullLockedRef.current = "horizontal";
 				return;
 			} else return;
@@ -24625,7 +24851,7 @@ function App() {
 		if (pullLockedRef.current !== "vertical") return;
 		const damped = Math.min(PULL_MAX_DISTANCE, Math.max(0, dy * .48));
 		pullDistanceRef.current = damped;
-		setPullDistance(damped);
+		updatePullDom(damped, true);
 		if (damped >= PULL_REFRESH_THRESHOLD && !pullVibratedRef.current) {
 			pullVibratedRef.current = true;
 			try {
@@ -24640,9 +24866,14 @@ function App() {
 		pullLockedRef.current = null;
 		pullVibratedRef.current = false;
 		pullDistanceRef.current = 0;
-		setIsPullDragging(false);
-		setPullDistance(0);
-		if (finalDist >= PULL_REFRESH_THRESHOLD && !syncInFlightRef.current && !isSyncing) handleSyncAll();
+		if (finalDist >= PULL_REFRESH_THRESHOLD && !syncInFlightRef.current && !isSyncing) {
+			updatePullDom(56, false);
+			handleSyncAll();
+		} else updatePullDom(0, false);
+	};
+	const handleMailListScroll = (e) => {
+		const el = e.currentTarget;
+		if (visibleMessages.length > visibleLimit && el.scrollHeight - el.scrollTop - el.clientHeight < 320) setVisibleLimit((prev) => prev + 50);
 	};
 	const handleAddAccount = async (input, credentials) => {
 		const id = `acc-${Date.now()}`;
@@ -25284,91 +25515,105 @@ function App() {
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							ref: mailListRef,
+							onScroll: handleMailListScroll,
 							onTouchStart: handlePullTouchStart,
 							onTouchMove: handlePullTouchMove,
 							onTouchEnd: handlePullTouchEnd,
 							onTouchCancel: handlePullTouchEnd,
 							className: "flex-1 overflow-y-auto mail-scroll pb-24 lg:pb-6",
-							children: [(() => {
-								const pullRatio = Math.min(1, pullDistance / PULL_REFRESH_THRESHOLD);
-								const readyToRefresh = pullRatio >= 1 && !isSyncing;
-								const indicatorHeight = pullDistance > 0 ? pullDistance : isSyncing ? 56 : 0;
-								const label = isSyncing ? syncProgress?.total ? `Lade Posteingang… ${syncProgress.loaded} / ${syncProgress.total}` : syncProgress && syncProgress.loaded > 0 ? `Lade Posteingang… ${syncProgress.loaded}` : "Synchronisiere…" : readyToRefresh ? "Loslassen zum Aktualisieren" : "Zum Aktualisieren ziehen";
-								return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									ref: pullWrapRef,
 									"aria-live": "polite",
 									className: "overflow-hidden flex items-center justify-center shrink-0",
 									style: {
-										height: `${indicatorHeight}px`,
-										opacity: indicatorHeight > 0 ? isSyncing ? 1 : Math.min(1, pullRatio * 1.15) : 0,
-										transition: isPullDragging ? "none" : "height 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease"
+										height: isSyncing ? "56px" : "0px",
+										opacity: isSyncing ? 1 : 0,
+										transition: "height 220ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease"
 									},
 									children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: `inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium shadow-sm transition-colors ${readyToRefresh || isSyncing ? "bg-[var(--md-primary-container)] border-[var(--md-primary)]/25 text-[var(--md-on-primary-container)]" : "bg-[var(--md-surface)] border-[var(--md-outline)] text-[var(--md-text-secondary)]"}`,
-										style: {
-											transform: isSyncing ? "scale(1)" : `scale(${(.84 + pullRatio * .16).toFixed(3)})`,
-											transition: isPullDragging ? "none" : "transform 220ms cubic-bezier(0.2, 0, 0, 1)"
-										},
+										ref: pullPillRef,
+										"data-ready": isSyncing ? "1" : "0",
+										className: `inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium shadow-sm transition-colors ${isSyncing ? "bg-[var(--md-primary-container)] border-[var(--md-primary)]/25 text-[var(--md-on-primary-container)]" : "bg-[var(--md-surface)] border-[var(--md-outline)] text-[var(--md-text-secondary)] data-[ready=1]:bg-[var(--md-primary-container)] data-[ready=1]:border-[var(--md-primary)]/25 data-[ready=1]:text-[var(--md-on-primary-container)]"}`,
 										children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, {
-											className: `h-3.5 w-3.5 shrink-0 ${isSyncing ? "animate-spin" : ""} ${readyToRefresh || isSyncing ? "text-[var(--md-primary)]" : ""}`,
-											style: isSyncing ? void 0 : { transform: `rotate(${Math.round(pullRatio * 270)}deg)` }
+											ref: pullIconRef,
+											className: `h-3.5 w-3.5 shrink-0 ${isSyncing ? "animate-spin text-[var(--md-primary)]" : ""}`
 										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											ref: pullLabelRef,
 											className: "whitespace-nowrap tabular-nums",
-											children: label
+											children: isSyncing ? syncProgress?.total ? `Lade Posteingang… ${syncProgress.loaded} / ${syncProgress.total}` : syncProgress && syncProgress.loaded > 0 ? `Lade Posteingang… ${syncProgress.loaded}` : "Synchronisiere…" : "Zum Aktualisieren ziehen"
 										})]
 									})
-								});
-							})(), groupedMessages.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex flex-col items-center justify-center h-full px-8 py-16 text-center",
-								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "h-14 w-14 rounded-3xl bg-[var(--md-surface-subtle)] flex items-center justify-center text-[var(--md-text-muted)]",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(Inbox, { className: "h-6 w-6" })
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
-										className: "mt-4 text-base font-semibold text-[var(--md-text)]",
-										children: accounts.length === 0 ? "Willkommen bei FokusMail" : "Alles erledigt"
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-										className: "mt-1 text-xs text-[var(--md-text-muted)] max-w-[260px]",
-										children: accounts.length === 0 ? "Füge dein E-Mail-Konto hinzu, um Nachrichten direkt und verschlüsselt über TLS 1.2+ abzurufen und zu senden." : searchQuery || hasActiveFilters ? "Keine E-Mails passen zu deiner Suche oder deinen Filtern." : activeFolder === "inbox" ? `Keine Nachrichten in der Ansicht „${VIEW_LABELS.get(activeView) || activeView}“.` : "Dieser Bereich ist aktuell leer."
-									}),
-									accounts.length === 0 && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								}),
+								groupedMessages.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex flex-col items-center justify-center h-full px-8 py-16 text-center",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "h-14 w-14 rounded-3xl bg-[var(--md-surface-subtle)] flex items-center justify-center text-[var(--md-text-muted)]",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(Inbox, { className: "h-6 w-6" })
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+											className: "mt-4 text-base font-semibold text-[var(--md-text)]",
+											children: accounts.length === 0 ? "Willkommen bei FokusMail" : "Alles erledigt"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+											className: "mt-1 text-xs text-[var(--md-text-muted)] max-w-[260px]",
+											children: accounts.length === 0 ? "Füge dein E-Mail-Konto hinzu, um Nachrichten direkt und verschlüsselt über TLS 1.2+ abzurufen und zu senden." : searchQuery || hasActiveFilters ? "Keine E-Mails passen zu deiner Suche oder deinen Filtern." : activeFolder === "inbox" ? `Keine Nachrichten in der Ansicht „${VIEW_LABELS.get(activeView) || activeView}“.` : "Dieser Bereich ist aktuell leer."
+										}),
+										accounts.length === 0 && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => setSection("accounts"),
+											className: "mt-5 min-h-[42px] px-5 rounded-full bg-[var(--md-primary)] text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] transition cursor-pointer",
+											children: "Konto hinzufügen"
+										})
+									]
+								}) : groupedMessages.map((group) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "sticky top-0 z-10 px-4 py-1.5 bg-[var(--md-surface)]/95 backdrop-blur-sm border-b border-[var(--md-outline)] text-[11.5px] font-semibold text-[var(--md-text-muted)]",
+									children: group.label
+								}), group.items.map((msg) => /* @__PURE__ */ import_jsx_runtime.jsx(MailRow, {
+									message: msg,
+									account: activeAccountId === "all" ? accountMap.get(msg.accountId) : void 0,
+									isSelected: msg.id === selectedMailId,
+									isChecked: selectedIds.has(msg.id),
+									selectionMode: selectedIds.size > 0,
+									showAvatar: settings.showAvatars,
+									showCategoryReason: settings.showCategoryReason,
+									compact: settings.compactDensity,
+									isVip: Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip),
+									swipeRight: settings.swipeRight,
+									swipeLeft: settings.swipeLeft,
+									onSelect: () => handleSelectMail(msg),
+									onToggleCheck: () => handleToggleCheck(msg.id),
+									onToggleStar: () => handleToggleStar(msg.id),
+									onToggleRead: () => handleToggleRead(msg.id),
+									onArchive: () => handleArchive(msg.id),
+									onDelete: () => handleDelete(msg.id),
+									onMoveCategory: () => handleMoveCategory(msg.id, msg.category === "relevant" ? "other" : "relevant", false),
+									onSnooze: () => {
+										const d = /* @__PURE__ */ new Date();
+										d.setDate(d.getDate() + 1);
+										d.setHours(8, 0, 0, 0);
+										handleSnooze(msg.id, d.toISOString());
+									},
+									onSetSenderDisposition: (disp) => handleSetSenderDisposition(msg.fromEmail, msg.fromName, disp)
+								}, msg.id))] }, group.label)),
+								visibleMessages.length > visibleLimit && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "py-4 px-4 flex justify-center",
+									children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 										type: "button",
-										onClick: () => setSection("accounts"),
-										className: "mt-5 min-h-[42px] px-5 rounded-full bg-[var(--md-primary)] text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] transition cursor-pointer",
-										children: "Konto hinzufügen"
+										onClick: () => setVisibleLimit((prev) => prev + 50),
+										className: "min-h-[38px] px-4 rounded-full bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-xs font-medium text-[var(--md-text-secondary)] cursor-pointer tabular-nums",
+										children: [
+											"Weitere ",
+											Math.min(50, visibleMessages.length - visibleLimit),
+											" von",
+											" ",
+											visibleMessages.length - visibleLimit,
+											" Nachrichten laden"
+										]
 									})
-								]
-							}) : groupedMessages.map((group) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "sticky top-0 z-10 px-4 py-1.5 bg-[var(--md-surface)]/95 backdrop-blur-sm border-b border-[var(--md-outline)] text-[11.5px] font-semibold text-[var(--md-text-muted)]",
-								children: group.label
-							}), group.items.map((msg) => /* @__PURE__ */ import_jsx_runtime.jsx(MailRow, {
-								message: msg,
-								account: activeAccountId === "all" ? accountMap.get(msg.accountId) : void 0,
-								isSelected: msg.id === selectedMailId,
-								isChecked: selectedIds.has(msg.id),
-								selectionMode: selectedIds.size > 0,
-								showAvatar: settings.showAvatars,
-								showCategoryReason: settings.showCategoryReason,
-								compact: settings.compactDensity,
-								isVip: Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip),
-								swipeRight: settings.swipeRight,
-								swipeLeft: settings.swipeLeft,
-								onSelect: () => handleSelectMail(msg),
-								onToggleCheck: () => handleToggleCheck(msg.id),
-								onToggleStar: () => handleToggleStar(msg.id),
-								onToggleRead: () => handleToggleRead(msg.id),
-								onArchive: () => handleArchive(msg.id),
-								onDelete: () => handleDelete(msg.id),
-								onMoveCategory: () => handleMoveCategory(msg.id, msg.category === "relevant" ? "other" : "relevant", false),
-								onSnooze: () => {
-									const d = /* @__PURE__ */ new Date();
-									d.setDate(d.getDate() + 1);
-									d.setHours(8, 0, 0, 0);
-									handleSnooze(msg.id, d.toISOString());
-								},
-								onSetSenderDisposition: (disp) => handleSetSenderDisposition(msg.fromEmail, msg.fromName, disp)
-							}, msg.id))] }, group.label))]
+								})
+							]
 						})
 					]
 				}), /* @__PURE__ */ import_jsx_runtime.jsx(ReadingPane, {

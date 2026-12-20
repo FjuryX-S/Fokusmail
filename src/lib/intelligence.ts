@@ -379,7 +379,54 @@ export function extractAndAnalyzeLinks(msg: MailMessage): LinkSafetyReport[] {
   return reports.sort((a, b) => rank[a.risk] - rank[b.risk]);
 }
 
+const quickPhishingCache = new WeakMap<MailMessage, RiskLevel>();
+const fullPhishingCache = new WeakMap<MailMessage, PhishingCheckResult>();
+
+/**
+ * Ultra-fast list-row phishing check (zero DOMParser, zero HTML parsing, WeakMap-cached).
+ * Full anchor/HTML inspection runs exclusively in ReadingPane via detectPhishingSignals().
+ */
+export function detectQuickPhishingLevel(msg: MailMessage): RiskLevel {
+  const cached = quickPhishingCache.get(msg);
+  if (cached) return cached;
+
+  let score = 0;
+  const senderLower = (msg.fromEmail || '').toLowerCase();
+  const domain = senderLower.split('@')[1] || '';
+  const text = `${msg.subject}\n${msg.preview || ''}`;
+
+  if (domain && SUSPICIOUS_TLDS.test(domain)) score += 35;
+  if (domain && domain.includes('xn--')) score += 55;
+  if (PHISHING_URGENCY.test(text)) score += 35;
+
+  if (domain) {
+    const reg = getRegistrableDomain(domain);
+    for (const brand of IMPERSONATED_BRANDS) {
+      if (brand.pattern.test(msg.fromName) || brand.pattern.test(msg.subject)) {
+        const trusted = brand.domains.some(
+          (d) => reg === d || domain === d || domain.endsWith(`.${d}`)
+        );
+        if (!trusted) {
+          score += 50;
+          break;
+        }
+      }
+    }
+  }
+
+  if (msg.attachments.some((a) => isRiskyAttachment(a).risky)) {
+    score += 25;
+  }
+
+  const level: RiskLevel = score >= 50 ? 'danger' : score >= 25 ? 'caution' : 'safe';
+  quickPhishingCache.set(msg, level);
+  return level;
+}
+
 export function detectPhishingSignals(msg: MailMessage): PhishingCheckResult {
+  const cached = fullPhishingCache.get(msg);
+  if (cached) return cached;
+
   const reasons: string[] = [];
   let score = 0;
 
@@ -457,7 +504,7 @@ export function detectPhishingSignals(msg: MailMessage): PhishingCheckResult {
   const level: RiskLevel =
     score >= 50 ? 'danger' : score >= 25 ? 'caution' : 'safe';
 
-  return {
+  const result: PhishingCheckResult = {
     level,
     score: Math.min(100, score),
     reasons: uniqueReasons,
@@ -466,6 +513,9 @@ export function detectPhishingSignals(msg: MailMessage): PhishingCheckResult {
     cautionLinkCount: cautionLinks.length,
     hasHiddenForm,
   };
+  fullPhishingCache.set(msg, result);
+  quickPhishingCache.set(msg, level);
+  return result;
 }
 
 /**

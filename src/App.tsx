@@ -86,6 +86,7 @@ import {
   saveEncrypted,
   saveEncryptedHtmlBatch,
   wipeAllSecureData,
+  migrateLegacyFokuspostData,
 } from './lib/secureStorage';
 import {
   AppSection,
@@ -114,10 +115,10 @@ const STORAGE_KEYS = {
 };
 
 const LEGACY_KEYS = {
-  accounts: 'fokuspost_accounts_v1',
-  messages: 'fokuspost_messages_v1',
-  rules: 'fokuspost_rules_v1',
-  settings: 'fokuspost_settings_v1',
+  accounts: 'fokusmail_accounts_v1',
+  messages: 'fokusmail_messages_v1',
+  rules: 'fokusmail_rules_v1',
+  settings: 'fokusmail_settings_v1',
 };
 
 const EMPTY_SEARCH_FILTERS: SearchFilters = {
@@ -266,7 +267,7 @@ export default function App() {
   // Decrypt vault on boot (automatically migrates & removes any old plaintext localStorage keys)
   useEffect(() => {
     let active = true;
-    void Promise.all([
+    void migrateLegacyFokuspostData().then(() => Promise.all([
       loadEncrypted<MailAccount[]>(STORAGE_KEYS.accounts, LEGACY_KEYS.accounts),
       loadEncrypted<MailMessage[]>(STORAGE_KEYS.messages, LEGACY_KEYS.messages),
       loadEncrypted<SortingRule[]>(STORAGE_KEYS.rules, LEGACY_KEYS.rules),
@@ -320,7 +321,7 @@ export default function App() {
       setMessages(lightMsgs);
       if (savedSuggestions) setSuggestions(savedSuggestions);
       setVaultReady(true);
-    });
+    }));
     return () => {
       active = false;
     };

@@ -1,4 +1,4 @@
-package de.fokuspost.mail;
+package de.fokusmail.mail;
 
 import android.content.res.Configuration;
 import android.graphics.Color;

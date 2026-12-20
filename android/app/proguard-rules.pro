@@ -24,7 +24,7 @@
 -keep @com.getcapacitor.annotation.CapacitorPlugin public class * extends com.getcapacitor.Plugin {
     public *;
 }
--keep class de.fokuspost.mail.FokusMailNativePlugin {
+-keep class de.fokusmail.mail.FokusMailNativePlugin {
     @com.getcapacitor.PluginMethod public *;
 }
 -keepclassmembers class * extends com.getcapacitor.Plugin {

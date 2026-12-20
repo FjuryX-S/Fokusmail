@@ -5,12 +5,12 @@
  * is written to localStorage.
  */
 
-const DB_NAME = 'fokuspost_vault';
+const DB_NAME = 'fokusmail_vault';
 const DB_VERSION = 2;
 const STORE_NAME = 'keys';
 const HTML_STORE_NAME = 'html_bodies';
 const KEY_ID = 'device_aes_gcm_256';
-const ENC_PREFIX = 'fokuspost_enc_';
+const ENC_PREFIX = 'fokusmail_enc_';
 const htmlMemoryCache = new Map<string, string>();
 
 interface EncryptedPayload {
@@ -289,6 +289,87 @@ export async function deleteEncryptedHtmlBatch(msgIds: string[]): Promise<void> 
   }
 }
 
+const LEGACY_DB_NAME = 'fokuspost_vault';
+const LEGACY_PREFIX = 'fokuspost_';
+
+function idbRequest<T>(req: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/**
+ * One-time migration from the former "fokuspost_" naming to "fokusmail_".
+ * Copies the (non-extractable) device key and cached HTML bodies into the new
+ * IndexedDB, then renames the localStorage keys. Existing ciphertext stays
+ * decryptable. Runs only if legacy localStorage keys exist; safe to call repeatedly.
+ */
+export async function migrateLegacyFokuspostData(): Promise<void> {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const legacyKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(LEGACY_PREFIX)) legacyKeys.push(k);
+    }
+    if (legacyKeys.length === 0) return;
+
+    if (isWebCryptoAvailable()) {
+      const oldDb = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open(LEGACY_DB_NAME, DB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+          if (!db.objectStoreNames.contains(HTML_STORE_NAME)) db.createObjectStore(HTML_STORE_NAME);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const newDb = await openKeyDb();
+      try {
+        const oldKey = await idbRequest(
+          oldDb.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(KEY_ID)
+        );
+        const newKey = await idbRequest(
+          newDb.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(KEY_ID)
+        );
+        if (oldKey && !newKey) {
+          await idbRequest(
+            newDb.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).put(oldKey, KEY_ID)
+          );
+        }
+        const oldHtml = oldDb.transaction(HTML_STORE_NAME, 'readonly').objectStore(HTML_STORE_NAME);
+        const htmlKeys = await idbRequest(oldHtml.getAllKeys());
+        const htmlValues = await idbRequest(oldHtml.getAll());
+        if (htmlKeys.length > 0) {
+          const store = newDb.transaction(HTML_STORE_NAME, 'readwrite').objectStore(HTML_STORE_NAME);
+          htmlKeys.forEach((k, i) => store.put(htmlValues[i], k));
+        }
+      } finally {
+        oldDb.close();
+        newDb.close();
+      }
+      cachedKeyPromise = null;
+    }
+
+    for (const oldKey of legacyKeys) {
+      const newKey = 'fokusmail_' + oldKey.slice(LEGACY_PREFIX.length);
+      const value = localStorage.getItem(oldKey);
+      if (value !== null && localStorage.getItem(newKey) === null) {
+        localStorage.setItem(newKey, value);
+      }
+      localStorage.removeItem(oldKey);
+    }
+
+    if (isWebCryptoAvailable()) {
+      indexedDB.deleteDatabase(LEGACY_DB_NAME);
+    }
+  } catch {
+    /* migration is best-effort; legacy data stays untouched on failure */
+  }
+}
+
 export async function wipeAllSecureData(): Promise<void> {
   cachedKeyPromise = null;
   htmlMemoryCache.clear();
@@ -296,7 +377,7 @@ export async function wipeAllSecureData(): Promise<void> {
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith('fokuspost_')) {
+      if (k && k.startsWith('fokusmail_')) {
         keysToRemove.push(k);
       }
     }

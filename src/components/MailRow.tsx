@@ -35,15 +35,19 @@ interface MailRowProps {
   isVip?: boolean;
   swipeRight: SwipeAction;
   swipeLeft: SwipeAction;
-  onSelect: () => void;
-  onToggleCheck: () => void;
-  onToggleStar: () => void;
-  onToggleRead: () => void;
-  onArchive: () => void;
-  onDelete: () => void;
-  onMoveCategory: () => void;
-  onSnooze: () => void;
-  onSetSenderDisposition: (disposition: SenderDisposition) => void;
+  onSelect: (message: MailMessage) => void;
+  onToggleCheck: (id: string) => void;
+  onToggleStar: (id: string) => void;
+  onToggleRead: (id: string) => void;
+  onArchive: (id: string) => void;
+  onDelete: (id: string) => void;
+  onMoveCategory: (id: string, currentCategory: MailMessage['category']) => void;
+  onSnooze: (id: string) => void;
+  onSetSenderDisposition: (
+    email: string,
+    displayName: string,
+    disposition: SenderDisposition
+  ) => void;
 }
 
 const SWIPE_THRESHOLD = 76;
@@ -93,21 +97,40 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
   onSnooze,
   onSetSenderDisposition,
 }) => {
-  const [offsetX, setOffsetX] = useState(0);
-  const [swiping, setSwiping] = useState(false);
+  const [swipeDir, setSwipeDir] = useState<'none' | 'left' | 'right'>('none');
   const [menuOpen, setMenuOpen] = useState(false);
   const startRef = useRef<{x: number; y: number; locked: boolean; horizontal: boolean} | null>(null);
+  const foregroundRef = useRef<HTMLDivElement | null>(null);
+  const swipeOffsetRef = useRef(0);
+  const swipeDirRef = useRef<'none' | 'left' | 'right'>('none');
 
   const phishingLevel = detectQuickPhishingLevel(message);
   const phishing = {level: phishingLevel};
 
+  const applySwipeTransform = (dx: number, immediate: boolean) => {
+    swipeOffsetRef.current = dx;
+    const el = foregroundRef.current;
+    if (el) {
+      el.style.transition = immediate
+        ? 'none'
+        : 'transform 160ms cubic-bezier(0.2, 0, 0, 1)';
+      el.style.transform = dx === 0 ? '' : `translate3d(${dx}px, 0, 0)`;
+    }
+    const nextDir: 'none' | 'left' | 'right' =
+      dx > 10 ? 'right' : dx < -10 ? 'left' : 'none';
+    if (nextDir !== swipeDirRef.current) {
+      swipeDirRef.current = nextDir;
+      setSwipeDir(nextDir);
+    }
+  };
+
   const runSwipeAction = (action: SwipeAction) => {
-    if (action === 'archive') onArchive();
-    else if (action === 'delete') onDelete();
-    else if (action === 'move_category') onMoveCategory();
-    else if (action === 'toggle_read') onToggleRead();
-    else if (action === 'flag') onToggleStar();
-    else if (action === 'snooze') onSnooze();
+    if (action === 'archive') onArchive(message.id);
+    else if (action === 'delete') onDelete(message.id);
+    else if (action === 'move_category') onMoveCategory(message.id, message.category);
+    else if (action === 'toggle_read') onToggleRead(message.id);
+    else if (action === 'flag') onToggleStar(message.id);
+    else if (action === 'snooze') onSnooze(message.id);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -127,37 +150,33 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
       start.locked = true;
       start.horizontal = Math.abs(dx) > Math.abs(dy) * 1.2;
-      if (start.horizontal) setSwiping(true);
     }
 
     if (!start.horizontal) return;
     if (dx > 0 && swipeRight === 'none') return;
     if (dx < 0 && swipeLeft === 'none') return;
 
-    setOffsetX(Math.max(-130, Math.min(130, dx)));
+    applySwipeTransform(Math.max(-130, Math.min(130, dx)), true);
   };
 
   const handleTouchEnd = () => {
     const start = startRef.current;
     startRef.current = null;
-    if (!start?.horizontal) {
-      setOffsetX(0);
-      setSwiping(false);
-      return;
+    const finalOffset = swipeOffsetRef.current;
+    if (start?.horizontal) {
+      if (finalOffset >= SWIPE_THRESHOLD && swipeRight !== 'none') {
+        runSwipeAction(swipeRight);
+      } else if (finalOffset <= -SWIPE_THRESHOLD && swipeLeft !== 'none') {
+        runSwipeAction(swipeLeft);
+      }
     }
-    if (offsetX >= SWIPE_THRESHOLD && swipeRight !== 'none') {
-      runSwipeAction(swipeRight);
-    } else if (offsetX <= -SWIPE_THRESHOLD && swipeLeft !== 'none') {
-      runSwipeAction(swipeLeft);
-    }
-    setOffsetX(0);
-    setSwiping(false);
+    applySwipeTransform(0, false);
   };
 
   const rightMeta = getSwipeMeta(swipeRight, message.category);
   const leftMeta = getSwipeMeta(swipeLeft, message.category);
-  const activeMeta = offsetX > 10 ? rightMeta : offsetX < -10 ? leftMeta : null;
-  const triggered = Math.abs(offsetX) >= SWIPE_THRESHOLD;
+  const activeMeta =
+    swipeDir === 'right' ? rightMeta : swipeDir === 'left' ? leftMeta : null;
 
   const smartLabel = message.smartCategory
     ? SMART_CATEGORY_LABELS[message.smartCategory]
@@ -166,19 +185,15 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
       : 'Sonstiges';
 
   return (
-    <div className="relative border-b border-[var(--md-outline)] last:border-b-0">
+    <div className="mail-row-item relative border-b border-[var(--md-outline)] last:border-b-0">
       {/* Swipe background layer (touch) */}
-      {offsetX !== 0 && activeMeta && (
+      {swipeDir !== 'none' && activeMeta && (
         <div
           className={`absolute inset-0 flex items-center px-5 text-white ${activeMeta.bg} ${
-            offsetX > 0 ? 'justify-start' : 'justify-end'
+            swipeDir === 'right' ? 'justify-start' : 'justify-end'
           }`}
         >
-          <div
-            className={`flex items-center gap-2 text-xs font-semibold transition-transform ${
-              triggered ? 'scale-105' : 'scale-95 opacity-80'
-            }`}
-          >
+          <div className="flex items-center gap-2 text-xs font-semibold">
             <activeMeta.Icon className="h-4 w-4" />
             <span>{activeMeta.label}</span>
           </div>
@@ -187,6 +202,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
 
       {/* Foreground row */}
       <div
+        ref={foregroundRef}
         role="button"
         tabIndex={0}
         draggable={!selectionMode}
@@ -194,7 +210,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
           e.dataTransfer.setData('text/plain', message.id);
           e.dataTransfer.effectAllowed = 'move';
         }}
-        onClick={() => (selectionMode ? onToggleCheck() : onSelect())}
+        onClick={() => (selectionMode ? onToggleCheck(message.id) : onSelect(message))}
         onContextMenu={(e) => {
           e.preventDefault();
           setMenuOpen(true);
@@ -202,18 +218,14 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            if (selectionMode) onToggleCheck();
-            else onSelect();
+            if (selectionMode) onToggleCheck(message.id);
+            else onSelect(message);
           }
         }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
-        style={{
-          transform: offsetX ? `translateX(${offsetX}px)` : undefined,
-          transition: swiping ? 'none' : 'transform 180ms cubic-bezier(0.2, 0, 0, 1)',
-        }}
         className={`group relative flex items-start gap-3 px-4 ${
           compact ? 'py-2.5' : 'py-3.5'
         } cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] transition-colors ${
@@ -227,7 +239,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onToggleCheck();
+            onToggleCheck(message.id);
           }}
           aria-label={isChecked ? 'Auswahl aufheben' : 'Nachricht auswählen'}
           className="relative pt-0.5 shrink-0 cursor-pointer rounded-full focus-visible:outline-2"
@@ -363,7 +375,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onSnooze();
+                    onSnooze(message.id);
                   }}
                   title="Zurückstellen (Wiedervorlage)"
                   className="h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer"
@@ -374,7 +386,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onToggleRead();
+                    onToggleRead(message.id);
                   }}
                   title={message.isRead ? 'Als ungelesen markieren' : 'Als gelesen markieren'}
                   className="h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer"
@@ -389,7 +401,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onArchive();
+                    onArchive(message.id);
                   }}
                   title="Archivieren"
                   className="h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer"
@@ -400,7 +412,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDelete();
+                    onDelete(message.id);
                   }}
                   title="Löschen"
                   className="h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 cursor-pointer"
@@ -413,7 +425,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onToggleStar();
+                  onToggleStar(message.id);
                 }}
                 aria-label={message.isStarred ? 'Markierung entfernen' : 'Markieren'}
                 className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-full hover:bg-[var(--md-surface-container-high)] cursor-pointer"
@@ -466,7 +478,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
                 key={opt.disp}
                 type="button"
                 onClick={() => {
-                  onSetSenderDisposition(opt.disp);
+                  onSetSenderDisposition(message.fromEmail, message.fromName, opt.disp);
                   setMenuOpen(false);
                 }}
                 className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${

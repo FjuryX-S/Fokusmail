@@ -6,6 +6,7 @@ import {
   Bell,
   BellRing,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   Laptop,
@@ -19,6 +20,7 @@ import {
   Upload,
 } from 'lucide-react';
 import {BrowserNotificationState} from '../lib/notifications';
+import {SystemPermissionsStatus} from '../lib/permissions';
 import {ALL_SMART_VIEWS, DEFAULT_VIEW_ORDER} from '../lib/sampleData';
 import {isEncryptionSupported} from '../lib/secureStorage';
 import {
@@ -34,8 +36,13 @@ import {PWAInstallButton} from './PWAInstallButton';
 interface SettingsViewProps {
   settings: AppSettings;
   notificationPermission: BrowserNotificationState;
+  systemPermissions: SystemPermissionsStatus;
   onUpdate: (patch: Partial<AppSettings>) => void;
   onRequestNotifications: () => void;
+  onOpenNotificationSettings: () => void;
+  onOpenBatterySettings: () => void;
+  onRefreshPermissions: () => void;
+  onOpenPermissionsDialog: () => void;
   onSendTestNotification: () => void;
   onSimulateIncoming: () => void;
   onResetDemoData: () => void;
@@ -99,8 +106,13 @@ const ToggleRow: React.FC<{
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   notificationPermission,
+  systemPermissions,
   onUpdate,
   onRequestNotifications,
+  onOpenNotificationSettings,
+  onOpenBatterySettings,
+  onRefreshPermissions,
+  onOpenPermissionsDialog,
   onSendTestNotification,
   onSimulateIncoming,
   onResetDemoData,
@@ -423,15 +435,97 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Status: <strong className="text-[var(--md-text)]">{permissionText}</strong>
               </p>
             </div>
-            {notificationPermission === 'default' && (
-              <button
-                type="button"
-                onClick={onRequestNotifications}
-                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] px-4 text-xs font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer"
+            <div className="flex flex-wrap gap-2">
+              {notificationPermission === 'default' && (
+                <button
+                  type="button"
+                  onClick={onRequestNotifications}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] px-4 text-xs font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer"
+                >
+                  <BellRing className="h-3.5 w-3.5" />
+                  Aktivieren
+                </button>
+              )}
+              {systemPermissions.isNativeAndroid && (
+                <button
+                  type="button"
+                  onClick={onOpenNotificationSettings}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full border border-[var(--md-outline-strong)] bg-[var(--md-surface)] px-3.5 text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Systemeinstellungen
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Live system permissions checklist */}
+          <div className="rounded-2xl bg-[var(--md-surface-subtle)] p-4 border border-[var(--md-outline)] space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[var(--md-text)]">
+                System-Berechtigungen
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenPermissionsDialog}
+                  className="text-[var(--md-primary)] font-medium hover:underline cursor-pointer"
+                >
+                  Übersicht
+                </button>
+                <button
+                  type="button"
+                  onClick={onRefreshPermissions}
+                  className="inline-flex items-center gap-1 text-[var(--md-text-muted)] hover:text-[var(--md-text)] cursor-pointer"
+                  aria-label="Berechtigungen neu prüfen"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  Prüfen
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--md-outline)]">
+              <span className="text-[var(--md-text-secondary)]">
+                Benachrichtigungsleiste (POST_NOTIFICATIONS)
+              </span>
+              <span
+                className={`font-semibold ${
+                  notificationPermission === 'granted'
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : notificationPermission === 'denied'
+                      ? 'text-rose-700 dark:text-rose-300'
+                      : 'text-amber-700 dark:text-amber-300'
+                }`}
               >
-                <BellRing className="h-3.5 w-3.5" />
-                Aktivieren
-              </button>
+                {permissionText}
+              </span>
+            </div>
+            {systemPermissions.isNativeAndroid && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--md-outline)]">
+                <span className="text-[var(--md-text-secondary)]">
+                  Akku-Optimierung (optional für zuverlässige Hinweise)
+                </span>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`font-semibold ${
+                      systemPermissions.ignoringBatteryOptimizations
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-[var(--md-text-muted)]'
+                    }`}
+                  >
+                    {systemPermissions.ignoringBatteryOptimizations
+                      ? 'Uneingeschränkt'
+                      : 'Optimiert'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onOpenBatterySettings}
+                    className="text-[var(--md-primary)] font-medium hover:underline cursor-pointer"
+                  >
+                    Anpassen
+                  </button>
+                </div>
+              </div>
             )}
           </div>
 

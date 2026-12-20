@@ -239,7 +239,7 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   return (
     <div className="flex flex-1 flex-col min-w-0 bg-[var(--md-surface)] h-full anim-fade-up">
       {/* Top Action Bar */}
-      <div className="sticky top-0 z-20 flex items-center justify-between gap-2 px-3 sm:px-5 h-14 border-b border-[var(--md-outline)] bg-[var(--md-surface)]/95 backdrop-blur-sm">
+      <div className="sticky top-0 z-20 flex items-center justify-between gap-2 px-3 sm:px-5 h-14 border-b border-[var(--md-outline)] bg-[var(--md-surface)]">
         <div className="flex items-center gap-0.5 sm:gap-1">
           {onBack && (
             <button

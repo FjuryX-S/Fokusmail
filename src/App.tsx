@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState, useTransition} from 'react';
 import {Capacitor} from '@capacitor/core';
 import {StatusBar, Style} from '@capacitor/status-bar';
 import {
@@ -28,6 +28,7 @@ import {AccountsView} from './components/AccountsView';
 import {ComposeDraft, ComposeModal} from './components/ComposeModal';
 import {MailRow} from './components/MailRow';
 import {OfflineIndicator} from './components/OfflineIndicator';
+import {PermissionsModal} from './components/PermissionsModal';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {ReadingPane} from './components/ReadingPane';
 import {RulesView} from './components/RulesView';
@@ -56,10 +57,17 @@ import {
   BrowserNotificationState,
   dispatchPushNotification,
   getNotificationPermission,
-  getNotificationPermissionAsync,
-  requestNotificationPermission,
   shouldNotifyForCategory,
 } from './lib/notifications';
+import {
+  checkSystemPermissions,
+  dismissPermissionPrompt,
+  hasDismissedPermissionPrompt,
+  openSystemBatterySettings,
+  openSystemNotificationSettings,
+  requestAppNotificationPermission,
+  SystemPermissionsStatus,
+} from './lib/permissions';
 import {
   ALL_SMART_VIEWS,
   DEFAULT_SETTINGS,
@@ -172,6 +180,16 @@ const MAX_SYNC_MESSAGES_PER_ACCOUNT = 2000;
 const PULL_REFRESH_THRESHOLD = 62;
 const PULL_MAX_DISTANCE = 92;
 
+const msgTimestampCache = new WeakMap<MailMessage, number>();
+function getMsgTimestamp(m: MailMessage): number {
+  const cached = msgTimestampCache.get(m);
+  if (cached !== undefined) return cached;
+  const parsed = Date.parse(m.receivedAt);
+  const ts = Number.isFinite(parsed) ? parsed : 0;
+  msgTimestampCache.set(m, ts);
+  return ts;
+}
+
 export default function App() {
   const [vaultReady, setVaultReady] = useState(false);
   const [accounts, setAccounts] = useState<MailAccount[]>(DEFAULT_ACCOUNTS);
@@ -182,8 +200,12 @@ export default function App() {
   const [suggestions, setSuggestions] = useState<LearningSuggestion[]>([]);
 
   const [section, setSection] = useState<AppSection>('mail');
+  const [navSection, setNavSection] = useState<AppSection>('mail');
   const [activeFolder, setActiveFolder] = useState<MailFolder>('inbox');
+  const [navFolder, setNavFolder] = useState<MailFolder>('inbox');
   const [activeView, setActiveView] = useState<SmartViewId>('relevant');
+  const [navView, setNavView] = useState<SmartViewId>('relevant');
+  const [, startNavTransition] = useTransition();
   const [activeAccountId, setActiveAccountId] = useState<string>('all');
   const [quickFilter, setQuickFilter] = useState<'all' | 'unread' | 'starred'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -207,6 +229,14 @@ export default function App() {
   const [toast, setToast] = useState<ToastNotice | null>(null);
   const [notificationPermission, setNotificationPermission] =
     useState<BrowserNotificationState>(() => getNotificationPermission());
+  const [systemPermissions, setSystemPermissions] = useState<SystemPermissionsStatus>(() => ({
+    isNativeAndroid: Capacitor.isNativePlatform(),
+    notifications: getNotificationPermission(),
+    ignoringBatteryOptimizations: null,
+    apiLevel: null,
+  }));
+  const [permissionsChecked, setPermissionsChecked] = useState(false);
+  const [permissionsModalOpen, setPermissionsModalOpen] = useState(false);
 
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeDraft, setComposeDraft] = useState<ComposeDraft>({
@@ -380,12 +410,40 @@ export default function App() {
     return () => media.removeEventListener('change', applyTheme);
   }, [settings.themeMode, settings.accent, settings.powerSaver]);
 
-  // Resolve real native Android notification permission state on boot
-  useEffect(() => {
-    void getNotificationPermissionAsync().then((state) => {
-      setNotificationPermission(state);
-    });
+  const refreshSystemPermissions = useCallback(async () => {
+    const next = await checkSystemPermissions();
+    setSystemPermissions(next);
+    setNotificationPermission(next.notifications);
+    setPermissionsChecked(true);
+    return next;
   }, []);
+
+  // Resolve real native Android/Web permission state on boot & whenever returning to foreground
+  useEffect(() => {
+    void refreshSystemPermissions();
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshSystemPermissions();
+      }
+    };
+    window.addEventListener('focus', handleResume);
+    document.addEventListener('visibilitychange', handleResume);
+    return () => {
+      window.removeEventListener('focus', handleResume);
+      document.removeEventListener('visibilitychange', handleResume);
+    };
+  }, [refreshSystemPermissions]);
+
+  // Prompt once calmly after startup when notification permission has not been asked yet
+  useEffect(() => {
+    if (!vaultReady || !permissionsChecked) return;
+    if (systemPermissions.notifications === 'default' && !hasDismissedPermissionPrompt()) {
+      const timer = window.setTimeout(() => {
+        setPermissionsModalOpen(true);
+      }, 650);
+      return () => window.clearTimeout(timer);
+    }
+  }, [vaultReady, permissionsChecked, systemPermissions.notifications]);
 
   const showToast = useCallback((notice: Omit<ToastNotice, 'id'>) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -516,39 +574,77 @@ export default function App() {
     );
   }, [searchFilters]);
 
-  // Folder & smart view counts
+  // Folder & smart view counts (single pass for zero-jank updates)
   const counts = useMemo(() => {
-    const scoped = messages.filter(
-      (m) => activeAccountId === 'all' || m.accountId === activeAccountId
-    );
-    const inbox = scoped.filter((m) => m.folder === 'inbox' && !m.snoozedUntil);
-
     const viewCounts: Record<SmartViewId, number> = {
-      all: inbox.length,
-      unread: inbox.filter((m) => !m.isRead).length,
-      relevant: inbox.filter((m) => m.category === 'relevant' && !m.isRead).length,
-      priority: inbox.filter((m) => m.smartCategory === 'priority').length,
-      other: inbox.filter((m) => m.category === 'other' && !m.isRead).length,
-      newsletter: inbox.filter((m) => m.smartCategory === 'newsletter').length,
-      notifications: inbox.filter((m) => m.smartCategory === 'notifications').length,
-      orders: inbox.filter((m) => m.smartCategory === 'orders').length,
-      events: inbox.filter((m) => m.smartCategory === 'events').length,
-      attachments: inbox.filter((m) => m.attachments.length > 0).length,
-      needs_reply: inbox.filter((m) => m.needsReply && !m.hasReplied).length,
-      starred: scoped.filter((m) => m.isStarred && m.folder !== 'trash').length,
-      vip: inbox.filter((m) => senderMap.get(m.fromEmail.toLowerCase())?.isVip).length,
-      snoozed: scoped.filter((m) => Boolean(m.snoozedUntil)).length,
-      follow_ups: scoped.filter((m) => pendingFollowUpIds.has(m.id)).length,
+      all: 0,
+      unread: 0,
+      relevant: 0,
+      priority: 0,
+      other: 0,
+      newsletter: 0,
+      notifications: 0,
+      orders: 0,
+      events: 0,
+      attachments: 0,
+      needs_reply: 0,
+      starred: 0,
+      vip: 0,
+      snoozed: 0,
+      follow_ups: 0,
     };
+    let inboxUnread = 0;
+    let relevantTotal = 0;
+    let otherTotal = 0;
+    let drafts = 0;
+    let invoices = 0;
+    let spam = 0;
+
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i];
+      if (activeAccountId !== 'all' && m.accountId !== activeAccountId) continue;
+
+      if (m.isStarred && m.folder !== 'trash') viewCounts.starred += 1;
+      if (m.snoozedUntil) viewCounts.snoozed += 1;
+      if (pendingFollowUpIds.has(m.id)) viewCounts.follow_ups += 1;
+
+      if (m.folder === 'drafts') drafts += 1;
+      else if (m.folder === 'invoices') invoices += 1;
+      else if (m.folder === 'spam') spam += 1;
+
+      if (m.folder === 'inbox' && !m.snoozedUntil) {
+        viewCounts.all += 1;
+        if (!m.isRead) {
+          viewCounts.unread += 1;
+          inboxUnread += 1;
+        }
+        if (m.category === 'relevant') {
+          relevantTotal += 1;
+          if (!m.isRead) viewCounts.relevant += 1;
+        } else if (m.category === 'other') {
+          otherTotal += 1;
+          if (!m.isRead) viewCounts.other += 1;
+        }
+        if (m.smartCategory === 'priority') viewCounts.priority += 1;
+        else if (m.smartCategory === 'newsletter') viewCounts.newsletter += 1;
+        else if (m.smartCategory === 'notifications') viewCounts.notifications += 1;
+        else if (m.smartCategory === 'orders') viewCounts.orders += 1;
+        else if (m.smartCategory === 'events') viewCounts.events += 1;
+
+        if (m.attachments.length > 0) viewCounts.attachments += 1;
+        if (m.needsReply && !m.hasReplied) viewCounts.needs_reply += 1;
+        if (senderMap.get(m.fromEmail.toLowerCase())?.isVip) viewCounts.vip += 1;
+      }
+    }
 
     return {
-      inboxUnread: inbox.filter((m) => !m.isRead).length,
-      relevantTotal: inbox.filter((m) => m.category === 'relevant').length,
-      otherTotal: inbox.filter((m) => m.category === 'other').length,
+      inboxUnread,
+      relevantTotal,
+      otherTotal,
       starred: viewCounts.starred,
-      drafts: scoped.filter((m) => m.folder === 'drafts').length,
-      invoices: scoped.filter((m) => m.folder === 'invoices').length,
-      spam: scoped.filter((m) => m.folder === 'spam').length,
+      drafts,
+      invoices,
+      spam,
       viewCounts,
     };
   }, [messages, activeAccountId, senderMap, pendingFollowUpIds]);
@@ -658,7 +754,7 @@ export default function App() {
         }
         return true;
       })
-      .sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
+      .sort((a, b) => getMsgTimestamp(b) - getMsgTimestamp(a));
   }, [
     messages,
     activeAccountId,
@@ -1397,18 +1493,31 @@ export default function App() {
   };
 
   const handleRequestNotifications = async () => {
-    const res = await requestNotificationPermission();
-    setNotificationPermission(res);
-    if (res === 'granted') {
+    const nextStatus = await requestAppNotificationPermission();
+    setSystemPermissions(nextStatus);
+    setNotificationPermission(nextStatus.notifications);
+    if (nextStatus.notifications === 'granted') {
+      dismissPermissionPrompt();
       await dispatchPushNotification(
         'FokusMail Benachrichtigungen aktiv',
         'Du erhältst ab sofort Hinweise für wichtige E-Mails.'
       );
       showToast({title: 'Push-Benachrichtigungen aktiviert'});
-    } else if (res === 'denied') {
+    } else if (nextStatus.notifications === 'denied') {
+      dismissPermissionPrompt();
       showToast({
-        title: 'Benachrichtigungen im Browser blockiert',
-        description: 'Aktiviere sie in den Website-Einstellungen.',
+        title: nextStatus.isNativeAndroid
+          ? 'Benachrichtigungen unter Android blockiert'
+          : 'Benachrichtigungen im Browser blockiert',
+        description: nextStatus.isNativeAndroid
+          ? 'Aktiviere sie direkt in den App-Einstellungen.'
+          : 'Aktiviere sie in den Website-Einstellungen.',
+        actionLabel: nextStatus.isNativeAndroid ? 'Einstellungen' : undefined,
+        onAction: nextStatus.isNativeAndroid
+          ? () => {
+              void openSystemNotificationSettings();
+            }
+          : undefined,
       });
     } else {
       showToast({title: 'In-App-Benachrichtigungen sind aktiv'});
@@ -2171,7 +2280,64 @@ export default function App() {
       ? 'other'
       : 'relevant';
 
-  const isFocusedTabSelected = activeView === 'relevant' || activeView === 'other';
+  // Instant navigation helpers (paint tab pill / nav indicator immediately, transition list non-blockingly)
+  const switchSection = useCallback((next: AppSection) => {
+    setNavSection(next);
+    if (next === 'mail') setSelectedMailId(null);
+    startNavTransition(() => {
+      setSection(next);
+    });
+  }, []);
+
+  const switchFolder = useCallback((folder: MailFolder) => {
+    setNavSection('mail');
+    setNavFolder(folder);
+    if (folder === 'inbox') setNavView('relevant');
+    setSelectedMailId(null);
+    startNavTransition(() => {
+      setSection('mail');
+      setActiveFolder(folder);
+      if (folder === 'inbox') setActiveView('relevant');
+    });
+  }, []);
+
+  const switchView = useCallback((view: SmartViewId) => {
+    setNavView(view);
+    setSelectedMailId(null);
+    startNavTransition(() => {
+      setActiveView(view);
+    });
+  }, []);
+
+  const handleRowMoveCategory = useCallback(
+    (id: string, currentCategory: MailMessage['category']) => {
+      handleMoveCategory(id, currentCategory === 'relevant' ? 'other' : 'relevant');
+    },
+    [handleMoveCategory]
+  );
+
+  const handleRowSnooze = useCallback(
+    (id: string) => {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      d.setHours(8, 0, 0, 0);
+      handleSnooze(id, d.toISOString());
+    },
+    [handleSnooze]
+  );
+
+  // Sync immediate visual indicators when code changes section/folder/view programmatically
+  useEffect(() => {
+    setNavSection(section);
+  }, [section]);
+  useEffect(() => {
+    setNavFolder(activeFolder);
+  }, [activeFolder]);
+  useEffect(() => {
+    setNavView(activeView);
+  }, [activeView]);
+
+  const isFocusedTabSelected = navView === 'relevant' || navView === 'other';
 
   // Reusable navigation sidebar content (desktop + mobile drawer)
   const renderNavContent = (onAfterSelect?: () => void) => (
@@ -2208,7 +2374,7 @@ export default function App() {
         {/* Folders (with drag-and-drop drop target support) */}
         <nav aria-label="Ordner" className="space-y-0.5">
           {FOLDER_ITEMS.map(({id, label, Icon}) => {
-            const active = section === 'mail' && activeFolder === id;
+            const active = navSection === 'mail' && navFolder === id;
             const dropActive = dragOverFolder === id;
             const badge =
               id === 'inbox'
@@ -2240,10 +2406,7 @@ export default function App() {
                   handleMoveToFolder(droppedId, id, label);
                 }}
                 onClick={() => {
-                  setSection('mail');
-                  setActiveFolder(id);
-                  if (id === 'inbox') setActiveView('relevant');
-                  setSelectedMailId(null);
+                  switchFolder(id);
                   onAfterSelect?.();
                 }}
                 className={`w-full min-h-[42px] flex items-center justify-between gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${
@@ -2323,11 +2486,11 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              setSection('rules');
+              switchSection('rules');
               onAfterSelect?.();
             }}
             className={`w-full min-h-[40px] flex items-center justify-between gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${
-              section === 'rules'
+              navSection === 'rules'
                 ? 'bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold'
                 : 'text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]'
             }`}
@@ -2345,11 +2508,11 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              setSection('accounts');
+              switchSection('accounts');
               onAfterSelect?.();
             }}
             className={`w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${
-              section === 'accounts'
+              navSection === 'accounts'
                 ? 'bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold'
                 : 'text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]'
             }`}
@@ -2360,11 +2523,11 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              setSection('settings');
+              switchSection('settings');
               onAfterSelect?.();
             }}
             className={`w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${
-              section === 'settings'
+              navSection === 'settings'
                 ? 'bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold'
                 : 'text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]'
             }`}
@@ -2709,24 +2872,21 @@ export default function App() {
                     <div className="relative grid grid-cols-2 rounded-full bg-[var(--md-surface-subtle)] p-1">
                       <div
                         aria-hidden="true"
-                        className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--md-surface)] shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+                        className={`gpu-slide absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--md-surface)] shadow-sm transition-transform duration-150 ease-[cubic-bezier(0.2,0,0,1)] ${
                           isFocusedTabSelected ? 'opacity-100' : 'opacity-40'
                         }`}
                         style={{
                           transform:
-                            activeView === 'other'
-                              ? 'translateX(100%)'
-                              : 'translateX(0)',
+                            navView === 'other'
+                              ? 'translate3d(100%, 0, 0)'
+                              : 'translate3d(0, 0, 0)',
                         }}
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          setActiveView('relevant');
-                          setSelectedMailId(null);
-                        }}
+                        onClick={() => switchView('relevant')}
                         className={`relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
-                          activeView === 'relevant'
+                          navView === 'relevant'
                             ? 'text-[var(--md-primary)]'
                             : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
                         }`}
@@ -2740,12 +2900,9 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setActiveView('other');
-                          setSelectedMailId(null);
-                        }}
+                        onClick={() => switchView('other')}
                         className={`relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
-                          activeView === 'other'
+                          navView === 'other'
                             ? 'text-[var(--md-primary)]'
                             : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
                         }`}
@@ -2764,17 +2921,14 @@ export default function App() {
                   {orderedSecondaryViews.length > 0 && (
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 mail-scroll">
                       {orderedSecondaryViews.map((viewId) => {
-                        const active = activeView === viewId;
+                        const active = navView === viewId;
                         const cnt = counts.viewCounts[viewId] || 0;
                         return (
                           <button
                             key={viewId}
                             type="button"
-                            onClick={() => {
-                              setActiveView(viewId);
-                              setSelectedMailId(null);
-                            }}
-                            className={`px-2.5 py-1.5 rounded-full text-[11.5px] font-medium whitespace-nowrap shrink-0 transition cursor-pointer flex items-center gap-1.5 ${
+                            onClick={() => switchView(viewId)}
+                            className={`px-2.5 py-1.5 rounded-full text-[11.5px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
                               active
                                 ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-semibold'
                                 : 'bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
@@ -2924,7 +3078,7 @@ export default function App() {
                 ) : (
                   groupedMessages.map((group) => (
                     <div key={group.label}>
-                      <div className="sticky top-0 z-10 px-4 py-1.5 bg-[var(--md-surface)]/95 backdrop-blur-sm border-b border-[var(--md-outline)] text-[11.5px] font-semibold text-[var(--md-text-muted)]">
+                      <div className="sticky top-0 z-10 px-4 py-1.5 bg-[var(--md-surface)] border-b border-[var(--md-outline)] text-[11.5px] font-semibold text-[var(--md-text-muted)]">
                         {group.label}
                       </div>
                       {group.items.map((msg) => (
@@ -2945,27 +3099,15 @@ export default function App() {
                           isVip={Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip)}
                           swipeRight={settings.swipeRight}
                           swipeLeft={settings.swipeLeft}
-                          onSelect={() => handleSelectMail(msg)}
-                          onToggleCheck={() => handleToggleCheck(msg.id)}
-                          onToggleStar={() => handleToggleStar(msg.id)}
-                          onToggleRead={() => handleToggleRead(msg.id)}
-                          onArchive={() => handleArchive(msg.id)}
-                          onDelete={() => handleDelete(msg.id)}
-                          onMoveCategory={() =>
-                            handleMoveCategory(
-                              msg.id,
-                              msg.category === 'relevant' ? 'other' : 'relevant'
-                            )
-                          }
-                          onSnooze={() => {
-                            const d = new Date();
-                            d.setDate(d.getDate() + 1);
-                            d.setHours(8, 0, 0, 0);
-                            handleSnooze(msg.id, d.toISOString());
-                          }}
-                          onSetSenderDisposition={(disp) =>
-                            handleSetSenderDisposition(msg.fromEmail, msg.fromName, disp)
-                          }
+                          onSelect={handleSelectMail}
+                          onToggleCheck={handleToggleCheck}
+                          onToggleStar={handleToggleStar}
+                          onToggleRead={handleToggleRead}
+                          onArchive={handleArchive}
+                          onDelete={handleDelete}
+                          onMoveCategory={handleRowMoveCategory}
+                          onSnooze={handleRowSnooze}
+                          onSetSenderDisposition={handleSetSenderDisposition}
                         />
                       ))}
                     </div>
@@ -3073,8 +3215,24 @@ export default function App() {
           <SettingsView
             settings={settings}
             notificationPermission={notificationPermission}
+            systemPermissions={systemPermissions}
             onUpdate={updateSettings}
             onRequestNotifications={handleRequestNotifications}
+            onOpenNotificationSettings={() => void openSystemNotificationSettings()}
+            onOpenBatterySettings={() => void openSystemBatterySettings()}
+            onRefreshPermissions={() => {
+              void refreshSystemPermissions().then((next) => {
+                showToast({
+                  title:
+                    next.notifications === 'granted'
+                      ? 'Benachrichtigungen sind aktiv'
+                      : next.notifications === 'denied'
+                        ? 'Benachrichtigungen sind blockiert'
+                        : 'Benachrichtigungen noch nicht erlaubt',
+                });
+              });
+            }}
+            onOpenPermissionsDialog={() => setPermissionsModalOpen(true)}
             onSendTestNotification={handleSendTestNotification}
             onSimulateIncoming={handleSimulateIncoming}
             onResetDemoData={handleResetDemoData}
@@ -3125,7 +3283,7 @@ export default function App() {
       {!selectedMessage && (
         <nav
           aria-label="Hauptnavigation"
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 items-center bg-[var(--md-surface)]/95 backdrop-blur-md border-t border-[var(--md-outline)] pb-safe h-[62px]"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 items-center bg-[var(--md-surface)] border-t border-[var(--md-outline)] pb-safe h-[62px]"
         >
           {(
             [
@@ -3140,15 +3298,12 @@ export default function App() {
               badge: number;
             }>
           ).map(({id, label, Icon, badge}) => {
-            const active = section === id;
+            const active = navSection === id;
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => {
-                  setSection(id);
-                  if (id === 'mail') setSelectedMailId(null);
-                }}
+                onClick={() => switchSection(id)}
                 className="flex flex-col items-center justify-center gap-0.5 h-full cursor-pointer"
               >
                 <div
@@ -3227,6 +3382,19 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <PermissionsModal
+        open={permissionsModalOpen}
+        status={systemPermissions}
+        onClose={() => {
+          dismissPermissionPrompt();
+          setPermissionsModalOpen(false);
+        }}
+        onRequestNotifications={() => void handleRequestNotifications()}
+        onOpenNotificationSettings={() => void openSystemNotificationSettings()}
+        onOpenBatterySettings={() => void openSystemBatterySettings()}
+        onRefreshStatus={() => void refreshSystemPermissions()}
+      />
 
       <OfflineIndicator />
     </div>

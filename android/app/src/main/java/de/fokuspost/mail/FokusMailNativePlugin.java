@@ -1,8 +1,17 @@
 package de.fokuspost.mail;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.util.Base64;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -100,6 +109,116 @@ public class FokusMailNativePlugin extends Plugin {
             }
             call.resolve();
         });
+    }
+
+    @PluginMethod
+    public void getSystemPermissionsStatus(final PluginCall call) {
+        final Context ctx = getContext();
+        JSObject ret = new JSObject();
+        ret.put("apiLevel", Build.VERSION.SDK_INT);
+        if (ctx == null) {
+            ret.put("notifications", "default");
+            ret.put("ignoringBatteryOptimizations", false);
+            call.resolve(ret);
+            return;
+        }
+
+        boolean enabledInManager = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
+        String notifState;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            int perm = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS);
+            if (perm == PackageManager.PERMISSION_GRANTED && enabledInManager) {
+                notifState = "granted";
+            } else if (!enabledInManager && perm == PackageManager.PERMISSION_GRANTED) {
+                notifState = "denied";
+            } else if (perm == PackageManager.PERMISSION_DENIED) {
+                Activity activity = getActivity();
+                boolean shouldShowRationale =
+                    activity != null &&
+                    androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(
+                        activity,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    );
+                notifState = shouldShowRationale ? "denied" : "default";
+            } else {
+                notifState = "default";
+            }
+        } else {
+            notifState = enabledInManager ? "granted" : "denied";
+        }
+
+        boolean ignoringBattery = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                ignoringBattery = pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+            }
+        }
+
+        ret.put("notifications", notifState);
+        ret.put("ignoringBatteryOptimizations", ignoringBattery);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openNotificationSettings(final PluginCall call) {
+        final Context ctx = getContext();
+        if (ctx == null) {
+            call.resolve();
+            return;
+        }
+        try {
+            Intent intent = new Intent();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName());
+            } else {
+                intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.fromParts("package", ctx.getPackageName(), null));
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(intent);
+        } catch (Exception e) {
+            try {
+                Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                fallback.setData(Uri.fromParts("package", ctx.getPackageName(), null));
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(fallback);
+            } catch (Exception ignored) {
+                // ignore if system settings unavailable
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void openBatterySettings(final PluginCall call) {
+        final Context ctx = getContext();
+        if (ctx == null) {
+            call.resolve();
+            return;
+        }
+        try {
+            Intent intent;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            } else {
+                intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.fromParts("package", ctx.getPackageName(), null));
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(intent);
+        } catch (Exception e) {
+            try {
+                Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                fallback.setData(Uri.fromParts("package", ctx.getPackageName(), null));
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(fallback);
+            } catch (Exception ignored) {
+                // ignore if system settings unavailable
+            }
+        }
+        call.resolve();
     }
 
     @PluginMethod

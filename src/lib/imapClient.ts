@@ -56,6 +56,13 @@ interface FokusMailNativeAPI {
     body: string;
   }): Promise<FokusMailNativeResult>;
   setSystemBarTheme(options: {isDark: boolean}): Promise<void>;
+  getSystemPermissionsStatus(): Promise<{
+    notifications: 'granted' | 'denied' | 'default';
+    ignoringBatteryOptimizations: boolean;
+    apiLevel: number;
+  }>;
+  openNotificationSettings(): Promise<void>;
+  openBatterySettings(): Promise<void>;
 }
 
 const FokusMailNative = registerPlugin<FokusMailNativeAPI>('FokusMailNative');
@@ -64,6 +71,37 @@ export async function setNativeSystemBarTheme(isDark: boolean): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   try {
     await FokusMailNative.setSystemBarTheme({isDark});
+  } catch {
+    // Ignore on older builds without native helper
+  }
+}
+
+export async function getNativeSystemPermissionsStatus(): Promise<{
+  notifications: 'granted' | 'denied' | 'default';
+  ignoringBatteryOptimizations: boolean;
+  apiLevel: number;
+} | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    return await FokusMailNative.getSystemPermissionsStatus();
+  } catch {
+    return null;
+  }
+}
+
+export async function openNativeNotificationSettings(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await FokusMailNative.openNotificationSettings();
+  } catch {
+    // Ignore on older builds without native helper
+  }
+}
+
+export async function openNativeBatterySettings(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await FokusMailNative.openBatterySettings();
   } catch {
     // Ignore on older builds without native helper
   }

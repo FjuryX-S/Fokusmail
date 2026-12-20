@@ -13880,6 +13880,26 @@ async function setNativeSystemBarTheme(isDark) {
 		await FokusMailNative.setSystemBarTheme({ isDark });
 	} catch {}
 }
+async function getNativeSystemPermissionsStatus() {
+	if (!Capacitor.isNativePlatform()) return null;
+	try {
+		return await FokusMailNative.getSystemPermissionsStatus();
+	} catch {
+		return null;
+	}
+}
+async function openNativeNotificationSettings() {
+	if (!Capacitor.isNativePlatform()) return;
+	try {
+		await FokusMailNative.openNotificationSettings();
+	} catch {}
+}
+async function openNativeBatterySettings() {
+	if (!Capacitor.isNativePlatform()) return;
+	try {
+		await FokusMailNative.openBatterySettings();
+	} catch {}
+}
 function mapNativeStatus(code) {
 	return code === "AUTH_FAILED" ? "auth_failed" : "server_error";
 }
@@ -17092,18 +17112,33 @@ function getSwipeMeta(action, category) {
 	}
 }
 var MailRow = import_react.memo(({ message, account, isSelected, isChecked, selectionMode, showAvatar, showCategoryReason, compact, isVip, swipeRight, swipeLeft, onSelect, onToggleCheck, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory, onSnooze, onSetSenderDisposition }) => {
-	const [offsetX, setOffsetX] = import_react.useState(0);
-	const [swiping, setSwiping] = import_react.useState(false);
+	const [swipeDir, setSwipeDir] = import_react.useState("none");
 	const [menuOpen, setMenuOpen] = import_react.useState(false);
 	const startRef = import_react.useRef(null);
+	const foregroundRef = import_react.useRef(null);
+	const swipeOffsetRef = import_react.useRef(0);
+	const swipeDirRef = import_react.useRef("none");
 	const phishing = { level: detectQuickPhishingLevel(message) };
+	const applySwipeTransform = (dx, immediate) => {
+		swipeOffsetRef.current = dx;
+		const el = foregroundRef.current;
+		if (el) {
+			el.style.transition = immediate ? "none" : "transform 160ms cubic-bezier(0.2, 0, 0, 1)";
+			el.style.transform = dx === 0 ? "" : `translate3d(${dx}px, 0, 0)`;
+		}
+		const nextDir = dx > 10 ? "right" : dx < -10 ? "left" : "none";
+		if (nextDir !== swipeDirRef.current) {
+			swipeDirRef.current = nextDir;
+			setSwipeDir(nextDir);
+		}
+	};
 	const runSwipeAction = (action) => {
-		if (action === "archive") onArchive();
-		else if (action === "delete") onDelete();
-		else if (action === "move_category") onMoveCategory();
-		else if (action === "toggle_read") onToggleRead();
-		else if (action === "flag") onToggleStar();
-		else if (action === "snooze") onSnooze();
+		if (action === "archive") onArchive(message.id);
+		else if (action === "delete") onDelete(message.id);
+		else if (action === "move_category") onMoveCategory(message.id, message.category);
+		else if (action === "toggle_read") onToggleRead(message.id);
+		else if (action === "flag") onToggleStar(message.id);
+		else if (action === "snooze") onSnooze(message.id);
 	};
 	const handleTouchStart = (e) => {
 		if (selectionMode || menuOpen || swipeRight === "none" && swipeLeft === "none") return;
@@ -17125,42 +17160,38 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 			if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
 			start.locked = true;
 			start.horizontal = Math.abs(dx) > Math.abs(dy) * 1.2;
-			if (start.horizontal) setSwiping(true);
 		}
 		if (!start.horizontal) return;
 		if (dx > 0 && swipeRight === "none") return;
 		if (dx < 0 && swipeLeft === "none") return;
-		setOffsetX(Math.max(-130, Math.min(130, dx)));
+		applySwipeTransform(Math.max(-130, Math.min(130, dx)), true);
 	};
 	const handleTouchEnd = () => {
 		const start = startRef.current;
 		startRef.current = null;
-		if (!start?.horizontal) {
-			setOffsetX(0);
-			setSwiping(false);
-			return;
+		const finalOffset = swipeOffsetRef.current;
+		if (start?.horizontal) {
+			if (finalOffset >= SWIPE_THRESHOLD && swipeRight !== "none") runSwipeAction(swipeRight);
+			else if (finalOffset <= -76 && swipeLeft !== "none") runSwipeAction(swipeLeft);
 		}
-		if (offsetX >= SWIPE_THRESHOLD && swipeRight !== "none") runSwipeAction(swipeRight);
-		else if (offsetX <= -76 && swipeLeft !== "none") runSwipeAction(swipeLeft);
-		setOffsetX(0);
-		setSwiping(false);
+		applySwipeTransform(0, false);
 	};
 	const rightMeta = getSwipeMeta(swipeRight, message.category);
 	const leftMeta = getSwipeMeta(swipeLeft, message.category);
-	const activeMeta = offsetX > 10 ? rightMeta : offsetX < -10 ? leftMeta : null;
-	const triggered = Math.abs(offsetX) >= SWIPE_THRESHOLD;
+	const activeMeta = swipeDir === "right" ? rightMeta : swipeDir === "left" ? leftMeta : null;
 	const smartLabel = message.smartCategory ? SMART_CATEGORY_LABELS[message.smartCategory] : message.category === "relevant" ? "Relevant" : "Sonstiges";
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "relative border-b border-[var(--md-outline)] last:border-b-0",
+		className: "mail-row-item relative border-b border-[var(--md-outline)] last:border-b-0",
 		children: [
-			offsetX !== 0 && activeMeta && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: `absolute inset-0 flex items-center px-5 text-white ${activeMeta.bg} ${offsetX > 0 ? "justify-start" : "justify-end"}`,
+			swipeDir !== "none" && activeMeta && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: `absolute inset-0 flex items-center px-5 text-white ${activeMeta.bg} ${swipeDir === "right" ? "justify-start" : "justify-end"}`,
 				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: `flex items-center gap-2 text-xs font-semibold transition-transform ${triggered ? "scale-105" : "scale-95 opacity-80"}`,
+					className: "flex items-center gap-2 text-xs font-semibold",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx(activeMeta.Icon, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: activeMeta.label })]
 				})
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				ref: foregroundRef,
 				role: "button",
 				tabIndex: 0,
 				draggable: !selectionMode,
@@ -17168,7 +17199,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 					e.dataTransfer.setData("text/plain", message.id);
 					e.dataTransfer.effectAllowed = "move";
 				},
-				onClick: () => selectionMode ? onToggleCheck() : onSelect(),
+				onClick: () => selectionMode ? onToggleCheck(message.id) : onSelect(message),
 				onContextMenu: (e) => {
 					e.preventDefault();
 					setMenuOpen(true);
@@ -17176,24 +17207,20 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 				onKeyDown: (e) => {
 					if (e.key === "Enter" || e.key === " ") {
 						e.preventDefault();
-						if (selectionMode) onToggleCheck();
-						else onSelect();
+						if (selectionMode) onToggleCheck(message.id);
+						else onSelect(message);
 					}
 				},
 				onTouchStart: handleTouchStart,
 				onTouchMove: handleTouchMove,
 				onTouchEnd: handleTouchEnd,
 				onTouchCancel: handleTouchEnd,
-				style: {
-					transform: offsetX ? `translateX(${offsetX}px)` : void 0,
-					transition: swiping ? "none" : "transform 180ms cubic-bezier(0.2, 0, 0, 1)"
-				},
 				className: `group relative flex items-start gap-3 px-4 ${compact ? "py-2.5" : "py-3.5"} cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] transition-colors ${isChecked || isSelected ? "bg-[var(--md-selected-row)]" : "bg-[var(--md-surface)] hover:bg-[var(--md-surface-subtle)]"}`,
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					onClick: (e) => {
 						e.stopPropagation();
-						onToggleCheck();
+						onToggleCheck(message.id);
 					},
 					"aria-label": isChecked ? "Auswahl aufheben" : "Nachricht auswählen",
 					className: "relative pt-0.5 shrink-0 cursor-pointer rounded-full focus-visible:outline-2",
@@ -17305,7 +17332,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 												type: "button",
 												onClick: (e) => {
 													e.stopPropagation();
-													onSnooze();
+													onSnooze(message.id);
 												},
 												title: "Zurückstellen (Wiedervorlage)",
 												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
@@ -17315,7 +17342,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 												type: "button",
 												onClick: (e) => {
 													e.stopPropagation();
-													onToggleRead();
+													onToggleRead(message.id);
 												},
 												title: message.isRead ? "Als ungelesen markieren" : "Als gelesen markieren",
 												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
@@ -17325,7 +17352,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 												type: "button",
 												onClick: (e) => {
 													e.stopPropagation();
-													onArchive();
+													onArchive(message.id);
 												},
 												title: "Archivieren",
 												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
@@ -17335,7 +17362,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 												type: "button",
 												onClick: (e) => {
 													e.stopPropagation();
-													onDelete();
+													onDelete(message.id);
 												},
 												title: "Löschen",
 												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 cursor-pointer",
@@ -17347,7 +17374,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 										type: "button",
 										onClick: (e) => {
 											e.stopPropagation();
-											onToggleStar();
+											onToggleStar(message.id);
 										},
 										"aria-label": message.isStarred ? "Markierung entfernen" : "Markieren",
 										className: "min-h-[32px] min-w-[32px] flex items-center justify-center rounded-full hover:bg-[var(--md-surface-container-high)] cursor-pointer",
@@ -17409,7 +17436,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 				].map((opt) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					onClick: () => {
-						onSetSenderDisposition(opt.disp);
+						onSetSenderDisposition(message.fromEmail, message.fromName, opt.disp);
 						setMenuOpen(false);
 					},
 					className: `w-full text-left px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${opt.disp === "blocked" ? "text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40" : "text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
@@ -17442,6 +17469,152 @@ var OfflineIndicator = () => {
 		role: "status",
 		className: "fixed bottom-20 lg:bottom-5 left-4 z-50 flex items-center gap-2 rounded-full bg-[var(--md-surface-container-high)] border border-[var(--md-outline-strong)] px-4 py-2 text-xs font-medium text-[var(--md-text)] shadow-md anim-fade-up",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsx(WifiOff, { className: "h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Offline-Modus · Gespeicherte Mails verfügbar" })]
+	});
+};
+// src/components/PermissionsModal.tsx
+var PermissionsModal = ({ open, status, onClose, onRequestNotifications, onOpenNotificationSettings, onOpenBatterySettings, onRefreshStatus }) => {
+	if (!open) return null;
+	const notifGranted = status.notifications === "granted";
+	const notifDenied = status.notifications === "denied";
+	const notifUnsupported = status.notifications === "unsupported";
+	const batteryOk = status.ignoringBatteryOptimizations === true;
+	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+		className: "fixed inset-0 z-[75] flex items-center justify-center bg-black/50 p-4 anim-scale-in",
+		onClick: onClose,
+		role: "dialog",
+		"aria-modal": "true",
+		"aria-labelledby": "permissions-modal-title",
+		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "w-full max-w-md rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)] space-y-5",
+			onClick: (e) => e.stopPropagation(),
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-start justify-between gap-3",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-start gap-3",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "h-11 w-11 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "h-5 w-5" })
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+							id: "permissions-modal-title",
+							className: "text-base font-semibold text-[var(--md-text)]",
+							children: "Benötigte Berechtigungen"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "mt-0.5 text-xs text-[var(--md-text-muted)]",
+							children: "Nur das Nötigste für zuverlässige Benachrichtigungen und sicheren Betrieb."
+						})] })]
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: onClose,
+						className: "min-h-[38px] min-w-[38px] -mr-2 -mt-2 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
+						"aria-label": "Schließen",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-5 w-5" })
+					})]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "space-y-3",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4 border border-[var(--md-outline)] space-y-3",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-start justify-between gap-3",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-start gap-2.5 min-w-0",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Bell, { className: "h-4 w-4 text-[var(--md-primary)] shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "min-w-0",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-sm font-medium text-[var(--md-text)]",
+											children: "Benachrichtigungen in der Statusleiste"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+											className: "mt-0.5 text-xs text-[var(--md-text-muted)] leading-relaxed",
+											children: "Meldet neue relevante E-Mails und Wiedervorlagen. Respektiert Ruhezeiten und blendet sensible Inhalte auf dem Sperrbildschirm aus."
+										})]
+									})]
+								}), notifGranted && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "h-3.5 w-3.5" }), "Aktiv"]
+								})]
+							}),
+							!notifGranted && !notifUnsupported && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "flex flex-wrap gap-2 pl-6",
+								children: notifDenied ? status.isNativeAndroid ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: onOpenNotificationSettings,
+									className: "min-h-[36px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] px-4 text-xs font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(ExternalLink, { className: "h-3.5 w-3.5" }), "In Android-Einstellungen erlauben"]
+								}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "text-xs text-amber-700 dark:text-amber-300",
+									children: "Im Browser blockiert – bitte in den Website-Einstellungen freigeben."
+								}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: onRequestNotifications,
+									className: "min-h-[36px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] px-4 text-xs font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Bell, { className: "h-3.5 w-3.5" }), "Jetzt erlauben"]
+								})
+							}),
+							notifUnsupported && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "pl-6 text-xs text-[var(--md-text-muted)]",
+								children: "System-Push wird in dieser Umgebung nicht unterstützt – In-App-Hinweise bleiben aktiv."
+							})
+						]
+					}), status.isNativeAndroid && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4 border border-[var(--md-outline)] space-y-3",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-start justify-between gap-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-start gap-2.5 min-w-0",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(BatteryCharging, { className: "h-4 w-4 text-[var(--md-primary)] shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "min-w-0",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "text-sm font-medium text-[var(--md-text)]",
+										children: "Akku-Optimierung (optional)"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "mt-0.5 text-xs text-[var(--md-text-muted)] leading-relaxed",
+										children: "Wenn Android FokusMail stark drosselt, können Hinweise verzögert erscheinen. Optional auf „Nicht optimieren“ stellen."
+									})]
+								})]
+							}), batteryOk && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "h-3.5 w-3.5" }), "Frei"]
+							})]
+						}), !batteryOk && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "pl-6",
+							children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: onOpenBatterySettings,
+								className: "min-h-[34px] inline-flex items-center gap-1.5 rounded-full border border-[var(--md-outline-strong)] bg-[var(--md-surface)] px-3.5 text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-container-high)] cursor-pointer",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(ExternalLink, { className: "h-3.5 w-3.5" }), "Akku-Einstellungen öffnen"]
+							})
+						})]
+					})]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+					className: "text-[11px] text-[var(--md-text-muted)] leading-relaxed px-1",
+					children: [
+						"Datenschutz-Versprechen: FokusMail fragt bewusst ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("strong", {
+							className: "text-[var(--md-text-secondary)]",
+							children: "keinen"
+						}),
+						" Zugriff auf Kontakte, Standort, Kamera, Mikrofon oder Dateien an."
+					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-center justify-between gap-2 pt-1",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: onRefreshStatus,
+						className: "min-h-[40px] inline-flex items-center gap-1.5 rounded-full px-3 text-xs font-medium text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "h-3.5 w-3.5" }), "Prüfen"]
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: onClose,
+						className: "min-h-[40px] px-5 rounded-full bg-[var(--md-primary-container)] text-xs font-semibold text-[var(--md-on-primary-container)] hover:opacity-90 cursor-pointer",
+						children: notifGranted ? "Fertig" : "Später"
+					})]
+				})
+			]
+		})
 	});
 };
 // src/hooks/usePWAInstall.ts
@@ -20730,7 +20903,7 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 		className: "flex flex-1 flex-col min-w-0 bg-[var(--md-surface)] h-full anim-fade-up",
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "sticky top-0 z-20 flex items-center justify-between gap-2 px-3 sm:px-5 h-14 border-b border-[var(--md-outline)] bg-[var(--md-surface)]/95 backdrop-blur-sm",
+				className: "sticky top-0 z-20 flex items-center justify-between gap-2 px-3 sm:px-5 h-14 border-b border-[var(--md-outline)] bg-[var(--md-surface)]",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex items-center gap-0.5 sm:gap-1",
 					children: [
@@ -22862,7 +23035,7 @@ var ToggleRow = ({ title, description, checked, onChange }) => /* @__PURE__ */ i
 		children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${checked ? "translate-x-6" : "translate-x-1"}` })
 	})]
 });
-var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotifications, onSendTestNotification, onSimulateIncoming, onResetDemoData, onSecureWipe, onExportBackup, onImportBackup, hideDemoActions = false }) => {
+var SettingsView = ({ settings, notificationPermission, systemPermissions, onUpdate, onRequestNotifications, onOpenNotificationSettings, onOpenBatterySettings, onRefreshPermissions, onOpenPermissionsDialog, onSendTestNotification, onSimulateIncoming, onResetDemoData, onSecureWipe, onExportBackup, onImportBackup, hideDemoActions = false }) => {
 	const [backupPassword, setBackupPassword] = import_react.useState("");
 	const [backupBusy, setBackupBusy] = import_react.useState(false);
 	const [backupStatus, setBackupStatus] = import_react.useState(null);
@@ -23145,12 +23318,74 @@ var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotif
 									className: "text-[var(--md-text)]",
 									children: permissionText
 								})]
-							})] }), notificationPermission === "default" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								onClick: onRequestNotifications,
-								className: "min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] px-4 text-xs font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(BellRing, { className: "h-3.5 w-3.5" }), "Aktivieren"]
+							})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex flex-wrap gap-2",
+								children: [notificationPermission === "default" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: onRequestNotifications,
+									className: "min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] px-4 text-xs font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(BellRing, { className: "h-3.5 w-3.5" }), "Aktivieren"]
+								}), systemPermissions.isNativeAndroid && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: onOpenNotificationSettings,
+									className: "min-h-[40px] inline-flex items-center gap-1.5 rounded-full border border-[var(--md-outline-strong)] bg-[var(--md-surface)] px-3.5 text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(ExternalLink, { className: "h-3.5 w-3.5" }), "Systemeinstellungen"]
+								})]
 							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4 border border-[var(--md-outline)] space-y-2.5 text-xs",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center justify-between gap-2",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "font-semibold text-[var(--md-text)]",
+										children: "System-Berechtigungen"
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: onOpenPermissionsDialog,
+											className: "text-[var(--md-primary)] font-medium hover:underline cursor-pointer",
+											children: "Übersicht"
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: onRefreshPermissions,
+											className: "inline-flex items-center gap-1 text-[var(--md-text-muted)] hover:text-[var(--md-text)] cursor-pointer",
+											"aria-label": "Berechtigungen neu prüfen",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "h-3 w-3" }), "Prüfen"]
+										})]
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--md-outline)]",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-[var(--md-text-secondary)]",
+										children: "Benachrichtigungsleiste (POST_NOTIFICATIONS)"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: `font-semibold ${notificationPermission === "granted" ? "text-emerald-700 dark:text-emerald-400" : notificationPermission === "denied" ? "text-rose-700 dark:text-rose-300" : "text-amber-700 dark:text-amber-300"}`,
+										children: permissionText
+									})]
+								}),
+								systemPermissions.isNativeAndroid && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--md-outline)]",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-[var(--md-text-secondary)]",
+										children: "Akku-Optimierung (optional für zuverlässige Hinweise)"
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: `font-semibold ${systemPermissions.ignoringBatteryOptimizations ? "text-emerald-700 dark:text-emerald-400" : "text-[var(--md-text-muted)]"}`,
+											children: systemPermissions.ignoringBatteryOptimizations ? "Uneingeschränkt" : "Optimiert"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: onOpenBatterySettings,
+											className: "text-[var(--md-primary)] font-medium hover:underline cursor-pointer",
+											children: "Anpassen"
+										})]
+									})]
+								})
+							]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "text-xs font-medium text-[var(--md-text-muted)] mb-2.5",
@@ -23421,7 +23656,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-BYrW0xXM.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-B1ow8C1i.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokuspost_mail";
 var channelInitialized = false;
@@ -23538,6 +23773,53 @@ async function dispatchPushNotification(title, body, tag = "fokuspost-mail") {
 		}
 	}
 }
+// src/lib/permissions.ts
+var DISMISS_KEY = "fokuspost_perm_prompt_dismissed_v1";
+async function checkSystemPermissions() {
+	if (Capacitor.isNativePlatform()) {
+		const nativeStatus = await getNativeSystemPermissionsStatus();
+		if (nativeStatus) return {
+			isNativeAndroid: true,
+			notifications: nativeStatus.notifications,
+			ignoringBatteryOptimizations: nativeStatus.ignoringBatteryOptimizations,
+			apiLevel: nativeStatus.apiLevel
+		};
+		return {
+			isNativeAndroid: true,
+			notifications: await getNotificationPermissionAsync(),
+			ignoringBatteryOptimizations: null,
+			apiLevel: null
+		};
+	}
+	return {
+		isNativeAndroid: false,
+		notifications: await getNotificationPermissionAsync(),
+		ignoringBatteryOptimizations: null,
+		apiLevel: null
+	};
+}
+async function requestAppNotificationPermission() {
+	await requestNotificationPermission();
+	return checkSystemPermissions();
+}
+async function openSystemNotificationSettings() {
+	await openNativeNotificationSettings();
+}
+async function openSystemBatterySettings() {
+	await openNativeBatterySettings();
+}
+function hasDismissedPermissionPrompt() {
+	try {
+		return localStorage.getItem(DISMISS_KEY) === "1";
+	} catch {
+		return false;
+	}
+}
+function dismissPermissionPrompt() {
+	try {
+		localStorage.setItem(DISMISS_KEY, "1");
+	} catch {}
+}
 // src/App.tsx
 var STORAGE_KEYS = {
 	accounts: "accounts_v2",
@@ -23624,6 +23906,15 @@ var IMAP_BATCH_SIZE = 50;
 var MAX_SYNC_MESSAGES_PER_ACCOUNT = 2e3;
 var PULL_REFRESH_THRESHOLD = 62;
 var PULL_MAX_DISTANCE = 92;
+var msgTimestampCache = /* @__PURE__ */ new WeakMap();
+function getMsgTimestamp(m) {
+	const cached = msgTimestampCache.get(m);
+	if (cached !== void 0) return cached;
+	const parsed = Date.parse(m.receivedAt);
+	const ts = Number.isFinite(parsed) ? parsed : 0;
+	msgTimestampCache.set(m, ts);
+	return ts;
+}
 function App() {
 	const [vaultReady, setVaultReady] = import_react.useState(false);
 	const [accounts, setAccounts] = import_react.useState(DEFAULT_ACCOUNTS);
@@ -23633,8 +23924,12 @@ function App() {
 	const [senderProfiles, setSenderProfiles] = import_react.useState(DEFAULT_SENDERS);
 	const [suggestions, setSuggestions] = import_react.useState([]);
 	const [section, setSection] = import_react.useState("mail");
+	const [navSection, setNavSection] = import_react.useState("mail");
 	const [activeFolder, setActiveFolder] = import_react.useState("inbox");
+	const [navFolder, setNavFolder] = import_react.useState("inbox");
 	const [activeView, setActiveView] = import_react.useState("relevant");
+	const [navView, setNavView] = import_react.useState("relevant");
+	const [, startNavTransition] = import_react.useTransition();
 	const [activeAccountId, setActiveAccountId] = import_react.useState("all");
 	const [quickFilter, setQuickFilter] = import_react.useState("all");
 	const [searchQuery, setSearchQuery] = import_react.useState("");
@@ -23650,6 +23945,14 @@ function App() {
 	const [selectedHtmlBody, setSelectedHtmlBody] = import_react.useState(null);
 	const [toast, setToast] = import_react.useState(null);
 	const [notificationPermission, setNotificationPermission] = import_react.useState(() => getNotificationPermission());
+	const [systemPermissions, setSystemPermissions] = import_react.useState(() => ({
+		isNativeAndroid: Capacitor.isNativePlatform(),
+		notifications: getNotificationPermission(),
+		ignoringBatteryOptimizations: null,
+		apiLevel: null
+	}));
+	const [permissionsChecked, setPermissionsChecked] = import_react.useState(false);
+	const [permissionsModalOpen, setPermissionsModalOpen] = import_react.useState(false);
 	const [composeOpen, setComposeOpen] = import_react.useState(false);
 	const [composeDraft, setComposeDraft] = import_react.useState({
 		accountId: accounts[0]?.id || "acc-gmail",
@@ -23785,11 +24088,38 @@ function App() {
 		settings.accent,
 		settings.powerSaver
 	]);
-	import_react.useEffect(() => {
-		getNotificationPermissionAsync().then((state) => {
-			setNotificationPermission(state);
-		});
+	const refreshSystemPermissions = import_react.useCallback(async () => {
+		const next = await checkSystemPermissions();
+		setSystemPermissions(next);
+		setNotificationPermission(next.notifications);
+		setPermissionsChecked(true);
+		return next;
 	}, []);
+	import_react.useEffect(() => {
+		refreshSystemPermissions();
+		const handleResume = () => {
+			if (document.visibilityState === "visible") refreshSystemPermissions();
+		};
+		window.addEventListener("focus", handleResume);
+		document.addEventListener("visibilitychange", handleResume);
+		return () => {
+			window.removeEventListener("focus", handleResume);
+			document.removeEventListener("visibilitychange", handleResume);
+		};
+	}, [refreshSystemPermissions]);
+	import_react.useEffect(() => {
+		if (!vaultReady || !permissionsChecked) return;
+		if (systemPermissions.notifications === "default" && !hasDismissedPermissionPrompt()) {
+			const timer = window.setTimeout(() => {
+				setPermissionsModalOpen(true);
+			}, 650);
+			return () => window.clearTimeout(timer);
+		}
+	}, [
+		vaultReady,
+		permissionsChecked,
+		systemPermissions.notifications
+	]);
 	const showToast = import_react.useCallback((notice) => {
 		if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
 		setToast({
@@ -23878,33 +24208,69 @@ function App() {
 		return searchFilters.sender.trim() !== "" || searchFilters.recipient.trim() !== "" || searchFilters.category !== "all" || searchFilters.timeframe !== "all" || searchFilters.hasAttachment || searchFilters.unreadOnly;
 	}, [searchFilters]);
 	const counts = import_react.useMemo(() => {
-		const scoped = messages.filter((m) => activeAccountId === "all" || m.accountId === activeAccountId);
-		const inbox = scoped.filter((m) => m.folder === "inbox" && !m.snoozedUntil);
 		const viewCounts = {
-			all: inbox.length,
-			unread: inbox.filter((m) => !m.isRead).length,
-			relevant: inbox.filter((m) => m.category === "relevant" && !m.isRead).length,
-			priority: inbox.filter((m) => m.smartCategory === "priority").length,
-			other: inbox.filter((m) => m.category === "other" && !m.isRead).length,
-			newsletter: inbox.filter((m) => m.smartCategory === "newsletter").length,
-			notifications: inbox.filter((m) => m.smartCategory === "notifications").length,
-			orders: inbox.filter((m) => m.smartCategory === "orders").length,
-			events: inbox.filter((m) => m.smartCategory === "events").length,
-			attachments: inbox.filter((m) => m.attachments.length > 0).length,
-			needs_reply: inbox.filter((m) => m.needsReply && !m.hasReplied).length,
-			starred: scoped.filter((m) => m.isStarred && m.folder !== "trash").length,
-			vip: inbox.filter((m) => senderMap.get(m.fromEmail.toLowerCase())?.isVip).length,
-			snoozed: scoped.filter((m) => Boolean(m.snoozedUntil)).length,
-			follow_ups: scoped.filter((m) => pendingFollowUpIds.has(m.id)).length
+			all: 0,
+			unread: 0,
+			relevant: 0,
+			priority: 0,
+			other: 0,
+			newsletter: 0,
+			notifications: 0,
+			orders: 0,
+			events: 0,
+			attachments: 0,
+			needs_reply: 0,
+			starred: 0,
+			vip: 0,
+			snoozed: 0,
+			follow_ups: 0
 		};
+		let inboxUnread = 0;
+		let relevantTotal = 0;
+		let otherTotal = 0;
+		let drafts = 0;
+		let invoices = 0;
+		let spam = 0;
+		for (let i = 0; i < messages.length; i++) {
+			const m = messages[i];
+			if (activeAccountId !== "all" && m.accountId !== activeAccountId) continue;
+			if (m.isStarred && m.folder !== "trash") viewCounts.starred += 1;
+			if (m.snoozedUntil) viewCounts.snoozed += 1;
+			if (pendingFollowUpIds.has(m.id)) viewCounts.follow_ups += 1;
+			if (m.folder === "drafts") drafts += 1;
+			else if (m.folder === "invoices") invoices += 1;
+			else if (m.folder === "spam") spam += 1;
+			if (m.folder === "inbox" && !m.snoozedUntil) {
+				viewCounts.all += 1;
+				if (!m.isRead) {
+					viewCounts.unread += 1;
+					inboxUnread += 1;
+				}
+				if (m.category === "relevant") {
+					relevantTotal += 1;
+					if (!m.isRead) viewCounts.relevant += 1;
+				} else if (m.category === "other") {
+					otherTotal += 1;
+					if (!m.isRead) viewCounts.other += 1;
+				}
+				if (m.smartCategory === "priority") viewCounts.priority += 1;
+				else if (m.smartCategory === "newsletter") viewCounts.newsletter += 1;
+				else if (m.smartCategory === "notifications") viewCounts.notifications += 1;
+				else if (m.smartCategory === "orders") viewCounts.orders += 1;
+				else if (m.smartCategory === "events") viewCounts.events += 1;
+				if (m.attachments.length > 0) viewCounts.attachments += 1;
+				if (m.needsReply && !m.hasReplied) viewCounts.needs_reply += 1;
+				if (senderMap.get(m.fromEmail.toLowerCase())?.isVip) viewCounts.vip += 1;
+			}
+		}
 		return {
-			inboxUnread: inbox.filter((m) => !m.isRead).length,
-			relevantTotal: inbox.filter((m) => m.category === "relevant").length,
-			otherTotal: inbox.filter((m) => m.category === "other").length,
+			inboxUnread,
+			relevantTotal,
+			otherTotal,
 			starred: viewCounts.starred,
-			drafts: scoped.filter((m) => m.folder === "drafts").length,
-			invoices: scoped.filter((m) => m.folder === "invoices").length,
-			spam: scoped.filter((m) => m.folder === "spam").length,
+			drafts,
+			invoices,
+			spam,
 			viewCounts
 		};
 	}, [
@@ -23989,7 +24355,7 @@ function App() {
 				if (searchFilters.timeframe === "30d" && ageMs > 2592e6) return false;
 			}
 			return true;
-		}).sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
+		}).sort((a, b) => getMsgTimestamp(b) - getMsgTimestamp(a));
 	}, [
 		messages,
 		activeAccountId,
@@ -24623,16 +24989,24 @@ function App() {
 		});
 	};
 	const handleRequestNotifications = async () => {
-		const res = await requestNotificationPermission();
-		setNotificationPermission(res);
-		if (res === "granted") {
+		const nextStatus = await requestAppNotificationPermission();
+		setSystemPermissions(nextStatus);
+		setNotificationPermission(nextStatus.notifications);
+		if (nextStatus.notifications === "granted") {
+			dismissPermissionPrompt();
 			await dispatchPushNotification("FokusMail Benachrichtigungen aktiv", "Du erhältst ab sofort Hinweise für wichtige E-Mails.");
 			showToast({ title: "Push-Benachrichtigungen aktiviert" });
-		} else if (res === "denied") showToast({
-			title: "Benachrichtigungen im Browser blockiert",
-			description: "Aktiviere sie in den Website-Einstellungen."
-		});
-		else showToast({ title: "In-App-Benachrichtigungen sind aktiv" });
+		} else if (nextStatus.notifications === "denied") {
+			dismissPermissionPrompt();
+			showToast({
+				title: nextStatus.isNativeAndroid ? "Benachrichtigungen unter Android blockiert" : "Benachrichtigungen im Browser blockiert",
+				description: nextStatus.isNativeAndroid ? "Aktiviere sie direkt in den App-Einstellungen." : "Aktiviere sie in den Website-Einstellungen.",
+				actionLabel: nextStatus.isNativeAndroid ? "Einstellungen" : void 0,
+				onAction: nextStatus.isNativeAndroid ? () => {
+					openSystemNotificationSettings();
+				} : void 0
+			});
+		} else showToast({ title: "In-App-Benachrichtigungen sind aktiv" });
 	};
 	const handleSendTestNotification = async () => {
 		const sent = await dispatchPushNotification("FokusMail · Test-Benachrichtigung", "Nur relevante Nachrichten melden — ruhig, schnell und sparsam.");
@@ -25072,7 +25446,50 @@ function App() {
 	const folderLabel = FOLDER_ITEMS.find((f) => f.id === activeFolder)?.label || "Posteingang";
 	const isDarkActive = settings.themeMode === "dark" || settings.themeMode === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
 	const primaryActiveCat = activeView === "other" || activeView === "newsletter" || activeView === "notifications" ? "other" : "relevant";
-	const isFocusedTabSelected = activeView === "relevant" || activeView === "other";
+	const switchSection = import_react.useCallback((next) => {
+		setNavSection(next);
+		if (next === "mail") setSelectedMailId(null);
+		startNavTransition(() => {
+			setSection(next);
+		});
+	}, []);
+	const switchFolder = import_react.useCallback((folder) => {
+		setNavSection("mail");
+		setNavFolder(folder);
+		if (folder === "inbox") setNavView("relevant");
+		setSelectedMailId(null);
+		startNavTransition(() => {
+			setSection("mail");
+			setActiveFolder(folder);
+			if (folder === "inbox") setActiveView("relevant");
+		});
+	}, []);
+	const switchView = import_react.useCallback((view) => {
+		setNavView(view);
+		setSelectedMailId(null);
+		startNavTransition(() => {
+			setActiveView(view);
+		});
+	}, []);
+	const handleRowMoveCategory = import_react.useCallback((id, currentCategory) => {
+		handleMoveCategory(id, currentCategory === "relevant" ? "other" : "relevant");
+	}, [handleMoveCategory]);
+	const handleRowSnooze = import_react.useCallback((id) => {
+		const d = /* @__PURE__ */ new Date();
+		d.setDate(d.getDate() + 1);
+		d.setHours(8, 0, 0, 0);
+		handleSnooze(id, d.toISOString());
+	}, [handleSnooze]);
+	import_react.useEffect(() => {
+		setNavSection(section);
+	}, [section]);
+	import_react.useEffect(() => {
+		setNavFolder(activeFolder);
+	}, [activeFolder]);
+	import_react.useEffect(() => {
+		setNavView(activeView);
+	}, [activeView]);
+	const isFocusedTabSelected = navView === "relevant" || navView === "other";
 	const renderNavContent = (onAfterSelect) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex flex-col h-full",
 		children: [
@@ -25105,7 +25522,7 @@ function App() {
 						"aria-label": "Ordner",
 						className: "space-y-0.5",
 						children: FOLDER_ITEMS.map(({ id, label, Icon }) => {
-							const active = section === "mail" && activeFolder === id;
+							const active = navSection === "mail" && navFolder === id;
 							const dropActive = dragOverFolder === id;
 							const badge = id === "inbox" ? counts.inboxUnread : id === "starred" ? counts.starred : id === "drafts" ? counts.drafts : id === "invoices" ? counts.invoices : id === "spam" ? counts.spam : 0;
 							return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
@@ -25124,10 +25541,7 @@ function App() {
 									handleMoveToFolder(droppedId, id, label);
 								},
 								onClick: () => {
-									setSection("mail");
-									setActiveFolder(id);
-									if (id === "inbox") setActiveView("relevant");
-									setSelectedMailId(null);
+									switchFolder(id);
 									onAfterSelect?.();
 								},
 								className: `w-full min-h-[42px] flex items-center justify-between gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${dropActive ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ring-2 ring-[var(--md-primary)] font-semibold" : active ? "bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)] hover:text-[var(--md-text)]"}`,
@@ -25189,10 +25603,10 @@ function App() {
 							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 								type: "button",
 								onClick: () => {
-									setSection("rules");
+									switchSection("rules");
 									onAfterSelect?.();
 								},
-								className: `w-full min-h-[40px] flex items-center justify-between gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${section === "rules" ? "bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]"}`,
+								className: `w-full min-h-[40px] flex items-center justify-between gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${navSection === "rules" ? "bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]"}`,
 								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 									className: "flex items-center gap-3",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsx(SlidersHorizontal, { className: "h-[18px] w-[18px] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Sortierregeln" })]
@@ -25204,19 +25618,19 @@ function App() {
 							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 								type: "button",
 								onClick: () => {
-									setSection("accounts");
+									switchSection("accounts");
 									onAfterSelect?.();
 								},
-								className: `w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${section === "accounts" ? "bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]"}`,
+								className: `w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${navSection === "accounts" ? "bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]"}`,
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Users, { className: "h-[18px] w-[18px] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Konten" })]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 								type: "button",
 								onClick: () => {
-									setSection("settings");
+									switchSection("settings");
 									onAfterSelect?.();
 								},
-								className: `w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${section === "settings" ? "bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]"}`,
+								className: `w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${navSection === "settings" ? "bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]"}`,
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Settings, { className: "h-[18px] w-[18px] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Einstellungen" })]
 							})
 						]
@@ -25494,16 +25908,13 @@ function App() {
 									children: [
 										/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 											"aria-hidden": "true",
-											className: `absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--md-surface)] shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${isFocusedTabSelected ? "opacity-100" : "opacity-40"}`,
-											style: { transform: activeView === "other" ? "translateX(100%)" : "translateX(0)" }
+											className: `gpu-slide absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--md-surface)] shadow-sm transition-transform duration-150 ease-[cubic-bezier(0.2,0,0,1)] ${isFocusedTabSelected ? "opacity-100" : "opacity-40"}`,
+											style: { transform: navView === "other" ? "translate3d(100%, 0, 0)" : "translate3d(0, 0, 0)" }
 										}),
 										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 											type: "button",
-											onClick: () => {
-												setActiveView("relevant");
-												setSelectedMailId(null);
-											},
-											className: `relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${activeView === "relevant" ? "text-[var(--md-primary)]" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+											onClick: () => switchView("relevant"),
+											className: `relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${navView === "relevant" ? "text-[var(--md-primary)]" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
 											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Relevant" }), counts.viewCounts.relevant > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 												className: "text-xs font-semibold tabular-nums opacity-85",
 												children: counts.viewCounts.relevant
@@ -25511,11 +25922,8 @@ function App() {
 										}),
 										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 											type: "button",
-											onClick: () => {
-												setActiveView("other");
-												setSelectedMailId(null);
-											},
-											className: `relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${activeView === "other" ? "text-[var(--md-primary)]" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+											onClick: () => switchView("other"),
+											className: `relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${navView === "other" ? "text-[var(--md-primary)]" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
 											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Sonstiges" }), counts.viewCounts.other > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 												className: "text-xs font-semibold tabular-nums opacity-85",
 												children: counts.viewCounts.other
@@ -25526,15 +25934,12 @@ function App() {
 								orderedSecondaryViews.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 									className: "flex items-center gap-1.5 overflow-x-auto pb-0.5 mail-scroll",
 									children: orderedSecondaryViews.map((viewId) => {
-										const active = activeView === viewId;
+										const active = navView === viewId;
 										const cnt = counts.viewCounts[viewId] || 0;
 										return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 											type: "button",
-											onClick: () => {
-												setActiveView(viewId);
-												setSelectedMailId(null);
-											},
-											className: `px-2.5 py-1.5 rounded-full text-[11.5px] font-medium whitespace-nowrap shrink-0 transition cursor-pointer flex items-center gap-1.5 ${active ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-semibold" : "bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+											onClick: () => switchView(viewId),
+											className: `px-2.5 py-1.5 rounded-full text-[11.5px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${active ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-semibold" : "bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
 											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: VIEW_LABELS.get(viewId) || viewId }), cnt > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 												className: "tabular-nums opacity-75",
 												children: cnt
@@ -25641,7 +26046,7 @@ function App() {
 										})
 									]
 								}) : groupedMessages.map((group) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "sticky top-0 z-10 px-4 py-1.5 bg-[var(--md-surface)]/95 backdrop-blur-sm border-b border-[var(--md-outline)] text-[11.5px] font-semibold text-[var(--md-text-muted)]",
+									className: "sticky top-0 z-10 px-4 py-1.5 bg-[var(--md-surface)] border-b border-[var(--md-outline)] text-[11.5px] font-semibold text-[var(--md-text-muted)]",
 									children: group.label
 								}), group.items.map((msg) => /* @__PURE__ */ import_jsx_runtime.jsx(MailRow, {
 									message: msg,
@@ -25655,20 +26060,15 @@ function App() {
 									isVip: Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip),
 									swipeRight: settings.swipeRight,
 									swipeLeft: settings.swipeLeft,
-									onSelect: () => handleSelectMail(msg),
-									onToggleCheck: () => handleToggleCheck(msg.id),
-									onToggleStar: () => handleToggleStar(msg.id),
-									onToggleRead: () => handleToggleRead(msg.id),
-									onArchive: () => handleArchive(msg.id),
-									onDelete: () => handleDelete(msg.id),
-									onMoveCategory: () => handleMoveCategory(msg.id, msg.category === "relevant" ? "other" : "relevant"),
-									onSnooze: () => {
-										const d = /* @__PURE__ */ new Date();
-										d.setDate(d.getDate() + 1);
-										d.setHours(8, 0, 0, 0);
-										handleSnooze(msg.id, d.toISOString());
-									},
-									onSetSenderDisposition: (disp) => handleSetSenderDisposition(msg.fromEmail, msg.fromName, disp)
+									onSelect: handleSelectMail,
+									onToggleCheck: handleToggleCheck,
+									onToggleStar: handleToggleStar,
+									onToggleRead: handleToggleRead,
+									onArchive: handleArchive,
+									onDelete: handleDelete,
+									onMoveCategory: handleRowMoveCategory,
+									onSnooze: handleRowSnooze,
+									onSetSenderDisposition: handleSetSenderDisposition
 								}, msg.id))] }, group.label)),
 								visibleMessages.length > visibleLimit && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 									className: "py-4 px-4 flex justify-center",
@@ -25741,8 +26141,17 @@ function App() {
 				}) : /* @__PURE__ */ import_jsx_runtime.jsx(SettingsView, {
 					settings,
 					notificationPermission,
+					systemPermissions,
 					onUpdate: updateSettings,
 					onRequestNotifications: handleRequestNotifications,
+					onOpenNotificationSettings: () => void openSystemNotificationSettings(),
+					onOpenBatterySettings: () => void openSystemBatterySettings(),
+					onRefreshPermissions: () => {
+						refreshSystemPermissions().then((next) => {
+							showToast({ title: next.notifications === "granted" ? "Benachrichtigungen sind aktiv" : next.notifications === "denied" ? "Benachrichtigungen sind blockiert" : "Benachrichtigungen noch nicht erlaubt" });
+						});
+					},
+					onOpenPermissionsDialog: () => setPermissionsModalOpen(true),
 					onSendTestNotification: handleSendTestNotification,
 					onSimulateIncoming: handleSimulateIncoming,
 					onResetDemoData: handleResetDemoData,
@@ -25776,7 +26185,7 @@ function App() {
 			}),
 			!selectedMessage && /* @__PURE__ */ import_jsx_runtime.jsx("nav", {
 				"aria-label": "Hauptnavigation",
-				className: "lg:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 items-center bg-[var(--md-surface)]/95 backdrop-blur-md border-t border-[var(--md-outline)] pb-safe h-[62px]",
+				className: "lg:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 items-center bg-[var(--md-surface)] border-t border-[var(--md-outline)] pb-safe h-[62px]",
 				children: [
 					{
 						id: "mail",
@@ -25803,13 +26212,10 @@ function App() {
 						badge: 0
 					}
 				].map(({ id, label, Icon, badge }) => {
-					const active = section === id;
+					const active = navSection === id;
 					return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
-						onClick: () => {
-							setSection(id);
-							if (id === "mail") setSelectedMailId(null);
-						},
+						onClick: () => switchSection(id),
 						className: "flex flex-col items-center justify-center gap-0.5 h-full cursor-pointer",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: `relative flex items-center justify-center h-7 w-14 rounded-full transition-colors ${active ? "bg-[var(--md-nav-indicator)]" : ""}`,
@@ -25859,6 +26265,18 @@ function App() {
 						children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-4 w-4" })
 					})]
 				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx(PermissionsModal, {
+				open: permissionsModalOpen,
+				status: systemPermissions,
+				onClose: () => {
+					dismissPermissionPrompt();
+					setPermissionsModalOpen(false);
+				},
+				onRequestNotifications: () => void handleRequestNotifications(),
+				onOpenNotificationSettings: () => void openSystemNotificationSettings(),
+				onOpenBatterySettings: () => void openSystemBatterySettings(),
+				onRefreshStatus: () => void refreshSystemPermissions()
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx(OfflineIndicator, {})
 		]

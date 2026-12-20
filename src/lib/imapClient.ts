@@ -55,9 +55,19 @@ interface FokusMailNativeAPI {
     subject: string;
     body: string;
   }): Promise<FokusMailNativeResult>;
+  setSystemBarTheme(options: {isDark: boolean}): Promise<void>;
 }
 
 const FokusMailNative = registerPlugin<FokusMailNativeAPI>('FokusMailNative');
+
+export async function setNativeSystemBarTheme(isDark: boolean): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await FokusMailNative.setSystemBarTheme({isDark});
+  } catch {
+    // Ignore on older builds without native helper
+  }
+}
 
 export interface StoredAccountCredential {
   username: string;
@@ -97,6 +107,7 @@ export interface ParsedIncomingMail {
   cc?: string;
   subject: string;
   body: string;
+  bodyHtml?: string;
   receivedAt: string;
   isRead: boolean;
   hasUnsubscribeHeader: boolean;
@@ -203,6 +214,38 @@ export function decodeMimeWords(input: string): string {
   );
 }
 
+const HTML_NAMED_ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  auml: 'ä',
+  ouml: 'ö',
+  uuml: 'ü',
+  Auml: 'Ä',
+  Ouml: 'Ö',
+  Uuml: 'Ü',
+  szlig: 'ß',
+  euro: '€',
+  ndash: '–',
+  mdash: '—',
+  hellip: '…',
+  copy: '©',
+  reg: '®',
+  trade: '™',
+  rsquo: '’',
+  lsquo: '‘',
+  rdquo: '”',
+  ldquo: '“',
+  bdquo: '„',
+  laquo: '«',
+  raquo: '»',
+  bull: '•',
+  middot: '·',
+};
+
 /**
  * Safely converts an HTML mail part to plain text without ever injecting raw HTML.
  */
@@ -210,15 +253,17 @@ function stripHtmlToText(html: string): string {
   return html
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, '\n')
+    .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
+    .replace(/&([a-zA-Z]+);/g, (full, name: string) => HTML_NAMED_ENTITIES[name] ?? full)
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex: string) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 && code < 0x10ffff
+        ? String.fromCodePoint(code)
+        : '';
+    })
     .replace(/&#(\d+);/g, (_m, n: string) => {
       const code = Number(n);
       return Number.isFinite(code) && code > 0 && code < 0x10ffff
@@ -259,57 +304,185 @@ function unfoldHeaders(rawHeaders: string): Map<string, string> {
   return map;
 }
 
-function extractReadableBody(rawBody: string): {text: string; hasExternalImages: boolean} {
-  if (!rawBody) return {text: '', hasExternalImages: false};
-  const bounded = rawBody.length > 64_000 ? rawBody.slice(0, 64_000) : rawBody;
-  const hasExternalImages = /<img[^>]+src=["']https?:\/\//i.test(bounded);
+function parseContentTypeHeader(raw: string): {
+  mimeType: string;
+  boundary?: string;
+  charset: string;
+} {
+  if (!raw) return {mimeType: 'text/plain', charset: 'utf-8'};
+  const mimeMatch = /^\s*([a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+)/i.exec(raw);
+  const mimeType = mimeMatch ? mimeMatch[1].toLowerCase() : 'text/plain';
+  const boundaryMatch = /boundary\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\s\r\n]+))/i.exec(raw);
+  const boundary = boundaryMatch
+    ? (boundaryMatch[1] || boundaryMatch[2] || boundaryMatch[3] || '').trim()
+    : undefined;
+  const charsetMatch = /charset\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\s\r\n]+))/i.exec(raw);
+  const charset = charsetMatch
+    ? (charsetMatch[1] || charsetMatch[2] || charsetMatch[3] || 'utf-8').trim()
+    : 'utf-8';
+  return {mimeType, boundary, charset};
+}
 
-  // Best-effort extraction from multipart MIME payloads
-  const boundaryMatch = /boundary=["']?([^"';\r\n]+)["']?/i.exec(bounded);
-  if (boundaryMatch) {
-    const boundary = boundaryMatch[1];
-    const parts = bounded.split(`--${boundary}`);
-    let plainCandidate = '';
-    let htmlCandidate = '';
+function decodePartBody(raw: string, transferEncoding: string, charset: string): string {
+  const enc = transferEncoding.trim().toLowerCase();
+  if (enc.includes('base64')) {
+    return decodeBase64Bytes(raw, charset);
+  }
+  if (enc.includes('quoted-printable')) {
+    return decodeQuotedPrintableBytes(raw, charset);
+  }
+  return raw;
+}
 
-    for (const part of parts) {
-      const sepIdx = part.search(/\r?\n\r?\n/);
-      if (sepIdx === -1) continue;
-      const partHeaders = part.slice(0, sepIdx);
-      let partContent = part.slice(sepIdx).replace(/^\r?\n\r?\n/, '').trim();
-      if (!partContent || partContent === '--') continue;
+function stripDangerousTagsForStorage(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<object[\s\S]*?<\/object>/gi, '')
+    .replace(/<embed[\s\S]*?>/gi, '')
+    .replace(/<applet[\s\S]*?<\/applet>/gi, '')
+    .trim();
+}
 
-      const isPlain = /content-type:\s*text\/plain/i.test(partHeaders);
-      const isHtml = /content-type:\s*text\/html/i.test(partHeaders);
-      if (!isPlain && !isHtml) continue;
+const ALLOWED_INLINE_IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/gif',
+  'image/webp',
+]);
 
-      const charsetMatch = /charset=["']?([^"';\r\n]+)["']?/i.exec(partHeaders);
-      const charset = charsetMatch ? charsetMatch[1] : 'utf-8';
-      const isQp = /content-transfer-encoding:\s*quoted-printable/i.test(partHeaders);
-      const isB64 = /content-transfer-encoding:\s*base64/i.test(partHeaders);
+interface MimeAccumulator {
+  plain: string;
+  html: string;
+  inlineImages: Map<string, string>;
+}
 
-      if (isB64) {
-        partContent = decodeBase64Bytes(partContent, charset);
-      } else if (isQp) {
-        partContent = decodeQuotedPrintableBytes(partContent, charset);
+function collectMimeParts(
+  headers: Map<string, string>,
+  rawBody: string,
+  acc: MimeAccumulator,
+  depth: number
+): void {
+  if (!rawBody || depth > 6) return;
+
+  const ct = parseContentTypeHeader(headers.get('content-type') || '');
+  const cte = headers.get('content-transfer-encoding') || '';
+  const disposition = (headers.get('content-disposition') || '').toLowerCase();
+
+  // Explicit multipart with boundary (from header or fallback scan inside rawBody)
+  const boundary =
+    ct.boundary ||
+    (depth === 0
+      ? /boundary\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\s\r\n]+))/i
+          .exec(rawBody.slice(0, 1200))
+          ?.slice(1)
+          .find(Boolean)
+      : undefined);
+
+  if (ct.mimeType.startsWith('multipart/') || boundary) {
+    if (boundary) {
+      const delimiter = `--${boundary}`;
+      const segments = rawBody.split(delimiter);
+      for (let i = 1; i < segments.length; i += 1) {
+        const seg = segments[i];
+        if (seg.startsWith('--')) break; // Epilogue
+        const trimmedStart = seg.replace(/^\r?\n/, '');
+        const sepIdx = trimmedStart.search(/\r?\n\r?\n/);
+        if (sepIdx === -1) continue;
+        const partHeadersRaw = trimmedStart.slice(0, sepIdx);
+        const partBody = trimmedStart.slice(sepIdx).replace(/^\r?\n\r?\n/, '').replace(/\r?\n$/, '');
+        if (!partBody) continue;
+        const partHeaders = unfoldHeaders(partHeadersRaw);
+        collectMimeParts(partHeaders, partBody, acc, depth + 1);
       }
-
-      if (isPlain && !plainCandidate) plainCandidate = partContent.trim();
-      if (isHtml && !htmlCandidate) htmlCandidate = partContent.trim();
+      return;
     }
-
-    if (plainCandidate) return {text: plainCandidate.slice(0, 8_000), hasExternalImages};
-    if (htmlCandidate) return {text: stripHtmlToText(htmlCandidate).slice(0, 8_000), hasExternalImages};
   }
 
-  let body = bounded.trim();
-  if (/=\r?\n|=[0-9A-F]{2}/.test(body)) {
-    body = decodeQuotedPrintableBytes(body, 'utf-8');
+  // Skip non-inline attachments
+  if (disposition.startsWith('attachment')) return;
+
+  // Inline cid: images (small safe raster images only)
+  if (ALLOWED_INLINE_IMAGE_TYPES.has(ct.mimeType) && cte.toLowerCase().includes('base64')) {
+    const cidRaw = (headers.get('content-id') || '').trim().replace(/^<|>$/g, '');
+    const cleanB64 = rawBody.replace(/\s+/g, '');
+    if (
+      cidRaw &&
+      cleanB64.length > 0 &&
+      cleanB64.length <= 160_000 &&
+      /^[a-z0-9+/=]+$/i.test(cleanB64)
+    ) {
+      const normType = ct.mimeType === 'image/jpg' ? 'image/jpeg' : ct.mimeType;
+      acc.inlineImages.set(cidRaw.toLowerCase(), `data:${normType};base64,${cleanB64}`);
+    }
+    return;
   }
-  if (/<(html|body|div|table|p|br)\b/i.test(body)) {
-    return {text: stripHtmlToText(body).slice(0, 8_000), hasExternalImages};
+
+  if (ct.mimeType === 'text/html') {
+    const decoded = decodePartBody(rawBody, cte, ct.charset).trim();
+    if (decoded && decoded.length > acc.html.length) {
+      acc.html = decoded;
+    }
+    return;
   }
-  return {text: body.slice(0, 8_000), hasExternalImages};
+
+  if (ct.mimeType === 'text/plain' || !headers.has('content-type')) {
+    let decoded = decodePartBody(rawBody, cte, ct.charset).trim();
+    // Heuristic fallback if a server omitted Content-Transfer-Encoding or Content-Type
+    if (!cte && /(?:=[0-9A-F]{2}){2,}|=\r?\n/i.test(decoded)) {
+      decoded = decodeQuotedPrintableBytes(decoded, ct.charset).trim();
+    }
+    if (/<(?:!doctype\s+html|html|body|table|div\s+style|p\s+style)\b/i.test(decoded)) {
+      if (decoded.length > acc.html.length) {
+        acc.html = decoded;
+      }
+    } else if (decoded && decoded.length > acc.plain.length) {
+      acc.plain = decoded;
+    }
+  }
+}
+
+function extractMimeContent(
+  topHeaders: Map<string, string>,
+  rawBody: string
+): {text: string; html?: string; hasExternalImages: boolean} {
+  if (!rawBody) return {text: '', hasExternalImages: false};
+  const bounded = rawBody.length > 128_000 ? rawBody.slice(0, 128_000) : rawBody;
+
+  const acc: MimeAccumulator = {
+    plain: '',
+    html: '',
+    inlineImages: new Map<string, string>(),
+  };
+
+  collectMimeParts(topHeaders, bounded, acc, 0);
+
+  let htmlOut = acc.html ? stripDangerousTagsForStorage(acc.html) : '';
+
+  // Resolve inline cid: references inside HTML safely
+  if (htmlOut && acc.inlineImages.size > 0) {
+    htmlOut = htmlOut.replace(
+      /src=(["'])cid:([^"']+)\1/gi,
+      (full, quote: string, cid: string) => {
+        const dataUri = acc.inlineImages.get(cid.trim().toLowerCase());
+        return dataUri ? `src=${quote}${dataUri}${quote}` : full;
+      }
+    );
+  }
+
+  const hasExternalImages =
+    /<img[^>]+src=["']?https?:\/\//i.test(htmlOut || bounded) ||
+    /url\(\s*["']?https?:\/\//i.test(htmlOut);
+
+  const textOut = (acc.plain || (htmlOut ? stripHtmlToText(htmlOut) : '')).trim();
+  const safeHtmlOut = htmlOut ? htmlOut.slice(0, 48_000) : undefined;
+
+  return {
+    text: textOut.slice(0, 8_000),
+    html: safeHtmlOut,
+    hasExternalImages,
+  };
 }
 
 function parseRawFetchedMessage(item: FokusMailNativeRawItem): ParsedIncomingMail {
@@ -325,7 +498,7 @@ function parseRawFetchedMessage(item: FokusMailNativeRawItem): ParsedIncomingMai
     ? new Date(parsedDate).toISOString()
     : new Date().toISOString();
   const hasUnsubscribeHeader = headers.has('list-unsubscribe');
-  const {text, hasExternalImages} = extractReadableBody(item.rawBody || '');
+  const {text, html, hasExternalImages} = extractMimeContent(headers, item.rawBody || '');
 
   return {
     uid: item.uid,
@@ -335,6 +508,7 @@ function parseRawFetchedMessage(item: FokusMailNativeRawItem): ParsedIncomingMai
     cc: cc || undefined,
     subject,
     body: text || '(Kein darstellbarer Textinhalt)',
+    bodyHtml: html,
     receivedAt,
     isRead: Boolean(item.isRead),
     hasUnsubscribeHeader,

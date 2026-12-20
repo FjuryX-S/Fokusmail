@@ -1,20 +1,25 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {
+  AlertTriangle,
   Archive,
   ArrowLeft,
   ArrowLeftRight,
   ChevronDown,
   ChevronUp,
   Clock,
+  ExternalLink,
   EyeOff,
   FileText,
   Forward,
+  Link2,
   MailOpen,
+  Maximize2,
   Paperclip,
   Reply,
   RotateCcw,
   Send,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Star,
   Trash2,
@@ -22,11 +27,13 @@ import {
 } from 'lucide-react';
 import {SMART_CATEGORY_LABELS} from '../lib/categorizer';
 import {formatFullDateTime} from '../lib/format';
+import {buildSafeMailDocument} from '../lib/htmlMailRenderer';
 import {
   analyzeMessageLocally,
   detectPhishingSignals,
   getExternalImageWarning,
   isRiskyAttachment,
+  LinkSafetyReport,
 } from '../lib/intelligence';
 import {
   Attachment,
@@ -43,6 +50,7 @@ interface ReadingPaneProps {
   isVip?: boolean;
   blockExternalImages: boolean;
   localAssistantEnabled: boolean;
+  isDarkMode?: boolean;
   onBack?: () => void;
   onToggleStar: () => void;
   onToggleRead: () => void;
@@ -83,6 +91,7 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   isVip,
   blockExternalImages,
   localAssistantEnabled,
+  isDarkMode = false,
   onBack,
   onToggleStar,
   onToggleRead,
@@ -105,8 +114,28 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   const [showAssistant, setShowAssistant] = useState(false);
   const [imagesAllowedOnce, setImagesAllowedOnce] = useState(false);
   const [customSnoozeDate, setCustomSnoozeDate] = useState('');
+  const [viewMode, setViewMode] = useState<'html' | 'text'>('html');
+  const [fullscreenHtml, setFullscreenHtml] = useState(false);
+  const [showLinksPanel, setShowLinksPanel] = useState(false);
+  const [pendingExternalLink, setPendingExternalLink] = useState<LinkSafetyReport | null>(null);
 
-  // Fix: reset ephemeral reading state cleanly whenever the selected email changes
+  const phishing = useMemo(
+    () =>
+      message
+        ? detectPhishingSignals(message)
+        : {
+            level: 'safe' as const,
+            score: 0,
+            reasons: [],
+            links: [],
+            dangerousLinkCount: 0,
+            cautionLinkCount: 0,
+            hasHiddenForm: false,
+          },
+    [message]
+  );
+
+  // Reset ephemeral reading state cleanly whenever the selected email changes
   useEffect(() => {
     setReplyText('');
     setShowThread(false);
@@ -117,17 +146,33 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
     setShowAssistant(false);
     setImagesAllowedOnce(false);
     setCustomSnoozeDate('');
+    setViewMode('html');
+    setFullscreenHtml(false);
+    setPendingExternalLink(null);
+    setShowLinksPanel(false);
   }, [message?.id]);
 
-  const phishing = useMemo(
-    () => (message ? detectPhishingSignals(message) : {level: 'safe' as const, reasons: []}),
-    [message]
-  );
+  // Automatically reveal Linkschutz panel if dangerous links are detected
+  useEffect(() => {
+    if (phishing.dangerousLinkCount > 0) {
+      setShowLinksPanel(true);
+    }
+  }, [message?.id, phishing.dangerousLinkCount]);
 
   const localAnalysis = useMemo(
     () => (message && localAssistantEnabled ? analyzeMessageLocally(message) : null),
     [message, localAssistantEnabled]
   );
+
+  const allowImagesNow = !blockExternalImages || imagesAllowedOnce;
+
+  const renderedHtmlDoc = useMemo(() => {
+    if (!message?.bodyHtml) return null;
+    return buildSafeMailDocument(message.bodyHtml, {
+      allowExternalImages: allowImagesNow,
+      isDarkMode,
+    });
+  }, [message?.bodyHtml, allowImagesNow, isDarkMode]);
 
   if (!message) {
     return (
@@ -152,13 +197,40 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
     : message.category === 'relevant'
       ? 'Relevant'
       : 'Sonstiges';
-  const hasRemoteImages = getExternalImageWarning(message);
+  const hasRemoteImages =
+    getExternalImageWarning(message) || Boolean(renderedHtmlDoc && renderedHtmlDoc.blockedImages > 0);
+  const canShowHtml = Boolean(renderedHtmlDoc) && viewMode === 'html';
 
   const handleSendQuickReply = (e: React.FormEvent) => {
     e.preventDefault();
     if (!replyText.trim()) return;
     onQuickReply(replyText.trim());
     setReplyText('');
+  };
+
+  const handleSafeOpenLink = (report: LinkSafetyReport) => {
+    if (report.isBlockedScheme || !report.normalizedUrl) return;
+    // Always ask for explicit confirmation on caution/danger links
+    if (report.risk !== 'safe') {
+      setPendingExternalLink(report);
+      return;
+    }
+    const anchor = document.createElement('a');
+    anchor.href = report.normalizedUrl;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer nofollow';
+    anchor.click();
+  };
+
+  const confirmOpenPendingLink = () => {
+    if (pendingExternalLink?.normalizedUrl && !pendingExternalLink.isBlockedScheme) {
+      const anchor = document.createElement('a');
+      anchor.href = pendingExternalLink.normalizedUrl;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer nofollow';
+      anchor.click();
+    }
+    setPendingExternalLink(null);
   };
 
   return (
@@ -355,7 +427,7 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
       </div>
 
       {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto mail-scroll px-5 sm:px-8 py-6">
+      <div className="flex-1 overflow-y-auto mail-scroll px-4 sm:px-8 py-5 sm:py-6">
         <div className="max-w-3xl">
           <h1 className="text-xl sm:text-2xl font-semibold leading-snug text-[var(--md-text)]">
             {message.subject}
@@ -414,25 +486,161 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
             </div>
           )}
 
-          {/* Phishing / Spoofing Warning */}
+          {/* Phishing-Schutz Banner */}
           {phishing.level !== 'safe' && (
             <div
               role="alert"
-              className={`mt-4 rounded-2xl p-4 flex items-start gap-3 text-xs leading-relaxed ${
+              className={`mt-4 rounded-2xl p-4 flex flex-col gap-3 text-xs leading-relaxed border ${
                 phishing.level === 'danger'
-                  ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200'
-                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200'
+                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60 text-rose-900 dark:text-rose-200'
+                  : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200'
               }`}
             >
-              <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
-              <div>
-                <div className="font-semibold">
-                  {phishing.level === 'danger'
-                    ? 'Achtung: Möglicher Phishing-Versuch erkannt'
-                    : 'Sicherheitshinweis für diese Nachricht'}
+              <div className="flex items-start gap-3">
+                <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 font-semibold">
+                    <span>
+                      {phishing.level === 'danger'
+                        ? 'Phishing-Schutz: Verdächtige Nachricht erkannt'
+                        : 'Phishing-Schutz: Bitte vorsichtig prüfen'}
+                    </span>
+                    <span className="tabular-nums opacity-75">
+                      Risiko {phishing.score}/100
+                    </span>
+                  </div>
+                  <ul className="mt-1.5 space-y-0.5 list-disc pl-4 opacity-90">
+                    {phishing.reasons.map((r, idx) => (
+                      <li key={idx}>{r}</li>
+                    ))}
+                  </ul>
                 </div>
-                <p className="mt-1 opacity-90">{phishing.reasons.join(' · ')}</p>
               </div>
+              {phishing.level === 'danger' && message.folder !== 'spam' && (
+                <div className="flex flex-wrap items-center gap-2 pl-7">
+                  <button
+                    type="button"
+                    onClick={() => onSetSenderDisposition('blocked')}
+                    className="min-h-[34px] px-3.5 rounded-full bg-rose-600 text-white text-xs font-medium hover:bg-rose-700 transition cursor-pointer"
+                  >
+                    Absender blockieren & als Spam melden
+                  </button>
+                  {phishing.links.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowLinksPanel(true)}
+                      className="min-h-[34px] px-3.5 rounded-full border border-rose-300 dark:border-rose-800 text-xs font-medium hover:bg-rose-100/70 dark:hover:bg-rose-900/40 transition cursor-pointer"
+                    >
+                      Links im Detail prüfen
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Linkschutz Inspector Bar */}
+          {phishing.links.length > 0 && (
+            <div className="mt-3 rounded-2xl border border-[var(--md-outline)] bg-[var(--md-surface-subtle)]/70 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowLinksPanel((v) => !v)}
+                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-xs hover:bg-[var(--md-surface-subtle)] transition cursor-pointer text-left"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0 font-medium text-[var(--md-text-secondary)]">
+                  {phishing.dangerousLinkCount > 0 ? (
+                    <ShieldAlert className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                  ) : phishing.cautionLinkCount > 0 ? (
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  ) : (
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  )}
+                  <span className="truncate">
+                    Linkschutz: {phishing.links.length}{' '}
+                    {phishing.links.length === 1 ? 'Link' : 'Links'} geprüft
+                    {phishing.dangerousLinkCount > 0
+                      ? ` · ${phishing.dangerousLinkCount} blockiert`
+                      : phishing.cautionLinkCount > 0
+                        ? ` · ${phishing.cautionLinkCount} prüfen`
+                        : ' · unauffällig'}
+                  </span>
+                </span>
+                {showLinksPanel ? (
+                  <ChevronUp className="h-3.5 w-3.5 text-[var(--md-text-muted)] shrink-0" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5 text-[var(--md-text-muted)] shrink-0" />
+                )}
+              </button>
+
+              {showLinksPanel && (
+                <div className="px-3 pb-3 pt-1 space-y-2 border-t border-[var(--md-outline)]">
+                  {phishing.links.map((link, idx) => (
+                    <div
+                      key={`${link.rawUrl}-${idx}`}
+                      className={`rounded-xl px-3 py-2.5 text-xs border ${
+                        link.risk === 'danger'
+                          ? 'bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-900/60'
+                          : link.risk === 'caution'
+                            ? 'bg-amber-50 dark:bg-amber-950/35 border-amber-200 dark:border-amber-900/60'
+                            : 'bg-[var(--md-surface)] border-[var(--md-outline)]'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--md-text)]">
+                            <Link2 className="h-3 w-3 shrink-0 opacity-70" />
+                            <span className="truncate max-w-[240px]">
+                              {link.registrableDomain || link.hostname || 'Unbekanntes Ziel'}
+                            </span>
+                            <span
+                              className={`text-[10.5px] font-semibold ${
+                                link.risk === 'danger'
+                                  ? 'text-rose-700 dark:text-rose-300'
+                                  : link.risk === 'caution'
+                                    ? 'text-amber-700 dark:text-amber-300'
+                                    : 'text-emerald-700 dark:text-emerald-400'
+                              }`}
+                            >
+                              {link.risk === 'danger'
+                                ? 'Blockiert'
+                                : link.risk === 'caution'
+                                  ? 'Prüfen'
+                                  : 'OK'}
+                            </span>
+                          </div>
+                          {link.visibleText && link.visibleText !== link.rawUrl && (
+                            <div className="mt-0.5 text-[11px] text-[var(--md-text-muted)] truncate">
+                              Text: {link.visibleText}
+                            </div>
+                          )}
+                          <div className="mt-0.5 font-mono text-[10.5px] text-[var(--md-text-secondary)] break-all line-clamp-2">
+                            {link.rawUrl}
+                          </div>
+                          {link.reasons.length > 0 && (
+                            <div className="mt-1 text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                              {link.reasons.join(' · ')}
+                            </div>
+                          )}
+                        </div>
+                        {!link.isBlockedScheme && link.normalizedUrl && (
+                          <button
+                            type="button"
+                            onClick={() => handleSafeOpenLink(link)}
+                            className="shrink-0 min-h-[30px] px-2.5 inline-flex items-center gap-1 rounded-full bg-[var(--md-surface)] border border-[var(--md-outline-strong)] text-[11px] font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+                            title="Link extern öffnen"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            Öffnen
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  <p className="text-[11px] text-[var(--md-text-muted)] px-1">
+                    Alle Links werden lokal auf dem Gerät geprüft. Gefährliche Ziele werden im E-Mail-Inhalt automatisch deaktiviert.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -441,7 +649,11 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
             <div className="mt-3 rounded-2xl bg-[var(--md-surface-subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-text-secondary)]">
               <span className="inline-flex items-center gap-2">
                 <EyeOff className="h-3.5 w-3.5 text-[var(--md-primary)] shrink-0" />
-                <span>Externe Bilder & Tracking-Pixel wurden zum Datenschutz blockiert.</span>
+                <span>
+                  {renderedHtmlDoc && renderedHtmlDoc.blockedImages > 0
+                    ? `${renderedHtmlDoc.blockedImages} externe(s) Bild(er) / Tracking-Pixel zum Datenschutz blockiert.`
+                    : 'Externe Bilder & Tracking-Pixel wurden zum Datenschutz blockiert.'}
+                </span>
               </span>
               <button
                 type="button"
@@ -454,7 +666,7 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
           )}
 
           {/* Sender row */}
-          <div className="mt-6 flex items-start justify-between gap-4 pb-5 border-b border-[var(--md-outline)]">
+          <div className="mt-5 flex items-start justify-between gap-4 pb-4 border-b border-[var(--md-outline)]">
             <div className="flex items-start gap-3.5 min-w-0">
               <Avatar name={message.fromName} size="lg" />
               <div className="min-w-0">
@@ -596,10 +808,70 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
             </div>
           )}
 
-          {/* Main email body (strictly escaped React text binding — zero HTML injection) */}
-          <div className="mt-6 text-[15px] leading-[1.7] text-[var(--md-text)] whitespace-pre-line max-w-[68ch]">
-            {message.body}
-          </div>
+          {/* HTML / Plain-Text Mode Switcher (when message contains HTML) */}
+          {renderedHtmlDoc && (
+            <div className="mt-5 flex items-center justify-between gap-2">
+              <div className="inline-flex items-center rounded-full bg-[var(--md-surface-subtle)] p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('html')}
+                  className={`px-3 py-1 rounded-full font-medium transition cursor-pointer ${
+                    viewMode === 'html'
+                      ? 'bg-[var(--md-surface)] text-[var(--md-primary)] shadow-sm'
+                      : 'text-[var(--md-text-muted)] hover:text-[var(--md-text)]'
+                  }`}
+                >
+                  HTML-Ansicht
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('text')}
+                  className={`px-3 py-1 rounded-full font-medium transition cursor-pointer ${
+                    viewMode === 'text'
+                      ? 'bg-[var(--md-surface)] text-[var(--md-primary)] shadow-sm'
+                      : 'text-[var(--md-text-muted)] hover:text-[var(--md-text)]'
+                  }`}
+                >
+                  Nur Text
+                </button>
+              </div>
+              {viewMode === 'html' && (
+                <button
+                  type="button"
+                  onClick={() => setFullscreenHtml(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+                  title="Vollbild lesen"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  <span>Vollbild</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Main email body: Sandboxed HTML5 engine OR escaped plain text */}
+          {canShowHtml && renderedHtmlDoc ? (
+            <div
+              className={`mt-3 rounded-2xl border overflow-hidden ${
+                renderedHtmlDoc.hasRichLayout
+                  ? 'bg-white border-[var(--md-outline)]'
+                  : 'bg-[var(--md-surface)] border-transparent'
+              }`}
+            >
+              <iframe
+                title={`E-Mail von ${message.fromName}`}
+                sandbox="allow-popups allow-popups-to-escape-sandbox"
+                referrerPolicy="no-referrer"
+                srcDoc={renderedHtmlDoc.srcDoc}
+                className="w-full border-0 block bg-transparent"
+                style={{height: `${renderedHtmlDoc.estimatedHeight}px`}}
+              />
+            </div>
+          ) : (
+            <div className="mt-5 text-[15px] leading-[1.7] text-[var(--md-text)] whitespace-pre-line max-w-[68ch] break-words">
+              {message.body}
+            </div>
+          )}
 
           {/* Attachments with safety check */}
           {message.attachments.length > 0 && (
@@ -686,6 +958,107 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
           </form>
         </div>
       </div>
+
+      {/* Fullscreen Sandboxed HTML Reader Modal */}
+      {fullscreenHtml && renderedHtmlDoc && (
+        <div className="fixed inset-0 z-[70] flex flex-col bg-[var(--md-surface)] pt-safe pb-safe anim-scale-in">
+          <div className="h-14 px-4 border-b border-[var(--md-outline)] flex items-center justify-between gap-3 shrink-0">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-[var(--md-text)] truncate">
+                {message.subject}
+              </div>
+              <div className="text-[11px] text-[var(--md-text-muted)] truncate">
+                {message.fromName} · Geschützte HTML-Vorschau
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFullscreenHtml(false)}
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer shrink-0"
+              aria-label="Vollbild schließen"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className={`flex-1 min-h-0 ${renderedHtmlDoc.hasRichLayout ? 'bg-white' : ''}`}>
+            <iframe
+              title={`Vollbild E-Mail von ${message.fromName}`}
+              sandbox="allow-popups allow-popups-to-escape-sandbox"
+              referrerPolicy="no-referrer"
+              srcDoc={renderedHtmlDoc.srcDoc}
+              className="w-full h-full border-0 block"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Linkschutz Confirmation Modal for Caution / Danger Links */}
+      {pendingExternalLink && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 anim-scale-in"
+          onClick={() => setPendingExternalLink(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)] space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className={`h-10 w-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                  pendingExternalLink.risk === 'danger'
+                    ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                }`}
+              >
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold text-[var(--md-text)]">
+                  {pendingExternalLink.risk === 'danger'
+                    ? 'Warnung: Verdächtiges Linkziel'
+                    : 'Linkschutz: Zieladresse prüfen'}
+                </h3>
+                <p className="mt-1 text-xs text-[var(--md-text-muted)]">
+                  Prüfe vor dem Öffnen die tatsächliche Ziel-Domain:
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-[var(--md-surface-subtle)] p-3.5 space-y-1.5 text-xs">
+              <div className="font-semibold text-[var(--md-text)]">
+                Domain: {pendingExternalLink.registrableDomain || pendingExternalLink.hostname}
+              </div>
+              <div className="font-mono text-[11px] text-[var(--md-text-secondary)] break-all">
+                {pendingExternalLink.normalizedUrl}
+              </div>
+              {pendingExternalLink.reasons.length > 0 && (
+                <ul className="pt-1.5 border-t border-[var(--md-outline)] list-disc pl-4 space-y-0.5 text-rose-700 dark:text-rose-300">
+                  {pendingExternalLink.reasons.map((r, i) => (
+                    <li key={i}>{r}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingExternalLink(null)}
+                className="min-h-[42px] px-5 rounded-full bg-[var(--md-primary-container)] text-xs font-semibold text-[var(--md-on-primary-container)] cursor-pointer"
+              >
+                Abbrechen (empfohlen)
+              </button>
+              <button
+                type="button"
+                onClick={confirmOpenPendingLink}
+                className="min-h-[42px] px-4 rounded-full border border-[var(--md-outline-strong)] text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+              >
+                Trotzdem öffnen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Attachment preview modal */}
       {activeAttachment && (

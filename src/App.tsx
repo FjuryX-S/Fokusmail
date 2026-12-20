@@ -44,6 +44,7 @@ import {
   loadAccountCredentials,
   saveAccountCredentials,
   sendRealMail,
+  setNativeSystemBarTheme,
 } from './lib/imapClient';
 import {
   applyDispositionToProfile,
@@ -325,7 +326,7 @@ export default function App() {
       }
 
       if (Capacitor.isNativePlatform()) {
-        void StatusBar.setOverlaysWebView({overlay: false}).catch(() => {});
+        void setNativeSystemBarTheme(isDark);
         void StatusBar.setStyle({
           style: isDark ? Style.Dark : Style.Light,
         }).catch(() => {});
@@ -1608,6 +1609,7 @@ export default function App() {
               subject: parsed.subject,
               preview: parsed.body.replace(/\s+/g, ' ').slice(0, 100),
               body: parsed.body,
+              bodyHtml: parsed.bodyHtml,
               receivedAt: parsed.receivedAt,
               folder: initialFolder,
               category: classification.category,
@@ -2842,6 +2844,7 @@ export default function App() {
               }
               blockExternalImages={settings.blockExternalImages}
               localAssistantEnabled={settings.localAssistantEnabled}
+              isDarkMode={isDarkActive}
               onBack={() => setSelectedMailId(null)}
               onToggleStar={() => selectedMessage && handleToggleStar(selectedMessage.id)}
               onToggleRead={() => selectedMessage && handleToggleRead(selectedMessage.id)}

@@ -134,6 +134,8 @@ export interface MailMessage {
   subject: string;
   preview: string;
   body: string;
+  /** Optional raw HTML body (always sanitized via DOMPurify inside a sandboxed iframe before rendering) */
+  bodyHtml?: string;
   receivedAt: string; // ISO string
   folder: MailFolder;
   /** Primary tab (backwards compatible) */

@@ -303,7 +303,7 @@ async function fetchImapOverTls(
       }
       stage = 'fetching';
       socket.write(
-        `F10 UID FETCH ${pageUids.join(',')} (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE)] BODY.PEEK[TEXT]<0.16384>)\r\n`
+        `F10 UID FETCH ${pageUids.join(',')} (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0.65536>)\r\n`
       );
     };
 
@@ -336,7 +336,13 @@ async function fetchImapOverTls(
       while (!settled) {
         if (waitingLiteralBytes > 0) {
           if (rawBuf.length < waitingLiteralBytes) return;
-          const literalChunk = rawBuf.subarray(0, waitingLiteralBytes).toString('utf8');
+          const literalBuf = rawBuf.subarray(0, waitingLiteralBytes);
+          let literalChunk: string;
+          try {
+            literalChunk = new TextDecoder('utf-8', {fatal: true}).decode(literalBuf);
+          } catch {
+            literalChunk = new TextDecoder('windows-1252').decode(literalBuf);
+          }
           rawBuf = rawBuf.subarray(waitingLiteralBytes);
           waitingLiteralBytes = 0;
           if (inItem) {
@@ -461,7 +467,7 @@ async function fetchImapOverTls(
 
     socket.on('data', (chunk: Buffer) => {
       if (settled) return;
-      if (rawBuf.length + chunk.length > 6_000_000) {
+      if (rawBuf.length + chunk.length > 8_000_000) {
         flushCurrentItem();
         finish({
           ok: items.length > 0,

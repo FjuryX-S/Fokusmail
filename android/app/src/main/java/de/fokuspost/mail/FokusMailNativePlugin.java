@@ -1,5 +1,6 @@
 package de.fokuspost.mail;
 
+import android.app.Activity;
 import android.os.Build;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
@@ -18,6 +19,11 @@ import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -54,7 +60,8 @@ public class FokusMailNativePlugin extends Plugin {
     private static final int MAX_LINE_BYTES = 262_144;
     private static final int MAX_FETCH_LIMIT = 100;
     private static final int DEFAULT_FETCH_LIMIT = 50;
-    private static final int BODY_PEEK_BYTES = 16_384;
+    private static final int BODY_PEEK_BYTES = 65_536;
+    private static final Charset WINDOWS_1252 = Charset.forName("windows-1252");
 
     private static final Pattern HOSTNAME_PATTERN = Pattern.compile(
         "^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}$"
@@ -77,6 +84,22 @@ public class FokusMailNativePlugin extends Plugin {
     protected void handleOnDestroy() {
         executor.shutdownNow();
         super.handleOnDestroy();
+    }
+
+    @PluginMethod
+    public void setSystemBarTheme(final PluginCall call) {
+        final boolean isDark = call.getBoolean("isDark", false);
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            if (activity instanceof MainActivity) {
+                ((MainActivity) activity).applySystemBarAppearance(isDark);
+            }
+            call.resolve();
+        });
     }
 
     @PluginMethod
@@ -320,7 +343,7 @@ public class FokusMailNativePlugin extends Plugin {
                     sendCommand(
                         out,
                         tag + " UID FETCH " + uidSet.toString() +
-                        " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE)] BODY.PEEK[TEXT]<0." + BODY_PEEK_BYTES + ">)"
+                        " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0." + BODY_PEEK_BYTES + ">)"
                     );
                     items = readImapFetchBatch(in, tag);
                 }
@@ -760,7 +783,7 @@ public class FokusMailNativePlugin extends Plugin {
                 if (len > 0 && len <= 262_144) {
                     byte[] data = readExactBytes(in, len);
                     if (inItem) {
-                        String text = new String(data, StandardCharsets.UTF_8);
+                        String text = decodeMailBytes(data);
                         if (upper.contains("BODY[HEADER")) {
                             headers.append(text);
                             pendingHeader = false;
@@ -780,6 +803,17 @@ public class FokusMailNativePlugin extends Plugin {
         }
 
         return results;
+    }
+
+    private String decodeMailBytes(byte[] data) {
+        try {
+            CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
+            return decoder.decode(ByteBuffer.wrap(data)).toString();
+        } catch (CharacterCodingException e) {
+            return new String(data, WINDOWS_1252);
+        }
     }
 
     private SmtpReply readSmtpReply(BufferedInputStream in) throws IOException {

@@ -617,6 +617,11 @@ public class FokusMailNativePlugin extends Plugin {
             if ((first & 0xfe) == 0xfc) return true;
             if (first == 0xfe && (second & 0xc0) == 0x80) return true;
             if (first == 0xff) return true;
+            // 6to4 (2002::/16) and documentation (2001:0db8::/32)
+            if (first == 0x20 && second == 0x02) return true;
+            if (first == 0x20 && second == 0x01 && (b[2] & 0xff) == 0x0d && (b[3] & 0xff) == 0xb8) return true;
+            // NAT64 well-known prefix (64:ff9b::/96)
+            if (first == 0x00 && second == 0x64 && (b[2] & 0xff) == 0xff && (b[3] & 0xff) == 0x9b) return true;
             // IPv4-mapped IPv6 ::ffff:a.b.c.d
             boolean mapped = true;
             for (int i = 0; i < 10; i++) {

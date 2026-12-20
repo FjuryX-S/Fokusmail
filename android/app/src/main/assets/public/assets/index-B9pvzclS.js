@@ -12073,7 +12073,7 @@ function registerSW(options = {}) {
 	return updateServiceWorker;
 }
 // node_modules/@capacitor/status-bar/dist/esm/definitions.js
-var import_react$1 = /* @__PURE__ */ __toESM(require_react()), import_react = /* @__PURE__ */ __toESM(require_react(), 1);
+var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var Style;
 (function(Style) {
 	/**
@@ -12123,32 +12123,48 @@ var Animation;
 })(Animation || (Animation = {}));
 // node_modules/@capacitor/status-bar/dist/esm/index.js
 var StatusBar = registerPlugin("StatusBar");
-// node_modules/lucide-react/dist/esm/shared/src/utils.js
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var toKebabCase = (string) => string.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-var toCamelCase = (string) => string.replace(/^([A-Z])|[\s-_]+(\w)/g, (match, p1, p2) => p2 ? p2.toUpperCase() : p1.toLowerCase());
+// node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
+var toKebabCase = (value) => (value.match(/\d+[xX]\d+|[A-Z]?[a-z]+|[A-Z]|\d+/g) ?? []).join("-").toLowerCase();
+// node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
+function toLucideIconData(iconName, iconNode, aliases = []) {
+	if (iconNode == null) throw new Error("[lucide]: iconNode is required when icon name is used");
+	return {
+		name: toKebabCase(iconName),
+		size: 24,
+		node: iconNode,
+		...aliases.length > 0 ? { aliases } : {}
+	};
+}
+// node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
+var toCamelCase = (string) => {
+	let out = "";
+	let upperNext = false;
+	for (const ch of string) {
+		if (ch === "-" || ch === "_" || ch <= " ") {
+			upperNext = out.length > 0;
+			continue;
+		}
+		if (out.length === 0) out += ch.toLowerCase();
+		else out += upperNext ? ch.toUpperCase() : ch;
+		upperNext = false;
+	}
+	return out;
+};
+// node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.mjs
 var toPascalCase = (string) => {
 	const camelCase = toCamelCase(string);
 	return camelCase.charAt(0).toUpperCase() + camelCase.slice(1);
 };
-var mergeClasses = (...classes) => classes.filter((className, index, array) => {
-	return Boolean(className) && className.trim() !== "" && array.indexOf(className) === index;
-}).join(" ").trim();
-var hasA11yProp = (props) => {
-	for (const prop in props) if (prop.startsWith("aria-") || prop === "role" || prop === "title") return true;
+// node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.mjs
+var mergeClasses = (...classes) => {
+	const tokens = /* @__PURE__ */ new Set();
+	for (const cls of classes) {
+		if (typeof cls !== "string") continue;
+		for (const token of cls.split(/\s+/)) if (token) tokens.add(token);
+	}
+	return [...tokens].join(" ");
 };
-// node_modules/lucide-react/dist/esm/defaultAttributes.js
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
+// node_modules/lucide-react/dist/esm/shared/src/build/defaultAttributes.mjs
 var defaultAttributes = {
 	xmlns: "http://www.w3.org/2000/svg",
 	width: 24,
@@ -12156,1192 +12172,1351 @@ var defaultAttributes = {
 	viewBox: "0 0 24 24",
 	fill: "none",
 	stroke: "currentColor",
-	strokeWidth: 2,
-	strokeLinecap: "round",
-	strokeLinejoin: "round"
+	"stroke-width": 2,
+	"stroke-linecap": "round",
+	"stroke-linejoin": "round"
 };
-// node_modules/lucide-react/dist/esm/Icon.js
+// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
+function isDefined(value) {
+	return value !== null && value !== void 0;
+}
+function buildLucideIconNode(icon, params = {}) {
+	const attributeNames = params.attributeNames ?? {};
+	const getAttributeName = (attributeName) => attributeNames[attributeName] ?? attributeName;
+	const viewBoxWidth = icon.size ?? icon.width ?? defaultAttributes["width"];
+	const viewBoxHeight = icon.size ?? icon.height ?? defaultAttributes["height"];
+	const aliasClassNames = icon.aliases?.filter((alias) => typeof alias === "string" && alias.trim() !== "").map((alias) => `lucide-${alias}`) ?? [];
+	const iconClassNames = [...icon.name ? [`lucide-${icon.name}`] : [], ...aliasClassNames];
+	const classNamesFromClassName = params.className?.split(" ").filter(Boolean) ?? [];
+	const className = params.includeDefaultClasses === false ? mergeClasses(...classNamesFromClassName) : mergeClasses("lucide", ...iconClassNames, ...classNamesFromClassName);
+	let calculatedStrokeWidth = params.strokeWidth ?? defaultAttributes["stroke-width"];
+	if (params.absoluteStrokeWidth) {
+		const scaled = Number(calculatedStrokeWidth) * Number(icon.size ?? icon.width ?? defaultAttributes["width"]) / Number(params.size ?? params.width ?? defaultAttributes["width"]);
+		if (Number.isFinite(scaled)) calculatedStrokeWidth = scaled;
+	}
+	return [
+		"svg",
+		{
+			...Object.entries(defaultAttributes).reduce((attrs, [attrName, value]) => {
+				attrs[getAttributeName(attrName)] = value;
+				return attrs;
+			}, {}),
+			..."color" in params && params.color && { [getAttributeName("stroke")]: params.color },
+			..."size" in params && isDefined(params.size) && {
+				[getAttributeName("width")]: params.size,
+				[getAttributeName("height")]: params.size
+			},
+			..."width" in params && isDefined(params.width) && { [getAttributeName("width")]: params.width },
+			..."height" in params && isDefined(params.height) && { [getAttributeName("height")]: params.height },
+			[getAttributeName("stroke-width")]: calculatedStrokeWidth,
+			...className && { [getAttributeName("class")]: className },
+			[getAttributeName("viewBox")]: `0 0 ${viewBoxWidth} ${viewBoxHeight}`,
+			...params.hasA11yProp === false ? { [getAttributeName("aria-hidden")]: "true" } : {},
+			..."attributes" in params && params.attributes
+		},
+		icon.node.map((child) => {
+			const [name, attrs, children] = child;
+			const nextAttrs = params.nonScalingStroke ? {
+				[getAttributeName("vector-effect")]: "non-scaling-stroke",
+				...attrs
+			} : attrs;
+			return children ? [
+				name,
+				nextAttrs,
+				children
+			] : [name, nextAttrs];
+		})
+	];
+}
+// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
+function buildLucideIconForReact(icon, params = {}) {
+	return buildLucideIconNode(icon, {
+		...params,
+		attributeNames: {
+			...params.attributeNames,
+			class: "className",
+			"stroke-width": "strokeWidth",
+			"stroke-linecap": "strokeLinecap",
+			"stroke-linejoin": "strokeLinejoin",
+			"vector-effect": "vectorEffect"
+		}
+	});
+}
+// node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
+var hasA11yProp = (props) => {
+	if (props == null || typeof props !== "object") return false;
+	for (const prop in props) if (Object.prototype.hasOwnProperty.call(props, prop) && (prop.startsWith("aria-") || prop === "role" || prop === "title") && props[prop] != null) return true;
+	return false;
+};
+// node_modules/lucide-react/dist/esm/context.mjs
+var LucideContext = import_react.createContext({});
+var useLucideContext = () => import_react.useContext(LucideContext);
+// node_modules/lucide-react/dist/esm/Icon.mjs
 /**
-* @license lucide-react v0.546.0 - ISC
+* @license lucide-react v1.94.0 - ISC
 *
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
-var Icon = import_react$1.forwardRef(({ color = "currentColor", size = 24, strokeWidth = 2, absoluteStrokeWidth, className = "", children, iconNode, ...rest }, ref) => import_react$1.createElement("svg", {
-	ref,
-	...defaultAttributes,
-	width: size,
-	height: size,
-	stroke: color,
-	strokeWidth: absoluteStrokeWidth ? Number(strokeWidth) * 24 / Number(size) : strokeWidth,
-	className: mergeClasses("lucide", className),
-	...!children && !hasA11yProp(rest) && { "aria-hidden": "true" },
-	...rest
-}, [...iconNode.map(([tag, attrs]) => import_react$1.createElement(tag, attrs)), ...Array.isArray(children) ? children : [children]]));
-// node_modules/lucide-react/dist/esm/createLucideIcon.js
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var createLucideIcon = (iconName, iconNode) => {
-	const Component = import_react$1.forwardRef(({ className, ...props }, ref) => import_react$1.createElement(Icon, {
+var Icon = import_react.forwardRef(({ color, size, width, height, strokeWidth, absoluteStrokeWidth, nonScalingStroke, className = "", children, iconNode = [], icon = {
+	node: iconNode,
+	aliases: [],
+	size: 24
+}, ...rest }, ref) => {
+	const { size: contextSize = 24, strokeWidth: contextStrokeWidth = 2, absoluteStrokeWidth: contextAbsoluteStrokeWidth = false, nonScalingStroke: contextNonScalingStroke = false, color: contextColor = "currentColor", className: contextClass = "" } = useLucideContext() ?? {};
+	const hasAccessibleProp = hasA11yProp(rest);
+	const [name, svgAttributes, builtIconNode = []] = buildLucideIconForReact(icon, {
+		color: color ?? contextColor,
+		width: width ?? size ?? contextSize,
+		height: height ?? size ?? contextSize,
+		strokeWidth: strokeWidth ?? contextStrokeWidth,
+		absoluteStrokeWidth: absoluteStrokeWidth ?? contextAbsoluteStrokeWidth,
+		nonScalingStroke: nonScalingStroke ?? contextNonScalingStroke,
+		className: mergeClasses(contextClass, className),
+		hasA11yProp: hasAccessibleProp,
+		attributes: rest
+	});
+	return import_react.createElement(name, {
 		ref,
-		iconNode,
-		className: mergeClasses(`lucide-${toKebabCase(toPascalCase(iconName))}`, `lucide-${iconName}`, className),
+		...svgAttributes
+	}, [...builtIconNode.map(([tag, attrs]) => import_react.createElement(tag, attrs)), ...Array.isArray(children) ? children : [children]]);
+});
+// node_modules/lucide-react/dist/esm/createLucideIcon.mjs
+function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
+	const iconData = typeof iconDataOrName === "string" ? toLucideIconData(iconDataOrName, iconNode, aliases) : iconDataOrName;
+	const Component = import_react.forwardRef(({ className, ...props }, ref) => import_react.createElement(Icon, {
+		ref,
+		icon: iconData,
+		className,
 		...props
 	}));
-	Component.displayName = toPascalCase(iconName);
+	if (iconData.name) Component.displayName = toPascalCase(iconData.name);
 	return Component;
+}
+// node_modules/lucide-react/dist/esm/icons/archive.mjs
+var __iconData$61 = {
+	name: "archive",
+	size: 24,
+	node: [
+		["rect", {
+			width: "20",
+			height: "5",
+			x: "2",
+			y: "3",
+			rx: "1",
+			key: "1wp1u1"
+		}],
+		["path", {
+			d: "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8",
+			key: "1s80jp"
+		}],
+		["path", {
+			d: "M10 12h4",
+			key: "a56b0p"
+		}]
+	]
 };
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Archive = createLucideIcon("archive", [
-	["rect", {
-		width: "20",
-		height: "5",
-		x: "2",
-		y: "3",
-		rx: "1",
-		key: "1wp1u1"
-	}],
-	["path", {
-		d: "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8",
-		key: "1s80jp"
-	}],
-	["path", {
-		d: "M10 12h4",
-		key: "a56b0p"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var ArrowDown = createLucideIcon("arrow-down", [["path", {
-	d: "M12 5v14",
-	key: "s699le"
-}], ["path", {
-	d: "m19 12-7 7-7-7",
-	key: "1idqje"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var ArrowLeftRight = createLucideIcon("arrow-left-right", [
-	["path", {
-		d: "M8 3 4 7l4 4",
-		key: "9rb6wj"
-	}],
-	["path", {
-		d: "M4 7h16",
-		key: "6tx8e3"
-	}],
-	["path", {
-		d: "m16 21 4-4-4-4",
-		key: "siv7j2"
-	}],
-	["path", {
-		d: "M20 17H4",
-		key: "h6l3hr"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var ArrowLeft = createLucideIcon("arrow-left", [["path", {
-	d: "m12 19-7-7 7-7",
-	key: "1l729n"
-}], ["path", {
-	d: "M19 12H5",
-	key: "x3x0zl"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var ArrowUp = createLucideIcon("arrow-up", [["path", {
-	d: "m5 12 7-7 7 7",
-	key: "hav0vg"
-}], ["path", {
-	d: "M12 19V5",
-	key: "x0mq9r"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var BatteryCharging = createLucideIcon("battery-charging", [
-	["path", {
-		d: "m11 7-3 5h4l-3 5",
-		key: "b4a64w"
-	}],
-	["path", {
-		d: "M14.856 6H16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.935",
-		key: "lre1cr"
-	}],
-	["path", {
-		d: "M22 14v-4",
-		key: "14q9d5"
-	}],
-	["path", {
-		d: "M5.14 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2.936",
-		key: "13q5k0"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var BellRing = createLucideIcon("bell-ring", [
-	["path", {
+__iconData$61.node;
+var Archive = createLucideIcon(__iconData$61);
+// node_modules/lucide-react/dist/esm/icons/arrow-down.mjs
+var __iconData$60 = {
+	name: "arrow-down",
+	size: 24,
+	node: [["path", {
+		d: "M12 5v14",
+		key: "s699le"
+	}], ["path", {
+		d: "m19 12-7 7-7-7",
+		key: "1idqje"
+	}]]
+};
+__iconData$60.node;
+var ArrowDown = createLucideIcon(__iconData$60);
+// node_modules/lucide-react/dist/esm/icons/arrow-left-right.mjs
+var __iconData$59 = {
+	name: "arrow-left-right",
+	size: 24,
+	node: [
+		["path", {
+			d: "M8 3 4 7l4 4",
+			key: "9rb6wj"
+		}],
+		["path", {
+			d: "M4 7h16",
+			key: "6tx8e3"
+		}],
+		["path", {
+			d: "m16 21 4-4-4-4",
+			key: "siv7j2"
+		}],
+		["path", {
+			d: "M20 17H4",
+			key: "h6l3hr"
+		}]
+	]
+};
+__iconData$59.node;
+var ArrowLeftRight = createLucideIcon(__iconData$59);
+// node_modules/lucide-react/dist/esm/icons/arrow-left.mjs
+var __iconData$58 = {
+	name: "arrow-left",
+	size: 24,
+	node: [["path", {
+		d: "m12 19-7-7 7-7",
+		key: "1l729n"
+	}], ["path", {
+		d: "M19 12H5",
+		key: "x3x0zl"
+	}]]
+};
+__iconData$58.node;
+var ArrowLeft = createLucideIcon(__iconData$58);
+// node_modules/lucide-react/dist/esm/icons/arrow-up.mjs
+var __iconData$57 = {
+	name: "arrow-up",
+	size: 24,
+	node: [["path", {
+		d: "m5 12 7-7 7 7",
+		key: "hav0vg"
+	}], ["path", {
+		d: "M12 19V5",
+		key: "x0mq9r"
+	}]]
+};
+__iconData$57.node;
+var ArrowUp = createLucideIcon(__iconData$57);
+// node_modules/lucide-react/dist/esm/icons/battery-charging.mjs
+var __iconData$56 = {
+	name: "battery-charging",
+	size: 24,
+	node: [
+		["path", {
+			d: "m11 7-3 5h4l-3 5",
+			key: "b4a64w"
+		}],
+		["path", {
+			d: "M14.856 6H16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.935",
+			key: "lre1cr"
+		}],
+		["path", {
+			d: "M22 14v-4",
+			key: "14q9d5"
+		}],
+		["path", {
+			d: "M5.14 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2.936",
+			key: "13q5k0"
+		}]
+	]
+};
+__iconData$56.node;
+var BatteryCharging = createLucideIcon(__iconData$56);
+// node_modules/lucide-react/dist/esm/icons/bell-ring.mjs
+var __iconData$55 = {
+	name: "bell-ring",
+	size: 24,
+	node: [
+		["path", {
+			d: "M10.268 21a2 2 0 0 0 3.464 0",
+			key: "vwvbt9"
+		}],
+		["path", {
+			d: "M22 8c0-2.3-.8-4.3-2-6",
+			key: "5bb3ad"
+		}],
+		["path", {
+			d: "M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326",
+			key: "11g9vi"
+		}],
+		["path", {
+			d: "M4 2C2.8 3.7 2 5.7 2 8",
+			key: "tap9e0"
+		}]
+	]
+};
+__iconData$55.node;
+var BellRing = createLucideIcon(__iconData$55);
+// node_modules/lucide-react/dist/esm/icons/bell.mjs
+var __iconData$54 = {
+	name: "bell",
+	size: 24,
+	node: [["path", {
 		d: "M10.268 21a2 2 0 0 0 3.464 0",
 		key: "vwvbt9"
-	}],
-	["path", {
-		d: "M22 8c0-2.3-.8-4.3-2-6",
-		key: "5bb3ad"
-	}],
-	["path", {
+	}], ["path", {
 		d: "M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326",
 		key: "11g9vi"
-	}],
-	["path", {
-		d: "M4 2C2.8 3.7 2 5.7 2 8",
-		key: "tap9e0"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Bell = createLucideIcon("bell", [["path", {
-	d: "M10.268 21a2 2 0 0 0 3.464 0",
-	key: "vwvbt9"
-}], ["path", {
-	d: "M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326",
-	key: "11g9vi"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var CheckCheck = createLucideIcon("check-check", [["path", {
-	d: "M18 6 7 17l-5-5",
-	key: "116fxf"
-}], ["path", {
-	d: "m22 10-7.5 7.5L13 16",
-	key: "ke71qq"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Check = createLucideIcon("check", [["path", {
-	d: "M20 6 9 17l-5-5",
-	key: "1gmf2c"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var ChevronDown = createLucideIcon("chevron-down", [["path", {
-	d: "m6 9 6 6 6-6",
-	key: "qrunsl"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var ChevronUp = createLucideIcon("chevron-up", [["path", {
-	d: "m18 15-6-6-6 6",
-	key: "153udz"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var CircleAlert = createLucideIcon("circle-alert", [
-	["circle", {
+	}]]
+};
+__iconData$54.node;
+var Bell = createLucideIcon(__iconData$54);
+// node_modules/lucide-react/dist/esm/icons/check-check.mjs
+var __iconData$53 = {
+	name: "check-check",
+	size: 24,
+	node: [["path", {
+		d: "M18 6 7 17l-5-5",
+		key: "116fxf"
+	}], ["path", {
+		d: "m22 10-7.5 7.5L13 16",
+		key: "ke71qq"
+	}]]
+};
+__iconData$53.node;
+var CheckCheck = createLucideIcon(__iconData$53);
+// node_modules/lucide-react/dist/esm/icons/check.mjs
+var __iconData$52 = {
+	name: "check",
+	size: 24,
+	node: [["path", {
+		d: "M20 6 9 17l-5-5",
+		key: "1gmf2c"
+	}]]
+};
+__iconData$52.node;
+var Check = createLucideIcon(__iconData$52);
+// node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
+var __iconData$51 = {
+	name: "chevron-down",
+	size: 24,
+	node: [["path", {
+		d: "m6 9 6 6 6-6",
+		key: "qrunsl"
+	}]]
+};
+__iconData$51.node;
+var ChevronDown = createLucideIcon(__iconData$51);
+// node_modules/lucide-react/dist/esm/icons/chevron-up.mjs
+var __iconData$50 = {
+	name: "chevron-up",
+	size: 24,
+	node: [["path", {
+		d: "m18 15-6-6-6 6",
+		key: "153udz"
+	}]]
+};
+__iconData$50.node;
+var ChevronUp = createLucideIcon(__iconData$50);
+// node_modules/lucide-react/dist/esm/icons/circle-check.mjs
+var __iconData$49 = {
+	name: "circle-check",
+	size: 24,
+	node: [["circle", {
 		cx: "12",
 		cy: "12",
 		r: "10",
 		key: "1mglay"
-	}],
-	["line", {
-		x1: "12",
-		x2: "12",
-		y1: "8",
-		y2: "12",
-		key: "1pkeuh"
-	}],
-	["line", {
-		x1: "12",
-		x2: "12.01",
-		y1: "16",
-		y2: "16",
-		key: "4dfq90"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var CircleCheck = createLucideIcon("circle-check", [["circle", {
-	cx: "12",
-	cy: "12",
-	r: "10",
-	key: "1mglay"
-}], ["path", {
-	d: "m9 12 2 2 4-4",
-	key: "dzmm74"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Clock = createLucideIcon("clock", [["path", {
-	d: "M12 6v6l4 2",
-	key: "mmk7yg"
-}], ["circle", {
-	cx: "12",
-	cy: "12",
-	r: "10",
-	key: "1mglay"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Copy = createLucideIcon("copy", [["rect", {
-	width: "14",
-	height: "14",
-	x: "8",
-	y: "8",
-	rx: "2",
-	ry: "2",
-	key: "17jyea"
-}], ["path", {
-	d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
-	key: "zix9uf"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Download = createLucideIcon("download", [
-	["path", {
-		d: "M12 15V3",
-		key: "m9g1x1"
-	}],
-	["path", {
-		d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
-		key: "ih7n3h"
-	}],
-	["path", {
-		d: "m7 10 5 5 5-5",
-		key: "brsn70"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var EllipsisVertical = createLucideIcon("ellipsis-vertical", [
-	["circle", {
+	}], ["path", {
+		d: "m16 9-5.5 5.5L8 12",
+		key: "xofnsj"
+	}]],
+	aliases: ["check-circle-2"]
+};
+__iconData$49.node;
+var CircleCheck = createLucideIcon(__iconData$49);
+// node_modules/lucide-react/dist/esm/icons/circle-exclamation-point.mjs
+var __iconData$48 = {
+	name: "circle-exclamation-point",
+	size: 24,
+	node: [
+		["circle", {
+			cx: "12",
+			cy: "12",
+			r: "10",
+			key: "1mglay"
+		}],
+		["line", {
+			x1: "12",
+			x2: "12",
+			y1: "8",
+			y2: "12",
+			key: "1pkeuh"
+		}],
+		["line", {
+			x1: "12",
+			x2: "12.01",
+			y1: "16",
+			y2: "16",
+			key: "4dfq90"
+		}]
+	],
+	aliases: ["alert-circle", "circle-alert"]
+};
+__iconData$48.node;
+var CircleExclamationPoint = createLucideIcon(__iconData$48);
+// node_modules/lucide-react/dist/esm/icons/clock.mjs
+var __iconData$47 = {
+	name: "clock",
+	size: 24,
+	node: [["circle", {
 		cx: "12",
 		cy: "12",
-		r: "1",
-		key: "41hilf"
-	}],
-	["circle", {
+		r: "10",
+		key: "1mglay"
+	}], ["path", {
+		d: "M12 6v6l4 2",
+		key: "mmk7yg"
+	}]]
+};
+__iconData$47.node;
+var Clock = createLucideIcon(__iconData$47);
+// node_modules/lucide-react/dist/esm/icons/copy.mjs
+var __iconData$46 = {
+	name: "copy",
+	size: 24,
+	node: [["rect", {
+		width: "14",
+		height: "14",
+		x: "8",
+		y: "8",
+		rx: "2",
+		ry: "2",
+		key: "17jyea"
+	}], ["path", {
+		d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+		key: "zix9uf"
+	}]]
+};
+__iconData$46.node;
+var Copy = createLucideIcon(__iconData$46);
+// node_modules/lucide-react/dist/esm/icons/download.mjs
+var __iconData$45 = {
+	name: "download",
+	size: 24,
+	node: [
+		["path", {
+			d: "M12 15V3",
+			key: "m9g1x1"
+		}],
+		["path", {
+			d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+			key: "ih7n3h"
+		}],
+		["path", {
+			d: "m7 10 5 5 5-5",
+			key: "brsn70"
+		}]
+	]
+};
+__iconData$45.node;
+var Download = createLucideIcon(__iconData$45);
+// node_modules/lucide-react/dist/esm/icons/ellipsis-vertical.mjs
+var __iconData$44 = {
+	name: "ellipsis-vertical",
+	size: 24,
+	node: [
+		["circle", {
+			cx: "12",
+			cy: "12",
+			r: "1",
+			key: "41hilf"
+		}],
+		["circle", {
+			cx: "12",
+			cy: "5",
+			r: "1",
+			key: "gxeob9"
+		}],
+		["circle", {
+			cx: "12",
+			cy: "19",
+			r: "1",
+			key: "lyex9k"
+		}]
+	],
+	aliases: ["more-vertical"]
+};
+__iconData$44.node;
+var EllipsisVertical = createLucideIcon(__iconData$44);
+// node_modules/lucide-react/dist/esm/icons/eye-off.mjs
+var __iconData$43 = {
+	name: "eye-off",
+	size: 24,
+	node: [
+		["path", {
+			d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49",
+			key: "sschsj"
+		}],
+		["path", {
+			d: "M14.084 14.158a3 3 0 0 1-4.242-4.242",
+			key: "151rxh"
+		}],
+		["path", {
+			d: "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
+			key: "13bj9a"
+		}],
+		["path", {
+			d: "m2 2 20 20",
+			key: "1ooewy"
+		}]
+	]
+};
+__iconData$43.node;
+var EyeOff = createLucideIcon(__iconData$43);
+// node_modules/lucide-react/dist/esm/icons/eye.mjs
+var __iconData$42 = {
+	name: "eye",
+	size: 24,
+	node: [["path", {
+		d: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+		key: "1nclc0"
+	}], ["circle", {
 		cx: "12",
-		cy: "5",
-		r: "1",
-		key: "gxeob9"
-	}],
-	["circle", {
-		cx: "12",
-		cy: "19",
-		r: "1",
-		key: "lyex9k"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var EyeOff = createLucideIcon("eye-off", [
-	["path", {
-		d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
-		key: "ct8e1f"
-	}],
-	["path", {
-		d: "M14.084 14.158a3 3 0 0 1-4.242-4.242",
-		key: "151rxh"
-	}],
-	["path", {
-		d: "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
-		key: "13bj9a"
-	}],
-	["path", {
-		d: "m2 2 20 20",
-		key: "1ooewy"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Eye = createLucideIcon("eye", [["path", {
-	d: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
-	key: "1nclc0"
-}], ["circle", {
-	cx: "12",
-	cy: "12",
-	r: "3",
-	key: "1v7zrd"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var FilePen = createLucideIcon("file-pen", [
-	["path", {
-		d: "M12.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v9.5",
-		key: "1couwa"
-	}],
-	["path", {
-		d: "M14 2v4a2 2 0 0 0 2 2h4",
-		key: "tnqrlb"
-	}],
-	["path", {
-		d: "M13.378 15.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z",
-		key: "1y4qbx"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var FileText = createLucideIcon("file-text", [
-	["path", {
-		d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z",
-		key: "1rqfz7"
-	}],
-	["path", {
-		d: "M14 2v4a2 2 0 0 0 2 2h4",
-		key: "tnqrlb"
-	}],
-	["path", {
-		d: "M10 9H8",
-		key: "b1mrlr"
-	}],
-	["path", {
-		d: "M16 13H8",
-		key: "t4e002"
-	}],
-	["path", {
-		d: "M16 17H8",
-		key: "z1uh3a"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Forward = createLucideIcon("forward", [["path", {
-	d: "m15 17 5-5-5-5",
-	key: "nf172w"
-}], ["path", {
-	d: "M4 18v-2a4 4 0 0 1 4-4h12",
-	key: "jmiej9"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Funnel = createLucideIcon("funnel", [["path", {
-	d: "M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z",
-	key: "sc7q7i"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Inbox = createLucideIcon("inbox", [["polyline", {
-	points: "22 12 16 12 14 15 10 15 8 12 2 12",
-	key: "o97t9d"
-}], ["path", {
-	d: "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
-	key: "oot6mr"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var KeyRound = createLucideIcon("key-round", [["path", {
-	d: "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z",
-	key: "1s6t7t"
-}], ["circle", {
-	cx: "16.5",
-	cy: "7.5",
-	r: ".5",
-	fill: "currentColor",
-	key: "w0ekpg"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Laptop = createLucideIcon("laptop", [["path", {
-	d: "M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z",
-	key: "1pdavp"
-}], ["path", {
-	d: "M20.054 15.987H3.946",
-	key: "14rxg9"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var LoaderCircle = createLucideIcon("loader-circle", [["path", {
-	d: "M21 12a9 9 0 1 1-6.219-8.56",
-	key: "13zald"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Lock = createLucideIcon("lock", [["rect", {
-	width: "18",
-	height: "11",
-	x: "3",
-	y: "11",
-	rx: "2",
-	ry: "2",
-	key: "1w4ew1"
-}], ["path", {
-	d: "M7 11V7a5 5 0 0 1 10 0v4",
-	key: "fwvmzm"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var MailCheck = createLucideIcon("mail-check", [
-	["path", {
-		d: "M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8",
-		key: "12jkf8"
-	}],
-	["path", {
-		d: "m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7",
-		key: "1ocrg3"
-	}],
-	["path", {
-		d: "m16 19 2 2 4-4",
-		key: "1b14m6"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var MailOpen = createLucideIcon("mail-open", [["path", {
-	d: "M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 .8-1.6l8-6a2 2 0 0 1 2.4 0l8 6Z",
-	key: "1jhwl8"
-}], ["path", {
-	d: "m22 10-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 10",
-	key: "1qfld7"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Mail = createLucideIcon("mail", [["path", {
-	d: "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7",
-	key: "132q7q"
-}], ["rect", {
-	x: "2",
-	y: "4",
-	width: "20",
-	height: "16",
-	rx: "2",
-	key: "izxlao"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Menu = createLucideIcon("menu", [
-	["path", {
-		d: "M4 5h16",
-		key: "1tepv9"
-	}],
-	["path", {
-		d: "M4 12h16",
-		key: "1lakjw"
-	}],
-	["path", {
-		d: "M4 19h16",
-		key: "1djgab"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Moon = createLucideIcon("moon", [["path", {
-	d: "M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401",
-	key: "kfwtm"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Palette = createLucideIcon("palette", [
-	["path", {
-		d: "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
-		key: "e79jfc"
-	}],
-	["circle", {
-		cx: "13.5",
-		cy: "6.5",
-		r: ".5",
-		fill: "currentColor",
-		key: "1okk4w"
-	}],
-	["circle", {
-		cx: "17.5",
-		cy: "10.5",
-		r: ".5",
-		fill: "currentColor",
-		key: "f64h9f"
-	}],
-	["circle", {
-		cx: "6.5",
-		cy: "12.5",
-		r: ".5",
-		fill: "currentColor",
-		key: "qy21gx"
-	}],
-	["circle", {
-		cx: "8.5",
+		cy: "12",
+		r: "3",
+		key: "1v7zrd"
+	}]]
+};
+__iconData$42.node;
+var Eye = createLucideIcon(__iconData$42);
+// node_modules/lucide-react/dist/esm/icons/file-pen.mjs
+var __iconData$41 = {
+	name: "file-pen",
+	size: 24,
+	node: [
+		["path", {
+			d: "M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34",
+			key: "o6klzx"
+		}],
+		["path", {
+			d: "M14 2v5a1 1 0 0 0 1 1h5",
+			key: "wfsgrz"
+		}],
+		["path", {
+			d: "M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z",
+			key: "zhnas1"
+		}]
+	],
+	aliases: ["file-edit"]
+};
+__iconData$41.node;
+var FilePen = createLucideIcon(__iconData$41);
+// node_modules/lucide-react/dist/esm/icons/file-text.mjs
+var __iconData$40 = {
+	name: "file-text",
+	size: 24,
+	node: [
+		["path", {
+			d: "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z",
+			key: "1oefj6"
+		}],
+		["path", {
+			d: "M14 2v5a1 1 0 0 0 1 1h5",
+			key: "wfsgrz"
+		}],
+		["path", {
+			d: "M10 9H8",
+			key: "b1mrlr"
+		}],
+		["path", {
+			d: "M16 13H8",
+			key: "t4e002"
+		}],
+		["path", {
+			d: "M16 17H8",
+			key: "z1uh3a"
+		}]
+	]
+};
+__iconData$40.node;
+var FileText = createLucideIcon(__iconData$40);
+// node_modules/lucide-react/dist/esm/icons/forward.mjs
+var __iconData$39 = {
+	name: "forward",
+	size: 24,
+	node: [["path", {
+		d: "m15 17 5-5-5-5",
+		key: "nf172w"
+	}], ["path", {
+		d: "M4 18v-2a4 4 0 0 1 4-4h12",
+		key: "jmiej9"
+	}]]
+};
+__iconData$39.node;
+var Forward = createLucideIcon(__iconData$39);
+// node_modules/lucide-react/dist/esm/icons/funnel.mjs
+var __iconData$38 = {
+	name: "funnel",
+	size: 24,
+	node: [["path", {
+		d: "M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z",
+		key: "sc7q7i"
+	}]],
+	aliases: ["filter"]
+};
+__iconData$38.node;
+var Funnel = createLucideIcon(__iconData$38);
+// node_modules/lucide-react/dist/esm/icons/inbox.mjs
+var __iconData$37 = {
+	name: "inbox",
+	size: 24,
+	node: [["polyline", {
+		points: "22 12 16 12 14 15 10 15 8 12 2 12",
+		key: "o97t9d"
+	}], ["path", {
+		d: "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11",
+		key: "1gpv7n"
+	}]]
+};
+__iconData$37.node;
+var Inbox = createLucideIcon(__iconData$37);
+// node_modules/lucide-react/dist/esm/icons/key-round.mjs
+var __iconData$36 = {
+	name: "key-round",
+	size: 24,
+	node: [["path", {
+		d: "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z",
+		key: "1s6t7t"
+	}], ["circle", {
+		cx: "16.5",
 		cy: "7.5",
 		r: ".5",
 		fill: "currentColor",
-		key: "fotxhn"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Paperclip = createLucideIcon("paperclip", [["path", {
-	d: "m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551",
-	key: "1miecu"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Play = createLucideIcon("play", [["path", {
-	d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
-	key: "10ikf1"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Plus = createLucideIcon("plus", [["path", {
-	d: "M5 12h14",
-	key: "1ays0h"
-}], ["path", {
-	d: "M12 5v14",
-	key: "s699le"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Receipt = createLucideIcon("receipt", [
-	["path", {
-		d: "M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z",
-		key: "q3az6g"
-	}],
-	["path", {
-		d: "M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8",
-		key: "1h4pet"
-	}],
-	["path", {
-		d: "M12 17.5v-11",
-		key: "1jc1ny"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var RefreshCw = createLucideIcon("refresh-cw", [
-	["path", {
-		d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8",
-		key: "v9h5vc"
-	}],
-	["path", {
-		d: "M21 3v5h-5",
-		key: "1q7to0"
-	}],
-	["path", {
-		d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16",
-		key: "3uifl3"
-	}],
-	["path", {
-		d: "M8 16H3v5",
-		key: "1cv678"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Reply = createLucideIcon("reply", [["path", {
-	d: "M20 18v-2a4 4 0 0 0-4-4H4",
-	key: "5vmcpk"
-}], ["path", {
-	d: "m9 17-5-5 5-5",
-	key: "nvlc11"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var RotateCcw = createLucideIcon("rotate-ccw", [["path", {
-	d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",
-	key: "1357e3"
-}], ["path", {
-	d: "M3 3v5h5",
-	key: "1xhq8a"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Save = createLucideIcon("save", [
-	["path", {
-		d: "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
-		key: "1c8476"
-	}],
-	["path", {
-		d: "M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7",
-		key: "1ydtos"
-	}],
-	["path", {
-		d: "M7 3v4a1 1 0 0 0 1 1h7",
-		key: "t51u73"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Search = createLucideIcon("search", [["path", {
-	d: "m21 21-4.34-4.34",
-	key: "14j7rj"
-}], ["circle", {
-	cx: "11",
-	cy: "11",
-	r: "8",
-	key: "4ej97u"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Send = createLucideIcon("send", [["path", {
-	d: "M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z",
-	key: "1ffxy3"
-}], ["path", {
-	d: "m21.854 2.147-10.94 10.939",
-	key: "12cjpa"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Settings = createLucideIcon("settings", [["path", {
-	d: "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915",
-	key: "1i5ecw"
-}], ["circle", {
-	cx: "12",
-	cy: "12",
-	r: "3",
-	key: "1v7zrd"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Share = createLucideIcon("share", [
-	["path", {
-		d: "M12 2v13",
-		key: "1km8f5"
-	}],
-	["path", {
-		d: "m16 6-4-4-4 4",
-		key: "13yo43"
-	}],
-	["path", {
-		d: "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8",
-		key: "1b2hhj"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var ShieldAlert = createLucideIcon("shield-alert", [
-	["path", {
-		d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
-		key: "oel41y"
-	}],
-	["path", {
-		d: "M12 8v4",
-		key: "1got3b"
-	}],
-	["path", {
-		d: "M12 16h.01",
-		key: "1drbdi"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var ShieldCheck = createLucideIcon("shield-check", [["path", {
-	d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
-	key: "oel41y"
-}], ["path", {
-	d: "m9 12 2 2 4-4",
-	key: "dzmm74"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var SlidersHorizontal = createLucideIcon("sliders-horizontal", [
-	["path", {
-		d: "M10 5H3",
-		key: "1qgfaw"
-	}],
-	["path", {
-		d: "M12 19H3",
-		key: "yhmn1j"
-	}],
-	["path", {
-		d: "M14 3v4",
-		key: "1sua03"
-	}],
-	["path", {
-		d: "M16 17v4",
-		key: "1q0r14"
-	}],
-	["path", {
-		d: "M21 12h-9",
-		key: "1o4lsq"
-	}],
-	["path", {
-		d: "M21 19h-5",
-		key: "1rlt1p"
-	}],
-	["path", {
-		d: "M21 5h-7",
-		key: "1oszz2"
-	}],
-	["path", {
-		d: "M8 10v4",
-		key: "tgpxqk"
-	}],
-	["path", {
-		d: "M8 12H3",
-		key: "a7s4jb"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Smartphone = createLucideIcon("smartphone", [["rect", {
-	width: "14",
-	height: "20",
-	x: "5",
-	y: "2",
-	rx: "2",
-	ry: "2",
-	key: "1yt0o3"
-}], ["path", {
-	d: "M12 18h.01",
-	key: "mhygvu"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Sparkles = createLucideIcon("sparkles", [
-	["path", {
-		d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
-		key: "1s2grr"
-	}],
-	["path", {
-		d: "M20 2v4",
-		key: "1rf3ol"
-	}],
-	["path", {
-		d: "M22 4h-4",
-		key: "gwowj6"
-	}],
-	["circle", {
-		cx: "4",
-		cy: "20",
-		r: "2",
-		key: "6kqj1y"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var SquarePen = createLucideIcon("square-pen", [["path", {
-	d: "M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7",
-	key: "1m0v6g"
-}], ["path", {
-	d: "M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z",
-	key: "ohrbg2"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Star = createLucideIcon("star", [["path", {
-	d: "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z",
-	key: "r04s7s"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Sun = createLucideIcon("sun", [
-	["circle", {
+		key: "w0ekpg"
+	}]]
+};
+__iconData$36.node;
+var KeyRound = createLucideIcon(__iconData$36);
+// node_modules/lucide-react/dist/esm/icons/laptop.mjs
+var __iconData$35 = {
+	name: "laptop",
+	size: 24,
+	node: [["path", {
+		d: "M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z",
+		key: "1pdavp"
+	}], ["path", {
+		d: "M20.054 15.987H3.946",
+		key: "14rxg9"
+	}]]
+};
+__iconData$35.node;
+var Laptop = createLucideIcon(__iconData$35);
+// node_modules/lucide-react/dist/esm/icons/loader-circle.mjs
+var __iconData$34 = {
+	name: "loader-circle",
+	size: 24,
+	node: [["path", {
+		d: "M21 12a9 9 0 1 1-6.219-8.56",
+		key: "13zald"
+	}]],
+	aliases: ["loader-2"]
+};
+__iconData$34.node;
+var LoaderCircle = createLucideIcon(__iconData$34);
+// node_modules/lucide-react/dist/esm/icons/lock.mjs
+var __iconData$33 = {
+	name: "lock",
+	size: 24,
+	node: [["rect", {
+		width: "18",
+		height: "11",
+		x: "3",
+		y: "11",
+		rx: "2",
+		ry: "2",
+		key: "1w4ew1"
+	}], ["path", {
+		d: "M7 11V7a5 5 0 0 1 10 0v4",
+		key: "fwvmzm"
+	}]]
+};
+__iconData$33.node;
+var Lock = createLucideIcon(__iconData$33);
+// node_modules/lucide-react/dist/esm/icons/mail-check.mjs
+var __iconData$32 = {
+	name: "mail-check",
+	size: 24,
+	node: [
+		["path", {
+			d: "M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8",
+			key: "12jkf8"
+		}],
+		["path", {
+			d: "m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7",
+			key: "1ocrg3"
+		}],
+		["path", {
+			d: "m16 19 2 2 4-4",
+			key: "1b14m6"
+		}]
+	]
+};
+__iconData$32.node;
+var MailCheck = createLucideIcon(__iconData$32);
+// node_modules/lucide-react/dist/esm/icons/mail-open.mjs
+var __iconData$31 = {
+	name: "mail-open",
+	size: 24,
+	node: [["path", {
+		d: "M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 .8-1.6l8-6a2 2 0 0 1 2.4 0z",
+		key: "1otn1a"
+	}], ["path", {
+		d: "m22 10-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 10",
+		key: "1qfld7"
+	}]]
+};
+__iconData$31.node;
+var MailOpen = createLucideIcon(__iconData$31);
+// node_modules/lucide-react/dist/esm/icons/mail.mjs
+var __iconData$30 = {
+	name: "mail",
+	size: 24,
+	node: [["path", {
+		d: "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7",
+		key: "132q7q"
+	}], ["rect", {
+		x: "2",
+		y: "4",
+		width: "20",
+		height: "16",
+		rx: "2",
+		key: "izxlao"
+	}]]
+};
+__iconData$30.node;
+var Mail = createLucideIcon(__iconData$30);
+// node_modules/lucide-react/dist/esm/icons/menu.mjs
+var __iconData$29 = {
+	name: "menu",
+	size: 24,
+	node: [
+		["path", {
+			d: "M4 5h16",
+			key: "1tepv9"
+		}],
+		["path", {
+			d: "M4 12h16",
+			key: "1lakjw"
+		}],
+		["path", {
+			d: "M4 19h16",
+			key: "1djgab"
+		}]
+	]
+};
+__iconData$29.node;
+var Menu = createLucideIcon(__iconData$29);
+// node_modules/lucide-react/dist/esm/icons/moon.mjs
+var __iconData$28 = {
+	name: "moon",
+	size: 24,
+	node: [["path", {
+		d: "M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401",
+		key: "kfwtm"
+	}]]
+};
+__iconData$28.node;
+var Moon = createLucideIcon(__iconData$28);
+// node_modules/lucide-react/dist/esm/icons/palette.mjs
+var __iconData$27 = {
+	name: "palette",
+	size: 24,
+	node: [
+		["path", {
+			d: "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
+			key: "e79jfc"
+		}],
+		["circle", {
+			cx: "13.5",
+			cy: "6.5",
+			r: ".5",
+			fill: "currentColor",
+			key: "1okk4w"
+		}],
+		["circle", {
+			cx: "17.5",
+			cy: "10.5",
+			r: ".5",
+			fill: "currentColor",
+			key: "f64h9f"
+		}],
+		["circle", {
+			cx: "6.5",
+			cy: "12.5",
+			r: ".5",
+			fill: "currentColor",
+			key: "qy21gx"
+		}],
+		["circle", {
+			cx: "8.5",
+			cy: "7.5",
+			r: ".5",
+			fill: "currentColor",
+			key: "fotxhn"
+		}]
+	]
+};
+__iconData$27.node;
+var Palette = createLucideIcon(__iconData$27);
+// node_modules/lucide-react/dist/esm/icons/paperclip.mjs
+var __iconData$26 = {
+	name: "paperclip",
+	size: 24,
+	node: [["path", {
+		d: "m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551",
+		key: "1miecu"
+	}]]
+};
+__iconData$26.node;
+var Paperclip = createLucideIcon(__iconData$26);
+// node_modules/lucide-react/dist/esm/icons/play.mjs
+var __iconData$25 = {
+	name: "play",
+	size: 24,
+	node: [["path", {
+		d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
+		key: "10ikf1"
+	}]]
+};
+__iconData$25.node;
+var Play = createLucideIcon(__iconData$25);
+// node_modules/lucide-react/dist/esm/icons/plus.mjs
+var __iconData$24 = {
+	name: "plus",
+	size: 24,
+	node: [["path", {
+		d: "M5 12h14",
+		key: "1ays0h"
+	}], ["path", {
+		d: "M12 5v14",
+		key: "s699le"
+	}]]
+};
+__iconData$24.node;
+var Plus = createLucideIcon(__iconData$24);
+// node_modules/lucide-react/dist/esm/icons/receipt.mjs
+var __iconData$23 = {
+	name: "receipt",
+	size: 24,
+	node: [
+		["path", {
+			d: "M12 17V7",
+			key: "pyj7ub"
+		}],
+		["path", {
+			d: "M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8",
+			key: "1elt7d"
+		}],
+		["path", {
+			d: "M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z",
+			key: "ycz6yz"
+		}]
+	]
+};
+__iconData$23.node;
+var Receipt = createLucideIcon(__iconData$23);
+// node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
+var __iconData$22 = {
+	name: "refresh-cw",
+	size: 24,
+	node: [
+		["path", {
+			d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8",
+			key: "v9h5vc"
+		}],
+		["path", {
+			d: "M21 3v5h-5",
+			key: "1q7to0"
+		}],
+		["path", {
+			d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16",
+			key: "3uifl3"
+		}],
+		["path", {
+			d: "M8 16H3v5",
+			key: "1cv678"
+		}]
+	]
+};
+__iconData$22.node;
+var RefreshCw = createLucideIcon(__iconData$22);
+// node_modules/lucide-react/dist/esm/icons/reply.mjs
+var __iconData$21 = {
+	name: "reply",
+	size: 24,
+	node: [["path", {
+		d: "M20 18v-2a4 4 0 0 0-4-4H4",
+		key: "5vmcpk"
+	}], ["path", {
+		d: "m9 17-5-5 5-5",
+		key: "nvlc11"
+	}]]
+};
+__iconData$21.node;
+var Reply = createLucideIcon(__iconData$21);
+// node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
+var __iconData$20 = {
+	name: "rotate-ccw",
+	size: 24,
+	node: [["path", {
+		d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",
+		key: "1357e3"
+	}], ["path", {
+		d: "M3 3v5h5",
+		key: "1xhq8a"
+	}]]
+};
+__iconData$20.node;
+var RotateCcw = createLucideIcon(__iconData$20);
+// node_modules/lucide-react/dist/esm/icons/save.mjs
+var __iconData$19 = {
+	name: "save",
+	size: 24,
+	node: [
+		["path", {
+			d: "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+			key: "1c8476"
+		}],
+		["path", {
+			d: "M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7",
+			key: "1ydtos"
+		}],
+		["path", {
+			d: "M7 3v4a1 1 0 0 0 1 1h7",
+			key: "t51u73"
+		}]
+	]
+};
+__iconData$19.node;
+var Save = createLucideIcon(__iconData$19);
+// node_modules/lucide-react/dist/esm/icons/search.mjs
+var __iconData$18 = {
+	name: "search",
+	size: 24,
+	node: [["path", {
+		d: "m21 21-4.34-4.34",
+		key: "14j7rj"
+	}], ["circle", {
+		cx: "11",
+		cy: "11",
+		r: "8",
+		key: "4ej97u"
+	}]]
+};
+__iconData$18.node;
+var Search = createLucideIcon(__iconData$18);
+// node_modules/lucide-react/dist/esm/icons/send.mjs
+var __iconData$17 = {
+	name: "send",
+	size: 24,
+	node: [["path", {
+		d: "M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z",
+		key: "16rpl6"
+	}], ["path", {
+		d: "M20.7 3.3 9.34 14.66",
+		key: "zlf921"
+	}]]
+};
+__iconData$17.node;
+var Send = createLucideIcon(__iconData$17);
+// node_modules/lucide-react/dist/esm/icons/settings.mjs
+var __iconData$16 = {
+	name: "settings",
+	size: 24,
+	node: [["path", {
+		d: "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915",
+		key: "1i5ecw"
+	}], ["circle", {
 		cx: "12",
 		cy: "12",
-		r: "4",
-		key: "4exip2"
-	}],
-	["path", {
-		d: "M12 2v2",
-		key: "tus03m"
-	}],
-	["path", {
-		d: "M12 20v2",
-		key: "1lh1kg"
-	}],
-	["path", {
-		d: "m4.93 4.93 1.41 1.41",
-		key: "149t6j"
-	}],
-	["path", {
-		d: "m17.66 17.66 1.41 1.41",
-		key: "ptbguv"
-	}],
-	["path", {
-		d: "M2 12h2",
-		key: "1t8f8n"
-	}],
-	["path", {
-		d: "M20 12h2",
-		key: "1q8mjw"
-	}],
-	["path", {
-		d: "m6.34 17.66-1.41 1.41",
-		key: "1m8zz5"
-	}],
-	["path", {
-		d: "m19.07 4.93-1.41 1.41",
-		key: "1shlcs"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Trash2 = createLucideIcon("trash-2", [
-	["path", {
-		d: "M10 11v6",
-		key: "nco0om"
-	}],
-	["path", {
-		d: "M14 11v6",
-		key: "outv1u"
-	}],
-	["path", {
-		d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6",
-		key: "miytrc"
-	}],
-	["path", {
-		d: "M3 6h18",
-		key: "d0wm0j"
-	}],
-	["path", {
-		d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
-		key: "e791ji"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var TriangleAlert = createLucideIcon("triangle-alert", [
-	["path", {
-		d: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
-		key: "wmoenq"
-	}],
-	["path", {
-		d: "M12 9v4",
-		key: "juzpu7"
-	}],
-	["path", {
-		d: "M12 17h.01",
-		key: "p32p05"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Upload = createLucideIcon("upload", [
-	["path", {
-		d: "M12 3v12",
-		key: "1x0j5s"
-	}],
-	["path", {
-		d: "m17 8-5-5-5 5",
-		key: "7q97r8"
-	}],
-	["path", {
-		d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
-		key: "ih7n3h"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var User = createLucideIcon("user", [["path", {
-	d: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2",
-	key: "975kel"
-}], ["circle", {
-	cx: "12",
-	cy: "7",
-	r: "4",
-	key: "17ys0d"
-}]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Users = createLucideIcon("users", [
-	["path", {
-		d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
-		key: "1yyitq"
-	}],
-	["path", {
-		d: "M16 3.128a4 4 0 0 1 0 7.744",
-		key: "16gr8j"
-	}],
-	["path", {
-		d: "M22 21v-2a4 4 0 0 0-3-3.87",
-		key: "kshegd"
-	}],
-	["circle", {
-		cx: "9",
+		r: "3",
+		key: "1v7zrd"
+	}]]
+};
+__iconData$16.node;
+var Settings = createLucideIcon(__iconData$16);
+// node_modules/lucide-react/dist/esm/icons/share.mjs
+var __iconData$15 = {
+	name: "share",
+	size: 24,
+	node: [
+		["path", {
+			d: "M12 2v13",
+			key: "1km8f5"
+		}],
+		["path", {
+			d: "m16 6-4-4-4 4",
+			key: "13yo43"
+		}],
+		["path", {
+			d: "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8",
+			key: "1b2hhj"
+		}]
+	]
+};
+__iconData$15.node;
+var Share = createLucideIcon(__iconData$15);
+// node_modules/lucide-react/dist/esm/icons/shield-check.mjs
+var __iconData$14 = {
+	name: "shield-check",
+	size: 24,
+	node: [["path", {
+		d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+		key: "oel41y"
+	}], ["path", {
+		d: "m9 12 2 2 4-4",
+		key: "dzmm74"
+	}]]
+};
+__iconData$14.node;
+var ShieldCheck = createLucideIcon(__iconData$14);
+// node_modules/lucide-react/dist/esm/icons/shield-exclamation-point.mjs
+var __iconData$13 = {
+	name: "shield-exclamation-point",
+	size: 24,
+	node: [
+		["path", {
+			d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+			key: "oel41y"
+		}],
+		["path", {
+			d: "M12 8v4",
+			key: "1got3b"
+		}],
+		["path", {
+			d: "M12 16h.01",
+			key: "1drbdi"
+		}]
+	],
+	aliases: ["shield-alert"]
+};
+__iconData$13.node;
+var ShieldExclamationPoint = createLucideIcon(__iconData$13);
+// node_modules/lucide-react/dist/esm/icons/sliders-horizontal.mjs
+var __iconData$12 = {
+	name: "sliders-horizontal",
+	size: 24,
+	node: [
+		["path", {
+			d: "M10 5H3",
+			key: "1qgfaw"
+		}],
+		["path", {
+			d: "M12 19H3",
+			key: "yhmn1j"
+		}],
+		["path", {
+			d: "M14 3v4",
+			key: "1sua03"
+		}],
+		["path", {
+			d: "M16 17v4",
+			key: "1q0r14"
+		}],
+		["path", {
+			d: "M21 12h-9",
+			key: "1o4lsq"
+		}],
+		["path", {
+			d: "M21 19h-5",
+			key: "1rlt1p"
+		}],
+		["path", {
+			d: "M21 5h-7",
+			key: "1oszz2"
+		}],
+		["path", {
+			d: "M8 10v4",
+			key: "tgpxqk"
+		}],
+		["path", {
+			d: "M8 12H3",
+			key: "a7s4jb"
+		}]
+	]
+};
+__iconData$12.node;
+var SlidersHorizontal = createLucideIcon(__iconData$12);
+// node_modules/lucide-react/dist/esm/icons/smartphone.mjs
+var __iconData$11 = {
+	name: "smartphone",
+	size: 24,
+	node: [["rect", {
+		x: "6",
+		y: "2",
+		width: "12",
+		height: "20",
+		rx: "2",
+		ry: "2",
+		key: "681lq1"
+	}], ["path", {
+		d: "M12 18h.01",
+		key: "mhygvu"
+	}]]
+};
+__iconData$11.node;
+var Smartphone = createLucideIcon(__iconData$11);
+// node_modules/lucide-react/dist/esm/icons/sparkles.mjs
+var __iconData$10 = {
+	name: "sparkles",
+	size: 24,
+	node: [
+		["path", {
+			d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
+			key: "1s2grr"
+		}],
+		["path", {
+			d: "M20 2v4",
+			key: "1rf3ol"
+		}],
+		["path", {
+			d: "M22 4h-4",
+			key: "gwowj6"
+		}],
+		["circle", {
+			cx: "4",
+			cy: "20",
+			r: "2",
+			key: "6kqj1y"
+		}]
+	],
+	aliases: ["stars"]
+};
+__iconData$10.node;
+var Sparkles = createLucideIcon(__iconData$10);
+// node_modules/lucide-react/dist/esm/icons/square-pen.mjs
+var __iconData$9 = {
+	name: "square-pen",
+	size: 24,
+	node: [["path", {
+		d: "M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7",
+		key: "1m0v6g"
+	}], ["path", {
+		d: "M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z",
+		key: "ohrbg2"
+	}]],
+	aliases: [
+		"pen-box",
+		"edit",
+		"pen-square"
+	]
+};
+__iconData$9.node;
+var SquarePen = createLucideIcon(__iconData$9);
+// node_modules/lucide-react/dist/esm/icons/star.mjs
+var __iconData$8 = {
+	name: "star",
+	size: 24,
+	node: [["path", {
+		d: "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z",
+		key: "1ijqcx"
+	}]]
+};
+__iconData$8.node;
+var Star = createLucideIcon(__iconData$8);
+// node_modules/lucide-react/dist/esm/icons/sun.mjs
+var __iconData$7 = {
+	name: "sun",
+	size: 24,
+	node: [
+		["circle", {
+			cx: "12",
+			cy: "12",
+			r: "4",
+			key: "4exip2"
+		}],
+		["path", {
+			d: "M12 2v2",
+			key: "tus03m"
+		}],
+		["path", {
+			d: "M12 20v2",
+			key: "1lh1kg"
+		}],
+		["path", {
+			d: "m4.93 4.93 1.41 1.41",
+			key: "149t6j"
+		}],
+		["path", {
+			d: "m17.66 17.66 1.41 1.41",
+			key: "ptbguv"
+		}],
+		["path", {
+			d: "M2 12h2",
+			key: "1t8f8n"
+		}],
+		["path", {
+			d: "M20 12h2",
+			key: "1q8mjw"
+		}],
+		["path", {
+			d: "m6.34 17.66-1.41 1.41",
+			key: "1m8zz5"
+		}],
+		["path", {
+			d: "m19.07 4.93-1.41 1.41",
+			key: "1shlcs"
+		}]
+	]
+};
+__iconData$7.node;
+var Sun = createLucideIcon(__iconData$7);
+// node_modules/lucide-react/dist/esm/icons/trash.mjs
+var __iconData$6 = {
+	name: "trash",
+	size: 24,
+	node: [
+		["path", {
+			d: "M10 11v6",
+			key: "nco0om"
+		}],
+		["path", {
+			d: "M14 11v6",
+			key: "outv1u"
+		}],
+		["path", {
+			d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6",
+			key: "miytrc"
+		}],
+		["path", {
+			d: "M3 6h18",
+			key: "d0wm0j"
+		}],
+		["path", {
+			d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+			key: "e791ji"
+		}]
+	],
+	aliases: ["trash-2"]
+};
+__iconData$6.node;
+var Trash = createLucideIcon(__iconData$6);
+// node_modules/lucide-react/dist/esm/icons/triangle-exclamation-point.mjs
+var __iconData$5 = {
+	name: "triangle-exclamation-point",
+	size: 24,
+	node: [
+		["path", {
+			d: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+			key: "wmoenq"
+		}],
+		["path", {
+			d: "M12 9v4",
+			key: "juzpu7"
+		}],
+		["path", {
+			d: "M12 17h.01",
+			key: "p32p05"
+		}]
+	],
+	aliases: ["alert-triangle", "triangle-alert"]
+};
+__iconData$5.node;
+var TriangleExclamationPoint = createLucideIcon(__iconData$5);
+// node_modules/lucide-react/dist/esm/icons/upload.mjs
+var __iconData$4 = {
+	name: "upload",
+	size: 24,
+	node: [
+		["path", {
+			d: "M12 3v12",
+			key: "1x0j5s"
+		}],
+		["path", {
+			d: "m17 8-5-5-5 5",
+			key: "7q97r8"
+		}],
+		["path", {
+			d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+			key: "ih7n3h"
+		}]
+	]
+};
+__iconData$4.node;
+var Upload = createLucideIcon(__iconData$4);
+// node_modules/lucide-react/dist/esm/icons/user.mjs
+var __iconData$3 = {
+	name: "user",
+	size: 24,
+	node: [["path", {
+		d: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2",
+		key: "975kel"
+	}], ["circle", {
+		cx: "12",
 		cy: "7",
 		r: "4",
-		key: "nufk8"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var WifiOff = createLucideIcon("wifi-off", [
-	["path", {
-		d: "M12 20h.01",
-		key: "zekei9"
-	}],
-	["path", {
-		d: "M8.5 16.429a5 5 0 0 1 7 0",
-		key: "1bycff"
-	}],
-	["path", {
-		d: "M5 12.859a10 10 0 0 1 5.17-2.69",
-		key: "1dl1wf"
-	}],
-	["path", {
-		d: "M19 12.859a10 10 0 0 0-2.007-1.523",
-		key: "4k23kn"
-	}],
-	["path", {
-		d: "M2 8.82a15 15 0 0 1 4.177-2.643",
-		key: "1grhjp"
-	}],
-	["path", {
-		d: "M22 8.82a15 15 0 0 0-11.288-3.764",
-		key: "z3jwby"
-	}],
-	["path", {
-		d: "m2 2 20 20",
-		key: "1ooewy"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var X = createLucideIcon("x", [["path", {
-	d: "M18 6 6 18",
-	key: "1bl5f8"
-}], ["path", {
-	d: "m6 6 12 12",
-	key: "d8bk6v"
-}]]);
+		key: "17ys0d"
+	}]]
+};
+__iconData$3.node;
+var User = createLucideIcon(__iconData$3);
+// node_modules/lucide-react/dist/esm/icons/users.mjs
+var __iconData$2 = {
+	name: "users",
+	size: 24,
+	node: [
+		["path", {
+			d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
+			key: "1yyitq"
+		}],
+		["path", {
+			d: "M16 3.128a4 4 0 0 1 0 7.744",
+			key: "16gr8j"
+		}],
+		["path", {
+			d: "M22 21v-2a4 4 0 0 0-3-3.87",
+			key: "kshegd"
+		}],
+		["circle", {
+			cx: "9",
+			cy: "7",
+			r: "4",
+			key: "nufk8"
+		}]
+	]
+};
+__iconData$2.node;
+var Users = createLucideIcon(__iconData$2);
+// node_modules/lucide-react/dist/esm/icons/wifi-off.mjs
+var __iconData$1 = {
+	name: "wifi-off",
+	size: 24,
+	node: [
+		["path", {
+			d: "M12 20h.01",
+			key: "zekei9"
+		}],
+		["path", {
+			d: "M8.5 16.429a5 5 0 0 1 7 0",
+			key: "1bycff"
+		}],
+		["path", {
+			d: "M5 12.859a10 10 0 0 1 5.17-2.69",
+			key: "1dl1wf"
+		}],
+		["path", {
+			d: "M19 12.859a10 10 0 0 0-2.007-1.523",
+			key: "4k23kn"
+		}],
+		["path", {
+			d: "M2 8.82a15 15 0 0 1 4.177-2.643",
+			key: "1grhjp"
+		}],
+		["path", {
+			d: "M22 8.82a15 15 0 0 0-11.288-3.764",
+			key: "z3jwby"
+		}],
+		["path", {
+			d: "m2 2 20 20",
+			key: "1ooewy"
+		}]
+	]
+};
+__iconData$1.node;
+var WifiOff = createLucideIcon(__iconData$1);
+// node_modules/lucide-react/dist/esm/icons/x.mjs
+var __iconData = {
+	name: "x",
+	size: 24,
+	node: [["path", {
+		d: "M18 6 6 18",
+		key: "1bl5f8"
+	}], ["path", {
+		d: "m6 6 12 12",
+		key: "d8bk6v"
+	}]]
+};
+__iconData.node;
+var X = createLucideIcon(__iconData);
 // src/lib/secureStorage.ts
 /**
 * Client-side encrypted storage using Web Crypto API (AES-256-GCM).
@@ -13520,11 +13695,14 @@ async function exportEncryptedBackup(data, password) {
 }
 async function importEncryptedBackup(rawJson, password) {
 	if (!isWebCryptoAvailable()) throw new Error("Verschlüsselung wird in diesem Browser nicht unterstützt.");
+	if (rawJson.length > 15e6) throw new Error("Backup-Datei überschreitet die maximale Größe.");
 	const parsed = JSON.parse(rawJson);
 	if (parsed.format !== "fokusmail-backup" && parsed.format !== "fokuspost-backup" || parsed.version !== 1 || !parsed.salt || !parsed.iv || !parsed.ct) throw new Error("Ungültige FokusMail-Backup-Datei.");
+	if (typeof parsed.iterations === "number" && (!Number.isInteger(parsed.iterations) || parsed.iterations < 1e5 || parsed.iterations > 1e6)) throw new Error("Ungültige Verschlüsselungsparameter in der Backup-Datei.");
 	const salt = base64ToBytes(parsed.salt);
 	const iv = base64ToBytes(parsed.iv);
 	const ct = base64ToBytes(parsed.ct);
+	if (salt.byteLength !== 16 || iv.byteLength !== 12 || ct.byteLength < 16) throw new Error("Beschädigte FokusMail-Backup-Datei.");
 	const key = await deriveBackupKey(password, salt);
 	try {
 		const plainBuf = await window.crypto.subtle.decrypt({
@@ -13634,11 +13812,12 @@ function extractReadableBody(rawBody) {
 		text: "",
 		hasExternalImages: false
 	};
-	const hasExternalImages = /<img[^>]+src=["']https?:\/\//i.test(rawBody);
-	const boundaryMatch = /boundary=["']?([^"';\r\n]+)["']?/i.exec(rawBody);
+	const bounded = rawBody.length > 64e3 ? rawBody.slice(0, 64e3) : rawBody;
+	const hasExternalImages = /<img[^>]+src=["']https?:\/\//i.test(bounded);
+	const boundaryMatch = /boundary=["']?([^"';\r\n]+)["']?/i.exec(bounded);
 	if (boundaryMatch) {
 		const boundary = boundaryMatch[1];
-		const parts = rawBody.split(`--${boundary}`);
+		const parts = bounded.split(`--${boundary}`);
 		let plainCandidate = "";
 		let htmlCandidate = "";
 		for (const part of parts) {
@@ -14262,6 +14441,11 @@ function isBlockedPrivateHost(host) {
 		const second = Number(m172[1]);
 		if (second >= 16 && second <= 31) return true;
 	}
+	const m100 = /^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(lower);
+	if (m100) {
+		const second = Number(m100[1]);
+		if (second >= 64 && second <= 127) return true;
+	}
 	if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(lower)) return true;
 	return false;
 }
@@ -14789,7 +14973,7 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount }
 													}),
 													/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 														className: `inline-flex items-center gap-1 text-[11px] font-medium ${badge.tone === "ok" ? "text-emerald-700 dark:text-emerald-300" : badge.tone === "local" ? "text-sky-700 dark:text-sky-300" : badge.tone === "fail" ? "text-rose-700 dark:text-rose-300" : "text-[var(--md-text-muted)]"}`,
-														children: [badge.tone === "ok" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "h-3.5 w-3.5" }) : badge.tone === "fail" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleAlert, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "h-3 w-3" }), badge.label]
+														children: [badge.tone === "ok" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "h-3.5 w-3.5" }) : badge.tone === "fail" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleExclamationPoint, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "h-3 w-3" }), badge.label]
 													})
 												]
 											}),
@@ -14846,7 +15030,7 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount }
 											onClick: () => onDeleteAccount(acc.id),
 											className: "min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer",
 											"aria-label": "Konto entfernen",
-											children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-4 w-4" })
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-4 w-4" })
 										})
 									]
 								})]
@@ -15184,7 +15368,7 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount }
 								className: "rounded-xl bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 space-y-1",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "flex items-start gap-2",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleAlert, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: error })]
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleExclamationPoint, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: error })]
 								}), smtpWarning && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 									className: "pl-6 font-normal opacity-90",
 									children: smtpWarning
@@ -15323,7 +15507,7 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount }
 							className: "rounded-xl bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 space-y-2",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 								className: "flex items-start gap-2",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleAlert, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: loginError })]
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleExclamationPoint, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: loginError })]
 							}), loginOfflineReady && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
 								onClick: () => void handleSaveReauthOffline(),
@@ -16198,7 +16382,7 @@ function getSwipeMeta(action, category) {
 		};
 		case "delete": return {
 			label: "Löschen",
-			Icon: Trash2,
+			Icon: Trash,
 			bg: "bg-rose-600 dark:bg-rose-700"
 		};
 		case "move_category": return {
@@ -16373,7 +16557,7 @@ var MailRow = ({ message, account, isSelected, isChecked, selectionMode, showAva
 								children: message.subject
 							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 								className: "flex items-center gap-1 shrink-0",
-								children: [phishing.level !== "safe" && /* @__PURE__ */ import_jsx_runtime.jsx(ShieldAlert, {
+								children: [phishing.level !== "safe" && /* @__PURE__ */ import_jsx_runtime.jsx(ShieldExclamationPoint, {
 									className: `h-3.5 w-3.5 ${phishing.level === "danger" ? "text-rose-600" : "text-amber-600"}`,
 									"aria-label": "Sicherheitshinweis"
 								}), message.attachments.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx(Paperclip, {
@@ -16472,7 +16656,7 @@ var MailRow = ({ message, account, isSelected, isChecked, selectionMode, showAva
 												},
 												title: "Löschen",
 												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 cursor-pointer",
-												children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-3.5 w-3.5" })
+												children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-3.5 w-3.5" })
 											})
 										]
 									}),
@@ -16947,7 +17131,7 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 							className: "min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer",
 							title: message.folder === "trash" ? "Endgültig löschen" : "Löschen",
 							"aria-label": "Löschen",
-							children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-5 w-5" })
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-5 w-5" })
 						})
 					]
 				}), message.folder === "inbox" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -17089,7 +17273,7 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 						phishing.level !== "safe" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							role: "alert",
 							className: `mt-4 rounded-2xl p-4 flex items-start gap-3 text-xs leading-relaxed ${phishing.level === "danger" ? "bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200" : "bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200"}`,
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldAlert, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldExclamationPoint, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 								className: "font-semibold",
 								children: phishing.level === "danger" ? "Achtung: Möglicher Phishing-Versuch erkannt" : "Sicherheitshinweis für diese Nachricht"
 							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
@@ -17247,7 +17431,7 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 										type: "button",
 										onClick: () => setActiveAttachment(att),
 										className: "flex items-center gap-3 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] px-4 py-3 text-left transition cursor-pointer",
-										children: [safety.risky ? /* @__PURE__ */ import_jsx_runtime.jsx(ShieldAlert, { className: "h-5 w-5 text-amber-600 shrink-0" }) : /* @__PURE__ */ import_jsx_runtime.jsx(FileText, { className: "h-5 w-5 text-[var(--md-primary)] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										children: [safety.risky ? /* @__PURE__ */ import_jsx_runtime.jsx(ShieldExclamationPoint, { className: "h-5 w-5 text-amber-600 shrink-0" }) : /* @__PURE__ */ import_jsx_runtime.jsx(FileText, { className: "h-5 w-5 text-[var(--md-primary)] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 											className: "min-w-0",
 											children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 												className: "text-sm font-medium text-[var(--md-text)] truncate max-w-[200px]",
@@ -17703,7 +17887,7 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 				}),
 				conflicts.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "rounded-2xl bg-amber-50 dark:bg-amber-950/40 p-4 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(TriangleAlert, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(TriangleExclamationPoint, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "space-y-1",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "font-semibold",
@@ -18001,7 +18185,7 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 											onClick: () => onDeleteRule(rule.id),
 											className: "min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer",
 											"aria-label": "Regel löschen",
-											children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-4 w-4" })
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-4 w-4" })
 										})]
 									})]
 								}, rule.id);
@@ -19272,7 +19456,7 @@ var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotif
 								type: "button",
 								onClick: onSecureWipe,
 								className: "min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full bg-rose-50 dark:bg-rose-950/40 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/70 cursor-pointer",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-3.5 w-3.5" }), "Alle lokalen Daten & Schlüssel löschen"]
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-3.5 w-3.5" }), "Alle lokalen Daten & Schlüssel löschen"]
 							})
 						})
 					]
@@ -19296,7 +19480,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-xz9lUaUz.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-Pb9k-q01.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokuspost_mail";
 var channelInitialized = false;
@@ -19480,12 +19664,12 @@ var FOLDER_ITEMS = [
 	{
 		id: "spam",
 		label: "Spam",
-		Icon: ShieldAlert
+		Icon: ShieldExclamationPoint
 	},
 	{
 		id: "trash",
 		label: "Papierkorb",
-		Icon: Trash2
+		Icon: Trash
 	}
 ];
 var VIEW_LABELS = new Map(ALL_SMART_VIEWS.map((v) => [v.id, v.label]));
@@ -21089,7 +21273,7 @@ function App() {
 										onClick: () => handleBulkAction("delete"),
 										title: "Löschen",
 										className: "p-1.5 rounded-full hover:bg-black/10 cursor-pointer",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-4 w-4" })
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-4 w-4" })
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 										type: "button",

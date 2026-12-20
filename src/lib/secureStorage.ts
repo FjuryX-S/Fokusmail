@@ -269,6 +269,9 @@ export async function importEncryptedBackup<T>(
   if (!isWebCryptoAvailable()) {
     throw new Error('Verschlüsselung wird in diesem Browser nicht unterstützt.');
   }
+  if (rawJson.length > 15_000_000) {
+    throw new Error('Backup-Datei überschreitet die maximale Größe.');
+  }
   const parsed = JSON.parse(rawJson) as Partial<EncryptedBackupEnvelope>;
   if (
     (parsed.format !== 'fokusmail-backup' && parsed.format !== 'fokuspost-backup') ||
@@ -279,9 +282,18 @@ export async function importEncryptedBackup<T>(
   ) {
     throw new Error('Ungültige FokusMail-Backup-Datei.');
   }
+  if (
+    typeof parsed.iterations === 'number' &&
+    (!Number.isInteger(parsed.iterations) || parsed.iterations < 100_000 || parsed.iterations > 1_000_000)
+  ) {
+    throw new Error('Ungültige Verschlüsselungsparameter in der Backup-Datei.');
+  }
   const salt = base64ToBytes(parsed.salt);
   const iv = base64ToBytes(parsed.iv);
   const ct = base64ToBytes(parsed.ct);
+  if (salt.byteLength !== 16 || iv.byteLength !== 12 || ct.byteLength < 16) {
+    throw new Error('Beschädigte FokusMail-Backup-Datei.');
+  }
   const key = await deriveBackupKey(password, salt);
 
   try {

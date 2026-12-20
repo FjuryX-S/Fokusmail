@@ -46,6 +46,13 @@ function isBlockedPrivateHost(host: string): boolean {
     if (second >= 16 && second <= 31) return true;
   }
 
+  // Block CGNAT 100.64.0.0/10
+  const m100 = /^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(lower);
+  if (m100) {
+    const second = Number(m100[1]);
+    if (second >= 64 && second <= 127) return true;
+  }
+
   // Reject raw IPv4 addresses entirely for mail servers (require TLS-verifiable hostname)
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(lower)) {
     return true;

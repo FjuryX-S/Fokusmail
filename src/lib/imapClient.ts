@@ -254,13 +254,14 @@ function unfoldHeaders(rawHeaders: string): Map<string, string> {
 
 function extractReadableBody(rawBody: string): {text: string; hasExternalImages: boolean} {
   if (!rawBody) return {text: '', hasExternalImages: false};
-  const hasExternalImages = /<img[^>]+src=["']https?:\/\//i.test(rawBody);
+  const bounded = rawBody.length > 64_000 ? rawBody.slice(0, 64_000) : rawBody;
+  const hasExternalImages = /<img[^>]+src=["']https?:\/\//i.test(bounded);
 
   // Best-effort extraction from multipart MIME payloads
-  const boundaryMatch = /boundary=["']?([^"';\r\n]+)["']?/i.exec(rawBody);
+  const boundaryMatch = /boundary=["']?([^"';\r\n]+)["']?/i.exec(bounded);
   if (boundaryMatch) {
     const boundary = boundaryMatch[1];
-    const parts = rawBody.split(`--${boundary}`);
+    const parts = bounded.split(`--${boundary}`);
     let plainCandidate = '';
     let htmlCandidate = '';
 

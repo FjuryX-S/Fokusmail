@@ -13,27 +13,32 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 const HOSTNAME_REGEX =
   /^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
 const CONTROL_CHAR_REGEX = /[\r\n\0\x01-\x1f\x7f]/;
+const CONTROL_CHAR_GLOBAL_REGEX = /[\r\n\0\x01-\x1f\x7f]/g;
 
 // Strictly permit only encrypted mail ports to prevent port scanning or plaintext auth.
 const ALLOWED_IMAP_TLS_PORTS = new Set([993]);
 const ALLOWED_SMTP_TLS_PORTS = new Set([465, 587]);
 
-// Lightweight per-IP rate limiter (max 8 IMAP login checks / 60s)
+// Lightweight per-IP rate limiter (max 8 requests / 60s, hard-capped map size)
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 8;
+const MAX_RATE_BUCKETS = 2_000;
 const rateBuckets = new Map<string, {count: number; resetAt: number}>();
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
   const entry = rateBuckets.get(ip);
   if (!entry || now >= entry.resetAt) {
-    rateBuckets.set(ip, {count: 1, resetAt: now + RATE_WINDOW_MS});
-    // Opportunistic cleanup to keep memory tiny
-    if (rateBuckets.size > 500) {
+    if (rateBuckets.size >= MAX_RATE_BUCKETS) {
       for (const [k, v] of rateBuckets) {
         if (now >= v.resetAt) rateBuckets.delete(k);
       }
+      if (rateBuckets.size >= MAX_RATE_BUCKETS) {
+        const oldestKey = rateBuckets.keys().next().value;
+        if (oldestKey !== undefined) rateBuckets.delete(oldestKey);
+      }
     }
+    rateBuckets.set(ip, {count: 1, resetAt: now + RATE_WINDOW_MS});
     return false;
   }
   entry.count += 1;
@@ -61,12 +66,21 @@ function isPrivateOrReservedIp(ip: string): boolean {
   if (ver === 6) {
     const lower = ip.toLowerCase();
     if (lower === '::1' || lower === '::') return true;
-    // IPv4-mapped IPv6 addresses (e.g. ::ffff:127.0.0.1)
+    // IPv4-mapped IPv6 addresses (dotted-quad ::ffff:127.0.0.1 or hex ::ffff:7f00:1)
     if (lower.startsWith('::ffff:')) {
       const mapped = lower.slice(7);
       if (net.isIP(mapped) === 4) return isPrivateOrReservedIpv4(mapped);
+      const hexPair = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped);
+      if (hexPair) {
+        const hi = parseInt(hexPair[1], 16);
+        const lo = parseInt(hexPair[2], 16);
+        const dotted = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+        return isPrivateOrReservedIpv4(dotted);
+      }
+      return true;
     }
-    // Unique local (fc00::/7), link-local (fe80::/10), multicast (ff00::/8)
+    // Unique local (fc00::/7), link-local (fe80::/10), multicast (ff00::/8),
+    // NAT64 (64:ff9b::/96), 6to4 (2002::/16), documentation (2001:db8::/32)
     if (
       lower.startsWith('fc') ||
       lower.startsWith('fd') ||
@@ -74,7 +88,11 @@ function isPrivateOrReservedIp(ip: string): boolean {
       lower.startsWith('fe9') ||
       lower.startsWith('fea') ||
       lower.startsWith('feb') ||
-      lower.startsWith('ff')
+      lower.startsWith('ff') ||
+      lower.startsWith('64:ff9b:') ||
+      lower.startsWith('2002:') ||
+      lower.startsWith('2001:db8:') ||
+      lower.startsWith('2001:0db8:')
     ) {
       return true;
     }
@@ -1072,9 +1090,14 @@ async function createApp() {
   app.set('trust proxy', 1);
 
   // Strict security headers on all server responses
-  app.use((_req: Request, res: Response, next: NextFunction) => {
+  app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+      res.setHeader('Cache-Control', 'no-store');
+    }
     next();
   });
 
@@ -1344,10 +1367,10 @@ async function createApp() {
     const username = typeof reqBody.username === 'string' ? reqBody.username.trim() : '';
     const password = typeof reqBody.password === 'string' ? reqBody.password : '';
     const fromEmail = typeof reqBody.fromEmail === 'string' ? reqBody.fromEmail.trim() : '';
-    const fromName = typeof reqBody.fromName === 'string' ? reqBody.fromName.replace(CONTROL_CHAR_REGEX, '').trim() : '';
+    const fromName = typeof reqBody.fromName === 'string' ? reqBody.fromName.replace(CONTROL_CHAR_GLOBAL_REGEX, '').trim().slice(0, 128) : '';
     const toEmail = typeof reqBody.toEmail === 'string' ? reqBody.toEmail.trim() : '';
     const cc = typeof reqBody.cc === 'string' ? reqBody.cc.trim() : '';
-    const subject = typeof reqBody.subject === 'string' ? reqBody.subject.replace(CONTROL_CHAR_REGEX, '').trim() : '';
+    const subject = typeof reqBody.subject === 'string' ? reqBody.subject.replace(CONTROL_CHAR_GLOBAL_REGEX, '').trim().slice(0, 250) : '';
     const mailBody = typeof reqBody.body === 'string' ? reqBody.body : '';
 
     if (!smtpHost || isBlockedHostname(smtpHost) || CONTROL_CHAR_REGEX.test(smtpHost)) {
@@ -1414,7 +1437,7 @@ async function createApp() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req: Request, res: Response) => {
+    app.get('/{*splat}', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

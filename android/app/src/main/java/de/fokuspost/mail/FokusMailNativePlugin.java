@@ -60,7 +60,7 @@ public class FokusMailNativePlugin extends Plugin {
     private static final int MAX_LINE_BYTES = 262_144;
     private static final int MAX_FETCH_LIMIT = 100;
     private static final int DEFAULT_FETCH_LIMIT = 50;
-    private static final int BODY_PEEK_BYTES = 65_536;
+    private static final int BODY_PEEK_BYTES = 262_144;
     private static final Charset WINDOWS_1252 = Charset.forName("windows-1252");
 
     private static final Pattern HOSTNAME_PATTERN = Pattern.compile(

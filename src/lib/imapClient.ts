@@ -150,8 +150,10 @@ function mapNativeStatus(code?: string): 'auth_failed' | 'server_error' {
 
 function decodeBase64Bytes(b64: string, charset: string): string {
   try {
-    const clean = b64.replace(/\s+/g, '');
-    const binary = atob(clean);
+    const clean = b64.replace(/\s+/g, '').replace(/[^a-zA-Z0-9+/=]/g, '');
+    const usableLen = clean.length - (clean.length % 4);
+    if (usableLen === 0) return '';
+    const binary = atob(clean.slice(0, usableLen));
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i += 1) {
       bytes[i] = binary.charCodeAt(i);
@@ -335,13 +337,29 @@ function decodePartBody(raw: string, transferEncoding: string, charset: string):
 }
 
 function stripDangerousTagsForStorage(html: string): string {
-  return html
+  let s = html
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
     .replace(/<object[\s\S]*?<\/object>/gi, '')
     .replace(/<embed[\s\S]*?>/gi, '')
     .replace(/<applet[\s\S]*?<\/applet>/gi, '')
-    .trim();
+    // Remove Outlook-only XML/CSS conditional blocks so they don't eat into body budget
+    .replace(/<!--\[if\s+(?:gte\s+|lte\s+|lt\s+|gt\s+)?mso[^\]]*\][\s\S]*?<!\[endif\]-->/gi, '');
+
+  // Guard against truncated/unclosed <style> or <!-- comments swallowing the entire email (O(n))
+  const lower = s.toLowerCase();
+  const lastStyleClose = lower.lastIndexOf('</style>');
+  const styleTailOffset = lastStyleClose === -1 ? 0 : lastStyleClose + 8;
+  const openStyleRel = s.slice(styleTailOffset).search(/<style(?=[\s>])/i);
+  if (openStyleRel !== -1) {
+    s = s.slice(0, styleTailOffset + openStyleRel);
+  }
+  const lastCommentClose = s.lastIndexOf('-->');
+  const openCommentIdx = s.indexOf('<!--', lastCommentClose === -1 ? 0 : lastCommentClose + 3);
+  if (openCommentIdx !== -1) {
+    s = s.slice(0, openCommentIdx);
+  }
+  return s.trim();
 }
 
 const ALLOWED_INLINE_IMAGE_TYPES = new Set([
@@ -448,7 +466,7 @@ function extractMimeContent(
   rawBody: string
 ): {text: string; html?: string; hasExternalImages: boolean} {
   if (!rawBody) return {text: '', hasExternalImages: false};
-  const bounded = rawBody.length > 128_000 ? rawBody.slice(0, 128_000) : rawBody;
+  const bounded = rawBody.length > 320_000 ? rawBody.slice(0, 320_000) : rawBody;
 
   const acc: MimeAccumulator = {
     plain: '',
@@ -476,10 +494,10 @@ function extractMimeContent(
     /url\(\s*["']?https?:\/\//i.test(htmlOut);
 
   const textOut = (acc.plain || (htmlOut ? stripHtmlToText(htmlOut) : '')).trim();
-  const safeHtmlOut = htmlOut ? htmlOut.slice(0, 48_000) : undefined;
+  const safeHtmlOut = htmlOut ? htmlOut.slice(0, 220_000) : undefined;
 
   return {
-    text: textOut.slice(0, 8_000),
+    text: textOut.slice(0, 12_000),
     html: safeHtmlOut,
     hasExternalImages,
   };

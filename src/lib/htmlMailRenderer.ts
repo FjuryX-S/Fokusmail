@@ -8,6 +8,7 @@ export interface RenderedMailDocument {
   dangerousLinksCount: number;
   cautionLinksCount: number;
   hasRichLayout: boolean;
+  hasVisibleContent: boolean;
 }
 
 const SAFE_IMAGE_DATA_URI = /^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=\s]+$/i;
@@ -16,10 +17,23 @@ function sanitizeCssBlock(css: string, allowExternalImages: boolean): {css: stri
   let blockedUrls = 0;
   let out = css
     .replace(/<\/\s*style/gi, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\*[\s\S]*$/g, '')
     .replace(/@import[^;]*;?/gi, '')
     .replace(/expression\s*\([^)]*\)/gi, '')
     .replace(/behavior\s*:[^;"]*;?/gi, '')
-    .replace(/-moz-binding\s*:[^;"]*;?/gi, '');
+    .replace(/-moz-binding\s*:[^;"]*;?/gi, '')
+    // Prevent email CSS rules from hiding the entire document body
+    .replace(
+      /(^|[}\s,])(html|body|\.fm-mail-root)\s*\{([^}]*)\}/gi,
+      (_m, prefix: string, selector: string, decls: string) => {
+        const safeDecls = decls
+          .replace(/display\s*:\s*none\s*(?:!important)?\s*;?/gi, '')
+          .replace(/visibility\s*:\s*hidden\s*(?:!important)?\s*;?/gi, '')
+          .replace(/opacity\s*:\s*0(?:\.0+)?\s*(?:!important)?\s*;?/gi, '');
+        return `${prefix} ${selector} {${safeDecls}}`;
+      }
+    );
 
   out = out.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (_m, _q: string, rawTarget: string) => {
     const t = rawTarget.trim();
@@ -38,6 +52,51 @@ function sanitizeCssBlock(css: string, allowExternalImages: boolean): {css: stri
   });
 
   return {css: out, blockedUrls};
+}
+
+/**
+ * Normalizes raw/potentially truncated email HTML before DOMPurify parsing:
+ * - Removes Outlook MSO-only conditional blocks (XML/VML)
+ * - Removes trailing unclosed <style> or <!-- comments that would otherwise swallow the entire body
+ * - Extracts closed <style> blocks + <body> inner HTML when a full HTML document is present
+ */
+function stripTrailingUnclosed(html: string): string {
+  let s = html;
+  const lowerStyle = s.toLowerCase();
+  const lastStyleClose = lowerStyle.lastIndexOf('</style>');
+  const styleTail = s.slice(lastStyleClose === -1 ? 0 : lastStyleClose + 8);
+  const openStyleRel = styleTail.search(/<style(?=[\s>])/i);
+  if (openStyleRel !== -1) {
+    s = s.slice(0, (lastStyleClose === -1 ? 0 : lastStyleClose + 8) + openStyleRel);
+  }
+  const lastCommentClose = s.lastIndexOf('-->');
+  const openCommentIdx = s.indexOf('<!--', lastCommentClose === -1 ? 0 : lastCommentClose + 3);
+  if (openCommentIdx !== -1) {
+    s = s.slice(0, openCommentIdx);
+  }
+  return s;
+}
+
+function normalizeEmailHtmlForSanitize(rawHtml: string): string {
+  let s = stripTrailingUnclosed(
+    rawHtml.replace(/<!--\[if\s+(?:gte\s+|lte\s+|lt\s+|gt\s+)?mso[^\]]*\][\s\S]*?<!\[endif\]-->/gi, '')
+  ).replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi, '');
+
+  const headMatch = /<head\b[^>]*>([\s\S]*?)<\/head>/i.exec(s);
+  const bodyMatch = /<body\b[^>]*>([\s\S]*?)(?:<\/body>|$)/i.exec(s);
+  if (bodyMatch) {
+    const headStyles = headMatch
+      ? (headMatch[1].match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) || []).join('\n')
+      : '';
+    s = `${headStyles}\n${bodyMatch[1]}`;
+  } else if (headMatch) {
+    // Head exists without a <body> tag (e.g. severely truncated document)
+    const headStyles = (headMatch[1].match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) || []).join('\n');
+    const afterHead = s.slice((headMatch.index ?? 0) + headMatch[0].length);
+    s = `${headStyles}\n${afterHead}`;
+  }
+
+  return s.replace(/<\/?(?:html|head|body)\b[^>]*>/gi, '');
 }
 
 function escapeHtmlAttr(value: string): string {
@@ -61,10 +120,13 @@ export function buildSafeMailDocument(
 ): RenderedMailDocument {
   const {allowExternalImages, isDarkMode} = options;
 
+  const normalizedHtml = normalizeEmailHtmlForSanitize(rawHtml);
+
   // First pass: DOMPurify strips scripts, iframes, objects, forms, event handlers, dangerous URIs
-  const cleanFragment = DOMPurify.sanitize(rawHtml, {
+  const cleanFragment = DOMPurify.sanitize(normalizedHtml, {
     RETURN_DOM_FRAGMENT: true,
     WHOLE_DOCUMENT: false,
+    FORCE_BODY: true,
     FORBID_TAGS: [
       'script',
       'iframe',
@@ -237,23 +299,35 @@ export function buildSafeMailDocument(
   );
   const hasRichLayout = tableCount >= 2 || hasExplicitColors;
 
-  // Estimate comfortable viewport height cleanly without running JS inside the iframe
-  const textLen = (container.textContent || '').length;
+  // Compute visible text length EXCLUDING <style> CSS text
+  const visibilityClone = container.cloneNode(true) as HTMLDivElement;
+  for (const st of Array.from(visibilityClone.querySelectorAll('style'))) {
+    st.remove();
+  }
+  const visibleText = (visibilityClone.textContent || '')
+    .replace(/[\u200b-\u200f\u034f\ufeff\u00a0]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const visibleTextLen = visibleText.length;
+
   const brCount = container.querySelectorAll('br').length;
   const pCount = container.querySelectorAll('p, div, li, h1, h2, h3, h4').length;
   const trCount = container.querySelectorAll('tr').length;
   const visibleImgs = allowExternalImages
     ? container.querySelectorAll('img').length
     : container.querySelectorAll('img[src^="data:"]').length;
+  const blockedPlaceholders = container.querySelectorAll('.fm-blocked-img').length;
+  const hasVisibleContent =
+    visibleTextLen > 0 || visibleImgs > 0 || blockedPlaceholders > 0;
 
   const estimatedRaw =
     180 +
-    Math.ceil(textLen / 56) * 20 +
+    Math.ceil(visibleTextLen / 56) * 20 +
     brCount * 14 +
-    Math.min(pCount, 80) * 10 +
-    Math.min(trCount, 60) * 22 +
-    Math.min(visibleImgs, 12) * 140;
-  const estimatedHeight = Math.max(260, Math.min(720, estimatedRaw));
+    Math.min(pCount, 100) * 10 +
+    Math.min(trCount, 80) * 22 +
+    Math.min(visibleImgs, 16) * 140;
+  const estimatedHeight = Math.max(260, Math.min(1400, estimatedRaw));
 
   const useLightPaper = hasRichLayout || !isDarkMode;
   const canvasBg = useLightPaper ? '#ffffff' : '#151c25';
@@ -364,5 +438,6 @@ export function buildSafeMailDocument(
     dangerousLinksCount,
     cautionLinksCount,
     hasRichLayout,
+    hasVisibleContent,
   };
 }

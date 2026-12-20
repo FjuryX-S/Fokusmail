@@ -199,7 +199,10 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
       : 'Sonstiges';
   const hasRemoteImages =
     getExternalImageWarning(message) || Boolean(renderedHtmlDoc && renderedHtmlDoc.blockedImages > 0);
-  const canShowHtml = Boolean(renderedHtmlDoc) && viewMode === 'html';
+  const canShowHtml =
+    Boolean(renderedHtmlDoc && renderedHtmlDoc.hasVisibleContent) && viewMode === 'html';
+  const htmlWasEmpty =
+    Boolean(renderedHtmlDoc && !renderedHtmlDoc.hasVisibleContent) && viewMode === 'html';
 
   const handleSendQuickReply = (e: React.FormEvent) => {
     e.preventDefault();
@@ -835,7 +838,7 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
                   Nur Text
                 </button>
               </div>
-              {viewMode === 'html' && (
+              {viewMode === 'html' && renderedHtmlDoc.hasVisibleContent && (
                 <button
                   type="button"
                   onClick={() => setFullscreenHtml(true)}
@@ -868,8 +871,15 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
               />
             </div>
           ) : (
-            <div className="mt-5 text-[15px] leading-[1.7] text-[var(--md-text)] whitespace-pre-line max-w-[68ch] break-words">
-              {message.body}
+            <div className="mt-4 space-y-3">
+              {htmlWasEmpty && (
+                <div className="rounded-xl bg-[var(--md-surface-subtle)] px-3.5 py-2 text-xs text-[var(--md-text-muted)]">
+                  HTML-Inhalt war unvollständig oder leer – es wird automatisch die Textversion angezeigt. Nach erneutem Synchronisieren wird die vollständige HTML-Ansicht geladen.
+                </div>
+              )}
+              <div className="text-[15px] leading-[1.7] text-[var(--md-text)] whitespace-pre-line max-w-[68ch] break-words">
+                {message.body}
+              </div>
             </div>
           )}
 

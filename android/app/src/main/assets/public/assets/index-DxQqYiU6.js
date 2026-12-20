@@ -13885,8 +13885,10 @@ function mapNativeStatus(code) {
 }
 function decodeBase64Bytes(b64, charset) {
 	try {
-		const clean = b64.replace(/\s+/g, "");
-		const binary = atob(clean);
+		const clean = b64.replace(/\s+/g, "").replace(/[^a-zA-Z0-9+/=]/g, "");
+		const usableLen = clean.length - clean.length % 4;
+		if (usableLen === 0) return "";
+		const binary = atob(clean.slice(0, usableLen));
 		const bytes = new Uint8Array(binary.length);
 		for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
 		const label = normalizeCharset(charset);
@@ -14027,7 +14029,15 @@ function decodePartBody(raw, transferEncoding, charset) {
 	return raw;
 }
 function stripDangerousTagsForStorage(html) {
-	return html.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<iframe[\s\S]*?<\/iframe>/gi, "").replace(/<object[\s\S]*?<\/object>/gi, "").replace(/<embed[\s\S]*?>/gi, "").replace(/<applet[\s\S]*?<\/applet>/gi, "").trim();
+	let s = html.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<iframe[\s\S]*?<\/iframe>/gi, "").replace(/<object[\s\S]*?<\/object>/gi, "").replace(/<embed[\s\S]*?>/gi, "").replace(/<applet[\s\S]*?<\/applet>/gi, "").replace(/<!--\[if\s+(?:gte\s+|lte\s+|lt\s+|gt\s+)?mso[^\]]*\][\s\S]*?<!\[endif\]-->/gi, "");
+	const lastStyleClose = s.toLowerCase().lastIndexOf("</style>");
+	const styleTailOffset = lastStyleClose === -1 ? 0 : lastStyleClose + 8;
+	const openStyleRel = s.slice(styleTailOffset).search(/<style(?=[\s>])/i);
+	if (openStyleRel !== -1) s = s.slice(0, styleTailOffset + openStyleRel);
+	const lastCommentClose = s.lastIndexOf("-->");
+	const openCommentIdx = s.indexOf("<!--", lastCommentClose === -1 ? 0 : lastCommentClose + 3);
+	if (openCommentIdx !== -1) s = s.slice(0, openCommentIdx);
+	return s.trim();
 }
 var ALLOWED_INLINE_IMAGE_TYPES = /* @__PURE__ */ new Set([
 	"image/png",
@@ -14088,7 +14098,7 @@ function extractMimeContent(topHeaders, rawBody) {
 		text: "",
 		hasExternalImages: false
 	};
-	const bounded = rawBody.length > 128e3 ? rawBody.slice(0, 128e3) : rawBody;
+	const bounded = rawBody.length > 32e4 ? rawBody.slice(0, 32e4) : rawBody;
 	const acc = {
 		plain: "",
 		html: "",
@@ -14102,9 +14112,9 @@ function extractMimeContent(topHeaders, rawBody) {
 	});
 	const hasExternalImages = /<img[^>]+src=["']?https?:\/\//i.test(htmlOut || bounded) || /url\(\s*["']?https?:\/\//i.test(htmlOut);
 	const textOut = (acc.plain || (htmlOut ? stripHtmlToText(htmlOut) : "")).trim();
-	const safeHtmlOut = htmlOut ? htmlOut.slice(0, 48e3) : void 0;
+	const safeHtmlOut = htmlOut ? htmlOut.slice(0, 22e4) : void 0;
 	return {
-		text: textOut.slice(0, 8e3),
+		text: textOut.slice(0, 12e3),
 		html: safeHtmlOut,
 		hasExternalImages
 	};
@@ -20269,7 +20279,9 @@ var purify_default = createDOMPurify();
 var SAFE_IMAGE_DATA_URI = /^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=\s]+$/i;
 function sanitizeCssBlock(css, allowExternalImages) {
 	let blockedUrls = 0;
-	let out = css.replace(/<\/\s*style/gi, "").replace(/@import[^;]*;?/gi, "").replace(/expression\s*\([^)]*\)/gi, "").replace(/behavior\s*:[^;"]*;?/gi, "").replace(/-moz-binding\s*:[^;"]*;?/gi, "");
+	let out = css.replace(/<\/\s*style/gi, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\*[\s\S]*$/g, "").replace(/@import[^;]*;?/gi, "").replace(/expression\s*\([^)]*\)/gi, "").replace(/behavior\s*:[^;"]*;?/gi, "").replace(/-moz-binding\s*:[^;"]*;?/gi, "").replace(/(^|[}\s,])(html|body|\.fm-mail-root)\s*\{([^}]*)\}/gi, (_m, prefix, selector, decls) => {
+		return `${prefix} ${selector} {${decls.replace(/display\s*:\s*none\s*(?:!important)?\s*;?/gi, "").replace(/visibility\s*:\s*hidden\s*(?:!important)?\s*;?/gi, "").replace(/opacity\s*:\s*0(?:\.0+)?\s*(?:!important)?\s*;?/gi, "")}}`;
+	});
 	out = out.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (_m, _q, rawTarget) => {
 		const t = rawTarget.trim();
 		if (/^(javascript|vbscript|data:text|file)/i.test(t)) return "none";
@@ -20288,6 +20300,30 @@ function sanitizeCssBlock(css, allowExternalImages) {
 		blockedUrls
 	};
 }
+/**
+* Normalizes raw/potentially truncated email HTML before DOMPurify parsing:
+* - Removes Outlook MSO-only conditional blocks (XML/VML)
+* - Removes trailing unclosed <style> or <!-- comments that would otherwise swallow the entire body
+* - Extracts closed <style> blocks + <body> inner HTML when a full HTML document is present
+*/
+function stripTrailingUnclosed(html) {
+	let s = html;
+	const lastStyleClose = s.toLowerCase().lastIndexOf("</style>");
+	const openStyleRel = s.slice(lastStyleClose === -1 ? 0 : lastStyleClose + 8).search(/<style(?=[\s>])/i);
+	if (openStyleRel !== -1) s = s.slice(0, (lastStyleClose === -1 ? 0 : lastStyleClose + 8) + openStyleRel);
+	const lastCommentClose = s.lastIndexOf("-->");
+	const openCommentIdx = s.indexOf("<!--", lastCommentClose === -1 ? 0 : lastCommentClose + 3);
+	if (openCommentIdx !== -1) s = s.slice(0, openCommentIdx);
+	return s;
+}
+function normalizeEmailHtmlForSanitize(rawHtml) {
+	let s = stripTrailingUnclosed(rawHtml.replace(/<!--\[if\s+(?:gte\s+|lte\s+|lt\s+|gt\s+)?mso[^\]]*\][\s\S]*?<!\[endif\]-->/gi, "")).replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi, "");
+	const headMatch = /<head\b[^>]*>([\s\S]*?)<\/head>/i.exec(s);
+	const bodyMatch = /<body\b[^>]*>([\s\S]*?)(?:<\/body>|$)/i.exec(s);
+	if (bodyMatch) s = `${headMatch ? (headMatch[1].match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) || []).join("\n") : ""}\n${bodyMatch[1]}`;
+	else if (headMatch) s = `${(headMatch[1].match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) || []).join("\n")}\n${s.slice((headMatch.index ?? 0) + headMatch[0].length)}`;
+	return s.replace(/<\/?(?:html|head|body)\b[^>]*>/gi, "");
+}
 function escapeHtmlAttr(value) {
 	return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -20300,9 +20336,11 @@ function escapeHtmlAttr(value) {
 */
 function buildSafeMailDocument(rawHtml, options) {
 	const { allowExternalImages, isDarkMode } = options;
-	const cleanFragment = purify_default.sanitize(rawHtml, {
+	const normalizedHtml = normalizeEmailHtmlForSanitize(rawHtml);
+	const cleanFragment = purify_default.sanitize(normalizedHtml, {
 		RETURN_DOM_FRAGMENT: true,
 		WHOLE_DOCUMENT: false,
+		FORCE_BODY: true,
 		FORBID_TAGS: [
 			"script",
 			"iframe",
@@ -20449,13 +20487,17 @@ function buildSafeMailDocument(rawHtml, options) {
 	const tableCount = container.querySelectorAll("table").length;
 	const hasExplicitColors = Boolean(container.querySelector("[bgcolor], [style*=\"background\"], style"));
 	const hasRichLayout = tableCount >= 2 || hasExplicitColors;
-	const textLen = (container.textContent || "").length;
+	const visibilityClone = container.cloneNode(true);
+	for (const st of Array.from(visibilityClone.querySelectorAll("style"))) st.remove();
+	const visibleTextLen = (visibilityClone.textContent || "").replace(/[\u200b-\u200f\u034f\ufeff\u00a0]/g, " ").replace(/\s+/g, " ").trim().length;
 	const brCount = container.querySelectorAll("br").length;
 	const pCount = container.querySelectorAll("p, div, li, h1, h2, h3, h4").length;
 	const trCount = container.querySelectorAll("tr").length;
 	const visibleImgs = allowExternalImages ? container.querySelectorAll("img").length : container.querySelectorAll("img[src^=\"data:\"]").length;
-	const estimatedRaw = 180 + Math.ceil(textLen / 56) * 20 + brCount * 14 + Math.min(pCount, 80) * 10 + Math.min(trCount, 60) * 22 + Math.min(visibleImgs, 12) * 140;
-	const estimatedHeight = Math.max(260, Math.min(720, estimatedRaw));
+	const blockedPlaceholders = container.querySelectorAll(".fm-blocked-img").length;
+	const hasVisibleContent = visibleTextLen > 0 || visibleImgs > 0 || blockedPlaceholders > 0;
+	const estimatedRaw = 180 + Math.ceil(visibleTextLen / 56) * 20 + brCount * 14 + Math.min(pCount, 100) * 10 + Math.min(trCount, 80) * 22 + Math.min(visibleImgs, 16) * 140;
+	const estimatedHeight = Math.max(260, Math.min(1400, estimatedRaw));
 	const useLightPaper = hasRichLayout || !isDarkMode;
 	const canvasBg = useLightPaper ? "#ffffff" : "#151c25";
 	const canvasText = useLightPaper ? "#1a2433" : "#eaf0f8";
@@ -20558,7 +20600,8 @@ function buildSafeMailDocument(rawHtml, options) {
 		blockedImages,
 		dangerousLinksCount,
 		cautionLinksCount,
-		hasRichLayout
+		hasRichLayout,
+		hasVisibleContent
 	};
 }
 // src/components/ReadingPane.tsx
@@ -20653,7 +20696,8 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 	const targetLabel = targetCategory === "relevant" ? "Relevant" : "Sonstiges";
 	const smartLabel = message.smartCategory ? SMART_CATEGORY_LABELS[message.smartCategory] : message.category === "relevant" ? "Relevant" : "Sonstiges";
 	const hasRemoteImages = getExternalImageWarning(message) || Boolean(renderedHtmlDoc && renderedHtmlDoc.blockedImages > 0);
-	const canShowHtml = Boolean(renderedHtmlDoc) && viewMode === "html";
+	const canShowHtml = Boolean(renderedHtmlDoc && renderedHtmlDoc.hasVisibleContent) && viewMode === "html";
+	const htmlWasEmpty = Boolean(renderedHtmlDoc && !renderedHtmlDoc.hasVisibleContent) && viewMode === "html";
 	const handleSendQuickReply = (e) => {
 		e.preventDefault();
 		if (!replyText.trim()) return;
@@ -21186,7 +21230,7 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 									className: `px-3 py-1 rounded-full font-medium transition cursor-pointer ${viewMode === "text" ? "bg-[var(--md-surface)] text-[var(--md-primary)] shadow-sm" : "text-[var(--md-text-muted)] hover:text-[var(--md-text)]"}`,
 									children: "Nur Text"
 								})]
-							}), viewMode === "html" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							}), viewMode === "html" && renderedHtmlDoc.hasVisibleContent && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 								type: "button",
 								onClick: () => setFullscreenHtml(true),
 								className: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
@@ -21204,9 +21248,15 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 								className: "w-full border-0 block bg-transparent",
 								style: { height: `${renderedHtmlDoc.estimatedHeight}px` }
 							})
-						}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "mt-5 text-[15px] leading-[1.7] text-[var(--md-text)] whitespace-pre-line max-w-[68ch] break-words",
-							children: message.body
+						}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mt-4 space-y-3",
+							children: [htmlWasEmpty && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "rounded-xl bg-[var(--md-surface-subtle)] px-3.5 py-2 text-xs text-[var(--md-text-muted)]",
+								children: "HTML-Inhalt war unvollständig oder leer – es wird automatisch die Textversion angezeigt. Nach erneutem Synchronisieren wird die vollständige HTML-Ansicht geladen."
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-[15px] leading-[1.7] text-[var(--md-text)] whitespace-pre-line max-w-[68ch] break-words",
+								children: message.body
+							})]
 						}),
 						message.attachments.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "mt-8 pt-5 border-t border-[var(--md-outline)]",
@@ -23362,7 +23412,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-BNrrqUbZ.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-Bb-KQUyB.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokuspost_mail";
 var channelInitialized = false;

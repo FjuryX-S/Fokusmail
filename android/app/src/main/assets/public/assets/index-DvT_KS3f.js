@@ -22347,6 +22347,7 @@ var DEFAULT_SETTINGS = {
 	showCategoryReason: true,
 	sortingSensitivity: "balanced",
 	focusedInboxEnabled: true,
+	alwaysApplyMoveToSender: true,
 	swipeRight: "move_category",
 	swipeLeft: "archive",
 	notificationScope: "relevant",
@@ -23088,33 +23089,41 @@ var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotif
 							})
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "pt-2 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-3",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "text-sm font-medium text-[var(--md-text)]",
-								children: "Follow-up-Erinnerung (Tage)"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "text-xs text-[var(--md-text-muted)]",
-								children: "Gesendete Mails ohne Antwort erscheinen nach dieser Frist unter „Follow-ups“."
-							})] }), /* @__PURE__ */ import_jsx_runtime.jsx("select", {
-								value: settings.followUpDays,
-								onChange: (e) => onUpdate({ followUpDays: Number(e.target.value) }),
-								className: "min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm font-medium text-[var(--md-text)] tabular-nums focus:outline-none",
-								children: [
-									1,
-									2,
-									3,
-									5,
-									7,
-									14
-								].map((d) => /* @__PURE__ */ import_jsx_runtime.jsxs("option", {
-									value: d,
-									className: "bg-[var(--md-surface)]",
+							className: "pt-2 border-t border-[var(--md-outline)] divide-y divide-[var(--md-outline)]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
+								title: "Beim Verschieben immer für den ganzen Absender merken",
+								description: "Verschiebst du eine Mail per Wischgeste zwischen Relevant und Sonstiges, gilt die Regel automatisch auch für alle anderen Mails dieses Absenders (jederzeit mit „Nur diese Mail“ rückgängig).",
+								checked: settings.alwaysApplyMoveToSender,
+								onChange: (v) => onUpdate({ alwaysApplyMoveToSender: v })
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "pt-3 flex flex-wrap items-center justify-between gap-3",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-sm font-medium text-[var(--md-text)]",
+									children: "Follow-up-Erinnerung (Tage)"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-xs text-[var(--md-text-muted)]",
+									children: "Gesendete Mails ohne Antwort erscheinen nach dieser Frist unter „Follow-ups“."
+								})] }), /* @__PURE__ */ import_jsx_runtime.jsx("select", {
+									value: settings.followUpDays,
+									onChange: (e) => onUpdate({ followUpDays: Number(e.target.value) }),
+									className: "min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm font-medium text-[var(--md-text)] tabular-nums focus:outline-none",
 									children: [
-										d,
-										" ",
-										d === 1 ? "Tag" : "Tage"
-									]
-								}, d))
+										1,
+										2,
+										3,
+										5,
+										7,
+										14
+									].map((d) => /* @__PURE__ */ import_jsx_runtime.jsxs("option", {
+										value: d,
+										className: "bg-[var(--md-surface)]",
+										children: [
+											d,
+											" ",
+											d === 1 ? "Tag" : "Tage"
+										]
+									}, d))
+								})]
 							})]
 						})
 					]
@@ -23412,7 +23421,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-Bb-KQUyB.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-BYrW0xXM.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokuspost_mail";
 var channelInitialized = false;
@@ -24275,12 +24284,12 @@ function App() {
 		reapplyRules,
 		showToast
 	]);
-	const handleMoveCategory = import_react.useCallback((id, target, alwaysForSender = false) => {
+	const handleMoveCategory = import_react.useCallback((id, target, alwaysForSender) => {
 		const targetMsg = messages.find((m) => m.id === id);
 		if (!targetMsg) return;
-		if (alwaysForSender) {
+		if (alwaysForSender ?? settings.alwaysApplyMoveToSender) {
 			const sender = targetMsg.fromEmail.toLowerCase();
-			const nextRules = [{
+			const newRule = {
 				id: `rule-${Date.now()}`,
 				name: `Absender: ${targetMsg.fromName || sender}`,
 				enabled: true,
@@ -24297,12 +24306,25 @@ function App() {
 				actions: { smartCategory: target },
 				createdAt: (/* @__PURE__ */ new Date()).toISOString(),
 				hitCount: 0
-			}, ...rules.filter((r) => !(r.matchType === "sender" && r.pattern.toLowerCase() === sender))];
+			};
+			const previousRules = rules;
+			const nextRules = [newRule, ...rules.filter((r) => !(r.matchType === "sender" && r.pattern.toLowerCase() === sender))];
 			reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles);
 			if (selectedMailId === id) setSelectedMailId(null);
 			showToast({
-				title: `Regel gespeichert: immer in ${target === "relevant" ? "Relevant" : "Sonstiges"}`,
-				description: targetMsg.fromEmail
+				title: `Immer in ${target === "relevant" ? "Relevant" : "Sonstiges"} für ${targetMsg.fromName || targetMsg.fromEmail}`,
+				description: "Auf alle Mails dieses Absenders angewendet.",
+				actionLabel: "Nur diese Mail",
+				onAction: () => {
+					const singleMoved = messages.map((m) => m.id === id ? {
+						...m,
+						category: target,
+						smartCategory: target,
+						categorySource: "manual",
+						categoryReason: "Manuell verschoben"
+					} : m);
+					reapplyRules(singleMoved, previousRules, settings.sortingSensitivity, senderProfiles);
+				}
 			});
 			return;
 		}
@@ -24326,6 +24348,7 @@ function App() {
 		rules,
 		settings.sortingSensitivity,
 		settings.focusedInboxEnabled,
+		settings.alwaysApplyMoveToSender,
 		senderProfiles,
 		selectedMailId,
 		activeFolder,
@@ -24806,8 +24829,8 @@ function App() {
 					totalInboxKnown += accountTotal;
 				}
 			}
+			if (workingMessages.length > 0) reapplyRules(workingMessages, rules, settings.sortingSensitivity, senderProfiles);
 			if (allNewMsgs.length > 0) {
-				reapplyRules(workingMessages, rules, settings.sortingSensitivity, senderProfiles);
 				const importantNew = allNewMsgs.filter((m) => !m.isRead && shouldNotifyForCategory(m.category, settings, m.smartCategory));
 				if (importantNew.length > 0) {
 					const first = importantNew[0];
@@ -25638,7 +25661,7 @@ function App() {
 									onToggleRead: () => handleToggleRead(msg.id),
 									onArchive: () => handleArchive(msg.id),
 									onDelete: () => handleDelete(msg.id),
-									onMoveCategory: () => handleMoveCategory(msg.id, msg.category === "relevant" ? "other" : "relevant", false),
+									onMoveCategory: () => handleMoveCategory(msg.id, msg.category === "relevant" ? "other" : "relevant"),
 									onSnooze: () => {
 										const d = /* @__PURE__ */ new Date();
 										d.setDate(d.getDate() + 1);

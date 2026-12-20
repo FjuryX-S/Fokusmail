@@ -268,6 +268,7 @@ export interface AppSettings {
   showCategoryReason: boolean;
   sortingSensitivity: SortingSensitivity;
   focusedInboxEnabled: boolean;
+  alwaysApplyMoveToSender: boolean;
   swipeRight: SwipeAction;
   swipeLeft: SwipeAction;
   notificationScope: NotificationScope;

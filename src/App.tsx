@@ -1005,14 +1005,17 @@ export default function App() {
   );
 
   const handleMoveCategory = useCallback(
-    (id: string, target: MailCategory, alwaysForSender = false) => {
+    (id: string, target: MailCategory, alwaysForSender?: boolean) => {
       const targetMsg = messages.find((m) => m.id === id);
       if (!targetMsg) return;
 
-      if (alwaysForSender) {
+      const applyToSender = alwaysForSender ?? settings.alwaysApplyMoveToSender;
+
+      if (applyToSender) {
         const sender = targetMsg.fromEmail.toLowerCase();
+        const ruleId = `rule-${Date.now()}`;
         const newRule: SortingRule = {
-          id: `rule-${Date.now()}`,
+          id: ruleId,
           name: `Absender: ${targetMsg.fromName || sender}`,
           enabled: true,
           matchMode: 'all',
@@ -1028,6 +1031,7 @@ export default function App() {
           createdAt: new Date().toISOString(),
           hitCount: 0,
         };
+        const previousRules = rules;
         const nextRules = [
           newRule,
           ...rules.filter(
@@ -1037,8 +1041,28 @@ export default function App() {
         reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles);
         if (selectedMailId === id) setSelectedMailId(null);
         showToast({
-          title: `Regel gespeichert: immer in ${target === 'relevant' ? 'Relevant' : 'Sonstiges'}`,
-          description: targetMsg.fromEmail,
+          title: `Immer in ${target === 'relevant' ? 'Relevant' : 'Sonstiges'} für ${targetMsg.fromName || targetMsg.fromEmail}`,
+          description: 'Auf alle Mails dieses Absenders angewendet.',
+          actionLabel: 'Nur diese Mail',
+          onAction: () => {
+            const singleMoved = messages.map((m) =>
+              m.id === id
+                ? {
+                    ...m,
+                    category: target,
+                    smartCategory: target,
+                    categorySource: 'manual' as const,
+                    categoryReason: 'Manuell verschoben',
+                  }
+                : m
+            );
+            reapplyRules(
+              singleMoved,
+              previousRules,
+              settings.sortingSensitivity,
+              senderProfiles
+            );
+          },
         });
         return;
       }
@@ -1077,6 +1101,7 @@ export default function App() {
       rules,
       settings.sortingSensitivity,
       settings.focusedInboxEnabled,
+      settings.alwaysApplyMoveToSender,
       senderProfiles,
       selectedMailId,
       activeFolder,
@@ -1754,14 +1779,16 @@ export default function App() {
         }
       }
 
-      if (allNewMsgs.length > 0) {
-        // Run full rule hit-count recompute exactly once at the end of the sync
+      if (workingMessages.length > 0) {
+        // Always re-apply saved sender filters & rules on refresh (even if no new mail arrived)
         reapplyRules(
           workingMessages,
           rules,
           settings.sortingSensitivity,
           senderProfiles
         );
+      }
+      if (allNewMsgs.length > 0) {
         const importantNew = allNewMsgs.filter(
           (m) =>
             !m.isRead && shouldNotifyForCategory(m.category, settings, m.smartCategory)
@@ -2927,8 +2954,7 @@ export default function App() {
                           onMoveCategory={() =>
                             handleMoveCategory(
                               msg.id,
-                              msg.category === 'relevant' ? 'other' : 'relevant',
-                              false
+                              msg.category === 'relevant' ? 'other' : 'relevant'
                             )
                           }
                           onSnooze={() => {

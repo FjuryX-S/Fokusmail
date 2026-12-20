@@ -378,26 +378,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             })}
           </div>
 
-          <div className="pt-2 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="text-sm font-medium text-[var(--md-text)]">
-                Follow-up-Erinnerung (Tage)
+          <div className="pt-2 border-t border-[var(--md-outline)] divide-y divide-[var(--md-outline)]">
+            <ToggleRow
+              title="Beim Verschieben immer für den ganzen Absender merken"
+              description="Verschiebst du eine Mail per Wischgeste zwischen Relevant und Sonstiges, gilt die Regel automatisch auch für alle anderen Mails dieses Absenders (jederzeit mit „Nur diese Mail“ rückgängig)."
+              checked={settings.alwaysApplyMoveToSender}
+              onChange={(v) => onUpdate({alwaysApplyMoveToSender: v})}
+            />
+            <div className="pt-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-medium text-[var(--md-text)]">
+                  Follow-up-Erinnerung (Tage)
+                </div>
+                <div className="text-xs text-[var(--md-text-muted)]">
+                  Gesendete Mails ohne Antwort erscheinen nach dieser Frist unter „Follow-ups“.
+                </div>
               </div>
-              <div className="text-xs text-[var(--md-text-muted)]">
-                Gesendete Mails ohne Antwort erscheinen nach dieser Frist unter „Follow-ups“.
-              </div>
+              <select
+                value={settings.followUpDays}
+                onChange={(e) => onUpdate({followUpDays: Number(e.target.value)})}
+                className="min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm font-medium text-[var(--md-text)] tabular-nums focus:outline-none"
+              >
+                {[1, 2, 3, 5, 7, 14].map((d) => (
+                  <option key={d} value={d} className="bg-[var(--md-surface)]">
+                    {d} {d === 1 ? 'Tag' : 'Tage'}
+                  </option>
+                ))}
+              </select>
             </div>
-            <select
-              value={settings.followUpDays}
-              onChange={(e) => onUpdate({followUpDays: Number(e.target.value)})}
-              className="min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm font-medium text-[var(--md-text)] tabular-nums focus:outline-none"
-            >
-              {[1, 2, 3, 5, 7, 14].map((d) => (
-                <option key={d} value={d} className="bg-[var(--md-surface)]">
-                  {d} {d === 1 ? 'Tag' : 'Tage'}
-                </option>
-              ))}
-            </select>
           </div>
         </section>
 

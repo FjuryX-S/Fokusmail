@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showCategoryReason: true,
   sortingSensitivity: 'balanced',
   focusedInboxEnabled: true,
+  alwaysApplyMoveToSender: true,
   swipeRight: 'move_category',
   swipeLeft: 'archive',
   notificationScope: 'relevant',

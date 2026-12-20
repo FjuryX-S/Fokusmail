@@ -100,3 +100,31 @@ export function validateSecurePort(
   }
   return {valid: true};
 }
+
+export function hasControlChars(input: string): boolean {
+  return /[\r\n\0\x01-\x1f\x7f]/.test(input);
+}
+
+export function validateImapUsername(raw: string): {valid: boolean; value: string; error?: string} {
+  const cleaned = stripControlChars(raw);
+  if (!cleaned) {
+    return {valid: false, value: '', error: 'Bitte gib deinen IMAP-Benutzernamen oder deine E-Mail-Adresse ein.'};
+  }
+  if (cleaned.length > 254 || hasControlChars(raw)) {
+    return {valid: false, value: cleaned, error: 'Der Benutzername enthält ungültige Zeichen.'};
+  }
+  return {valid: true, value: cleaned};
+}
+
+export function validateImapPassword(raw: string): {valid: boolean; error?: string} {
+  if (!raw || raw.length === 0) {
+    return {valid: false, error: 'Bitte gib dein Passwort oder App-Passwort ein.'};
+  }
+  if (raw.length > 256) {
+    return {valid: false, error: 'Das Passwort ist zu lang (max. 256 Zeichen).'};
+  }
+  if (hasControlChars(raw)) {
+    return {valid: false, error: 'Das Passwort enthält unzulässige Steuerzeichen.'};
+  }
+  return {valid: true};
+}

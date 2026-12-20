@@ -12392,6 +12392,49 @@ var ChevronUp = createLucideIcon("chevron-up", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var CircleAlert = createLucideIcon("circle-alert", [
+	["circle", {
+		cx: "12",
+		cy: "12",
+		r: "10",
+		key: "1mglay"
+	}],
+	["line", {
+		x1: "12",
+		x2: "12",
+		y1: "8",
+		y2: "12",
+		key: "1pkeuh"
+	}],
+	["line", {
+		x1: "12",
+		x2: "12.01",
+		y1: "16",
+		y2: "16",
+		key: "4dfq90"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var CircleCheck = createLucideIcon("circle-check", [["circle", {
+	cx: "12",
+	cy: "12",
+	r: "10",
+	key: "1mglay"
+}], ["path", {
+	d: "m9 12 2 2 4-4",
+	key: "dzmm74"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Clock = createLucideIcon("clock", [["path", {
 	d: "M12 6v6l4 2",
 	key: "mmk7yg"
@@ -12594,12 +12637,56 @@ var Inbox = createLucideIcon("inbox", [["polyline", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var KeyRound = createLucideIcon("key-round", [["path", {
+	d: "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z",
+	key: "1s6t7t"
+}], ["circle", {
+	cx: "16.5",
+	cy: "7.5",
+	r: ".5",
+	fill: "currentColor",
+	key: "w0ekpg"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Laptop = createLucideIcon("laptop", [["path", {
 	d: "M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z",
 	key: "1pdavp"
 }], ["path", {
 	d: "M20.054 15.987H3.946",
 	key: "14rxg9"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var LoaderCircle = createLucideIcon("loader-circle", [["path", {
+	d: "M21 12a9 9 0 1 1-6.219-8.56",
+	key: "13zald"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Lock = createLucideIcon("lock", [["rect", {
+	width: "18",
+	height: "11",
+	x: "3",
+	y: "11",
+	rx: "2",
+	ry: "2",
+	key: "1w4ew1"
+}], ["path", {
+	d: "M7 11V7a5 5 0 0 1 10 0v4",
+	key: "fwvmzm"
 }]]);
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -13171,6 +13258,21 @@ var Upload = createLucideIcon("upload", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var User = createLucideIcon("user", [["path", {
+	d: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2",
+	key: "975kel"
+}], ["circle", {
+	cx: "12",
+	cy: "7",
+	r: "4",
+	key: "17ys0d"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Users = createLucideIcon("users", [
 	["path", {
 		d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
@@ -13240,6 +13342,350 @@ var X = createLucideIcon("x", [["path", {
 	d: "m6 6 12 12",
 	key: "d8bk6v"
 }]]);
+// src/lib/secureStorage.ts
+/**
+* Client-side encrypted storage using Web Crypto API (AES-256-GCM).
+* A non-extractable CryptoKey is stored inside IndexedDB so raw key bytes
+* cannot be exported by scripts. Only encrypted ciphertext + random 96-bit IV
+* is written to localStorage.
+*/
+var DB_NAME = "fokuspost_vault";
+var STORE_NAME = "keys";
+var KEY_ID = "device_aes_gcm_256";
+var ENC_PREFIX = "fokuspost_enc_";
+var cachedKeyPromise = null;
+function isWebCryptoAvailable() {
+	return typeof window !== "undefined" && !!window.crypto?.subtle && typeof indexedDB !== "undefined";
+}
+function bytesToBase64(bytes) {
+	let binary = "";
+	for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+	return btoa(binary);
+}
+function base64ToBytes(b64) {
+	const binary = atob(b64);
+	const bytes = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+	return bytes;
+}
+function openKeyDb() {
+	return new Promise((resolve, reject) => {
+		const req = indexedDB.open(DB_NAME, 1);
+		req.onupgradeneeded = () => {
+			const db = req.result;
+			if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+		};
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+}
+async function getOrCreateDeviceKey() {
+	if (!isWebCryptoAvailable()) return null;
+	if (!cachedKeyPromise) cachedKeyPromise = (async () => {
+		try {
+			const db = await openKeyDb();
+			const existing = await new Promise((resolve, reject) => {
+				const req = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(KEY_ID);
+				req.onsuccess = () => resolve(req.result);
+				req.onerror = () => reject(req.error);
+			});
+			if (existing) {
+				db.close();
+				return existing;
+			}
+			const freshKey = await window.crypto.subtle.generateKey({
+				name: "AES-GCM",
+				length: 256
+			}, false, ["encrypt", "decrypt"]);
+			await new Promise((resolve, reject) => {
+				const req = db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(freshKey, KEY_ID);
+				req.onsuccess = () => resolve();
+				req.onerror = () => reject(req.error);
+			});
+			db.close();
+			return freshKey;
+		} catch {
+			return null;
+		}
+	})();
+	return cachedKeyPromise;
+}
+async function saveEncrypted(logicalKey, value) {
+	const storageKey = `${ENC_PREFIX}${logicalKey}`;
+	const key = await getOrCreateDeviceKey();
+	if (!key) return;
+	try {
+		const iv = window.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(12));
+		const encoded = new TextEncoder().encode(JSON.stringify(value));
+		const cipherBuf = await window.crypto.subtle.encrypt({
+			name: "AES-GCM",
+			iv
+		}, key, encoded);
+		const payload = {
+			v: 1,
+			iv: bytesToBase64(iv),
+			ct: bytesToBase64(new Uint8Array(cipherBuf))
+		};
+		localStorage.setItem(storageKey, JSON.stringify(payload));
+	} catch {}
+}
+async function loadEncrypted(logicalKey, legacyPlaintextKey) {
+	const storageKey = `${ENC_PREFIX}${logicalKey}`;
+	const key = await getOrCreateDeviceKey();
+	if (!key) return null;
+	try {
+		const raw = localStorage.getItem(storageKey);
+		if (raw) {
+			const payload = JSON.parse(raw);
+			if (payload?.v === 1 && payload.iv && payload.ct) {
+				const iv = base64ToBytes(payload.iv);
+				const ct = base64ToBytes(payload.ct);
+				const plainBuf = await window.crypto.subtle.decrypt({
+					name: "AES-GCM",
+					iv: iv.buffer
+				}, key, ct.buffer);
+				return JSON.parse(new TextDecoder().decode(plainBuf));
+			}
+		}
+		if (legacyPlaintextKey) {
+			const legacyRaw = localStorage.getItem(legacyPlaintextKey);
+			if (legacyRaw) {
+				const parsed = JSON.parse(legacyRaw);
+				await saveEncrypted(logicalKey, parsed);
+				localStorage.removeItem(legacyPlaintextKey);
+				return parsed;
+			}
+		}
+	} catch {
+		localStorage.removeItem(storageKey);
+	}
+	return null;
+}
+async function wipeAllSecureData() {
+	cachedKeyPromise = null;
+	try {
+		const keysToRemove = [];
+		for (let i = 0; i < localStorage.length; i++) {
+			const k = localStorage.key(i);
+			if (k && k.startsWith("fokuspost_")) keysToRemove.push(k);
+		}
+		for (const k of keysToRemove) localStorage.removeItem(k);
+	} catch {}
+	try {
+		await new Promise((resolve) => {
+			const req = indexedDB.deleteDatabase(DB_NAME);
+			req.onsuccess = () => resolve();
+			req.onerror = () => resolve();
+			req.onblocked = () => resolve();
+		});
+	} catch {}
+}
+function isEncryptionSupported() {
+	return isWebCryptoAvailable();
+}
+var BACKUP_ITERATIONS = 31e4;
+async function deriveBackupKey(password, salt) {
+	const baseKey = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+	return window.crypto.subtle.deriveKey({
+		name: "PBKDF2",
+		salt: salt.buffer,
+		iterations: BACKUP_ITERATIONS,
+		hash: "SHA-256"
+	}, baseKey, {
+		name: "AES-GCM",
+		length: 256
+	}, false, ["encrypt", "decrypt"]);
+}
+async function exportEncryptedBackup(data, password) {
+	if (!isWebCryptoAvailable()) throw new Error("Verschlüsselung wird in diesem Browser nicht unterstützt.");
+	if (password.length < 8) throw new Error("Das Backup-Passwort muss mindestens 8 Zeichen lang sein.");
+	const salt = window.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16));
+	const iv = window.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(12));
+	const key = await deriveBackupKey(password, salt);
+	const encoded = new TextEncoder().encode(JSON.stringify(data));
+	const ctBuf = await window.crypto.subtle.encrypt({
+		name: "AES-GCM",
+		iv
+	}, key, encoded);
+	return {
+		format: "fokusmail-backup",
+		version: 1,
+		createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+		kdf: "PBKDF2-SHA256",
+		iterations: BACKUP_ITERATIONS,
+		salt: bytesToBase64(salt),
+		iv: bytesToBase64(iv),
+		ct: bytesToBase64(new Uint8Array(ctBuf))
+	};
+}
+async function importEncryptedBackup(rawJson, password) {
+	if (!isWebCryptoAvailable()) throw new Error("Verschlüsselung wird in diesem Browser nicht unterstützt.");
+	const parsed = JSON.parse(rawJson);
+	if (parsed.format !== "fokusmail-backup" && parsed.format !== "fokuspost-backup" || parsed.version !== 1 || !parsed.salt || !parsed.iv || !parsed.ct) throw new Error("Ungültige FokusMail-Backup-Datei.");
+	const salt = base64ToBytes(parsed.salt);
+	const iv = base64ToBytes(parsed.iv);
+	const ct = base64ToBytes(parsed.ct);
+	const key = await deriveBackupKey(password, salt);
+	try {
+		const plainBuf = await window.crypto.subtle.decrypt({
+			name: "AES-GCM",
+			iv: iv.buffer
+		}, key, ct.buffer);
+		return JSON.parse(new TextDecoder().decode(plainBuf));
+	} catch {
+		throw new Error("Falsches Passwort oder beschädigte Backup-Datei.");
+	}
+}
+// src/lib/imapClient.ts
+var CREDS_VAULT_KEY = "creds_v1";
+/**
+* Calls the same-origin TLS IMAP verification endpoint.
+* Never persists passwords on the server and never logs credentials.
+*/
+async function verifyImapLogin(req) {
+	if (Capacitor.isNativePlatform()) return {
+		ok: false,
+		status: "offline_no_server",
+		message: "In der eigenständigen Android-App steht aktuell kein Live-Sync-Server bereit. Du kannst die Zugangsdaten verschlüsselt lokal speichern, sie werden dabei aber nicht live beim Mailserver geprüft."
+	};
+	const controller = new AbortController();
+	const timeout = window.setTimeout(() => controller.abort(), 14e3);
+	try {
+		const res = await fetch("/api/imap/verify", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-Requested-With": "FokusMail"
+			},
+			body: JSON.stringify({
+				imapHost: req.imapHost,
+				imapPort: req.imapPort,
+				username: req.username,
+				password: req.password
+			}),
+			signal: controller.signal,
+			cache: "no-store"
+		});
+		if (!(res.headers.get("content-type") || "").includes("application/json")) return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Kein IMAP-Prüfserver unter dieser Adresse erreichbar. Du kannst die Anmeldung trotzdem verschlüsselt auf diesem Gerät sichern."
+		};
+		const data = await res.json();
+		if (res.ok && data.ok) return {
+			ok: true,
+			status: "verified",
+			message: data.message || "TLS-Login erfolgreich bestätigt.",
+			inboxTotal: typeof data.inboxTotal === "number" ? data.inboxTotal : void 0,
+			inboxUnseen: typeof data.inboxUnseen === "number" ? data.inboxUnseen : void 0
+		};
+		if (res.status === 401 || data.code === "AUTH_FAILED") return {
+			ok: false,
+			status: "auth_failed",
+			message: data.message || "Anmeldung fehlgeschlagen. Bitte prüfe Benutzername und Passwort (bzw. App-Passwort)."
+		};
+		return {
+			ok: false,
+			status: "server_error",
+			message: data.message || "Der IMAP-Server konnte nicht sicher erreicht werden. Prüfe Hostnamen, Port (993) und TLS."
+		};
+	} catch (err) {
+		if (err instanceof DOMException && err.name === "AbortError") return {
+			ok: false,
+			status: "server_error",
+			message: "Zeitüberschreitung beim Verbindungsaufbau zum IMAP-Server."
+		};
+		return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Keine Verbindung zum lokalen Prüfserver möglich. Du kannst die Zugangsdaten verschlüsselt lokal speichern."
+		};
+	} finally {
+		window.clearTimeout(timeout);
+	}
+}
+async function verifySmtpLogin(req) {
+	if (Capacitor.isNativePlatform()) return {
+		ok: false,
+		status: "offline_no_server",
+		message: "In der eigenständigen Android-App steht aktuell kein Live-SMTP-Prüfserver bereit."
+	};
+	const controller = new AbortController();
+	const timeout = window.setTimeout(() => controller.abort(), 14e3);
+	try {
+		const res = await fetch("/api/smtp/verify", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-Requested-With": "FokusMail"
+			},
+			body: JSON.stringify({
+				smtpHost: req.smtpHost,
+				smtpPort: req.smtpPort,
+				username: req.username,
+				password: req.password
+			}),
+			signal: controller.signal,
+			cache: "no-store"
+		});
+		if (!(res.headers.get("content-type") || "").includes("application/json")) return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Kein SMTP-Prüfserver unter dieser Adresse erreichbar."
+		};
+		const data = await res.json();
+		if (res.ok && data.ok) return {
+			ok: true,
+			status: "verified",
+			message: data.message || "TLS-SMTP-Login erfolgreich bestätigt."
+		};
+		if (res.status === 401 || data.code === "AUTH_FAILED") return {
+			ok: false,
+			status: "auth_failed",
+			message: data.message || "SMTP-Anmeldung fehlgeschlagen. Bitte prüfe Benutzername und Passwort."
+		};
+		return {
+			ok: false,
+			status: "server_error",
+			message: data.message || "Der SMTP-Server konnte nicht sicher erreicht werden. Prüfe Hostnamen und Port (465/587)."
+		};
+	} catch (err) {
+		if (err instanceof DOMException && err.name === "AbortError") return {
+			ok: false,
+			status: "server_error",
+			message: "Zeitüberschreitung beim Verbindungsaufbau zum SMTP-Server."
+		};
+		return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Keine Verbindung zum lokalen Prüfserver möglich."
+		};
+	} finally {
+		window.clearTimeout(timeout);
+	}
+}
+/**
+* Persists credentials exclusively inside the non-extractable AES-256-GCM vault.
+*/
+async function saveAccountCredentials(accountId, username, password) {
+	if (!isEncryptionSupported()) return false;
+	await saveEncrypted(CREDS_VAULT_KEY, {
+		...await loadEncrypted(CREDS_VAULT_KEY) || {},
+		[accountId]: {
+			username,
+			password,
+			updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+		}
+	});
+	return true;
+}
+async function deleteAccountCredentials(accountId) {
+	const existing = await loadEncrypted(CREDS_VAULT_KEY);
+	if (!existing || !(accountId in existing)) return;
+	const next = { ...existing };
+	delete next[accountId];
+	await saveEncrypted(CREDS_VAULT_KEY, next);
+}
 // src/lib/providers.ts
 var PROVIDER_PROFILES = [
 	{
@@ -13252,7 +13698,7 @@ var PROVIDER_PROFILES = [
 		smtpHost: "smtp.gmail.com",
 		smtpPort: 465,
 		encryption: "SSL/TLS",
-		authHint: "OAuth 2.0 oder App-Passwort bei 2-Faktor-Authentifizierung",
+		authHint: "App-Passwort bei aktiver 2-Faktor-Authentifizierung (OAuth 2.0 erfordert Client-ID)",
 		accentHex: "#C84B31"
 	},
 	{
@@ -13273,7 +13719,7 @@ var PROVIDER_PROFILES = [
 		smtpHost: "smtp.office365.com",
 		smtpPort: 587,
 		encryption: "STARTTLS",
-		authHint: "Modern Auth (OAuth 2.0) für Exchange & Outlook.com",
+		authHint: "Microsoft hat Passwort-IMAP deaktiviert – erfordert OAuth 2.0 (Modern Auth)",
 		accentHex: "#0F62FE"
 	},
 	{
@@ -13471,6 +13917,41 @@ function validateSecurePort(port, protocol) {
 	};
 	return { valid: true };
 }
+function hasControlChars(input) {
+	return /[\r\n\0\x01-\x1f\x7f]/.test(input);
+}
+function validateImapUsername(raw) {
+	const cleaned = stripControlChars(raw);
+	if (!cleaned) return {
+		valid: false,
+		value: "",
+		error: "Bitte gib deinen IMAP-Benutzernamen oder deine E-Mail-Adresse ein."
+	};
+	if (cleaned.length > 254 || hasControlChars(raw)) return {
+		valid: false,
+		value: cleaned,
+		error: "Der Benutzername enthält ungültige Zeichen."
+	};
+	return {
+		valid: true,
+		value: cleaned
+	};
+}
+function validateImapPassword(raw) {
+	if (!raw || raw.length === 0) return {
+		valid: false,
+		error: "Bitte gib dein Passwort oder App-Passwort ein."
+	};
+	if (raw.length > 256) return {
+		valid: false,
+		error: "Das Passwort ist zu lang (max. 256 Zeichen)."
+	};
+	if (hasControlChars(raw)) return {
+		valid: false,
+		error: "Das Passwort enthält unzulässige Steuerzeichen."
+	};
+	return { valid: true };
+}
 // node_modules/react/cjs/react-jsx-runtime.production.js
 /**
 * @license React
@@ -13514,18 +13995,73 @@ var SYNC_LABELS = {
 	"30m": "Alle 30 Min.",
 	manual: "Manuell"
 };
+function getAuthBadge(acc) {
+	if (acc.authStatus === "verified") return {
+		label: "TLS angemeldet",
+		tone: "ok"
+	};
+	if (acc.authStatus === "saved_local" || acc.hasStoredCredentials) return {
+		label: "Login lokal gespeichert",
+		tone: "local"
+	};
+	if (acc.authStatus === "failed") return {
+		label: "Anmeldung fehlgeschlagen",
+		tone: "fail"
+	};
+	return {
+		label: "Nicht angemeldet",
+		tone: "none"
+	};
+}
 var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount }) => {
 	const [showAdd, setShowAdd] = import_react.useState(false);
+	const [authMode, setAuthMode] = import_react.useState("password");
 	const [providerId, setProviderId] = import_react.useState("gmail");
 	const [displayName, setDisplayName] = import_react.useState("");
 	const [email, setEmail] = import_react.useState("");
+	const [username, setUsername] = import_react.useState("");
+	const [usernameTouched, setUsernameTouched] = import_react.useState(false);
+	const [password, setPassword] = import_react.useState("");
+	const [showPassword, setShowPassword] = import_react.useState(false);
+	const [saveCreds, setSaveCreds] = import_react.useState(true);
+	const [verifySmtpToo, setVerifySmtpToo] = import_react.useState(true);
 	const [imapHost, setImapHost] = import_react.useState("imap.gmail.com");
 	const [imapPort, setImapPort] = import_react.useState(993);
 	const [smtpHost, setSmtpHost] = import_react.useState("smtp.gmail.com");
 	const [smtpPort, setSmtpPort] = import_react.useState(465);
 	const [encryption, setEncryption] = import_react.useState("SSL/TLS");
-	const [syncInterval, setSyncInterval] = import_react.useState("push");
+	const [syncInterval] = import_react.useState("push");
+	const [verifying, setVerifying] = import_react.useState(false);
 	const [error, setError] = import_react.useState("");
+	const [smtpWarning, setSmtpWarning] = import_react.useState("");
+	const [offlineFallbackReady, setOfflineFallbackReady] = import_react.useState(false);
+	const [offlineMessage, setOfflineMessage] = import_react.useState("");
+	const [loginAccount, setLoginAccount] = import_react.useState(null);
+	const [loginUser, setLoginUser] = import_react.useState("");
+	const [loginPass, setLoginPass] = import_react.useState("");
+	const [loginShowPass, setLoginShowPass] = import_react.useState(false);
+	const [loginSaveCreds, setLoginSaveCreds] = import_react.useState(true);
+	const [loginCheckSmtp, setLoginCheckSmtp] = import_react.useState(true);
+	const [loginBusy, setLoginBusy] = import_react.useState(false);
+	const [loginError, setLoginError] = import_react.useState("");
+	const [loginSuccess, setLoginSuccess] = import_react.useState("");
+	const [loginOfflineReady, setLoginOfflineReady] = import_react.useState(false);
+	const resetAddForm = () => {
+		setAuthMode("password");
+		setDisplayName("");
+		setEmail("");
+		setUsername("");
+		setUsernameTouched(false);
+		setPassword("");
+		setShowPassword(false);
+		setSaveCreds(true);
+		setVerifySmtpToo(true);
+		setError("");
+		setSmtpWarning("");
+		setOfflineFallbackReady(false);
+		setOfflineMessage("");
+		setVerifying(false);
+	};
 	const selectProvider = (id) => {
 		const p = getProviderById(id);
 		setProviderId(id);
@@ -13534,342 +14070,906 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount }
 		setSmtpHost(p.smtpHost);
 		setSmtpPort(p.smtpPort);
 		setEncryption(p.encryption);
+		setOfflineFallbackReady(false);
+		setSmtpWarning("");
+		setError("");
+		if (id === "outlook") setAuthMode("oauth");
+		else if (authMode === "oauth") setAuthMode("password");
 	};
 	const handleEmailChange = (val) => {
 		setEmail(val);
+		if (!usernameTouched) setUsername(val);
 		setError("");
+		setOfflineFallbackReady(false);
 		const detected = detectProviderFromEmail(val);
-		if (detected) selectProvider(detected.id);
+		if (detected && detected.id !== providerId) selectProvider(detected.id);
 	};
-	const handleCreate = (e) => {
-		e.preventDefault();
+	const validateBaseFields = () => {
 		const emailCheck = validateEmailAddress(email);
-		if (!emailCheck.valid) {
-			setError(emailCheck.error || "Bitte gib eine gültige E-Mail-Adresse ein.");
-			return;
-		}
+		if (!emailCheck.valid) return {
+			ok: false,
+			error: emailCheck.error || "Ungültige E-Mail-Adresse."
+		};
 		const imapCheck = validateMailHost(imapHost, "IMAP");
-		if (!imapCheck.valid) {
-			setError(imapCheck.error || "Ungültiger IMAP-Server.");
-			return;
-		}
+		if (!imapCheck.valid) return {
+			ok: false,
+			error: imapCheck.error || "Ungültiger IMAP-Server."
+		};
 		const imapPortCheck = validateSecurePort(imapPort, "IMAP");
-		if (!imapPortCheck.valid) {
-			setError(imapPortCheck.error || "Unsicherer IMAP-Port.");
-			return;
-		}
+		if (!imapPortCheck.valid) return {
+			ok: false,
+			error: imapPortCheck.error || "Unsicherer IMAP-Port."
+		};
 		const smtpCheck = validateMailHost(smtpHost, "SMTP");
-		if (!smtpCheck.valid) {
-			setError(smtpCheck.error || "Ungültiger SMTP-Server.");
-			return;
-		}
+		if (!smtpCheck.valid) return {
+			ok: false,
+			error: smtpCheck.error || "Ungültiger SMTP-Server."
+		};
 		const smtpPortCheck = validateSecurePort(smtpPort, "SMTP");
-		if (!smtpPortCheck.valid) {
-			setError(smtpPortCheck.error || "Unsicherer SMTP-Port.");
-			return;
-		}
-		const provider = getProviderById(providerId);
-		onAddAccount({
-			displayName: stripControlChars(displayName) || `${provider.shortName} (${emailCheck.value.split("@")[0]})`,
+		if (!smtpPortCheck.valid) return {
+			ok: false,
+			error: smtpPortCheck.error || "Unsicherer SMTP-Port."
+		};
+		return {
+			ok: true,
 			email: emailCheck.value,
-			providerId,
 			imapHost: imapCheck.value,
+			smtpHost: smtpCheck.value
+		};
+	};
+	const validateAddFieldsWithPassword = () => {
+		const base = validateBaseFields();
+		if (!base.ok) return base;
+		const userCheck = validateImapUsername(username || base.email);
+		if (!userCheck.valid) return {
+			ok: false,
+			error: userCheck.error || "Ungültiger Benutzername."
+		};
+		const passCheck = validateImapPassword(password);
+		if (!passCheck.valid) return {
+			ok: false,
+			error: passCheck.error || "Ungültiges Passwort."
+		};
+		if (imapPort !== 993) return {
+			ok: false,
+			error: "Für den verschlüsselten Live-Login wird IMAP SSL/TLS über Port 993 benötigt."
+		};
+		if (verifySmtpToo && smtpPort !== 465 && smtpPort !== 587) return {
+			ok: false,
+			error: "Für SMTP werden nur Port 465 (SSL/TLS) oder Port 587 (STARTTLS) unterstützt."
+		};
+		return {
+			...base,
+			username: userCheck.value
+		};
+	};
+	const finishAddAccount = async (valid, authStatus, withCredentials, inboxTotal, inboxUnseen) => {
+		const provider = getProviderById(providerId);
+		await onAddAccount({
+			displayName: stripControlChars(displayName) || `${provider.shortName} (${valid.email.split("@")[0]})`,
+			email: valid.email,
+			providerId,
+			imapHost: valid.imapHost,
 			imapPort,
-			smtpHost: smtpCheck.value,
+			smtpHost: valid.smtpHost,
 			smtpPort,
 			encryption,
 			syncInterval,
 			enabled: true,
 			color: provider.accentHex,
-			signature: "Viele Grüße"
-		});
+			signature: "Viele Grüße",
+			username: valid.username,
+			authStatus,
+			hasStoredCredentials: withCredentials,
+			lastVerifiedAt: authStatus === "verified" ? (/* @__PURE__ */ new Date()).toISOString() : void 0,
+			inboxTotal,
+			inboxUnseen
+		}, withCredentials && valid.username && password ? {
+			username: valid.username,
+			password
+		} : void 0);
+		setPassword("");
 		setShowAdd(false);
-		setDisplayName("");
-		setEmail("");
+		resetAddForm();
+	};
+	const handleCreate = async (e) => {
+		e.preventDefault();
+		setError("");
+		setSmtpWarning("");
+		setOfflineFallbackReady(false);
+		if (authMode === "local") {
+			const base = validateBaseFields();
+			if (!base.ok) {
+				setError(base.error);
+				return;
+			}
+			await finishAddAccount(base, "unverified", false);
+			return;
+		}
+		if (authMode === "oauth") {
+			setError("OAuth 2.0 (Google / Microsoft) benötigt eine registrierte Client-ID und OAuth-Weiterleitung. Nutze für Gmail, iCloud oder Yahoo vorübergehend ein App-Passwort unter „Passwort / App-Passwort“ oder lege das Konto lokal an.");
+			return;
+		}
+		const valid = validateAddFieldsWithPassword();
+		if (!valid.ok) {
+			setError(valid.error);
+			return;
+		}
+		setVerifying(true);
+		const imapRes = await verifyImapLogin({
+			imapHost: valid.imapHost,
+			imapPort,
+			username: valid.username,
+			password
+		});
+		if (imapRes.status === "offline_no_server") {
+			setVerifying(false);
+			setOfflineFallbackReady(true);
+			setOfflineMessage(imapRes.message);
+			return;
+		}
+		if (!imapRes.ok) {
+			setVerifying(false);
+			setError(`IMAP: ${imapRes.message}`);
+			return;
+		}
+		if (verifySmtpToo) {
+			const smtpRes = await verifySmtpLogin({
+				smtpHost: valid.smtpHost,
+				smtpPort,
+				username: valid.username,
+				password
+			});
+			setVerifying(false);
+			if (!smtpRes.ok) {
+				setError(`IMAP erfolgreich bestätigt, aber SMTP fehlgeschlagen: ${smtpRes.message}`);
+				setSmtpWarning("Tipp: Prüfe SMTP-Server und Port (465 SSL/TLS oder 587 STARTTLS) oder deaktiviere die SMTP-Prüfung, wenn du nur den Empfang prüfen möchtest.");
+				return;
+			}
+		} else setVerifying(false);
+		await finishAddAccount(valid, "verified", saveCreds, imapRes.inboxTotal, imapRes.inboxUnseen);
+	};
+	const handleSaveOfflineAccount = async () => {
+		const valid = validateAddFieldsWithPassword();
+		if (!valid.ok) {
+			setError(valid.error);
+			return;
+		}
+		await finishAddAccount(valid, "saved_local", saveCreds);
+	};
+	const openLoginModal = (acc) => {
+		setLoginAccount(acc);
+		setLoginUser(acc.username || acc.email);
+		setLoginPass("");
+		setLoginShowPass(false);
+		setLoginSaveCreds(true);
+		setLoginCheckSmtp(acc.smtpPort === 465 || acc.smtpPort === 587);
+		setLoginBusy(false);
+		setLoginError("");
+		setLoginSuccess("");
+		setLoginOfflineReady(false);
+	};
+	const handleReauthSubmit = async (e) => {
+		e.preventDefault();
+		if (!loginAccount) return;
+		setLoginError("");
+		setLoginSuccess("");
+		setLoginOfflineReady(false);
+		const userCheck = validateImapUsername(loginUser);
+		if (!userCheck.valid) {
+			setLoginError(userCheck.error || "Ungültiger Benutzername.");
+			return;
+		}
+		const passCheck = validateImapPassword(loginPass);
+		if (!passCheck.valid) {
+			setLoginError(passCheck.error || "Ungültiges Passwort.");
+			return;
+		}
+		setLoginBusy(true);
+		const imapRes = await verifyImapLogin({
+			imapHost: loginAccount.imapHost,
+			imapPort: loginAccount.imapPort,
+			username: userCheck.value,
+			password: loginPass
+		});
+		if (imapRes.status === "offline_no_server") {
+			setLoginBusy(false);
+			setLoginOfflineReady(true);
+			setLoginError(imapRes.message);
+			return;
+		}
+		if (!imapRes.ok) {
+			setLoginBusy(false);
+			onUpdateAccount(loginAccount.id, { authStatus: "failed" });
+			setLoginError(`IMAP: ${imapRes.message}`);
+			return;
+		}
+		let smtpNote = "";
+		if (loginCheckSmtp && (loginAccount.smtpPort === 465 || loginAccount.smtpPort === 587)) {
+			const smtpRes = await verifySmtpLogin({
+				smtpHost: loginAccount.smtpHost,
+				smtpPort: loginAccount.smtpPort,
+				username: userCheck.value,
+				password: loginPass
+			});
+			if (!smtpRes.ok) {
+				setLoginBusy(false);
+				setLoginError(`IMAP OK, aber SMTP fehlgeschlagen: ${smtpRes.message}`);
+				return;
+			}
+			smtpNote = " · SMTP TLS OK";
+		}
+		setLoginBusy(false);
+		let stored = false;
+		if (loginSaveCreds) stored = await saveAccountCredentials(loginAccount.id, userCheck.value, loginPass);
+		onUpdateAccount(loginAccount.id, {
+			username: userCheck.value,
+			authStatus: "verified",
+			hasStoredCredentials: stored || loginAccount.hasStoredCredentials,
+			lastVerifiedAt: (/* @__PURE__ */ new Date()).toISOString(),
+			lastSyncedAt: (/* @__PURE__ */ new Date()).toISOString(),
+			inboxTotal: imapRes.inboxTotal,
+			inboxUnseen: imapRes.inboxUnseen
+		});
+		setLoginPass("");
+		setLoginSuccess(typeof imapRes.inboxTotal === "number" ? `IMAP TLS OK (${imapRes.inboxTotal} Mails, ${imapRes.inboxUnseen ?? 0} ungelesen)${smtpNote}.` : `IMAP TLS OK${smtpNote}.`);
+	};
+	const handleSaveReauthOffline = async () => {
+		if (!loginAccount) return;
+		const userCheck = validateImapUsername(loginUser);
+		const passCheck = validateImapPassword(loginPass);
+		if (!userCheck.valid) {
+			setLoginError(userCheck.error || "Ungültiger Benutzername.");
+			return;
+		}
+		if (!passCheck.valid) {
+			setLoginError(passCheck.error || "Ungültiges Passwort.");
+			return;
+		}
+		if (!await saveAccountCredentials(loginAccount.id, userCheck.value, loginPass)) {
+			setLoginError("Verschlüsselter Speicher ist in diesem Browser nicht verfügbar.");
+			return;
+		}
+		onUpdateAccount(loginAccount.id, {
+			username: userCheck.value,
+			authStatus: "saved_local",
+			hasStoredCredentials: true
+		});
+		setLoginPass("");
+		setLoginAccount(null);
+	};
+	const handleClearCredentials = async (acc) => {
+		await deleteAccountCredentials(acc.id);
+		onUpdateAccount(acc.id, {
+			hasStoredCredentials: false,
+			authStatus: "unverified",
+			inboxTotal: void 0,
+			inboxUnseen: void 0
+		});
+		if (loginAccount?.id === acc.id) setLoginAccount(null);
 	};
 	const activeProvider = getProviderById(providerId);
+	const showAppPasswordSpaceHint = (providerId === "gmail" || providerId === "icloud" || providerId === "yahoo") && /\s/.test(password);
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex-1 overflow-y-auto mail-scroll bg-[var(--md-bg)] px-4 sm:px-8 py-6 pb-24 lg:pb-10 anim-fade-up",
-		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "max-w-4xl mx-auto space-y-6",
-			children: [
-				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex flex-wrap items-end justify-between gap-4",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-						className: "text-2xl font-bold text-[var(--md-text)]",
-						children: "E-Mail-Konten"
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-						className: "mt-1 text-sm text-[var(--md-text-muted)]",
-						children: "Kompatibel mit Gmail, Outlook, iCloud, GMX, WEB.DE, T-Online, Posteo, Yahoo und jedem IMAP/SMTP-Server."
-					})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						onClick: () => setShowAdd(true),
-						className: "min-h-[44px] inline-flex items-center gap-2 rounded-full bg-[var(--md-primary)] px-5 text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] active:scale-[0.98] transition cursor-pointer whitespace-nowrap",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "h-4 w-4" }), "Konto hinzufügen"]
-					})]
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsx("section", {
-					className: "space-y-3",
-					children: accounts.map((acc) => {
-						const p = getProviderById(acc.providerId);
-						return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "rounded-3xl bg-[var(--md-surface)] p-5 border border-[var(--md-outline)] flex flex-col sm:flex-row sm:items-center justify-between gap-4",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-start gap-3.5 min-w-0",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "h-11 w-11 rounded-2xl flex items-center justify-center text-white font-bold text-sm shrink-0",
-									style: { backgroundColor: acc.color || p.accentHex },
-									children: p.shortName.slice(0, 2).toUpperCase()
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "max-w-4xl mx-auto space-y-6",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex flex-wrap items-end justify-between gap-4",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
+							className: "text-2xl font-bold text-[var(--md-text)]",
+							children: "E-Mail-Konten"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "mt-1 text-sm text-[var(--md-text-muted)]",
+							children: "Kompatibel mit Gmail, Outlook, iCloud, GMX, WEB.DE, T-Online, Posteo, Yahoo und jedem IMAP/SMTP-Server."
+						})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => {
+								resetAddForm();
+								setShowAdd(true);
+							},
+							className: "min-h-[44px] inline-flex items-center gap-2 rounded-full bg-[var(--md-primary)] px-5 text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] active:scale-[0.98] transition cursor-pointer whitespace-nowrap",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "h-4 w-4" }), "Konto hinzufügen"]
+						})]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("section", {
+						className: "space-y-3",
+						children: accounts.map((acc) => {
+							const p = getProviderById(acc.providerId);
+							const badge = getAuthBadge(acc);
+							return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-3xl bg-[var(--md-surface)] p-5 border border-[var(--md-outline)] flex flex-col sm:flex-row sm:items-center justify-between gap-4",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-start gap-3.5 min-w-0",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "h-11 w-11 rounded-2xl flex items-center justify-center text-white font-bold text-sm shrink-0",
+										style: { backgroundColor: acc.color || p.accentHex },
+										children: p.shortName.slice(0, 2).toUpperCase()
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "min-w-0",
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "flex flex-wrap items-center gap-x-2 gap-y-1",
+												children: [
+													/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+														className: "text-[15px] font-semibold text-[var(--md-text)] truncate",
+														children: acc.displayName
+													}),
+													/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: "text-xs text-[var(--md-text-muted)]",
+														children: p.shortName
+													}),
+													/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+														className: `inline-flex items-center gap-1 text-[11px] font-medium ${badge.tone === "ok" ? "text-emerald-700 dark:text-emerald-300" : badge.tone === "local" ? "text-sky-700 dark:text-sky-300" : badge.tone === "fail" ? "text-rose-700 dark:text-rose-300" : "text-[var(--md-text-muted)]"}`,
+														children: [badge.tone === "ok" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "h-3.5 w-3.5" }) : badge.tone === "fail" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleAlert, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "h-3 w-3" }), badge.label]
+													})
+												]
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "text-sm text-[var(--md-text-secondary)] truncate",
+												children: acc.email
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "mt-1 text-xs text-[var(--md-text-muted)] font-mono tabular-nums",
+												children: [
+													acc.imapHost,
+													":",
+													acc.imapPort,
+													" · ",
+													acc.smtpHost,
+													":",
+													acc.smtpPort,
+													typeof acc.inboxTotal === "number" ? ` · ${acc.inboxTotal} Mails (${acc.inboxUnseen ?? 0} neu)` : ""
+												]
+											})
+										]
+									})]
 								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "min-w-0",
+									className: "flex flex-wrap items-center gap-2 sm:shrink-0",
 									children: [
-										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "flex flex-wrap items-baseline gap-x-2",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-												className: "text-[15px] font-semibold text-[var(--md-text)] truncate",
-												children: acc.displayName
-											}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												className: "text-xs text-[var(--md-text-muted)]",
-												children: p.shortName
-											})]
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => openLoginModal(acc),
+											className: "min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-3.5 text-xs font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(KeyRound, { className: "h-3.5 w-3.5" }), acc.authStatus === "verified" ? "Login prüfen" : "Anmelden"]
 										}),
-										/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-											className: "text-sm text-[var(--md-text-secondary)] truncate",
-											children: acc.email
+										/* @__PURE__ */ import_jsx_runtime.jsx("select", {
+											value: acc.syncInterval,
+											onChange: (e) => onUpdateAccount(acc.id, { syncInterval: e.target.value }),
+											"aria-label": "Synchronisierung",
+											className: "min-h-[38px] rounded-full bg-[var(--md-surface-subtle)] px-3 text-xs font-medium text-[var(--md-text)] focus:outline-none cursor-pointer",
+											children: Object.keys(SYNC_LABELS).map((k) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+												value: k,
+												className: "bg-[var(--md-surface)]",
+												children: SYNC_LABELS[k]
+											}, k))
 										}),
-										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "mt-1 text-xs text-[var(--md-text-muted)] font-mono tabular-nums",
-											children: [
-												acc.imapHost,
-												":",
-												acc.imapPort,
-												" · ",
-												acc.encryption
-											]
+										/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											role: "switch",
+											"aria-checked": acc.enabled,
+											onClick: () => onUpdateAccount(acc.id, { enabled: !acc.enabled }),
+											title: acc.enabled ? "Konto pausieren" : "Konto aktivieren",
+											className: `relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${acc.enabled ? "bg-[var(--md-primary)]" : "bg-[var(--md-surface-container-high)]"}`,
+											children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${acc.enabled ? "translate-x-6" : "translate-x-1"}` })
+										}),
+										accounts.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => onDeleteAccount(acc.id),
+											className: "min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer",
+											"aria-label": "Konto entfernen",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-4 w-4" })
 										})
 									]
 								})]
+							}, acc.id);
+						})
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+						className: "rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 border border-[var(--md-outline)]",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+								className: "text-base font-semibold text-[var(--md-text)]",
+								children: "Unterstützte Mail-Anbieter"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "mt-1 text-sm text-[var(--md-text-muted)]",
+								children: "Tippe einen Anbieter an, um ihn direkt mit vorkonfigurierten Serverdaten und sicherer TLS-Prüfung hinzuzufügen."
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5",
+								children: PROVIDER_PROFILES.map((p) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: () => {
+										resetAddForm();
+										selectProvider(p.id);
+										setShowAdd(true);
+									},
+									className: "flex items-center gap-3 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] p-3.5 text-left transition cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "h-9 w-9 rounded-xl flex items-center justify-center text-white text-xs font-bold shrink-0",
+										style: { backgroundColor: p.accentHex },
+										children: p.shortName.slice(0, 2).toUpperCase()
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "min-w-0",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-sm font-medium text-[var(--md-text)] truncate",
+											children: p.shortName
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-[11px] text-[var(--md-text-muted)] font-mono truncate",
+											children: p.imapHost || "IMAP/SMTP"
+										})]
+									})]
+								}, p.id))
+							})
+						]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "rounded-3xl bg-[var(--md-surface-subtle)] p-5 flex items-start gap-3",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "h-5 w-5 text-[var(--md-primary)] shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+							className: "text-xs leading-relaxed text-[var(--md-text-secondary)]",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("strong", {
+									className: "text-[var(--md-text)]",
+									children: "Höchste Sicherheit & Datenschutz:"
+								}),
+								" ",
+								"IMAP- und SMTP-Anmeldungen laufen ausschließlich verschlüsselt über ",
+								/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "TLS 1.2+ (IMAP 993, SMTP 465/587 mit verpflichtendem STARTTLS vor der Passwortübertragung)" }),
+								". Klartext-Ports (25, 110, 143) und lokale/private IP-Adressen sind blockiert. Der Prüfserver speichert und protokolliert keinerlei Passwörter; optional gesicherte Zugangsdaten liegen ausschließlich ",
+								/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "AES-256-GCM verschlüsselt" }),
+								" auf deinem Gerät."
+							]
+						})]
+					})
+				]
+			}),
+			showAdd && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 sm:p-4",
+				onClick: () => !verifying && setShowAdd(false),
+				children: /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+					onSubmit: (e) => void handleCreate(e),
+					onClick: (e) => e.stopPropagation(),
+					className: "w-full sm:max-w-lg max-h-[92vh] overflow-y-auto mail-scroll rounded-t-3xl sm:rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)] anim-slide-up sm:anim-scale-in",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-start justify-between gap-3",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+							className: "text-lg font-semibold text-[var(--md-text)]",
+							children: "E-Mail-Konto hinzufügen"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "mt-0.5 text-xs text-[var(--md-text-muted)]",
+							children: "Wähle das Anmeldeverfahren und prüfe IMAP & SMTP sicher über TLS."
+						})] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							disabled: verifying,
+							onClick: () => setShowAdd(false),
+							className: "min-h-[40px] min-w-[40px] -mr-2 -mt-2 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] cursor-pointer disabled:opacity-40",
+							"aria-label": "Schließen",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-5 w-5" })
+						})]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "mt-5 space-y-4",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+								className: "block text-xs font-medium text-[var(--md-text-muted)] mb-1.5",
+								children: "E-Mail-Adresse"
 							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center gap-2 sm:shrink-0",
+								className: "relative",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mail, { className: "h-4 w-4 text-[var(--md-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									type: "email",
+									value: email,
+									onChange: (e) => handleEmailChange(e.target.value),
+									placeholder: "max.mustermann@gmx.de",
+									autoComplete: "email",
+									className: "w-full min-h-[46px] rounded-2xl bg-[var(--md-surface-subtle)] pl-10 pr-4 text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40",
+									autoFocus: true
+								})]
+							})] }),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+									className: "block text-xs font-medium text-[var(--md-text-muted)] mb-1.5",
+									children: "Anbieter"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("select", {
+									value: providerId,
+									onChange: (e) => selectProvider(e.target.value),
+									className: "w-full min-h-[44px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none",
+									children: PROVIDER_PROFILES.map((p) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+										value: p.id,
+										className: "bg-[var(--md-surface)]",
+										children: p.name
+									}, p.id))
+								})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+									className: "block text-xs font-medium text-[var(--md-text-muted)] mb-1.5",
+									children: "Bezeichnung"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									type: "text",
+									value: displayName,
+									onChange: (e) => setDisplayName(e.target.value),
+									placeholder: "z. B. Privat",
+									className: "w-full min-h-[44px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none"
+								})] })]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-xs font-medium text-[var(--md-text-muted)] mb-1.5",
+								children: "Anmeldeverfahren"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--md-surface-subtle)] p-1",
 								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsx("select", {
-										value: acc.syncInterval,
-										onChange: (e) => onUpdateAccount(acc.id, { syncInterval: e.target.value }),
-										"aria-label": "Synchronisierung",
-										className: "min-h-[40px] rounded-full bg-[var(--md-surface-subtle)] px-3.5 text-xs font-medium text-[var(--md-text)] focus:outline-none cursor-pointer",
-										children: Object.keys(SYNC_LABELS).map((k) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
-											value: k,
-											className: "bg-[var(--md-surface)]",
-											children: SYNC_LABELS[k]
-										}, k))
+									{
+										id: "password",
+										label: "Passwort / App-PW"
+									},
+									{
+										id: "oauth",
+										label: "OAuth 2.0"
+									},
+									{
+										id: "local",
+										label: "Nur lokal"
+									}
+								].map((m) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => {
+										setAuthMode(m.id);
+										setError("");
+										setSmtpWarning("");
+										setOfflineFallbackReady(false);
+									},
+									className: `min-h-[36px] rounded-xl text-[11.5px] font-semibold transition cursor-pointer ${authMode === m.id ? "bg-[var(--md-surface)] text-[var(--md-primary)] shadow-sm" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+									children: m.label
+								}, m.id))
+							})] }),
+							authMode === "password" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4 space-y-3 border border-[var(--md-outline)]",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center gap-2 text-xs font-semibold text-[var(--md-text)]",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(KeyRound, { className: "h-3.5 w-3.5 text-[var(--md-primary)]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Anmeldedaten (IMAP & SMTP über TLS)" })]
 									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										role: "switch",
-										"aria-checked": acc.enabled,
-										onClick: () => onUpdateAccount(acc.id, { enabled: !acc.enabled }),
-										title: acc.enabled ? "Konto pausieren" : "Konto aktivieren",
-										className: `relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${acc.enabled ? "bg-[var(--md-primary)]" : "bg-[var(--md-surface-container-high)]"}`,
-										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${acc.enabled ? "translate-x-6" : "translate-x-1"}` })
-									}),
-									accounts.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => onDeleteAccount(acc.id),
-										className: "min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer",
-										"aria-label": "Konto entfernen",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-4 w-4" })
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+										className: "block text-[11px] font-medium text-[var(--md-text-muted)] mb-1",
+										children: "Benutzername"
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "relative",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(User, { className: "h-4 w-4 text-[var(--md-text-muted)] absolute left-3 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "text",
+											value: username,
+											onChange: (e) => {
+												setUsernameTouched(true);
+												setUsername(e.target.value);
+											},
+											placeholder: "Meist die E-Mail-Adresse",
+											autoComplete: "username",
+											className: "w-full min-h-[42px] rounded-xl bg-[var(--md-surface)] pl-9 pr-3 text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40"
+										})]
+									})] }),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+											className: "block text-[11px] font-medium text-[var(--md-text-muted)] mb-1",
+											children: "Passwort / App-Passwort"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "relative",
+											children: [
+												/* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "h-4 w-4 text-[var(--md-text-muted)] absolute left-3 top-1/2 -translate-y-1/2" }),
+												/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+													type: showPassword ? "text" : "password",
+													value: password,
+													onChange: (e) => setPassword(e.target.value),
+													placeholder: "Passwort oder App-spezifisches Passwort",
+													autoComplete: "current-password",
+													className: "w-full min-h-[42px] rounded-xl bg-[var(--md-surface)] pl-9 pr-10 text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+													type: "button",
+													onClick: () => setShowPassword((v) => !v),
+													className: "absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-[var(--md-text-muted)] hover:text-[var(--md-text)] cursor-pointer",
+													"aria-label": showPassword ? "Passwort verbergen" : "Passwort anzeigen",
+													children: showPassword ? /* @__PURE__ */ import_jsx_runtime.jsx(EyeOff, { className: "h-4 w-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Eye, { className: "h-4 w-4" })
+												})
+											]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+											className: "mt-1.5 text-[11px] text-[var(--md-text-muted)]",
+											children: activeProvider.authHint
+										}),
+										showAppPasswordSpaceHint && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+											className: "mt-1 text-[11px] text-amber-700 dark:text-amber-300",
+											children: "Hinweis: App-Passwörter von Google, Apple oder Yahoo enthalten Leerzeichen zur Lesbarkeit – gib sie bei Problemen ohne Leerzeichen ein."
+										})
+									] }),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "space-y-2 pt-1 text-xs text-[var(--md-text-secondary)]",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+											className: "flex items-start gap-2.5 cursor-pointer",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+												type: "checkbox",
+												checked: verifySmtpToo,
+												onChange: (e) => setVerifySmtpToo(e.target.checked),
+												className: "mt-0.5"
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "SMTP-Versandlogin gleich mitprüfen (Port 465 SSL/TLS oder 587 STARTTLS)" })]
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+											className: "flex items-start gap-2.5 cursor-pointer",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+												type: "checkbox",
+												checked: saveCreds,
+												onChange: (e) => setSaveCreds(e.target.checked),
+												className: "mt-0.5"
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Zugangsdaten verschlüsselt auf diesem Gerät speichern (AES-256-GCM). Andernfalls nur einmalige Prüfung." })]
+										})]
 									})
 								]
-							})]
-						}, acc.id);
-					})
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
-					className: "rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 border border-[var(--md-outline)]",
-					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-							className: "text-base font-semibold text-[var(--md-text)]",
-							children: "Unterstützte Mail-Anbieter"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "mt-1 text-sm text-[var(--md-text-muted)]",
-							children: "Tippe einen Anbieter an, um ihn direkt mit vorkonfigurierten Serverdaten hinzuzufügen."
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5",
-							children: PROVIDER_PROFILES.map((p) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								onClick: () => {
-									selectProvider(p.id);
-									setShowAdd(true);
-								},
-								className: "flex items-center gap-3 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] p-3.5 text-left transition cursor-pointer",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "h-9 w-9 rounded-xl flex items-center justify-center text-white text-xs font-bold shrink-0",
-									style: { backgroundColor: p.accentHex },
-									children: p.shortName.slice(0, 2).toUpperCase()
-								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "min-w-0",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "text-sm font-medium text-[var(--md-text)] truncate",
-										children: p.shortName
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "text-[11px] text-[var(--md-text-muted)] font-mono truncate",
-										children: p.imapHost || "IMAP/SMTP"
-									})]
-								})]
-							}, p.id))
-						})
-					]
-				}),
-				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "rounded-3xl bg-[var(--md-surface-subtle)] p-5 flex items-start gap-3",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "h-5 w-5 text-[var(--md-primary)] shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-						className: "text-xs leading-relaxed text-[var(--md-text-secondary)]",
-						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsx("strong", {
-								className: "text-[var(--md-text)]",
-								children: "Höchste Sicherheit & Datenschutz:"
 							}),
-							" Nur verschlüsselte Verbindungen (",
-							/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "SSL/TLS & STARTTLS" }),
-							") und geprüfte Domain-Namen sind erlaubt – Klartext-Ports (25, 110, 143) und lokale/private IP-Adressen werden blockiert. Alle Kontoprofile, Regeln und Nachrichten liegen lokal ",
-							/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "AES-256-GCM verschlüsselt" }),
-							" auf deinem Gerät; Passwörter oder API-Schlüssel werden nie unverschlüsselt gespeichert und keine Daten an Dritte übermittelt."
+							authMode === "oauth" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/50 p-4 text-xs leading-relaxed text-amber-950 dark:text-amber-200 space-y-2",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "font-semibold",
+										children: "OAuth 2.0 erfordert App-Registrierung"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+										"Für den direkten OAuth-2.0-Login bei ",
+										/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "Google (Gmail)" }),
+										" oder ",
+										/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "Microsoft (Outlook/Exchange)" }),
+										" wird eine eigene OAuth-Client-ID aus der jeweiligen Entwicklerkonsole sowie eine HTTPS-Callback-URL benötigt."
+									] }),
+									/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: providerId === "outlook" ? "Hinweis: Microsoft erlaubt bei Outlook.com/Exchange keinen einfachen Passwort-Login über IMAP mehr. Lege das Konto vorerst unter „Nur lokal“ an oder binde ein OAuth-Backend an." : "Alternativ kannst du bei Gmail, iCloud und Yahoo sofort ein App-Passwort erstellen und unter „Passwort / App-PW“ sicher per TLS prüfen." })
+								]
+							}),
+							authMode === "local" && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4 text-xs leading-relaxed text-[var(--md-text-secondary)]",
+								children: "Legt das Konto als lokales Offline-Profil ohne Passwort an. Ideal zum Testen von Regeln, Ansichten und Sortierung; eine echte Serververbindung wird dabei nicht aufgebaut."
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4 space-y-3",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center justify-between text-xs font-medium text-[var(--md-text)]",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "IMAP / SMTP Serverdaten" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+											className: "font-mono text-[11px] text-[var(--md-text-muted)]",
+											children: ["IMAP: SSL/TLS · SMTP: ", smtpPort === 465 ? "SSL/TLS" : "STARTTLS"]
+										})]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "grid grid-cols-3 gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+											className: "col-span-2 block",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "block text-[10.5px] text-[var(--md-text-muted)] mb-1",
+												children: "IMAP-Server"
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+												type: "text",
+												value: imapHost,
+												onChange: (e) => setImapHost(e.target.value),
+												placeholder: "imap.beispiel.de",
+												className: "w-full min-h-[40px] rounded-xl bg-[var(--md-surface)] px-3 text-xs font-mono text-[var(--md-text)] focus:outline-none"
+											})]
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+											className: "block",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "block text-[10.5px] text-[var(--md-text-muted)] mb-1",
+												children: "IMAP-Port"
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+												type: "number",
+												value: imapPort,
+												onChange: (e) => setImapPort(Number(e.target.value)),
+												placeholder: "993",
+												className: "w-full min-h-[40px] rounded-xl bg-[var(--md-surface)] px-3 text-xs font-mono tabular-nums text-[var(--md-text)] focus:outline-none"
+											})]
+										})]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "grid grid-cols-3 gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+											className: "col-span-2 block",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "block text-[10.5px] text-[var(--md-text-muted)] mb-1",
+												children: "SMTP-Server"
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+												type: "text",
+												value: smtpHost,
+												onChange: (e) => setSmtpHost(e.target.value),
+												placeholder: "smtp.beispiel.de",
+												className: "w-full min-h-[40px] rounded-xl bg-[var(--md-surface)] px-3 text-xs font-mono text-[var(--md-text)] focus:outline-none"
+											})]
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+											className: "block",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "block text-[10.5px] text-[var(--md-text-muted)] mb-1",
+												children: "SMTP-Port"
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+												type: "number",
+												value: smtpPort,
+												onChange: (e) => setSmtpPort(Number(e.target.value)),
+												placeholder: "465 / 587",
+												className: "w-full min-h-[40px] rounded-xl bg-[var(--md-surface)] px-3 text-xs font-mono tabular-nums text-[var(--md-text)] focus:outline-none"
+											})]
+										})]
+									})
+								]
+							}),
+							error && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-xl bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 space-y-1",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-start gap-2",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleAlert, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: error })]
+								}), smtpWarning && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "pl-6 font-normal opacity-90",
+									children: smtpWarning
+								})]
+							}),
+							offlineFallbackReady && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 p-3.5 space-y-2.5 text-xs text-amber-900 dark:text-amber-200",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", { children: offlineMessage }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => void handleSaveOfflineAccount(),
+									className: "min-h-[38px] px-4 rounded-full bg-amber-700 text-white font-semibold hover:bg-amber-800 cursor-pointer",
+									children: "Trotzdem verschlüsselt lokal speichern"
+								})]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex justify-end gap-2 pt-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									disabled: verifying,
+									onClick: () => setShowAdd(false),
+									className: "min-h-[44px] px-5 rounded-full text-sm font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer disabled:opacity-40",
+									children: "Abbrechen"
+								}), authMode !== "oauth" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "submit",
+									disabled: verifying,
+									className: "min-h-[44px] px-5 inline-flex items-center gap-2 rounded-full bg-[var(--md-primary)] text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer disabled:opacity-60",
+									children: verifying ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin" }), "TLS wird geprüft…"] }) : authMode === "local" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-4 w-4" }), "Lokal speichern"] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-4 w-4" }), "Prüfen & anmelden"] })
+								})]
+							})
 						]
 					})]
 				})
-			]
-		}), showAdd && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-			className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 sm:p-4",
-			onClick: () => setShowAdd(false),
-			children: /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
-				onSubmit: handleCreate,
-				onClick: (e) => e.stopPropagation(),
-				className: "w-full sm:max-w-lg max-h-[92vh] overflow-y-auto mail-scroll rounded-t-3xl sm:rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)] anim-slide-up sm:anim-scale-in",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-start justify-between gap-3",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-						className: "text-lg font-semibold text-[var(--md-text)]",
-						children: "E-Mail-Konto hinzufügen"
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-						className: "mt-0.5 text-xs text-[var(--md-text-muted)]",
-						children: "Serverdaten werden anhand deiner Adresse automatisch erkannt."
-					})] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: () => setShowAdd(false),
-						className: "min-h-[40px] min-w-[40px] -mr-2 -mt-2 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
-						"aria-label": "Schließen",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-5 w-5" })
-					})]
-				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "mt-5 space-y-4",
+			}),
+			loginAccount && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 sm:p-4",
+				onClick: () => !loginBusy && setLoginAccount(null),
+				children: /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+					onSubmit: (e) => void handleReauthSubmit(e),
+					onClick: (e) => e.stopPropagation(),
+					className: "w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)] anim-slide-up sm:anim-scale-in space-y-4",
 					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
-							className: "block text-xs font-medium text-[var(--md-text-muted)] mb-1.5",
-							children: "E-Mail-Adresse"
-						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "relative",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Mail, { className: "h-4 w-4 text-[var(--md-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-								type: "email",
-								value: email,
-								onChange: (e) => handleEmailChange(e.target.value),
-								placeholder: "max.mustermann@gmx.de",
-								className: "w-full min-h-[46px] rounded-2xl bg-[var(--md-surface-subtle)] pl-10 pr-4 text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40",
-								autoFocus: true
-							})]
-						})] }),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
-								className: "block text-xs font-medium text-[var(--md-text-muted)] mb-1.5",
-								children: "Anbieter"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("select", {
-								value: providerId,
-								onChange: (e) => selectProvider(e.target.value),
-								className: "w-full min-h-[44px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none",
-								children: PROVIDER_PROFILES.map((p) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
-									value: p.id,
-									className: "bg-[var(--md-surface)]",
-									children: p.name
-								}, p.id))
-							})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
-								className: "block text-xs font-medium text-[var(--md-text-muted)] mb-1.5",
-								children: "Bezeichnung"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-								type: "text",
-								value: displayName,
-								onChange: (e) => setDisplayName(e.target.value),
-								placeholder: "z. B. Privat",
-								className: "w-full min-h-[44px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none"
-							})] })]
+							className: "flex items-start justify-between gap-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+								className: "text-lg font-semibold text-[var(--md-text)]",
+								children: "IMAP / SMTP-Anmeldung"
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+								className: "mt-0.5 text-xs text-[var(--md-text-muted)] font-mono",
+								children: [
+									loginAccount.imapHost,
+									":",
+									loginAccount.imapPort,
+									" · ",
+									loginAccount.smtpHost,
+									":",
+									loginAccount.smtpPort
+								]
+							})] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								disabled: loginBusy,
+								onClick: () => setLoginAccount(null),
+								className: "min-h-[38px] min-w-[38px] -mr-2 -mt-2 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
+								"aria-label": "Schließen",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-5 w-5" })
+							})]
+						}),
+						loginAccount.providerId === "outlook" && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "rounded-xl bg-amber-50 dark:bg-amber-950/35 px-3 py-2 text-[11.5px] text-amber-900 dark:text-amber-200",
+							children: "Hinweis: Microsoft hat den Passwort-Login über IMAP für Outlook.com/Exchange deaktiviert (erfordert OAuth 2.0)."
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4 space-y-3",
+							className: "space-y-3",
 							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "text-xs font-medium text-[var(--md-text)]",
-									children: "IMAP / SMTP Serverdaten"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "grid grid-cols-3 gap-2",
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+									className: "block text-xs font-medium text-[var(--md-text-muted)] mb-1",
+									children: "Benutzername"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									type: "text",
+									value: loginUser,
+									onChange: (e) => setLoginUser(e.target.value),
+									autoComplete: "username",
+									className: "w-full min-h-[42px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-sm text-[var(--md-text)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40"
+								})] }),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+									className: "block text-xs font-medium text-[var(--md-text-muted)] mb-1",
+									children: "Passwort / App-Passwort"
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "relative",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-										type: "text",
-										value: imapHost,
-										onChange: (e) => setImapHost(e.target.value),
-										placeholder: "IMAP-Server",
-										className: "col-span-2 min-h-[40px] rounded-xl bg-[var(--md-surface)] px-3 text-xs font-mono text-[var(--md-text)] focus:outline-none"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-										type: "number",
-										value: imapPort,
-										onChange: (e) => setImapPort(Number(e.target.value)),
-										placeholder: "Port",
-										className: "min-h-[40px] rounded-xl bg-[var(--md-surface)] px-3 text-xs font-mono tabular-nums text-[var(--md-text)] focus:outline-none"
+										type: loginShowPass ? "text" : "password",
+										value: loginPass,
+										onChange: (e) => setLoginPass(e.target.value),
+										placeholder: "Passwort eingeben",
+										autoComplete: "current-password",
+										autoFocus: true,
+										className: "w-full min-h-[42px] rounded-xl bg-[var(--md-surface-subtle)] pl-3 pr-10 text-sm text-[var(--md-text)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => setLoginShowPass((v) => !v),
+										className: "absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-[var(--md-text-muted)] hover:text-[var(--md-text)] cursor-pointer",
+										"aria-label": loginShowPass ? "Passwort verbergen" : "Passwort anzeigen",
+										children: loginShowPass ? /* @__PURE__ */ import_jsx_runtime.jsx(EyeOff, { className: "h-4 w-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Eye, { className: "h-4 w-4" })
 									})]
-								}),
+								})] }),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "grid grid-cols-3 gap-2",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-										type: "text",
-										value: smtpHost,
-										onChange: (e) => setSmtpHost(e.target.value),
-										placeholder: "SMTP-Server",
-										className: "col-span-2 min-h-[40px] rounded-xl bg-[var(--md-surface)] px-3 text-xs font-mono text-[var(--md-text)] focus:outline-none"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-										type: "number",
-										value: smtpPort,
-										onChange: (e) => setSmtpPort(Number(e.target.value)),
-										placeholder: "Port",
-										className: "min-h-[40px] rounded-xl bg-[var(--md-surface)] px-3 text-xs font-mono tabular-nums text-[var(--md-text)] focus:outline-none"
+									className: "space-y-1.5 text-xs text-[var(--md-text-secondary)]",
+									children: [(loginAccount.smtpPort === 465 || loginAccount.smtpPort === 587) && /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+										className: "flex items-start gap-2 cursor-pointer",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "checkbox",
+											checked: loginCheckSmtp,
+											onChange: (e) => setLoginCheckSmtp(e.target.checked),
+											className: "mt-0.5"
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+											"SMTP-Login (Port ",
+											loginAccount.smtpPort,
+											") mitprüfen"
+										] })]
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+										className: "flex items-start gap-2 cursor-pointer",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "checkbox",
+											checked: loginSaveCreds,
+											onChange: (e) => setLoginSaveCreds(e.target.checked),
+											className: "mt-0.5"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Verschlüsselt im lokalen AES-256-GCM-Tresor sichern" })]
 									})]
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "flex items-center justify-between gap-2 text-xs text-[var(--md-text-muted)]",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: activeProvider.authHint })
 								})
 							]
 						}),
-						error && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "rounded-xl bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2 text-xs font-medium text-rose-700 dark:text-rose-300",
-							children: error
+						loginSuccess && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "rounded-xl bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 flex items-start gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: loginSuccess })]
+						}),
+						loginError && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "rounded-xl bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 space-y-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-start gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleAlert, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: loginError })]
+							}), loginOfflineReady && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => void handleSaveReauthOffline(),
+								className: "min-h-[36px] px-3.5 rounded-full bg-amber-700 text-white font-semibold hover:bg-amber-800 cursor-pointer",
+								children: "Verschlüsselt lokal speichern"
+							})]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex justify-end gap-2 pt-2",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							className: "flex items-center justify-between gap-2 pt-1",
+							children: [loginAccount.hasStoredCredentials ? /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
-								onClick: () => setShowAdd(false),
-								className: "min-h-[44px] px-5 rounded-full text-sm font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
-								children: "Abbrechen"
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "submit",
-								className: "min-h-[44px] px-5 inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-4 w-4" }), "Konto speichern"]
+								onClick: () => void handleClearCredentials(loginAccount),
+								className: "text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer",
+								children: "Gespeichertes Login löschen"
+							}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									disabled: loginBusy,
+									onClick: () => setLoginAccount(null),
+									className: "min-h-[42px] px-4 rounded-full text-sm font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
+									children: "Schließen"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "submit",
+									disabled: loginBusy,
+									className: "min-h-[42px] px-5 inline-flex items-center gap-2 rounded-full bg-[var(--md-primary)] text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer disabled:opacity-60",
+									children: loginBusy ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin" }), "Prüfe…"] }) : "Anmelden"
+								})]
 							})]
 						})
 					]
-				})]
+				})
 			})
-		})]
+		]
 	});
 };
 // src/components/ComposeModal.tsx
@@ -17286,200 +18386,6 @@ var SIMULATED_INCOMING_POOL = [
 		hasExternalImages: true
 	}
 ];
-// src/lib/secureStorage.ts
-/**
-* Client-side encrypted storage using Web Crypto API (AES-256-GCM).
-* A non-extractable CryptoKey is stored inside IndexedDB so raw key bytes
-* cannot be exported by scripts. Only encrypted ciphertext + random 96-bit IV
-* is written to localStorage.
-*/
-var DB_NAME = "fokuspost_vault";
-var STORE_NAME = "keys";
-var KEY_ID = "device_aes_gcm_256";
-var ENC_PREFIX = "fokuspost_enc_";
-var cachedKeyPromise = null;
-function isWebCryptoAvailable() {
-	return typeof window !== "undefined" && !!window.crypto?.subtle && typeof indexedDB !== "undefined";
-}
-function bytesToBase64(bytes) {
-	let binary = "";
-	for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
-	return btoa(binary);
-}
-function base64ToBytes(b64) {
-	const binary = atob(b64);
-	const bytes = new Uint8Array(binary.length);
-	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-	return bytes;
-}
-function openKeyDb() {
-	return new Promise((resolve, reject) => {
-		const req = indexedDB.open(DB_NAME, 1);
-		req.onupgradeneeded = () => {
-			const db = req.result;
-			if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
-		};
-		req.onsuccess = () => resolve(req.result);
-		req.onerror = () => reject(req.error);
-	});
-}
-async function getOrCreateDeviceKey() {
-	if (!isWebCryptoAvailable()) return null;
-	if (!cachedKeyPromise) cachedKeyPromise = (async () => {
-		try {
-			const db = await openKeyDb();
-			const existing = await new Promise((resolve, reject) => {
-				const req = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(KEY_ID);
-				req.onsuccess = () => resolve(req.result);
-				req.onerror = () => reject(req.error);
-			});
-			if (existing) {
-				db.close();
-				return existing;
-			}
-			const freshKey = await window.crypto.subtle.generateKey({
-				name: "AES-GCM",
-				length: 256
-			}, false, ["encrypt", "decrypt"]);
-			await new Promise((resolve, reject) => {
-				const req = db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).put(freshKey, KEY_ID);
-				req.onsuccess = () => resolve();
-				req.onerror = () => reject(req.error);
-			});
-			db.close();
-			return freshKey;
-		} catch {
-			return null;
-		}
-	})();
-	return cachedKeyPromise;
-}
-async function saveEncrypted(logicalKey, value) {
-	const storageKey = `${ENC_PREFIX}${logicalKey}`;
-	const key = await getOrCreateDeviceKey();
-	if (!key) return;
-	try {
-		const iv = window.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(12));
-		const encoded = new TextEncoder().encode(JSON.stringify(value));
-		const cipherBuf = await window.crypto.subtle.encrypt({
-			name: "AES-GCM",
-			iv
-		}, key, encoded);
-		const payload = {
-			v: 1,
-			iv: bytesToBase64(iv),
-			ct: bytesToBase64(new Uint8Array(cipherBuf))
-		};
-		localStorage.setItem(storageKey, JSON.stringify(payload));
-	} catch {}
-}
-async function loadEncrypted(logicalKey, legacyPlaintextKey) {
-	const storageKey = `${ENC_PREFIX}${logicalKey}`;
-	const key = await getOrCreateDeviceKey();
-	if (!key) return null;
-	try {
-		const raw = localStorage.getItem(storageKey);
-		if (raw) {
-			const payload = JSON.parse(raw);
-			if (payload?.v === 1 && payload.iv && payload.ct) {
-				const iv = base64ToBytes(payload.iv);
-				const ct = base64ToBytes(payload.ct);
-				const plainBuf = await window.crypto.subtle.decrypt({
-					name: "AES-GCM",
-					iv: iv.buffer
-				}, key, ct.buffer);
-				return JSON.parse(new TextDecoder().decode(plainBuf));
-			}
-		}
-		if (legacyPlaintextKey) {
-			const legacyRaw = localStorage.getItem(legacyPlaintextKey);
-			if (legacyRaw) {
-				const parsed = JSON.parse(legacyRaw);
-				await saveEncrypted(logicalKey, parsed);
-				localStorage.removeItem(legacyPlaintextKey);
-				return parsed;
-			}
-		}
-	} catch {
-		localStorage.removeItem(storageKey);
-	}
-	return null;
-}
-async function wipeAllSecureData() {
-	cachedKeyPromise = null;
-	try {
-		const keysToRemove = [];
-		for (let i = 0; i < localStorage.length; i++) {
-			const k = localStorage.key(i);
-			if (k && k.startsWith("fokuspost_")) keysToRemove.push(k);
-		}
-		for (const k of keysToRemove) localStorage.removeItem(k);
-	} catch {}
-	try {
-		await new Promise((resolve) => {
-			const req = indexedDB.deleteDatabase(DB_NAME);
-			req.onsuccess = () => resolve();
-			req.onerror = () => resolve();
-			req.onblocked = () => resolve();
-		});
-	} catch {}
-}
-function isEncryptionSupported() {
-	return isWebCryptoAvailable();
-}
-var BACKUP_ITERATIONS = 31e4;
-async function deriveBackupKey(password, salt) {
-	const baseKey = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
-	return window.crypto.subtle.deriveKey({
-		name: "PBKDF2",
-		salt: salt.buffer,
-		iterations: BACKUP_ITERATIONS,
-		hash: "SHA-256"
-	}, baseKey, {
-		name: "AES-GCM",
-		length: 256
-	}, false, ["encrypt", "decrypt"]);
-}
-async function exportEncryptedBackup(data, password) {
-	if (!isWebCryptoAvailable()) throw new Error("Verschlüsselung wird in diesem Browser nicht unterstützt.");
-	if (password.length < 8) throw new Error("Das Backup-Passwort muss mindestens 8 Zeichen lang sein.");
-	const salt = window.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16));
-	const iv = window.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(12));
-	const key = await deriveBackupKey(password, salt);
-	const encoded = new TextEncoder().encode(JSON.stringify(data));
-	const ctBuf = await window.crypto.subtle.encrypt({
-		name: "AES-GCM",
-		iv
-	}, key, encoded);
-	return {
-		format: "fokusmail-backup",
-		version: 1,
-		createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-		kdf: "PBKDF2-SHA256",
-		iterations: BACKUP_ITERATIONS,
-		salt: bytesToBase64(salt),
-		iv: bytesToBase64(iv),
-		ct: bytesToBase64(new Uint8Array(ctBuf))
-	};
-}
-async function importEncryptedBackup(rawJson, password) {
-	if (!isWebCryptoAvailable()) throw new Error("Verschlüsselung wird in diesem Browser nicht unterstützt.");
-	const parsed = JSON.parse(rawJson);
-	if (parsed.format !== "fokusmail-backup" && parsed.format !== "fokuspost-backup" || parsed.version !== 1 || !parsed.salt || !parsed.iv || !parsed.ct) throw new Error("Ungültige FokusMail-Backup-Datei.");
-	const salt = base64ToBytes(parsed.salt);
-	const iv = base64ToBytes(parsed.iv);
-	const ct = base64ToBytes(parsed.ct);
-	const key = await deriveBackupKey(password, salt);
-	try {
-		const plainBuf = await window.crypto.subtle.decrypt({
-			name: "AES-GCM",
-			iv: iv.buffer
-		}, key, ct.buffer);
-		return JSON.parse(new TextDecoder().decode(plainBuf));
-	} catch {
-		throw new Error("Falsches Passwort oder beschädigte Backup-Datei.");
-	}
-}
 // src/components/SettingsView.tsx
 var ACCENTS = [
 	{
@@ -18107,7 +19013,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-BCCmNNyV.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-C9G3kwnJ.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokuspost_mail";
 var channelInitialized = false;
@@ -19246,16 +20152,20 @@ function App() {
 	const handleDismissSuggestion = (id) => {
 		setSuggestions((prev) => prev.filter((s) => s.id !== id));
 	};
-	const handleAddAccount = (input) => {
+	const handleAddAccount = async (input, credentials) => {
+		const id = `acc-${Date.now()}`;
+		let hasCreds = false;
+		if (credentials) hasCreds = await saveAccountCredentials(id, credentials.username, credentials.password);
 		const acc = {
 			...input,
-			id: `acc-${Date.now()}`,
+			id,
+			hasStoredCredentials: hasCreds,
 			lastSyncedAt: (/* @__PURE__ */ new Date()).toISOString()
 		};
 		setAccounts((prev) => [...prev, acc]);
 		showToast({
-			title: "Konto hinzugefügt",
-			description: acc.email
+			title: acc.authStatus === "verified" ? "Konto per TLS angemeldet" : "Konto hinzugefügt",
+			description: acc.authStatus === "saved_local" ? `${acc.email} · Zugangsdaten lokal verschlüsselt gespeichert` : acc.email
 		});
 	};
 	const handleUpdateAccount = (id, patch) => {
@@ -19265,9 +20175,10 @@ function App() {
 		} : a));
 	};
 	const handleDeleteAccount = (id) => {
+		deleteAccountCredentials(id);
 		setAccounts((prev) => prev.filter((a) => a.id !== id));
 		if (activeAccountId === id) setActiveAccountId("all");
-		showToast({ title: "Konto entfernt" });
+		showToast({ title: "Konto & gespeicherte Zugangsdaten entfernt" });
 	};
 	const handleExportBackup = async (password) => {
 		const envelope = await exportEncryptedBackup({

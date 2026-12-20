@@ -1,4 +1,4 @@
-import { t as WebPlugin } from "./index-B7yTFN-s.js";
+import { t as WebPlugin } from "./index-BOVh3n53.js";
 // node_modules/@capacitor/local-notifications/dist/esm/web.js
 var LocalNotificationsWeb = class extends WebPlugin {
 	constructor() {

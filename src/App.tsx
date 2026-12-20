@@ -38,6 +38,7 @@ import {
   SMART_CATEGORY_LABELS,
 } from './lib/categorizer';
 import {getDateGroupLabel} from './lib/format';
+import {deleteAccountCredentials, saveAccountCredentials} from './lib/imapClient';
 import {
   applyDispositionToProfile,
   detectPendingFollowUps,
@@ -1349,14 +1350,32 @@ export default function App() {
   };
 
   // Accounts handlers
-  const handleAddAccount = (input: Omit<MailAccount, 'id' | 'lastSyncedAt'>) => {
+  const handleAddAccount = async (
+    input: Omit<MailAccount, 'id' | 'lastSyncedAt'>,
+    credentials?: {username: string; password: string}
+  ) => {
+    const id = `acc-${Date.now()}`;
+    let hasCreds = false;
+    if (credentials) {
+      hasCreds = await saveAccountCredentials(id, credentials.username, credentials.password);
+    }
     const acc: MailAccount = {
       ...input,
-      id: `acc-${Date.now()}`,
+      id,
+      hasStoredCredentials: hasCreds,
       lastSyncedAt: new Date().toISOString(),
     };
     setAccounts((prev) => [...prev, acc]);
-    showToast({title: 'Konto hinzugefügt', description: acc.email});
+    showToast({
+      title:
+        acc.authStatus === 'verified'
+          ? 'Konto per TLS angemeldet'
+          : 'Konto hinzugefügt',
+      description:
+        acc.authStatus === 'saved_local'
+          ? `${acc.email} · Zugangsdaten lokal verschlüsselt gespeichert`
+          : acc.email,
+    });
   };
 
   const handleUpdateAccount = (id: string, patch: Partial<MailAccount>) => {
@@ -1366,9 +1385,10 @@ export default function App() {
   };
 
   const handleDeleteAccount = (id: string) => {
+    void deleteAccountCredentials(id);
     setAccounts((prev) => prev.filter((a) => a.id !== id));
     if (activeAccountId === id) setActiveAccountId('all');
-    showToast({title: 'Konto entfernt'});
+    showToast({title: 'Konto & gespeicherte Zugangsdaten entfernt'});
   };
 
   const handleExportBackup = async (password: string) => {

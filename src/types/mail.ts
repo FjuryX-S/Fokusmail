@@ -99,6 +99,12 @@ export interface MailAccount {
   color: string;
   signature: string;
   lastSyncedAt: string;
+  username?: string;
+  authStatus?: 'verified' | 'saved_local' | 'failed' | 'unverified';
+  hasStoredCredentials?: boolean;
+  lastVerifiedAt?: string;
+  inboxTotal?: number;
+  inboxUnseen?: number;
 }
 
 export interface Attachment {

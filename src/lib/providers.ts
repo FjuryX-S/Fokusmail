@@ -11,7 +11,7 @@ export const PROVIDER_PROFILES: ProviderProfile[] = [
     smtpHost: 'smtp.gmail.com',
     smtpPort: 465,
     encryption: 'SSL/TLS',
-    authHint: 'OAuth 2.0 oder App-Passwort bei 2-Faktor-Authentifizierung',
+    authHint: 'App-Passwort bei aktiver 2-Faktor-Authentifizierung (OAuth 2.0 erfordert Client-ID)',
     accentHex: '#C84B31',
   },
   {
@@ -24,7 +24,7 @@ export const PROVIDER_PROFILES: ProviderProfile[] = [
     smtpHost: 'smtp.office365.com',
     smtpPort: 587,
     encryption: 'STARTTLS',
-    authHint: 'Modern Auth (OAuth 2.0) für Exchange & Outlook.com',
+    authHint: 'Microsoft hat Passwort-IMAP deaktiviert – erfordert OAuth 2.0 (Modern Auth)',
     accentHex: '#0F62FE',
   },
   {

@@ -1,0 +1,959 @@
+package de.fokuspost.mail;
+
+import android.os.Build;
+import android.util.Base64;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Inet4Address;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.net.ssl.HostnameVerifier;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SNIHostName;
+import javax.net.ssl.SNIServerName;
+import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLPeerUnverifiedException;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
+
+/**
+ * Native direct device-to-mailserver TLS IMAP/SMTP plugin for FokusMail.
+ * Connects directly over TLS 1.2+ with zero third-party relay server,
+ * zero credential persistence, and zero logging of passwords or bodies.
+ */
+@CapacitorPlugin(name = "FokusMailNative")
+public class FokusMailNativePlugin extends Plugin {
+
+    private static final int CONNECT_TIMEOUT_MS = 10_000;
+    private static final int READ_TIMEOUT_MS = 15_000;
+    private static final int MAX_LINE_BYTES = 131_072;
+    private static final int MAX_FETCH_LIMIT = 40;
+    private static final int DEFAULT_FETCH_LIMIT = 20;
+    private static final int BODY_PEEK_BYTES = 24_576;
+
+    private static final Pattern HOSTNAME_PATTERN = Pattern.compile(
+        "^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}$"
+    );
+    private static final Pattern EMAIL_PATTERN = Pattern.compile(
+        "^[^\\s@<>\\r\\n]+@[^\\s@<>\\r\\n]+\\.[^\\s@<>\\r\\n]{2,}$"
+    );
+    private static final Pattern CONTROL_CHARS = Pattern.compile("[\\r\\n\\u0000-\\u001f\\u007f]");
+    private static final Pattern LITERAL_LEN_PATTERN = Pattern.compile("\\{(\\d+)\\}$");
+    private static final Pattern STATUS_MESSAGES_PATTERN = Pattern.compile("MESSAGES\\s+(\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern STATUS_UNSEEN_PATTERN = Pattern.compile("UNSEEN\\s+(\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SMTP_CODE_PATTERN = Pattern.compile("^(\\d{3})(\\s|$)");
+    private static final Pattern UID_DIGITS_PATTERN = Pattern.compile("\\b(\\d+)\\b");
+
+    private final ExecutorService executor = Executors.newCachedThreadPool();
+
+    @Override
+    protected void handleOnDestroy() {
+        executor.shutdownNow();
+        super.handleOnDestroy();
+    }
+
+    @PluginMethod
+    public void verifyImap(final PluginCall call) {
+        final String host = trimLower(call.getString("host", ""));
+        final int port = call.getInt("port", 993);
+        final String username = safeTrim(call.getString("username", ""));
+        final String password = call.getString("password", "");
+
+        if (!isValidPublicHostname(host)) {
+            resolveError(call, "INVALID_HOST", "Ungültiger oder blockierter IMAP-Server-Hostname.");
+            return;
+        }
+        if (port != 993) {
+            resolveError(call, "INVALID_PORT", "Aus Sicherheitsgründen wird für IMAP nur SSL/TLS über Port 993 unterstützt.");
+            return;
+        }
+        if (!isValidCredential(username, 254) || !isValidCredential(password, 256)) {
+            resolveError(call, "INVALID_CREDENTIALS", "Bitte gib gültige Anmeldedaten ohne Steuerzeichen ein.");
+            return;
+        }
+
+        executor.execute(() -> {
+            SSLSocket socket = null;
+            try {
+                InetAddress targetIp = resolvePublicIp(host);
+                socket = createVerifiedTlsSocket(targetIp, host, port);
+                BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
+                OutputStream out = socket.getOutputStream();
+
+                String greeting = readLineCrlf(in);
+                if (greeting == null || !greeting.toUpperCase(Locale.ROOT).startsWith("* OK")) {
+                    if (greeting == null || !greeting.toUpperCase(Locale.ROOT).startsWith("* PREAUTH")) {
+                        resolveError(call, "CONNECT_FAILED", "Der IMAP-Server hat die Verbindung abgelehnt.");
+                        return;
+                    }
+                }
+
+                sendCommand(out, "A1 LOGIN " + escapeImapQuoted(username) + " " + escapeImapQuoted(password));
+                ImapCommandResult loginRes = readImapUntilTag(in, "A1");
+                if (!loginRes.ok) {
+                    resolveError(
+                        call,
+                        loginRes.authRejected ? "AUTH_FAILED" : "CONNECT_FAILED",
+                        "Anmeldung abgelehnt. Bitte prüfe Benutzername und Passwort (bei 2FA ein App-Passwort verwenden)."
+                    );
+                    return;
+                }
+
+                sendCommand(out, "A2 STATUS INBOX (MESSAGES UNSEEN)");
+                ImapCommandResult statusRes = readImapUntilTag(in, "A2");
+                int inboxTotal = -1;
+                int inboxUnseen = -1;
+                for (String line : statusRes.untaggedLines) {
+                    if (line.toUpperCase(Locale.ROOT).startsWith("* STATUS")) {
+                        Matcher mm = STATUS_MESSAGES_PATTERN.matcher(line);
+                        if (mm.find()) {
+                            inboxTotal = parseIntSafe(mm.group(1), -1);
+                        }
+                        Matcher um = STATUS_UNSEEN_PATTERN.matcher(line);
+                        if (um.find()) {
+                            inboxUnseen = parseIntSafe(um.group(1), -1);
+                        }
+                    }
+                }
+
+                try {
+                    sendCommand(out, "A9 LOGOUT");
+                } catch (IOException ignored) {
+                    // ignore logout write error
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("code", "OK");
+                ret.put("message", "Direkte TLS-IMAP-Anmeldung erfolgreich bestätigt.");
+                if (inboxTotal >= 0) ret.put("inboxTotal", inboxTotal);
+                if (inboxUnseen >= 0) ret.put("inboxUnseen", inboxUnseen);
+                call.resolve(ret);
+            } catch (BlockedHostException e) {
+                resolveError(call, "BLOCKED_IP", e.getMessage());
+            } catch (SSLHandshakeException | SSLPeerUnverifiedException e) {
+                resolveError(call, "CONNECT_FAILED", "TLS-Zertifikat des IMAP-Servers ist ungültig oder nicht vertrauenswürdig.");
+            } catch (IOException e) {
+                resolveError(call, "CONNECT_FAILED", "Verbindung zum IMAP-Server fehlgeschlagen. Prüfe Hostnamen, Internet und Port 993.");
+            } catch (Exception e) {
+                resolveError(call, "CONNECT_FAILED", "Unbekannter Fehler bei der IMAP-Verbindung.");
+            } finally {
+                closeQuietly(socket);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void verifySmtp(final PluginCall call) {
+        final String host = trimLower(call.getString("host", ""));
+        final int port = call.getInt("port", 465);
+        final String username = safeTrim(call.getString("username", ""));
+        final String password = call.getString("password", "");
+
+        if (!isValidPublicHostname(host)) {
+            resolveError(call, "INVALID_HOST", "Ungültiger oder blockierter SMTP-Server-Hostname.");
+            return;
+        }
+        if (port != 465 && port != 587) {
+            resolveError(call, "INVALID_PORT", "Für SMTP werden nur Port 465 (SSL/TLS) und Port 587 (STARTTLS) unterstützt.");
+            return;
+        }
+        if (!isValidCredential(username, 254) || !isValidCredential(password, 256)) {
+            resolveError(call, "INVALID_CREDENTIALS", "Bitte gib gültige Anmeldedaten ohne Steuerzeichen ein.");
+            return;
+        }
+
+        executor.execute(() -> {
+            Socket socket = null;
+            try {
+                SmtpSession session = openAuthenticatedSmtp(host, port, username, password);
+                socket = session.socket;
+                try {
+                    sendCommand(session.out, "QUIT");
+                } catch (IOException ignored) {
+                    // ignore quit error
+                }
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("code", "OK");
+                ret.put("message", "Direkte TLS-SMTP-Anmeldung erfolgreich bestätigt.");
+                call.resolve(ret);
+            } catch (BlockedHostException e) {
+                resolveError(call, "BLOCKED_IP", e.getMessage());
+            } catch (SmtpAuthException e) {
+                resolveError(call, "AUTH_FAILED", e.getMessage());
+            } catch (SSLHandshakeException | SSLPeerUnverifiedException e) {
+                resolveError(call, "CONNECT_FAILED", "TLS-Zertifikat des SMTP-Servers ist ungültig oder nicht vertrauenswürdig.");
+            } catch (IOException e) {
+                resolveError(call, "CONNECT_FAILED", "Verbindung zum SMTP-Server fehlgeschlagen. Prüfe Hostnamen und Port (465/587).");
+            } catch (Exception e) {
+                resolveError(call, "CONNECT_FAILED", e.getMessage() != null ? e.getMessage() : "SMTP-Prüfung fehlgeschlagen.");
+            } finally {
+                closeQuietly(socket);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void fetchInbox(final PluginCall call) {
+        final String host = trimLower(call.getString("host", ""));
+        final int port = call.getInt("port", 993);
+        final String username = safeTrim(call.getString("username", ""));
+        final String password = call.getString("password", "");
+        final int rawLimit = call.getInt("limit", DEFAULT_FETCH_LIMIT);
+        final int limit = Math.max(1, Math.min(MAX_FETCH_LIMIT, rawLimit));
+
+        if (!isValidPublicHostname(host)) {
+            resolveError(call, "INVALID_HOST", "Ungültiger oder blockierter IMAP-Server-Hostname.");
+            return;
+        }
+        if (port != 993) {
+            resolveError(call, "INVALID_PORT", "Für den Mailabruf wird nur IMAP SSL/TLS über Port 993 unterstützt.");
+            return;
+        }
+        if (!isValidCredential(username, 254) || !isValidCredential(password, 256)) {
+            resolveError(call, "INVALID_CREDENTIALS", "Ungültige Anmeldedaten.");
+            return;
+        }
+
+        executor.execute(() -> {
+            SSLSocket socket = null;
+            try {
+                InetAddress targetIp = resolvePublicIp(host);
+                socket = createVerifiedTlsSocket(targetIp, host, port);
+                BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
+                OutputStream out = socket.getOutputStream();
+
+                String greeting = readLineCrlf(in);
+                if (greeting == null) {
+                    resolveError(call, "CONNECT_FAILED", "Keine Antwort vom IMAP-Server.");
+                    return;
+                }
+
+                sendCommand(out, "A1 LOGIN " + escapeImapQuoted(username) + " " + escapeImapQuoted(password));
+                ImapCommandResult loginRes = readImapUntilTag(in, "A1");
+                if (!loginRes.ok) {
+                    resolveError(
+                        call,
+                        "AUTH_FAILED",
+                        "Anmeldung abgelehnt. Bitte prüfe deine gespeicherten Zugangsdaten."
+                    );
+                    return;
+                }
+
+                sendCommand(out, "A2 SELECT INBOX");
+                ImapCommandResult selectRes = readImapUntilTag(in, "A2");
+                if (!selectRes.ok) {
+                    resolveError(call, "CONNECT_FAILED", "Der Posteingang (INBOX) konnte nicht geöffnet werden.");
+                    return;
+                }
+
+                int inboxTotal = -1;
+                for (String line : selectRes.untaggedLines) {
+                    Matcher m = Pattern.compile("^\\*\\s+(\\d+)\\s+EXISTS", Pattern.CASE_INSENSITIVE).matcher(line);
+                    if (m.find()) {
+                        inboxTotal = parseIntSafe(m.group(1), -1);
+                    }
+                }
+
+                sendCommand(out, "A3 UID SEARCH ALL");
+                ImapCommandResult searchRes = readImapUntilTag(in, "A3");
+                List<String> uids = new ArrayList<>();
+                for (String line : searchRes.untaggedLines) {
+                    if (line.toUpperCase(Locale.ROOT).startsWith("* SEARCH")) {
+                        String rest = line.length() > 8 ? line.substring(8) : "";
+                        Matcher m = UID_DIGITS_PATTERN.matcher(rest);
+                        while (m.find()) {
+                            uids.add(m.group(1));
+                        }
+                    }
+                }
+
+                // Newest UIDs first, capped at limit
+                Collections.reverse(uids);
+                if (uids.size() > limit) {
+                    uids = new ArrayList<>(uids.subList(0, limit));
+                }
+
+                JSArray items = new JSArray();
+                int cmdIdx = 10;
+                for (String uid : uids) {
+                    String tag = "F" + (cmdIdx++);
+                    // Use BODY.PEEK so unread mails stay unread on the mail server
+                    sendCommand(
+                        out,
+                        tag + " UID FETCH " + uid +
+                        " (FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE)] BODY.PEEK[TEXT]<0." + BODY_PEEK_BYTES + ">)"
+                    );
+                    JSObject fetched = readImapFetchItem(in, tag, uid);
+                    if (fetched != null) {
+                        items.put(fetched);
+                    }
+                }
+
+                try {
+                    sendCommand(out, "A99 LOGOUT");
+                } catch (IOException ignored) {
+                    // ignore logout write error
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("code", "OK");
+                ret.put("message", "Posteingang erfolgreich abgerufen.");
+                ret.put("items", items);
+                if (inboxTotal >= 0) ret.put("inboxTotal", inboxTotal);
+                call.resolve(ret);
+            } catch (BlockedHostException e) {
+                resolveError(call, "BLOCKED_IP", e.getMessage());
+            } catch (SSLHandshakeException | SSLPeerUnverifiedException e) {
+                resolveError(call, "CONNECT_FAILED", "TLS-Zertifikat des IMAP-Servers ist ungültig oder nicht vertrauenswürdig.");
+            } catch (IOException e) {
+                resolveError(call, "CONNECT_FAILED", "Abruf fehlgeschlagen. Prüfe Internetverbindung und Serverdaten.");
+            } catch (Exception e) {
+                resolveError(call, "CONNECT_FAILED", "Fehler beim Verarbeiten der E-Mails.");
+            } finally {
+                closeQuietly(socket);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void sendMail(final PluginCall call) {
+        final String host = trimLower(call.getString("host", ""));
+        final int port = call.getInt("port", 465);
+        final String username = safeTrim(call.getString("username", ""));
+        final String password = call.getString("password", "");
+        final String fromEmail = safeTrim(call.getString("fromEmail", ""));
+        final String fromName = stripControlChars(call.getString("fromName", ""));
+        final String toEmail = safeTrim(call.getString("toEmail", ""));
+        final String cc = safeTrim(call.getString("cc", ""));
+        final String subject = stripControlChars(call.getString("subject", ""));
+        final String body = call.getString("body", "");
+
+        if (!isValidPublicHostname(host)) {
+            resolveError(call, "INVALID_HOST", "Ungültiger oder blockierter SMTP-Server-Hostname.");
+            return;
+        }
+        if (port != 465 && port != 587) {
+            resolveError(call, "INVALID_PORT", "Für den Versand werden nur SMTP Port 465 (SSL/TLS) und Port 587 (STARTTLS) unterstützt.");
+            return;
+        }
+        if (!isValidCredential(username, 254) || !isValidCredential(password, 256)) {
+            resolveError(call, "INVALID_CREDENTIALS", "Ungültige SMTP-Anmeldedaten.");
+            return;
+        }
+        if (!isValidEmail(fromEmail) || !isValidEmail(toEmail)) {
+            resolveError(call, "INVALID_ADDRESS", "Bitte gib gültige Absender- und Empfängeradressen ein.");
+            return;
+        }
+        if (!cc.isEmpty() && !isValidEmail(cc)) {
+            resolveError(call, "INVALID_ADDRESS", "Die Kopie-Adresse (Cc) ist ungültig.");
+            return;
+        }
+        if (subject.isEmpty()) {
+            resolveError(call, "INVALID_SUBJECT", "Bitte gib einen Betreff ein.");
+            return;
+        }
+
+        executor.execute(() -> {
+            Socket socket = null;
+            try {
+                SmtpSession session = openAuthenticatedSmtp(host, port, username, password);
+                socket = session.socket;
+
+                sendCommand(session.out, "MAIL FROM:<" + fromEmail + ">");
+                SmtpReply mf = readSmtpReply(session.in);
+                if (mf.code != 250) {
+                    resolveError(call, "SEND_FAILED", "Absenderadresse wurde vom SMTP-Server abgelehnt.");
+                    return;
+                }
+
+                sendCommand(session.out, "RCPT TO:<" + toEmail + ">");
+                SmtpReply rcpt = readSmtpReply(session.in);
+                if (rcpt.code != 250 && rcpt.code != 251) {
+                    resolveError(call, "SEND_FAILED", "Empfängeradresse wurde vom SMTP-Server abgelehnt.");
+                    return;
+                }
+
+                if (!cc.isEmpty()) {
+                    sendCommand(session.out, "RCPT TO:<" + cc + ">");
+                    SmtpReply ccReply = readSmtpReply(session.in);
+                    if (ccReply.code != 250 && ccReply.code != 251) {
+                        resolveError(call, "SEND_FAILED", "Kopie-Adresse (Cc) wurde vom SMTP-Server abgelehnt.");
+                        return;
+                    }
+                }
+
+                sendCommand(session.out, "DATA");
+                SmtpReply dataReply = readSmtpReply(session.in);
+                if (dataReply.code != 354) {
+                    resolveError(call, "SEND_FAILED", "SMTP-Server hat die Nachrichtenübertragung abgelehnt.");
+                    return;
+                }
+
+                String rfc5322 = buildRfc5322Message(fromEmail, fromName, toEmail, cc, subject, body);
+                session.out.write(rfc5322.getBytes(StandardCharsets.UTF_8));
+                session.out.write("\r\n.\r\n".getBytes(StandardCharsets.US_ASCII));
+                session.out.flush();
+
+                SmtpReply endReply = readSmtpReply(session.in);
+                try {
+                    sendCommand(session.out, "QUIT");
+                } catch (IOException ignored) {
+                    // ignore quit error
+                }
+
+                if (endReply.code != 250) {
+                    resolveError(call, "SEND_FAILED", "Nachricht konnte vom SMTP-Server nicht zugestellt werden (Code " + endReply.code + ").");
+                    return;
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("code", "OK");
+                ret.put("message", "E-Mail verschlüsselt über SMTP versendet.");
+                call.resolve(ret);
+            } catch (BlockedHostException e) {
+                resolveError(call, "BLOCKED_IP", e.getMessage());
+            } catch (SmtpAuthException e) {
+                resolveError(call, "AUTH_FAILED", e.getMessage());
+            } catch (SSLHandshakeException | SSLPeerUnverifiedException e) {
+                resolveError(call, "CONNECT_FAILED", "TLS-Zertifikat des SMTP-Servers ist ungültig oder nicht vertrauenswürdig.");
+            } catch (IOException e) {
+                resolveError(call, "SEND_FAILED", "Versand fehlgeschlagen. Prüfe Internetverbindung und SMTP-Einstellungen.");
+            } catch (Exception e) {
+                resolveError(call, "SEND_FAILED", e.getMessage() != null ? e.getMessage() : "E-Mail konnte nicht gesendet werden.");
+            } finally {
+                closeQuietly(socket);
+            }
+        });
+    }
+
+    private SmtpSession openAuthenticatedSmtp(String host, int port, String username, String password)
+        throws Exception {
+        InetAddress targetIp = resolvePublicIp(host);
+        Socket socket;
+        BufferedInputStream in;
+        OutputStream out;
+        boolean tlsUpgraded = false;
+
+        if (port == 465) {
+            socket = createVerifiedTlsSocket(targetIp, host, port);
+            tlsUpgraded = true;
+            in = new BufferedInputStream(socket.getInputStream());
+            out = socket.getOutputStream();
+        } else {
+            socket = new Socket();
+            socket.connect(new InetSocketAddress(targetIp, port), CONNECT_TIMEOUT_MS);
+            socket.setSoTimeout(READ_TIMEOUT_MS);
+            in = new BufferedInputStream(socket.getInputStream());
+            out = socket.getOutputStream();
+        }
+
+        try {
+            SmtpReply greeting = readSmtpReply(in);
+            if (greeting.code != 220) {
+                throw new IOException("Der SMTP-Server hat die Verbindung abgelehnt.");
+            }
+
+            sendCommand(out, "EHLO fokusmail.local");
+            SmtpReply ehlo = readSmtpReply(in);
+            if (ehlo.code != 250) {
+                throw new IOException("SMTP-EHLO fehlgeschlagen.");
+            }
+
+            if (port == 587 && !tlsUpgraded) {
+                sendCommand(out, "STARTTLS");
+                SmtpReply startTls = readSmtpReply(in);
+                if (startTls.code != 220) {
+                    throw new IOException("Der SMTP-Server unterstützt kein verpflichtendes STARTTLS.");
+                }
+                socket = upgradeToVerifiedTls(socket, host, port);
+                tlsUpgraded = true;
+                in = new BufferedInputStream(socket.getInputStream());
+                out = socket.getOutputStream();
+
+                sendCommand(out, "EHLO fokusmail.local");
+                SmtpReply ehloTls = readSmtpReply(in);
+                if (ehloTls.code != 250) {
+                    throw new IOException("SMTP-EHLO über TLS fehlgeschlagen.");
+                }
+            }
+
+            if (!tlsUpgraded) {
+                throw new IOException("SMTP-Anmeldung abgebrochen: Keine aktive TLS-Verschlüsselung.");
+            }
+
+            byte[] plainBytes = ("\0" + username + "\0" + password).getBytes(StandardCharsets.UTF_8);
+            String token = Base64.encodeToString(plainBytes, Base64.NO_WRAP);
+            sendCommand(out, "AUTH PLAIN " + token);
+            SmtpReply auth = readSmtpReply(in);
+            if (auth.code == 235) {
+                return new SmtpSession(socket, in, out);
+            }
+            if (auth.code == 535 || auth.code == 534 || auth.code == 530) {
+                throw new SmtpAuthException(
+                    "SMTP-Anmeldung abgelehnt. Bitte prüfe Benutzername und Passwort (bzw. App-Passwort)."
+                );
+            }
+            throw new IOException("SMTP-Authentifizierung nicht abgeschlossen (Code " + auth.code + ").");
+        } catch (Exception e) {
+            closeQuietly(socket);
+            throw e;
+        }
+    }
+
+    private SSLSocket createVerifiedTlsSocket(InetAddress resolvedIp, String hostname, int port)
+        throws IOException {
+        Socket plain = new Socket();
+        plain.connect(new InetSocketAddress(resolvedIp, port), CONNECT_TIMEOUT_MS);
+        plain.setSoTimeout(READ_TIMEOUT_MS);
+        try {
+            return upgradeToVerifiedTls(plain, hostname, port);
+        } catch (IOException e) {
+            closeQuietly(plain);
+            throw e;
+        }
+    }
+
+    private SSLSocket upgradeToVerifiedTls(Socket plain, String hostname, int port)
+        throws IOException {
+        SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
+        SSLSocket ssl = (SSLSocket) factory.createSocket(plain, hostname, port, true);
+        ssl.setSoTimeout(READ_TIMEOUT_MS);
+
+        // Enforce TLS 1.2+ only
+        List<String> enabled = new ArrayList<>();
+        for (String proto : ssl.getSupportedProtocols()) {
+            if ("TLSv1.3".equals(proto) || "TLSv1.2".equals(proto)) {
+                enabled.add(proto);
+            }
+        }
+        if (!enabled.isEmpty()) {
+            ssl.setEnabledProtocols(enabled.toArray(new String[0]));
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            SSLParameters params = ssl.getSSLParameters();
+            params.setEndpointIdentificationAlgorithm("HTTPS");
+            List<SNIServerName> sni = Collections.singletonList(new SNIHostName(hostname));
+            params.setServerNames(sni);
+            ssl.setSSLParameters(params);
+        }
+
+        ssl.startHandshake();
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            HostnameVerifier verifier = HttpsURLConnection.getDefaultHostnameVerifier();
+            if (!verifier.verify(hostname, ssl.getSession())) {
+                closeQuietly(ssl);
+                throw new SSLPeerUnverifiedException("Hostname verification failed for " + hostname);
+            }
+        }
+
+        return ssl;
+    }
+
+    private InetAddress resolvePublicIp(String hostname) throws BlockedHostException, IOException {
+        InetAddress[] addresses = InetAddress.getAllByName(hostname);
+        if (addresses == null || addresses.length == 0) {
+            throw new IOException("DNS lookup returned no addresses.");
+        }
+        for (InetAddress addr : addresses) {
+            if (isPrivateOrReserved(addr)) {
+                throw new BlockedHostException("Der angegebene Hostname verweist auf eine nicht erlaubte interne Adresse.");
+            }
+        }
+        return addresses[0];
+    }
+
+    private boolean isPrivateOrReserved(InetAddress addr) {
+        if (addr.isAnyLocalAddress() || addr.isLoopbackAddress() ||
+            addr.isLinkLocalAddress() || addr.isSiteLocalAddress() || addr.isMulticastAddress()) {
+            return true;
+        }
+        byte[] b = addr.getAddress();
+        if (addr instanceof Inet4Address && b.length == 4) {
+            int first = b[0] & 0xff;
+            int second = b[1] & 0xff;
+            if (first == 0 || first == 10 || first == 127) return true;
+            if (first == 169 && second == 254) return true;
+            if (first == 172 && second >= 16 && second <= 31) return true;
+            if (first == 192 && second == 168) return true;
+            if (first == 100 && second >= 64 && second <= 127) return true; // CGNAT
+            if (first >= 224) return true;
+            return false;
+        }
+        if (addr instanceof Inet6Address && b.length == 16) {
+            int first = b[0] & 0xff;
+            int second = b[1] & 0xff;
+            // fc00::/7 unique local, fe80::/10 link-local, ff00::/8 multicast
+            if ((first & 0xfe) == 0xfc) return true;
+            if (first == 0xfe && (second & 0xc0) == 0x80) return true;
+            if (first == 0xff) return true;
+            // IPv4-mapped IPv6 ::ffff:a.b.c.d
+            boolean mapped = true;
+            for (int i = 0; i < 10; i++) {
+                if (b[i] != 0) {
+                    mapped = false;
+                    break;
+                }
+            }
+            if (mapped && (b[10] & 0xff) == 0xff && (b[11] & 0xff) == 0xff) {
+                int v4First = b[12] & 0xff;
+                int v4Second = b[13] & 0xff;
+                if (v4First == 0 || v4First == 10 || v4First == 127) return true;
+                if (v4First == 169 && v4Second == 254) return true;
+                if (v4First == 172 && v4Second >= 16 && v4Second <= 31) return true;
+                if (v4First == 192 && v4Second == 168) return true;
+                if (v4First == 100 && v4Second >= 64 && v4Second <= 127) return true;
+                if (v4First >= 224) return true;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    private ImapCommandResult readImapUntilTag(BufferedInputStream in, String tag) throws IOException {
+        List<String> untagged = new ArrayList<>();
+        String upperTag = tag.toUpperCase(Locale.ROOT);
+        while (true) {
+            String line = readLineCrlf(in);
+            if (line == null) {
+                throw new IOException("IMAP connection closed unexpectedly.");
+            }
+            // Drain literal bytes if server sent any
+            Matcher lit = LITERAL_LEN_PATTERN.matcher(line);
+            if (lit.find()) {
+                int len = parseIntSafe(lit.group(1), 0);
+                if (len > 0 && len <= 262_144) {
+                    readExactBytes(in, len);
+                }
+            }
+            String upper = line.toUpperCase(Locale.ROOT);
+            if (upper.startsWith(upperTag + " OK")) {
+                return new ImapCommandResult(true, false, untagged);
+            }
+            if (upper.startsWith(upperTag + " NO") || upper.startsWith(upperTag + " BAD")) {
+                return new ImapCommandResult(false, true, untagged);
+            }
+            untagged.add(line);
+            if (untagged.size() > 500) {
+                return new ImapCommandResult(false, false, untagged);
+            }
+        }
+    }
+
+    private JSObject readImapFetchItem(BufferedInputStream in, String tag, String uid) throws IOException {
+        String upperTag = tag.toUpperCase(Locale.ROOT);
+        StringBuilder headers = new StringBuilder();
+        StringBuilder body = new StringBuilder();
+        boolean isRead = false;
+        boolean sawOk = false;
+        boolean pendingHeader = false;
+        boolean pendingBody = false;
+
+        while (true) {
+            String line = readLineCrlf(in);
+            if (line == null) {
+                throw new IOException("IMAP connection closed during fetch.");
+            }
+            String upper = line.toUpperCase(Locale.ROOT);
+
+            if (upper.startsWith(upperTag + " OK")) {
+                sawOk = true;
+                break;
+            }
+            if (upper.startsWith(upperTag + " NO") || upper.startsWith(upperTag + " BAD")) {
+                break;
+            }
+
+            if (upper.contains("FLAGS (") && upper.contains("\\SEEN")) {
+                isRead = true;
+            }
+
+            Matcher lit = LITERAL_LEN_PATTERN.matcher(line);
+            if (lit.find()) {
+                int len = parseIntSafe(lit.group(1), 0);
+                if (len > 0 && len <= 262_144) {
+                    byte[] data = readExactBytes(in, len);
+                    String text = new String(data, StandardCharsets.UTF_8);
+                    if (upper.contains("BODY[HEADER")) {
+                        headers.append(text);
+                        pendingHeader = false;
+                    } else if (upper.contains("BODY[TEXT]") || pendingBody) {
+                        body.append(text);
+                        pendingBody = false;
+                    } else if (pendingHeader) {
+                        headers.append(text);
+                        pendingHeader = false;
+                    }
+                }
+            } else {
+                if (upper.contains("BODY[HEADER")) pendingHeader = true;
+                if (upper.contains("BODY[TEXT]")) pendingBody = true;
+            }
+        }
+
+        if (!sawOk) return null;
+        JSObject obj = new JSObject();
+        obj.put("uid", uid);
+        obj.put("isRead", isRead);
+        obj.put("rawHeaders", headers.toString());
+        obj.put("rawBody", body.toString());
+        return obj;
+    }
+
+    private SmtpReply readSmtpReply(BufferedInputStream in) throws IOException {
+        int lastCode = 0;
+        for (int i = 0; i < 64; i++) {
+            String line = readLineCrlf(in);
+            if (line == null) {
+                throw new IOException("SMTP connection closed unexpectedly.");
+            }
+            if (line.length() >= 4 && line.charAt(3) == '-') {
+                continue;
+            }
+            Matcher m = SMTP_CODE_PATTERN.matcher(line);
+            if (m.find()) {
+                lastCode = parseIntSafe(m.group(1), 0);
+                return new SmtpReply(lastCode);
+            }
+        }
+        throw new IOException("Invalid SMTP server response.");
+    }
+
+    private String readLineCrlf(InputStream in) throws IOException {
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        int prev = -1;
+        while (true) {
+            int b = in.read();
+            if (b == -1) {
+                if (buf.size() == 0) return null;
+                break;
+            }
+            if (b == '\n') {
+                byte[] arr = buf.toByteArray();
+                int len = (prev == '\r' && arr.length > 0) ? arr.length - 1 : arr.length;
+                return new String(arr, 0, len, StandardCharsets.UTF_8);
+            }
+            buf.write(b);
+            prev = b;
+            if (buf.size() > MAX_LINE_BYTES) {
+                throw new IOException("Server line exceeded maximum allowed size.");
+            }
+        }
+        return buf.toString("UTF-8");
+    }
+
+    private byte[] readExactBytes(InputStream in, int length) throws IOException {
+        byte[] result = new byte[length];
+        int offset = 0;
+        while (offset < length) {
+            int read = in.read(result, offset, length - offset);
+            if (read == -1) {
+                throw new IOException("Unexpected end of IMAP literal stream.");
+            }
+            offset += read;
+        }
+        return result;
+    }
+
+    private void sendCommand(OutputStream out, String command) throws IOException {
+        out.write((command + "\r\n").getBytes(StandardCharsets.UTF_8));
+        out.flush();
+    }
+
+    private String buildRfc5322Message(
+        String fromEmail,
+        String fromName,
+        String toEmail,
+        String cc,
+        String subject,
+        String body
+    ) {
+        SimpleDateFormat sdf = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", Locale.US);
+        sdf.setTimeZone(TimeZone.getDefault());
+        String dateHeader = sdf.format(new Date());
+        int atIdx = fromEmail.indexOf('@');
+        String domain = atIdx >= 0 ? fromEmail.substring(atIdx + 1) : "fokusmail.local";
+
+        StringBuilder sb = new StringBuilder();
+        if (!fromName.isEmpty()) {
+            String safeDisplay = fromName.replace("\"", "");
+            if (isAscii(safeDisplay)) {
+                sb.append("From: \"").append(safeDisplay).append("\" <").append(fromEmail).append(">\r\n");
+            } else {
+                sb.append("From: ").append(encodeMimeHeader(safeDisplay)).append(" <").append(fromEmail).append(">\r\n");
+            }
+        } else {
+            sb.append("From: <").append(fromEmail).append(">\r\n");
+        }
+        sb.append("To: <").append(toEmail).append(">\r\n");
+        if (!cc.isEmpty()) {
+            sb.append("Cc: <").append(cc).append(">\r\n");
+        }
+        sb.append("Subject: ").append(encodeMimeHeader(subject)).append("\r\n");
+        sb.append("Date: ").append(dateHeader).append("\r\n");
+        sb.append("Message-ID: <").append(UUID.randomUUID().toString()).append("@").append(domain).append(">\r\n");
+        sb.append("MIME-Version: 1.0\r\n");
+        sb.append("Content-Type: text/plain; charset=UTF-8\r\n");
+        sb.append("Content-Transfer-Encoding: 8bit\r\n");
+        sb.append("\r\n");
+
+        String normalized = body.replace("\r\n", "\n").replace("\r", "\n");
+        String[] lines = normalized.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            if (line.startsWith(".")) {
+                sb.append('.');
+            }
+            sb.append(line);
+            if (i < lines.length - 1) {
+                sb.append("\r\n");
+            }
+        }
+        return sb.toString();
+    }
+
+    private String encodeMimeHeader(String value) {
+        if (isAscii(value)) return value;
+        String b64 = Base64.encodeToString(value.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+        return "=?UTF-8?B?" + b64 + "?=";
+    }
+
+    private boolean isAscii(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            if (s.charAt(i) > 127) return false;
+        }
+        return true;
+    }
+
+    private boolean isValidPublicHostname(String host) {
+        if (host.isEmpty() || CONTROL_CHARS.matcher(host).find()) return false;
+        if ("localhost".equals(host) || host.endsWith(".local") || host.endsWith(".internal")) return false;
+        if ("metadata.google.internal".equals(host)) return false;
+        return HOSTNAME_PATTERN.matcher(host).matches();
+    }
+
+    private boolean isValidCredential(String value, int maxLen) {
+        return value != null && !value.isEmpty() && value.length() <= maxLen && !CONTROL_CHARS.matcher(value).find();
+    }
+
+    private boolean isValidEmail(String value) {
+        return value != null && value.length() <= 254 && !CONTROL_CHARS.matcher(value).find() && EMAIL_PATTERN.matcher(value).matches();
+    }
+
+    private String escapeImapQuoted(String value) {
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    private String safeTrim(String s) {
+        return s == null ? "" : s.trim();
+    }
+
+    private String trimLower(String s) {
+        return safeTrim(s).toLowerCase(Locale.ROOT);
+    }
+
+    private String stripControlChars(String s) {
+        if (s == null) return "";
+        return CONTROL_CHARS.matcher(s).replaceAll("").trim();
+    }
+
+    private int parseIntSafe(String s, int fallback) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private void resolveError(PluginCall call, String code, String message) {
+        JSObject ret = new JSObject();
+        ret.put("ok", false);
+        ret.put("code", code);
+        ret.put("message", message);
+        call.resolve(ret);
+    }
+
+    private void closeQuietly(Socket s) {
+        if (s != null) {
+            try {
+                s.close();
+            } catch (IOException ignored) {
+                // ignore close errors
+            }
+        }
+    }
+
+    private static final class BlockedHostException extends Exception {
+        BlockedHostException(String message) {
+            super(message);
+        }
+    }
+
+    private static final class SmtpAuthException extends Exception {
+        SmtpAuthException(String message) {
+            super(message);
+        }
+    }
+
+    private static final class ImapCommandResult {
+        final boolean ok;
+        final boolean authRejected;
+        final List<String> untaggedLines;
+
+        ImapCommandResult(boolean ok, boolean authRejected, List<String> untaggedLines) {
+            this.ok = ok;
+            this.authRejected = authRejected;
+            this.untaggedLines = untaggedLines;
+        }
+    }
+
+    private static final class SmtpReply {
+        final int code;
+
+        SmtpReply(int code) {
+            this.code = code;
+        }
+    }
+
+    private static final class SmtpSession {
+        final Socket socket;
+        final BufferedInputStream in;
+        final OutputStream out;
+
+        SmtpSession(Socket socket, BufferedInputStream in, OutputStream out) {
+            this.socket = socket;
+            this.in = in;
+            this.out = out;
+        }
+    }
+}

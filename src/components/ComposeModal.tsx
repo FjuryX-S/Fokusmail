@@ -95,13 +95,13 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 sm:p-6"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/45 pt-[env(safe-area-inset-top)] sm:p-6"
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="flex flex-col w-full h-full sm:h-auto sm:max-h-[88vh] sm:max-w-2xl bg-[var(--md-surface)] sm:rounded-3xl shadow-2xl border border-[var(--md-outline)] overflow-hidden anim-slide-up sm:anim-scale-in"
+        className="flex flex-col w-full h-full sm:h-auto sm:max-h-[88dvh] sm:max-w-2xl bg-[var(--md-surface)] sm:rounded-3xl shadow-2xl border border-[var(--md-outline)] overflow-hidden pb-[env(safe-area-inset-bottom)] anim-slide-up sm:anim-scale-in"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2 px-4 sm:px-5 h-14 border-b border-[var(--md-outline)] shrink-0">

@@ -19,3 +19,15 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Preserve FokusMail native TLS plugin and its @PluginMethod entrypoints in release builds
+-keep @com.getcapacitor.annotation.CapacitorPlugin public class * extends com.getcapacitor.Plugin {
+    public *;
+}
+-keep class de.fokuspost.mail.FokusMailNativePlugin {
+    @com.getcapacitor.PluginMethod public *;
+}
+-keepclassmembers class * extends com.getcapacitor.Plugin {
+    @com.getcapacitor.PluginMethod public *;
+}
+-keepattributes *Annotation*

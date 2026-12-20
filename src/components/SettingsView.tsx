@@ -42,6 +42,7 @@ interface SettingsViewProps {
   onSecureWipe: () => void;
   onExportBackup: (password: string) => Promise<void>;
   onImportBackup: (fileJson: string, password: string) => Promise<void>;
+  hideDemoActions?: boolean;
 }
 
 const ACCENTS: Array<{id: AccentPalette; label: string; swatch: string}> = [
@@ -106,6 +107,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSecureWipe,
   onExportBackup,
   onImportBackup,
+  hideDemoActions = false,
 }) => {
   const [backupPassword, setBackupPassword] = useState('');
   const [backupBusy, setBackupBusy] = useState(false);
@@ -503,14 +505,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <BellRing className="h-4 w-4 text-[var(--md-primary)]" />
               Test-Benachrichtigung senden
             </button>
-            <button
-              type="button"
-              onClick={onSimulateIncoming}
-              className="min-h-[42px] inline-flex items-center gap-2 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] hover:opacity-90 px-4 text-xs font-medium cursor-pointer"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Neue E-Mail empfangen (Demo)
-            </button>
+            {!hideDemoActions && (
+              <button
+                type="button"
+                onClick={onSimulateIncoming}
+                className="min-h-[42px] inline-flex items-center gap-2 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] hover:opacity-90 px-4 text-xs font-medium cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Neue E-Mail empfangen (Demo)
+              </button>
+            )}
           </div>
         </section>
 
@@ -571,13 +575,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="pt-3 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-3">
             <PWAInstallButton variant="card" />
-            <button
-              type="button"
-              onClick={onResetDemoData}
-              className="min-h-[40px] px-4 rounded-full text-xs font-medium text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] hover:text-[var(--md-text)] cursor-pointer"
-            >
-              Beispieldaten zurücksetzen
-            </button>
+            {!hideDemoActions && (
+              <button
+                type="button"
+                onClick={onResetDemoData}
+                className="min-h-[40px] px-4 rounded-full text-xs font-medium text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] hover:text-[var(--md-text)] cursor-pointer"
+              >
+                Beispieldaten zurücksetzen
+              </button>
+            )}
           </div>
         </section>
 

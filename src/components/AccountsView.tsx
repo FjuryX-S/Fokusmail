@@ -587,16 +587,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     />
                   </button>
 
-                  {accounts.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteAccount(acc.id)}
-                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer"
-                      aria-label="Konto entfernen"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => onDeleteAccount(acc.id)}
+                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer"
+                    aria-label="Konto entfernen"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
             );
@@ -647,7 +645,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           <ShieldCheck className="h-5 w-5 text-[var(--md-primary)] shrink-0 mt-0.5" />
           <p className="text-xs leading-relaxed text-[var(--md-text-secondary)]">
             <strong className="text-[var(--md-text)]">Höchste Sicherheit & Datenschutz:</strong>{' '}
-            IMAP- und SMTP-Anmeldungen laufen ausschließlich verschlüsselt über <strong>TLS 1.2+ (IMAP 993, SMTP 465/587 mit verpflichtendem STARTTLS vor der Passwortübertragung)</strong>. Klartext-Ports (25, 110, 143) und lokale/private IP-Adressen sind blockiert. Der Prüfserver speichert und protokolliert keinerlei Passwörter; optional gesicherte Zugangsdaten liegen ausschließlich <strong>AES-256-GCM verschlüsselt</strong> auf deinem Gerät.
+            IMAP- und SMTP-Verbindungen laufen ausschließlich verschlüsselt über <strong>TLS 1.2+ (IMAP 993, SMTP 465/587 mit verpflichtendem STARTTLS vor der Passwortübertragung)</strong>. In der Android-App verbindet sich FokusMail <strong>direkt vom Gerät zum Mailserver</strong> — ohne Zwischenserver. Klartext-Ports (25, 110, 143) und lokale/private IP-Adressen sind gesperrt; gespeicherte Zugangsdaten liegen ausschließlich <strong>AES-256-GCM verschlüsselt</strong> auf deinem Gerät.
           </p>
         </div>
       </div>
@@ -655,13 +653,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       {/* Add Account Sheet / Modal */}
       {showAdd && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 sm:p-4"
+          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/45 pt-[max(env(safe-area-inset-top),0.75rem)] sm:p-4"
           onClick={() => !verifying && setShowAdd(false)}
         >
           <form
             onSubmit={(e) => void handleCreate(e)}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto mail-scroll rounded-t-3xl sm:rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)] anim-slide-up sm:anim-scale-in"
+            className="w-full sm:max-w-lg max-h-[calc(100dvh-max(env(safe-area-inset-top),0.75rem))] sm:max-h-[90dvh] overflow-y-auto mail-scroll rounded-t-3xl sm:rounded-3xl bg-[var(--md-surface)] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl border border-[var(--md-outline)] anim-slide-up sm:anim-scale-in"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -991,13 +989,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       {/* Existing Account Login / Re-auth Modal */}
       {loginAccount && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 sm:p-4"
+          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/45 pt-[max(env(safe-area-inset-top),0.75rem)] sm:p-4"
           onClick={() => !loginBusy && setLoginAccount(null)}
         >
           <form
             onSubmit={(e) => void handleReauthSubmit(e)}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)] anim-slide-up sm:anim-scale-in space-y-4"
+            className="w-full sm:max-w-md max-h-[calc(100dvh-max(env(safe-area-inset-top),0.75rem))] sm:max-h-[90dvh] overflow-y-auto mail-scroll rounded-t-3xl sm:rounded-3xl bg-[var(--md-surface)] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl border border-[var(--md-outline)] anim-slide-up sm:anim-scale-in space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div>

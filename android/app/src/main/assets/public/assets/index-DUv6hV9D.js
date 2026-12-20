@@ -13538,16 +13538,204 @@ async function importEncryptedBackup(rawJson, password) {
 }
 // src/lib/imapClient.ts
 var CREDS_VAULT_KEY = "creds_v1";
+var FokusMailNative = registerPlugin("FokusMailNative");
+function mapNativeStatus(code) {
+	return code === "AUTH_FAILED" ? "auth_failed" : "server_error";
+}
+function decodeBase64Bytes(b64, charset) {
+	try {
+		const clean = b64.replace(/\s+/g, "");
+		const binary = atob(clean);
+		const bytes = new Uint8Array(binary.length);
+		for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+		const label = normalizeCharset(charset);
+		return new TextDecoder(label, { fatal: false }).decode(bytes);
+	} catch {
+		return b64;
+	}
+}
+function decodeQuotedPrintableBytes(qp, charset) {
+	const unfolded = qp.replace(/=\r?\n/g, "");
+	const bytes = [];
+	for (let i = 0; i < unfolded.length; i += 1) {
+		if (unfolded[i] === "=" && i + 2 < unfolded.length) {
+			const hex = unfolded.slice(i + 1, i + 3);
+			if (/^[0-9a-fA-F]{2}$/.test(hex)) {
+				bytes.push(parseInt(hex, 16));
+				i += 2;
+				continue;
+			}
+		}
+		bytes.push(unfolded.charCodeAt(i) & 255);
+	}
+	try {
+		return new TextDecoder(normalizeCharset(charset), { fatal: false }).decode(new Uint8Array(bytes));
+	} catch {
+		return unfolded;
+	}
+}
+function normalizeCharset(charset) {
+	const c = charset.trim().toLowerCase();
+	if (c === "utf8" || c === "utf-8") return "utf-8";
+	if (c === "iso-8859-1" || c === "latin1" || c === "latin-1") return "iso-8859-1";
+	if (c === "iso-8859-15" || c === "latin9") return "iso-8859-15";
+	if (c === "windows-1252" || c === "cp1252") return "windows-1252";
+	return "utf-8";
+}
 /**
-* Calls the same-origin TLS IMAP verification endpoint.
-* Never persists passwords on the server and never logs credentials.
+* Decodes RFC 2047 encoded header words (e.g. =?UTF-8?Q?...?= / =?UTF-8?B?...?=).
+*/
+function decodeMimeWords(input) {
+	if (!input) return "";
+	return input.replace(/(\?=)\s+(=\?)/g, "$1$2").replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (_match, charset, enc, text) => {
+		if (enc.toUpperCase() === "B") return decodeBase64Bytes(text, charset);
+		return decodeQuotedPrintableBytes(text.replace(/_/g, " "), charset);
+	});
+}
+/**
+* Safely converts an HTML mail part to plain text without ever injecting raw HTML.
+*/
+function stripHtmlToText(html) {
+	return html.replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|tr|h[1-6])>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, "\"").replace(/&#39;/gi, "'").replace(/&#(\d+);/g, (_m, n) => {
+		const code = Number(n);
+		return Number.isFinite(code) && code > 0 && code < 1114111 ? String.fromCodePoint(code) : "";
+	}).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
+}
+function parseAddressHeader(raw) {
+	const decoded = decodeMimeWords(raw).trim();
+	const angle = /^(.*?)\s*<([^<>]+)>$/.exec(decoded);
+	if (angle) {
+		const email = angle[2].trim();
+		return {
+			name: angle[1].replace(/^["']|["']$/g, "").trim() || email.split("@")[0],
+			email
+		};
+	}
+	const cleanEmail = decoded.replace(/^["']|["']$/g, "").trim();
+	return {
+		name: cleanEmail.includes("@") ? cleanEmail.split("@")[0] : cleanEmail || "Unbekannt",
+		email: cleanEmail
+	};
+}
+function unfoldHeaders(rawHeaders) {
+	const map = /* @__PURE__ */ new Map();
+	const unfolded = rawHeaders.replace(/\r?\n[ \t]+/g, " ");
+	for (const line of unfolded.split(/\r?\n/)) {
+		const idx = line.indexOf(":");
+		if (idx <= 0) continue;
+		const key = line.slice(0, idx).trim().toLowerCase();
+		const value = line.slice(idx + 1).trim();
+		if (!map.has(key)) map.set(key, value);
+	}
+	return map;
+}
+function extractReadableBody(rawBody) {
+	if (!rawBody) return {
+		text: "",
+		hasExternalImages: false
+	};
+	const hasExternalImages = /<img[^>]+src=["']https?:\/\//i.test(rawBody);
+	const boundaryMatch = /boundary=["']?([^"';\r\n]+)["']?/i.exec(rawBody);
+	if (boundaryMatch) {
+		const boundary = boundaryMatch[1];
+		const parts = rawBody.split(`--${boundary}`);
+		let plainCandidate = "";
+		let htmlCandidate = "";
+		for (const part of parts) {
+			const sepIdx = part.search(/\r?\n\r?\n/);
+			if (sepIdx === -1) continue;
+			const partHeaders = part.slice(0, sepIdx);
+			let partContent = part.slice(sepIdx).replace(/^\r?\n\r?\n/, "").trim();
+			if (!partContent || partContent === "--") continue;
+			const isPlain = /content-type:\s*text\/plain/i.test(partHeaders);
+			const isHtml = /content-type:\s*text\/html/i.test(partHeaders);
+			if (!isPlain && !isHtml) continue;
+			const charsetMatch = /charset=["']?([^"';\r\n]+)["']?/i.exec(partHeaders);
+			const charset = charsetMatch ? charsetMatch[1] : "utf-8";
+			const isQp = /content-transfer-encoding:\s*quoted-printable/i.test(partHeaders);
+			if (/content-transfer-encoding:\s*base64/i.test(partHeaders)) partContent = decodeBase64Bytes(partContent, charset);
+			else if (isQp) partContent = decodeQuotedPrintableBytes(partContent, charset);
+			if (isPlain && !plainCandidate) plainCandidate = partContent.trim();
+			if (isHtml && !htmlCandidate) htmlCandidate = partContent.trim();
+		}
+		if (plainCandidate) return {
+			text: plainCandidate.slice(0, 12e3),
+			hasExternalImages
+		};
+		if (htmlCandidate) return {
+			text: stripHtmlToText(htmlCandidate).slice(0, 12e3),
+			hasExternalImages
+		};
+	}
+	let body = rawBody.trim();
+	if (/=\r?\n|=[0-9A-F]{2}/.test(body)) body = decodeQuotedPrintableBytes(body, "utf-8");
+	if (/<(html|body|div|table|p|br)\b/i.test(body)) return {
+		text: stripHtmlToText(body).slice(0, 12e3),
+		hasExternalImages
+	};
+	return {
+		text: body.slice(0, 12e3),
+		hasExternalImages
+	};
+}
+function parseRawFetchedMessage(item) {
+	const headers = unfoldHeaders(item.rawHeaders || "");
+	const from = parseAddressHeader(headers.get("from") || "");
+	const to = parseAddressHeader(headers.get("to") || "");
+	const ccRaw = headers.get("cc");
+	const cc = ccRaw ? parseAddressHeader(ccRaw).email : void 0;
+	const subject = decodeMimeWords(headers.get("subject") || "").trim() || "(Ohne Betreff)";
+	const dateHeader = headers.get("date") || "";
+	const parsedDate = Date.parse(dateHeader);
+	const receivedAt = Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString() : (/* @__PURE__ */ new Date()).toISOString();
+	const hasUnsubscribeHeader = headers.has("list-unsubscribe");
+	const { text, hasExternalImages } = extractReadableBody(item.rawBody || "");
+	return {
+		uid: item.uid,
+		fromName: from.name,
+		fromEmail: from.email,
+		toEmail: to.email,
+		cc: cc || void 0,
+		subject,
+		body: text || "(Kein darstellbarer Textinhalt)",
+		receivedAt,
+		isRead: Boolean(item.isRead),
+		hasUnsubscribeHeader,
+		hasExternalImages
+	};
+}
+/**
+* Verifies IMAP SSL/TLS login (port 993):
+* - On Android APK: direct device-to-mailserver TLS socket via FokusMailNative (zero relay).
+* - On Web / Live Build: same-origin stateless Express TLS proxy (/api/imap/verify).
 */
 async function verifyImapLogin(req) {
-	if (Capacitor.isNativePlatform()) return {
-		ok: false,
-		status: "offline_no_server",
-		message: "In der eigenständigen Android-App steht aktuell kein Live-Sync-Server bereit. Du kannst die Zugangsdaten verschlüsselt lokal speichern, sie werden dabei aber nicht live beim Mailserver geprüft."
-	};
+	if (Capacitor.isNativePlatform()) try {
+		const res = await FokusMailNative.verifyImap({
+			host: req.imapHost,
+			port: req.imapPort,
+			username: req.username,
+			password: req.password
+		});
+		if (res.ok) return {
+			ok: true,
+			status: "verified",
+			message: res.message || "Direkte TLS-IMAP-Anmeldung erfolgreich bestätigt.",
+			inboxTotal: typeof res.inboxTotal === "number" ? res.inboxTotal : void 0,
+			inboxUnseen: typeof res.inboxUnseen === "number" ? res.inboxUnseen : void 0
+		};
+		return {
+			ok: false,
+			status: mapNativeStatus(res.code),
+			message: res.message || "IMAP-Anmeldung fehlgeschlagen."
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "server_error",
+			message: "Natives Android-TLS-Modul konnte nicht ausgeführt werden."
+		};
+	}
 	const controller = new AbortController();
 	const timeout = window.setTimeout(() => controller.abort(), 14e3);
 	try {
@@ -13569,7 +13757,7 @@ async function verifyImapLogin(req) {
 		if (!(res.headers.get("content-type") || "").includes("application/json")) return {
 			ok: false,
 			status: "offline_no_server",
-			message: "Kein IMAP-Prüfserver unter dieser Adresse erreichbar. Du kannst die Anmeldung trotzdem verschlüsselt auf diesem Gerät sichern."
+			message: "Kein IMAP-Prüfserver unter dieser Adresse erreichbar. Du kannst die Zugangsdaten verschlüsselt lokal speichern."
 		};
 		const data = await res.json();
 		if (res.ok && data.ok) return {
@@ -13598,18 +13786,40 @@ async function verifyImapLogin(req) {
 		return {
 			ok: false,
 			status: "offline_no_server",
-			message: "Keine Verbindung zum lokalen Prüfserver möglich. Du kannst die Zugangsdaten verschlüsselt lokal speichern."
+			message: "Keine Verbindung zum Prüfserver möglich."
 		};
 	} finally {
 		window.clearTimeout(timeout);
 	}
 }
+/**
+* Verifies SMTP TLS login (465 SSL/TLS or 587 mandatory STARTTLS before AUTH PLAIN).
+*/
 async function verifySmtpLogin(req) {
-	if (Capacitor.isNativePlatform()) return {
-		ok: false,
-		status: "offline_no_server",
-		message: "In der eigenständigen Android-App steht aktuell kein Live-SMTP-Prüfserver bereit."
-	};
+	if (Capacitor.isNativePlatform()) try {
+		const res = await FokusMailNative.verifySmtp({
+			host: req.smtpHost,
+			port: req.smtpPort,
+			username: req.username,
+			password: req.password
+		});
+		if (res.ok) return {
+			ok: true,
+			status: "verified",
+			message: res.message || "Direkte TLS-SMTP-Anmeldung erfolgreich bestätigt."
+		};
+		return {
+			ok: false,
+			status: mapNativeStatus(res.code),
+			message: res.message || "SMTP-Anmeldung fehlgeschlagen."
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "server_error",
+			message: "Natives Android-TLS-Modul konnte nicht ausgeführt werden."
+		};
+	}
 	const controller = new AbortController();
 	const timeout = window.setTimeout(() => controller.abort(), 14e3);
 	try {
@@ -13658,7 +13868,180 @@ async function verifySmtpLogin(req) {
 		return {
 			ok: false,
 			status: "offline_no_server",
-			message: "Keine Verbindung zum lokalen Prüfserver möglich."
+			message: "Keine Verbindung zum Prüfserver möglich."
+		};
+	} finally {
+		window.clearTimeout(timeout);
+	}
+}
+/**
+* Fetches recent INBOX messages non-destructively (BODY.PEEK) over TLS 1.2+.
+*/
+async function fetchRealInbox(req) {
+	if (Capacitor.isNativePlatform()) try {
+		const res = await FokusMailNative.fetchInbox({
+			host: req.imapHost,
+			port: req.imapPort,
+			username: req.username,
+			password: req.password,
+			limit: req.limit ?? 20
+		});
+		if (res.ok) {
+			const rawItems = Array.isArray(res.items) ? res.items : [];
+			return {
+				ok: true,
+				status: "ok",
+				message: res.message || "Posteingang abgerufen.",
+				inboxTotal: typeof res.inboxTotal === "number" ? res.inboxTotal : void 0,
+				messages: rawItems.map(parseRawFetchedMessage)
+			};
+		}
+		return {
+			ok: false,
+			status: mapNativeStatus(res.code),
+			message: res.message || "Abruf vom IMAP-Server fehlgeschlagen.",
+			messages: []
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "server_error",
+			message: "Fehler beim direkten Android-IMAP-Abruf.",
+			messages: []
+		};
+	}
+	const controller = new AbortController();
+	const timeout = window.setTimeout(() => controller.abort(), 22e3);
+	try {
+		const res = await fetch("/api/imap/fetch", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-Requested-With": "FokusMail"
+			},
+			body: JSON.stringify({
+				imapHost: req.imapHost,
+				imapPort: req.imapPort,
+				username: req.username,
+				password: req.password,
+				limit: req.limit ?? 20
+			}),
+			signal: controller.signal,
+			cache: "no-store"
+		});
+		if (!(res.headers.get("content-type") || "").includes("application/json")) return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Kein Mail-Sync-Server unter dieser Adresse erreichbar.",
+			messages: []
+		};
+		const data = await res.json();
+		if (res.ok && data.ok) {
+			const rawItems = Array.isArray(data.items) ? data.items : [];
+			return {
+				ok: true,
+				status: "ok",
+				message: data.message || "Posteingang abgerufen.",
+				inboxTotal: typeof data.inboxTotal === "number" ? data.inboxTotal : void 0,
+				messages: rawItems.map(parseRawFetchedMessage)
+			};
+		}
+		return {
+			ok: false,
+			status: res.status === 401 || data.code === "AUTH_FAILED" ? "auth_failed" : "server_error",
+			message: data.message || "Posteingang konnte nicht abgerufen werden.",
+			messages: []
+		};
+	} catch (err) {
+		if (err instanceof DOMException && err.name === "AbortError") return {
+			ok: false,
+			status: "server_error",
+			message: "Zeitüberschreitung beim Abruf vom IMAP-Server.",
+			messages: []
+		};
+		return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Keine Verbindung zum Synchronisierungsserver möglich.",
+			messages: []
+		};
+	} finally {
+		window.clearTimeout(timeout);
+	}
+}
+/**
+* Sends a real UTF-8 RFC 5322 email over TLS 1.2+ SMTP (port 465 or STARTTLS 587).
+*/
+async function sendRealMail(req) {
+	if (Capacitor.isNativePlatform()) try {
+		const res = await FokusMailNative.sendMail({
+			host: req.smtpHost,
+			port: req.smtpPort,
+			username: req.username,
+			password: req.password,
+			fromEmail: req.fromEmail,
+			fromName: req.fromName,
+			toEmail: req.toEmail,
+			cc: req.cc,
+			subject: req.subject,
+			body: req.body
+		});
+		if (res.ok) return {
+			ok: true,
+			status: "sent",
+			message: res.message || "E-Mail erfolgreich versendet."
+		};
+		return {
+			ok: false,
+			status: mapNativeStatus(res.code),
+			message: res.message || "E-Mail konnte nicht versendet werden."
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "server_error",
+			message: "Fehler beim direkten Android-SMTP-Versand."
+		};
+	}
+	const controller = new AbortController();
+	const timeout = window.setTimeout(() => controller.abort(), 2e4);
+	try {
+		const res = await fetch("/api/smtp/send", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-Requested-With": "FokusMail"
+			},
+			body: JSON.stringify(req),
+			signal: controller.signal,
+			cache: "no-store"
+		});
+		if (!(res.headers.get("content-type") || "").includes("application/json")) return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Kein SMTP-Versandserver erreichbar."
+		};
+		const data = await res.json();
+		if (res.ok && data.ok) return {
+			ok: true,
+			status: "sent",
+			message: data.message || "E-Mail verschlüsselt über SMTP versendet."
+		};
+		return {
+			ok: false,
+			status: res.status === 401 || data.code === "AUTH_FAILED" ? "auth_failed" : "server_error",
+			message: data.message || "E-Mail konnte nicht versendet werden."
+		};
+	} catch (err) {
+		if (err instanceof DOMException && err.name === "AbortError") return {
+			ok: false,
+			status: "server_error",
+			message: "Zeitüberschreitung beim E-Mail-Versand."
+		};
+		return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Keine Verbindung zum Versandserver möglich."
 		};
 	} finally {
 		window.clearTimeout(timeout);
@@ -13678,6 +14061,9 @@ async function saveAccountCredentials(accountId, username, password) {
 		}
 	});
 	return true;
+}
+async function loadAccountCredentials(accountId) {
+	return (await loadEncrypted(CREDS_VAULT_KEY))?.[accountId] || null;
 }
 async function deleteAccountCredentials(accountId) {
 	const existing = await loadEncrypted(CREDS_VAULT_KEY);
@@ -14455,7 +14841,7 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount }
 											className: `relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${acc.enabled ? "bg-[var(--md-primary)]" : "bg-[var(--md-surface-container-high)]"}`,
 											children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${acc.enabled ? "translate-x-6" : "translate-x-1"}` })
 										}),
-										accounts.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 											type: "button",
 											onClick: () => onDeleteAccount(acc.id),
 											className: "min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer",
@@ -14516,9 +14902,11 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount }
 									children: "Höchste Sicherheit & Datenschutz:"
 								}),
 								" ",
-								"IMAP- und SMTP-Anmeldungen laufen ausschließlich verschlüsselt über ",
+								"IMAP- und SMTP-Verbindungen laufen ausschließlich verschlüsselt über ",
 								/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "TLS 1.2+ (IMAP 993, SMTP 465/587 mit verpflichtendem STARTTLS vor der Passwortübertragung)" }),
-								". Klartext-Ports (25, 110, 143) und lokale/private IP-Adressen sind blockiert. Der Prüfserver speichert und protokolliert keinerlei Passwörter; optional gesicherte Zugangsdaten liegen ausschließlich ",
+								". In der Android-App verbindet sich FokusMail ",
+								/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "direkt vom Gerät zum Mailserver" }),
+								" — ohne Zwischenserver. Klartext-Ports (25, 110, 143) und lokale/private IP-Adressen sind gesperrt; gespeicherte Zugangsdaten liegen ausschließlich ",
 								/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "AES-256-GCM verschlüsselt" }),
 								" auf deinem Gerät."
 							]
@@ -14527,12 +14915,12 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount }
 				]
 			}),
 			showAdd && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 sm:p-4",
+				className: "fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/45 pt-[max(env(safe-area-inset-top),0.75rem)] sm:p-4",
 				onClick: () => !verifying && setShowAdd(false),
 				children: /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
 					onSubmit: (e) => void handleCreate(e),
 					onClick: (e) => e.stopPropagation(),
-					className: "w-full sm:max-w-lg max-h-[92vh] overflow-y-auto mail-scroll rounded-t-3xl sm:rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)] anim-slide-up sm:anim-scale-in",
+					className: "w-full sm:max-w-lg max-h-[calc(100dvh-max(env(safe-area-inset-top),0.75rem))] sm:max-h-[90dvh] overflow-y-auto mail-scroll rounded-t-3xl sm:rounded-3xl bg-[var(--md-surface)] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl border border-[var(--md-outline)] anim-slide-up sm:anim-scale-in",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "flex items-start justify-between gap-3",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
@@ -14831,12 +15219,12 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount }
 				})
 			}),
 			loginAccount && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 sm:p-4",
+				className: "fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/45 pt-[max(env(safe-area-inset-top),0.75rem)] sm:p-4",
 				onClick: () => !loginBusy && setLoginAccount(null),
 				children: /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
 					onSubmit: (e) => void handleReauthSubmit(e),
 					onClick: (e) => e.stopPropagation(),
-					className: "w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)] anim-slide-up sm:anim-scale-in space-y-4",
+					className: "w-full sm:max-w-md max-h-[calc(100dvh-max(env(safe-area-inset-top),0.75rem))] sm:max-h-[90dvh] overflow-y-auto mail-scroll rounded-t-3xl sm:rounded-3xl bg-[var(--md-surface)] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl border border-[var(--md-outline)] anim-slide-up sm:anim-scale-in space-y-4",
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "flex items-start justify-between gap-3",
@@ -15038,12 +15426,12 @@ var ComposeModal = ({ open, accounts, initialDraft, onClose, onSend, onSaveDraft
 		});
 	};
 	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-		className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 sm:p-6",
+		className: "fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/45 pt-[env(safe-area-inset-top)] sm:p-6",
 		onClick: onClose,
 		children: /* @__PURE__ */ import_jsx_runtime.jsxs("form", {
 			onSubmit: handleSubmit,
 			onClick: (e) => e.stopPropagation(),
-			className: "flex flex-col w-full h-full sm:h-auto sm:max-h-[88vh] sm:max-w-2xl bg-[var(--md-surface)] sm:rounded-3xl shadow-2xl border border-[var(--md-outline)] overflow-hidden anim-slide-up sm:anim-scale-in",
+			className: "flex flex-col w-full h-full sm:h-auto sm:max-h-[88dvh] sm:max-w-2xl bg-[var(--md-surface)] sm:rounded-3xl shadow-2xl border border-[var(--md-outline)] overflow-hidden pb-[env(safe-area-inset-bottom)] anim-slide-up sm:anim-scale-in",
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex items-center justify-between gap-2 px-4 sm:px-5 h-14 border-b border-[var(--md-outline)] shrink-0",
@@ -17868,56 +18256,7 @@ var DEFAULT_SETTINGS = {
 	],
 	viewOrder: DEFAULT_VIEW_ORDER
 };
-var INITIAL_ACCOUNTS = [
-	{
-		id: "acc-gmail",
-		displayName: "Privat (Gmail)",
-		email: "max.weber@gmail.com",
-		providerId: "gmail",
-		imapHost: "imap.gmail.com",
-		imapPort: 993,
-		smtpHost: "smtp.gmail.com",
-		smtpPort: 465,
-		encryption: "SSL/TLS",
-		syncInterval: "push",
-		enabled: true,
-		color: "#C84B31",
-		signature: "Viele Grüße\nMax Weber",
-		lastSyncedAt: minsAgo(2)
-	},
-	{
-		id: "acc-outlook",
-		displayName: "Beruflich (Outlook)",
-		email: "m.weber@nordwerk-studio.de",
-		providerId: "outlook",
-		imapHost: "outlook.office365.com",
-		imapPort: 993,
-		smtpHost: "smtp.office365.com",
-		smtpPort: 587,
-		encryption: "STARTTLS",
-		syncInterval: "push",
-		enabled: true,
-		color: "#0F62FE",
-		signature: "Beste Grüße\nMax Weber\nProduktentwicklung · Nordwerk Studio",
-		lastSyncedAt: minsAgo(1)
-	},
-	{
-		id: "acc-gmx",
-		displayName: "Rechnungen & Verträge (GMX)",
-		email: "max.weber@gmx.de",
-		providerId: "gmx",
-		imapHost: "imap.gmx.net",
-		imapPort: 993,
-		smtpHost: "mail.gmx.net",
-		smtpPort: 465,
-		encryption: "SSL/TLS",
-		syncInterval: "15m",
-		enabled: true,
-		color: "#1C449C",
-		signature: "Mit freundlichen Grüßen\nMax Weber",
-		lastSyncedAt: minsAgo(11)
-	}
-];
+minsAgo(2), minsAgo(1), minsAgo(11);
 var INITIAL_SENDERS = [{
 	email: "h.lindner@nordwerk-studio.de",
 	displayName: "Hannah Lindner",
@@ -18032,16 +18371,15 @@ function seedMessage(msg, rules, senders) {
 		categorySource: result.source
 	};
 }
-var INITIAL_MESSAGES = [
-	seedMessage({
-		id: "m-1",
-		accountId: "acc-outlook",
-		fromName: "Hannah Lindner",
-		fromEmail: "h.lindner@nordwerk-studio.de",
-		toEmail: "m.weber@nordwerk-studio.de",
-		subject: "Finaler Zeitplan für den Release am Donnerstag",
-		preview: "Hallo Max, ich habe die Checkliste mit dem QA-Team abgestimmt. Könntest du bis 16 Uhr kurz prüfen…",
-		body: `Hallo Max,
+seedMessage({
+	id: "m-1",
+	accountId: "acc-outlook",
+	fromName: "Hannah Lindner",
+	fromEmail: "h.lindner@nordwerk-studio.de",
+	toEmail: "m.weber@nordwerk-studio.de",
+	subject: "Finaler Zeitplan für den Release am Donnerstag",
+	preview: "Hallo Max, ich habe die Checkliste mit dem QA-Team abgestimmt. Könntest du bis 16 Uhr kurz prüfen…",
+	body: `Hallo Max,
 
 ich habe die Checkliste für den Release am Donnerstag mit dem QA-Team abgestimmt. Zwei Kleinigkeiten bei den Push-Benachrichtigungen unter Android 15 sind noch offen, sollten aber bis morgen Mittag gelöst sein.
 
@@ -18049,36 +18387,35 @@ Könntest du bis 16 Uhr kurz prüfen, ob das angehängte Übergabeprotokoll aus 
 
 Viele Grüße
 Hannah`,
-		receivedAt: minsAgo(14),
-		folder: "inbox",
-		isRead: false,
-		isStarred: true,
-		isReplyThread: true,
-		attachments: [{
-			id: "att-1",
-			name: "Release-Checkliste-Q4.pdf",
-			sizeLabel: "420 KB",
-			mimeType: "application/pdf",
-			previewText: "1. Datenbank-Migration geprüft\n2. Push-Tokens unter Android 15 verifiziert\n3. Dark-Mode-Kontrast nach WCAG AA abgenommen\n4. Rollback-Plan freigegeben"
-		}],
-		thread: [{
-			id: "t-1",
-			fromName: "Max Weber",
-			fromEmail: "m.weber@nordwerk-studio.de",
-			toEmail: "h.lindner@nordwerk-studio.de",
-			sentAt: hoursAgo(4),
-			body: "Hi Hannah, schickst du mir die finale Release-Checkliste sobald QA durch ist? Ich lese sie direkt gegen."
-		}]
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-2",
-		accountId: "acc-gmx",
-		fromName: "Stadtwerke München",
-		fromEmail: "abrechnung@swm-service.example",
-		toEmail: "max.weber@gmx.de",
-		subject: "Ihre Jahresrechnung 2026 liegt bereit",
-		preview: "Guten Tag Herr Weber, Ihre aktuelle Strom- und Gasabrechnung steht als PDF-Dokument zur Verfügung…",
-		body: `Guten Tag Herr Weber,
+	receivedAt: minsAgo(14),
+	folder: "inbox",
+	isRead: false,
+	isStarred: true,
+	isReplyThread: true,
+	attachments: [{
+		id: "att-1",
+		name: "Release-Checkliste-Q4.pdf",
+		sizeLabel: "420 KB",
+		mimeType: "application/pdf",
+		previewText: "1. Datenbank-Migration geprüft\n2. Push-Tokens unter Android 15 verifiziert\n3. Dark-Mode-Kontrast nach WCAG AA abgenommen\n4. Rollback-Plan freigegeben"
+	}],
+	thread: [{
+		id: "t-1",
+		fromName: "Max Weber",
+		fromEmail: "m.weber@nordwerk-studio.de",
+		toEmail: "h.lindner@nordwerk-studio.de",
+		sentAt: hoursAgo(4),
+		body: "Hi Hannah, schickst du mir die finale Release-Checkliste sobald QA durch ist? Ich lese sie direkt gegen."
+	}]
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-2",
+	accountId: "acc-gmx",
+	fromName: "Stadtwerke München",
+	fromEmail: "abrechnung@swm-service.example",
+	toEmail: "max.weber@gmx.de",
+	subject: "Ihre Jahresrechnung 2026 liegt bereit",
+	preview: "Guten Tag Herr Weber, Ihre aktuelle Strom- und Gasabrechnung steht als PDF-Dokument zur Verfügung…",
+	body: `Guten Tag Herr Weber,
 
 Ihre aktuelle Jahresrechnung für den Zeitraum 01.01.2026 – 19.12.2026 steht als PDF-Dokument im Anhang bereit.
 
@@ -18088,27 +18425,26 @@ Bei Fragen erreichen Sie uns jederzeit über das Kundenportal oder telefonisch.
 
 Mit freundlichen Grüßen
 Ihr Kundenservice-Team`,
-		receivedAt: hoursAgo(2),
-		folder: "inbox",
-		isRead: false,
-		isStarred: false,
-		attachments: [{
-			id: "att-2",
-			name: "Jahresrechnung_2026.pdf",
-			sizeLabel: "1,2 MB",
-			mimeType: "application/pdf",
-			previewText: "Rechnungsnummer: SWM-2026-88412\nVerbrauch Strom: 2.140 kWh\nGuthaben: 148,20 EUR\nNeuer Abschlag: 89,00 EUR / Monat"
-		}]
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-3",
-		accountId: "acc-gmail",
-		fromName: "Lukas Brenner",
-		fromEmail: "lukas.brenner@posteo.de",
-		toEmail: "max.weber@gmail.com",
-		subject: "Wochenende in Garmisch – Hütte bestätigt",
-		preview: "Hi Max, gute Nachrichten: Die Reservierung für das erste Januarwochenende ist durch! Sollen wir Freitag…",
-		body: `Hi Max,
+	receivedAt: hoursAgo(2),
+	folder: "inbox",
+	isRead: false,
+	isStarred: false,
+	attachments: [{
+		id: "att-2",
+		name: "Jahresrechnung_2026.pdf",
+		sizeLabel: "1,2 MB",
+		mimeType: "application/pdf",
+		previewText: "Rechnungsnummer: SWM-2026-88412\nVerbrauch Strom: 2.140 kWh\nGuthaben: 148,20 EUR\nNeuer Abschlag: 89,00 EUR / Monat"
+	}]
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-3",
+	accountId: "acc-gmail",
+	fromName: "Lukas Brenner",
+	fromEmail: "lukas.brenner@posteo.de",
+	toEmail: "max.weber@gmail.com",
+	subject: "Wochenende in Garmisch – Hütte bestätigt",
+	preview: "Hi Max, gute Nachrichten: Die Reservierung für das erste Januarwochenende ist durch! Sollen wir Freitag…",
+	body: `Hi Max,
 
 gute Nachrichten: Die Reservierung für die Hütte am ersten Januarwochenende ist gerade bestätigt worden!
 
@@ -18118,21 +18454,20 @@ Gib kurz Bescheid, ob das für dich passt.
 
 Bis bald
 Lukas`,
-		receivedAt: hoursAgo(5),
-		folder: "inbox",
-		isRead: false,
-		isStarred: false,
-		attachments: []
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-4",
-		accountId: "acc-gmail",
-		fromName: "Bergfreunde Deals",
-		fromEmail: "newsletter@bergfreunde-deals.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Bis zu 40 % Rabatt auf Winterjacken – Nur heute!",
-		preview: "Winter-Sale gestartet: Sichern Sie sich jetzt Top-Angebote mit unserem Gutschein. Versandkostenfrei…",
-		body: `Hallo Outdoor-Fan,
+	receivedAt: hoursAgo(5),
+	folder: "inbox",
+	isRead: false,
+	isStarred: false,
+	attachments: []
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-4",
+	accountId: "acc-gmail",
+	fromName: "Bergfreunde Deals",
+	fromEmail: "newsletter@bergfreunde-deals.example",
+	toEmail: "max.weber@gmail.com",
+	subject: "Bis zu 40 % Rabatt auf Winterjacken – Nur heute!",
+	preview: "Winter-Sale gestartet: Sichern Sie sich jetzt Top-Angebote mit unserem Gutschein. Versandkostenfrei…",
+	body: `Hallo Outdoor-Fan,
 
 unser großer Winter-Sale ist gestartet! Sparen Sie bis zu 40 % Rabatt auf ausgewählte Hardshell- und Daunenjacken.
 
@@ -18140,23 +18475,22 @@ Nur heute mit dem Gutschein WINTER20 zusätzlich versandkostenfrei bestellen.
 
 Jetzt entdecken und letzte Chance nutzen!
 Wenn Sie keinen Newsletter mehr erhalten möchten, können Sie sich jederzeit abmelden.`,
-		receivedAt: minsAgo(48),
-		folder: "inbox",
-		isRead: false,
-		isStarred: false,
-		hasUnsubscribeHeader: true,
-		hasExternalImages: true,
-		attachments: []
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-5",
-		accountId: "acc-outlook",
-		fromName: "Jonas Keller",
-		fromEmail: "j.keller@nordwerk-studio.de",
-		toEmail: "m.weber@nordwerk-studio.de",
-		subject: "Terminverschiebung Design-Review auf 14:30 Uhr",
-		preview: "Hi zusammen, unser Design-Review verschiebt sich heute um 30 Minuten nach hinten auf 14:30 Uhr…",
-		body: `Hi Max,
+	receivedAt: minsAgo(48),
+	folder: "inbox",
+	isRead: false,
+	isStarred: false,
+	hasUnsubscribeHeader: true,
+	hasExternalImages: true,
+	attachments: []
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-5",
+	accountId: "acc-outlook",
+	fromName: "Jonas Keller",
+	fromEmail: "j.keller@nordwerk-studio.de",
+	toEmail: "m.weber@nordwerk-studio.de",
+	subject: "Terminverschiebung Design-Review auf 14:30 Uhr",
+	preview: "Hi zusammen, unser Design-Review verschiebt sich heute um 30 Minuten nach hinten auf 14:30 Uhr…",
+	body: `Hi Max,
 
 kurze Info: Unser Design-Review verschiebt sich heute um 30 Minuten nach hinten auf 14:30 Uhr, da das Kundengespräch davor etwas länger dauert.
 
@@ -18164,21 +18498,20 @@ Der Besprechungsraum (Alpen 2) und der Einwahllink bleiben unverändert.
 
 Danke & bis später
 Jonas`,
-		receivedAt: daysAgo(1),
-		folder: "inbox",
-		isRead: true,
-		isStarred: false,
-		attachments: []
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-6",
-		accountId: "acc-gmail",
-		fromName: "TechBrief Wochenrückblick",
-		fromEmail: "digest@techbrief-media.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Dein Wochenrückblick: Android 16, Akku-Tipps & neue Hardware",
-		preview: "Diese Woche in TechBrief: Warum ressourcensparende Apps im Alltag wieder im Mittelpunkt stehen…",
-		body: `Hallo Max,
+	receivedAt: daysAgo(1),
+	folder: "inbox",
+	isRead: true,
+	isStarred: false,
+	attachments: []
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-6",
+	accountId: "acc-gmail",
+	fromName: "TechBrief Wochenrückblick",
+	fromEmail: "digest@techbrief-media.example",
+	toEmail: "max.weber@gmail.com",
+	subject: "Dein Wochenrückblick: Android 16, Akku-Tipps & neue Hardware",
+	preview: "Diese Woche in TechBrief: Warum ressourcensparende Apps im Alltag wieder im Mittelpunkt stehen…",
+	body: `Hallo Max,
 
 in dieser Ausgabe unseres wöchentlichen Newsletter-Digests:
 - Android 16: Verbesserte Hintergrundsteuerung für längere Akkulaufzeit
@@ -18186,23 +18519,22 @@ in dieser Ausgabe unseres wöchentlichen Newsletter-Digests:
 - Empfehlungen für dich: 5 schlanke Open-Source-Tools
 
 Folgen Sie uns auf unseren Social-Media-Kanälen oder passen Sie Ihre Themen hier an. Abmelden jederzeit mit einem Klick.`,
-		receivedAt: daysAgo(1),
-		folder: "inbox",
-		isRead: false,
-		isStarred: false,
-		hasUnsubscribeHeader: true,
-		hasExternalImages: true,
-		attachments: []
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-7",
-		accountId: "acc-gmx",
-		fromName: "DHL Paketservice",
-		fromEmail: "noreply@dhl-tracking.example",
-		toEmail: "max.weber@gmx.de",
-		subject: "Ihr Paket wird heute zwischen 12:30 und 15:00 Uhr zugestellt",
-		preview: "Gute Nachrichten: Ihre Sendung befindet sich im Zustellfahrzeug. Sendungsnummer 003404341928…",
-		body: `Guten Tag,
+	receivedAt: daysAgo(1),
+	folder: "inbox",
+	isRead: false,
+	isStarred: false,
+	hasUnsubscribeHeader: true,
+	hasExternalImages: true,
+	attachments: []
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-7",
+	accountId: "acc-gmx",
+	fromName: "DHL Paketservice",
+	fromEmail: "noreply@dhl-tracking.example",
+	toEmail: "max.weber@gmx.de",
+	subject: "Ihr Paket wird heute zwischen 12:30 und 15:00 Uhr zugestellt",
+	preview: "Gute Nachrichten: Ihre Sendung befindet sich im Zustellfahrzeug. Sendungsnummer 003404341928…",
+	body: `Guten Tag,
 
 Ihre Sendung befindet sich in der Zustellung und wird voraussichtlich heute zwischen 12:30 und 15:00 Uhr an Ihre Hausadresse geliefert.
 
@@ -18210,43 +18542,41 @@ Sendungsnummer: 00340434192817263544
 Absender: Bücherhaus Lindemann
 
 Falls Sie nicht zu Hause sind, können Sie einen Wunschort oder eine Packstation festlegen.`,
-		receivedAt: hoursAgo(6),
-		folder: "inbox",
-		isRead: true,
-		isStarred: false,
-		attachments: []
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-8",
-		accountId: "acc-gmail",
-		fromName: "Nordic Coffee Roasters",
-		fromEmail: "offers@nordic-coffee.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Neue Kollektion: Winter-Röstung & 15 % Gutschein",
-		preview: "Entdecken Sie unsere neue helle Filterröstung aus Äthiopien – jetzt mit 15 Prozent Vorteil…",
-		body: `Liebe Kaffeefreunde,
+	receivedAt: hoursAgo(6),
+	folder: "inbox",
+	isRead: true,
+	isStarred: false,
+	attachments: []
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-8",
+	accountId: "acc-gmail",
+	fromName: "Nordic Coffee Roasters",
+	fromEmail: "offers@nordic-coffee.example",
+	toEmail: "max.weber@gmail.com",
+	subject: "Neue Kollektion: Winter-Röstung & 15 % Gutschein",
+	preview: "Entdecken Sie unsere neue helle Filterröstung aus Äthiopien – jetzt mit 15 Prozent Vorteil…",
+	body: `Liebe Kaffeefreunde,
 
 die neue Kollektion ist da! Unsere limitierte Winter-Röstung bringt feine Noten von Orange und gerösteter Haselnuss direkt in Ihre Tasse.
 
 Sichern Sie sich 15 % Rabatt auf die erste Bestellung mit dem Gutschein WINTERBOHNE.
 Hier abmelden, falls Sie keine Angebote mehr erhalten möchten.`,
-		receivedAt: daysAgo(2),
-		folder: "inbox",
-		isRead: true,
-		isStarred: false,
-		hasUnsubscribeHeader: true,
-		hasExternalImages: true,
-		attachments: []
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-9",
-		accountId: "acc-gmail",
-		fromName: "Dr. Katrin Hoffmann",
-		fromEmail: "praxis@zahnarzt-hoffmann.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Terminerinnerung: Vorsorge am Dienstag um 09:15 Uhr",
-		preview: "Guten Tag Herr Weber, wir möchten Sie freundlich an Ihren kommenden Termin am Dienstag erinnern…",
-		body: `Guten Tag Herr Weber,
+	receivedAt: daysAgo(2),
+	folder: "inbox",
+	isRead: true,
+	isStarred: false,
+	hasUnsubscribeHeader: true,
+	hasExternalImages: true,
+	attachments: []
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-9",
+	accountId: "acc-gmail",
+	fromName: "Dr. Katrin Hoffmann",
+	fromEmail: "praxis@zahnarzt-hoffmann.example",
+	toEmail: "max.weber@gmail.com",
+	subject: "Terminerinnerung: Vorsorge am Dienstag um 09:15 Uhr",
+	preview: "Guten Tag Herr Weber, wir möchten Sie freundlich an Ihren kommenden Termin am Dienstag erinnern…",
+	body: `Guten Tag Herr Weber,
 
 wir möchten Sie freundlich an Ihren Vorsorgetermin am Dienstag, den 22.12., um 09:15 Uhr erinnern.
 
@@ -18254,138 +18584,91 @@ Bitte bringen Sie Ihre elektronische Gesundheitskarte mit. Falls Sie den Termin 
 
 Mit freundlichen Grüßen
 Praxisteam Dr. Katrin Hoffmann`,
-		receivedAt: daysAgo(3),
-		folder: "inbox",
-		isRead: true,
-		isStarred: true,
-		attachments: []
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-10",
-		accountId: "acc-outlook",
-		fromName: "CloudShop Benachrichtigungen",
-		fromEmail: "no-reply@cloudshop-news.example",
-		toEmail: "m.weber@nordwerk-studio.de",
-		subject: "Sonderaktion: Zubehör im Flash Sale",
-		preview: "Nur für kurze Zeit ausgewählte Kabel, Docks und Adapter reduziert. Jetzt entdecken…",
-		body: `Sehr geehrter Kunde,
+	receivedAt: daysAgo(3),
+	folder: "inbox",
+	isRead: true,
+	isStarred: true,
+	attachments: []
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-10",
+	accountId: "acc-outlook",
+	fromName: "CloudShop Benachrichtigungen",
+	fromEmail: "no-reply@cloudshop-news.example",
+	toEmail: "m.weber@nordwerk-studio.de",
+	subject: "Sonderaktion: Zubehör im Flash Sale",
+	preview: "Nur für kurze Zeit ausgewählte Kabel, Docks und Adapter reduziert. Jetzt entdecken…",
+	body: `Sehr geehrter Kunde,
 
 im aktuellen Flash Sale warten attraktive Sonderaktionen auf Büro-Zubehör, USB-C Docks und Displays.
 
 Jetzt entdecken und sparen!
 Zum Abmelden klicken Sie bitte auf den Link in Ihren Kontoeinstellungen.`,
-		receivedAt: daysAgo(4),
-		folder: "inbox",
-		isRead: true,
-		isStarred: false,
-		hasUnsubscribeHeader: true,
-		hasExternalImages: true,
-		attachments: []
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-11",
-		accountId: "acc-outlook",
-		fromName: "Max Weber",
-		fromEmail: "m.weber@nordwerk-studio.de",
-		toEmail: "agentur@kreativ-partner.example",
-		subject: "Re: Freigabe Entwurf Q1-Kampagne",
-		preview: "Hallo Team, habt ihr bereits eine Rückmeldung zu den überarbeiteten Motiven?",
-		body: `Hallo Team,
+	receivedAt: daysAgo(4),
+	folder: "inbox",
+	isRead: true,
+	isStarred: false,
+	hasUnsubscribeHeader: true,
+	hasExternalImages: true,
+	attachments: []
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-11",
+	accountId: "acc-outlook",
+	fromName: "Max Weber",
+	fromEmail: "m.weber@nordwerk-studio.de",
+	toEmail: "agentur@kreativ-partner.example",
+	subject: "Re: Freigabe Entwurf Q1-Kampagne",
+	preview: "Hallo Team, habt ihr bereits eine Rückmeldung zu den überarbeiteten Motiven?",
+	body: `Hallo Team,
 
 habt ihr bereits eine Rückmeldung zu den überarbeiteten Motiven für die Q1-Kampagne? Wir würden den Termin gerne bis Ende der Woche fixieren.
 
 Beste Grüße
 Max`,
-		receivedAt: daysAgo(4),
-		folder: "sent",
-		isRead: true,
-		isStarred: false,
-		attachments: []
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-12",
-		accountId: "acc-gmail",
-		fromName: "Max Weber",
-		fromEmail: "max.weber@gmail.com",
-		toEmail: "lukas.brenner@posteo.de",
-		subject: "Packliste Garmisch",
-		preview: "Entwurf: Stirnlampen, Thermoskanne, Hüttenschuhe…",
-		body: `Hi Lukas,
+	receivedAt: daysAgo(4),
+	folder: "sent",
+	isRead: true,
+	isStarred: false,
+	attachments: []
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-12",
+	accountId: "acc-gmail",
+	fromName: "Max Weber",
+	fromEmail: "max.weber@gmail.com",
+	toEmail: "lukas.brenner@posteo.de",
+	subject: "Packliste Garmisch",
+	preview: "Entwurf: Stirnlampen, Thermoskanne, Hüttenschuhe…",
+	body: `Hi Lukas,
 
 hier schon mal meine kurze Packliste:
 - Stirnlampen & Ersatzakkus
 - Thermoskanne
 - Hüttenschuhe
 - Schneeketten (bringst du mit)`,
-		receivedAt: hoursAgo(3),
-		folder: "drafts",
-		isRead: true,
-		isStarred: false,
-		attachments: []
-	}, INITIAL_RULES, INITIAL_SENDERS),
-	seedMessage({
-		id: "m-13",
-		accountId: "acc-gmx",
-		fromName: "PayPal Sicherheitsteam",
-		fromEmail: "alert@secure-verify-account.xyz",
-		toEmail: "max.weber@gmx.de",
-		subject: "Letzte Warnung: Ihr Konto wird heute gesperrt – sofort handeln",
-		preview: "Bitte klicken Sie hier und bestätigen Sie Ihre Zugangsdaten unter http://198.51.100.24/login…",
-		body: `Sehr geehrter Kunde,
+	receivedAt: hoursAgo(3),
+	folder: "drafts",
+	isRead: true,
+	isStarred: false,
+	attachments: []
+}, INITIAL_RULES, INITIAL_SENDERS), seedMessage({
+	id: "m-13",
+	accountId: "acc-gmx",
+	fromName: "PayPal Sicherheitsteam",
+	fromEmail: "alert@secure-verify-account.xyz",
+	toEmail: "max.weber@gmx.de",
+	subject: "Letzte Warnung: Ihr Konto wird heute gesperrt – sofort handeln",
+	preview: "Bitte klicken Sie hier und bestätigen Sie Ihre Zugangsdaten unter http://198.51.100.24/login…",
+	body: `Sehr geehrter Kunde,
 
 Ihr Konto wurde vorübergehend eingeschränkt. Sie müssen sofort handeln und Ihr Passwort sowie Ihre Kreditkarte bestätigen.
 
 Bitte klicken Sie hier: http://198.51.100.24/verify`,
-		receivedAt: hoursAgo(3),
-		folder: "spam",
-		isRead: false,
-		isStarred: false,
-		hasExternalImages: true,
-		attachments: []
-	}, INITIAL_RULES, INITIAL_SENDERS)
-];
-var SIMULATED_INCOMING_POOL = [
-	{
-		accountId: "acc-outlook",
-		fromName: "Stefan Krüger",
-		fromEmail: "s.krueger@nordwerk-studio.de",
-		toEmail: "m.weber@nordwerk-studio.de",
-		subject: "Dringend: Kurze Freigabe für Kundenvorschau",
-		body: "Hallo Max,\n\nder Kunde hat gerade um einen früheren Link zur Vorschau gebeten. Könntest du die aktuelle Version bis 17 Uhr freigeben?\n\nDanke & viele Grüße\nStefan",
-		hasUnsubscribeHeader: false,
-		hasExternalImages: false
-	},
-	{
-		accountId: "acc-gmail",
-		fromName: "ReiseClub Angebote",
-		fromEmail: "promo@reiseclub-deals.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Flash Sale: 30 % Rabatt auf Städtereisen im Frühling",
-		body: "Nur heute sichern: Mit unserem Gutschein sparen Sie bis zu 30 Prozent bei Buchung eines Wochenendtrips. Jetzt entdecken oder jederzeit vom Newsletter abmelden.",
-		hasUnsubscribeHeader: true,
-		hasExternalImages: true
-	},
-	{
-		accountId: "acc-gmx",
-		fromName: "Hausverwaltung Isarblick",
-		fromEmail: "verwaltung@isarblick-wohnen.example",
-		toEmail: "max.weber@gmx.de",
-		subject: "Wichtige Info: Heizungswartung am Freitag",
-		body: "Guten Tag Herr Weber,\n\nam kommenden Freitag zwischen 08:00 und 11:00 Uhr findet die jährliche Wartung der Heizungsanlage statt. Bitte geben Sie kurz Rückmeldung, ob der Zugang möglich ist.\n\nFreundliche Grüße\nHausverwaltung Isarblick",
-		hasUnsubscribeHeader: false,
-		hasExternalImages: false
-	},
-	{
-		accountId: "acc-gmail",
-		fromName: "Kino Magazin",
-		fromEmail: "newsletter@kinomagazin.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Dein Wochenrückblick: Die besten Filmstarts im Januar",
-		body: "Hallo Filmfan, hier sind unsere Empfehlungen für dich und was du diese Woche verpasst hast. Folgen Sie uns auf Social Media oder hier abmelden.",
-		hasUnsubscribeHeader: true,
-		hasExternalImages: true
-	}
-];
+	receivedAt: hoursAgo(3),
+	folder: "spam",
+	isRead: false,
+	isStarred: false,
+	hasExternalImages: true,
+	attachments: []
+}, INITIAL_RULES, INITIAL_SENDERS);
 // src/components/SettingsView.tsx
 var ACCENTS = [
 	{
@@ -18462,7 +18745,7 @@ var ToggleRow = ({ title, description, checked, onChange }) => /* @__PURE__ */ i
 		children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${checked ? "translate-x-6" : "translate-x-1"}` })
 	})]
 });
-var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotifications, onSendTestNotification, onSimulateIncoming, onResetDemoData, onSecureWipe, onExportBackup, onImportBackup }) => {
+var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotifications, onSendTestNotification, onSimulateIncoming, onResetDemoData, onSecureWipe, onExportBackup, onImportBackup, hideDemoActions = false }) => {
 	const [backupPassword, setBackupPassword] = import_react.useState("");
 	const [backupBusy, setBackupBusy] = import_react.useState(false);
 	const [backupStatus, setBackupStatus] = import_react.useState(null);
@@ -18820,7 +19103,7 @@ var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotif
 								onClick: onSendTestNotification,
 								className: "min-h-[42px] inline-flex items-center gap-2 rounded-full bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] px-4 text-xs font-medium text-[var(--md-text)] cursor-pointer",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx(BellRing, { className: "h-4 w-4 text-[var(--md-primary)]" }), "Test-Benachrichtigung senden"]
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							}), !hideDemoActions && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 								type: "button",
 								onClick: onSimulateIncoming,
 								className: "min-h-[42px] inline-flex items-center gap-2 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] hover:opacity-90 px-4 text-xs font-medium cursor-pointer",
@@ -18881,7 +19164,7 @@ var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotif
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "pt-3 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-3",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(PWAInstallButton, { variant: "card" }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(PWAInstallButton, { variant: "card" }), !hideDemoActions && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
 								onClick: onResetDemoData,
 								className: "min-h-[40px] px-4 rounded-full text-xs font-medium text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] hover:text-[var(--md-text)] cursor-pointer",
@@ -19013,7 +19296,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-C9G3kwnJ.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-xz9lUaUz.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokuspost_mail";
 var channelInitialized = false;
@@ -19207,13 +19490,18 @@ var FOLDER_ITEMS = [
 ];
 var VIEW_LABELS = new Map(ALL_SMART_VIEWS.map((v) => [v.id, v.label]));
 var PRIMARY_TAB_VIEWS = /* @__PURE__ */ new Set(["relevant", "other"]);
+var IS_BUILT_APP = true;
+var DEFAULT_ACCOUNTS = [];
+var DEFAULT_MESSAGES = [];
+var DEFAULT_RULES = [];
+var DEFAULT_SENDERS = [];
 function App() {
 	const [vaultReady, setVaultReady] = import_react.useState(false);
-	const [accounts, setAccounts] = import_react.useState(INITIAL_ACCOUNTS);
-	const [messages, setMessages] = import_react.useState(INITIAL_MESSAGES);
-	const [rules, setRules] = import_react.useState(INITIAL_RULES);
+	const [accounts, setAccounts] = import_react.useState(DEFAULT_ACCOUNTS);
+	const [messages, setMessages] = import_react.useState(DEFAULT_MESSAGES);
+	const [rules, setRules] = import_react.useState(DEFAULT_RULES);
 	const [settings, setSettings] = import_react.useState(DEFAULT_SETTINGS);
-	const [senderProfiles, setSenderProfiles] = import_react.useState(INITIAL_SENDERS);
+	const [senderProfiles, setSenderProfiles] = import_react.useState(DEFAULT_SENDERS);
 	const [suggestions, setSuggestions] = import_react.useState([]);
 	const [section, setSection] = import_react.useState("mail");
 	const [activeFolder, setActiveFolder] = import_react.useState("inbox");
@@ -19238,7 +19526,7 @@ function App() {
 		subject: "",
 		body: ""
 	});
-	const simIndexRef = import_react.useRef(0);
+	import_react.useRef(0);
 	const toastTimerRef = import_react.useRef(null);
 	const searchInputRef = import_react.useRef(null);
 	import_react.useEffect(() => {
@@ -19252,16 +19540,16 @@ function App() {
 			loadEncrypted(STORAGE_KEYS.suggestions)
 		]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions]) => {
 			if (!active) return;
-			const loadedAcc = savedAcc && savedAcc.length > 0 ? savedAcc : INITIAL_ACCOUNTS;
+			const loadedAcc = savedAcc ?? DEFAULT_ACCOUNTS;
 			const loadedSettings = savedSettings ? {
 				...DEFAULT_SETTINGS,
 				...savedSettings,
 				visibleViews: savedSettings.visibleViews && savedSettings.visibleViews.length > 0 ? savedSettings.visibleViews : DEFAULT_SETTINGS.visibleViews,
 				viewOrder: savedSettings.viewOrder && savedSettings.viewOrder.length > 0 ? savedSettings.viewOrder : DEFAULT_SETTINGS.viewOrder
 			} : DEFAULT_SETTINGS;
-			const loadedRules = savedRules ?? INITIAL_RULES;
-			const loadedSenders = savedSenders ?? INITIAL_SENDERS;
-			const evaluated = applyRulesToMessages(savedMsg ?? INITIAL_MESSAGES, loadedRules, loadedSettings.sortingSensitivity, loadedSenders);
+			const loadedRules = savedRules ?? DEFAULT_RULES;
+			const loadedSenders = savedSenders ?? DEFAULT_SENDERS;
+			const evaluated = applyRulesToMessages(savedMsg ?? DEFAULT_MESSAGES, loadedRules, loadedSettings.sortingSensitivity, loadedSenders);
 			setAccounts(loadedAcc);
 			setSettings(loadedSettings);
 			setSenderProfiles(loadedSenders);
@@ -19310,6 +19598,7 @@ function App() {
 			const barColor = isDark ? THEME_META_COLORS.dark : THEME_META_COLORS.light[settings.accent];
 			if (meta) meta.setAttribute("content", barColor);
 			if (Capacitor.isNativePlatform()) {
+				StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
 				StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light }).catch(() => {});
 				StatusBar.setBackgroundColor({ color: isDark ? "#0F141B" : "#FFFFFF" }).catch(() => {});
 			}
@@ -19901,7 +20190,15 @@ function App() {
 		showToast({ title: `${count} Nachrichten aktualisiert` });
 	};
 	const openCompose = import_react.useCallback((draft) => {
-		const fallbackAcc = activeAccountId !== "all" ? activeAccountId : accounts[0]?.id || "acc-gmail";
+		if (accounts.length === 0) {
+			setSection("accounts");
+			showToast({
+				title: "Zuerst ein Konto hinzufügen",
+				description: "Verbinde ein E-Mail-Konto, um Nachrichten zu schreiben."
+			});
+			return;
+		}
+		const fallbackAcc = activeAccountId !== "all" ? activeAccountId : accounts[0].id;
 		setComposeDraft({
 			accountId: draft?.accountId || fallbackAcc,
 			to: draft?.to || "",
@@ -19911,10 +20208,56 @@ function App() {
 			draftId: draft?.draftId
 		});
 		setComposeOpen(true);
-	}, [activeAccountId, accounts]);
-	const handleSendMail = (draft) => {
+	}, [
+		activeAccountId,
+		accounts,
+		showToast
+	]);
+	const handleSendMail = async (draft) => {
 		const acc = accountMap.get(draft.accountId) || accounts[0];
-		const fullBody = acc?.signature ? `${draft.body.trim()}\n\n${acc.signature}` : draft.body;
+		if (!acc) {
+			showToast({
+				title: "Kein Konto ausgewählt",
+				description: "Bitte füge zuerst ein E-Mail-Konto hinzu.",
+				tone: "warning"
+			});
+			return;
+		}
+		const fullBody = acc.signature ? `${draft.body.trim()}\n\n${acc.signature}` : draft.body;
+		const creds = await loadAccountCredentials(acc.id);
+		if (creds) {
+			showToast({
+				title: "Sende Nachricht…",
+				description: `Über ${acc.smtpHost} (TLS)`
+			});
+			const sendRes = await sendRealMail({
+				smtpHost: acc.smtpHost,
+				smtpPort: acc.smtpPort,
+				username: creds.username,
+				password: creds.password,
+				fromEmail: acc.email,
+				fromName: acc.displayName,
+				toEmail: draft.to,
+				cc: draft.cc || void 0,
+				subject: draft.subject,
+				body: fullBody
+			});
+			if (!sendRes.ok) {
+				showToast({
+					title: "Versand fehlgeschlagen",
+					description: sendRes.message,
+					tone: "warning"
+				});
+				return;
+			}
+		} else {
+			showToast({
+				title: "Anmeldung erforderlich",
+				description: "Bitte hinterlege unter „Konten“ zuerst deine SMTP-Zugangsdaten.",
+				tone: "warning"
+			});
+			return;
+		}
 		const newMsg = {
 			id: `sent-${Date.now()}`,
 			accountId: acc.id,
@@ -19951,12 +20294,13 @@ function App() {
 		}));
 		setComposeOpen(false);
 		showToast({
-			title: "Nachricht gesendet",
+			title: creds ? "Nachricht verschlüsselt gesendet" : "Nachricht gespeichert (Demo)",
 			description: `An ${draft.to}`
 		});
 	};
 	const handleSaveDraft = (draft) => {
 		const acc = accountMap.get(draft.accountId) || accounts[0];
+		if (!acc) return;
 		const draftMsg = {
 			id: draft.draftId || `draft-${Date.now()}`,
 			accountId: acc.id,
@@ -19982,18 +20326,54 @@ function App() {
 		setComposeOpen(false);
 		showToast({ title: "Als Entwurf gespeichert" });
 	};
-	const handleQuickReply = (text) => {
+	const handleQuickReply = async (text) => {
 		if (!selectedMessage) return;
 		const acc = accountMap.get(selectedMessage.accountId) || accounts[0];
+		if (!acc) return;
+		const replySubject = selectedMessage.subject.startsWith("Re:") ? selectedMessage.subject : `Re: ${selectedMessage.subject}`;
+		const fullBody = acc.signature ? `${text}\n\n${acc.signature}` : text;
+		const creds = await loadAccountCredentials(acc.id);
+		if (creds) {
+			showToast({
+				title: "Sende Antwort…",
+				description: `Über ${acc.smtpHost} (TLS)`
+			});
+			const sendRes = await sendRealMail({
+				smtpHost: acc.smtpHost,
+				smtpPort: acc.smtpPort,
+				username: creds.username,
+				password: creds.password,
+				fromEmail: acc.email,
+				fromName: acc.displayName,
+				toEmail: selectedMessage.fromEmail,
+				subject: replySubject,
+				body: fullBody
+			});
+			if (!sendRes.ok) {
+				showToast({
+					title: "Antwort konnte nicht gesendet werden",
+					description: sendRes.message,
+					tone: "warning"
+				});
+				return;
+			}
+		} else {
+			showToast({
+				title: "Anmeldung erforderlich",
+				description: "Bitte hinterlege unter „Konten“ zuerst deine SMTP-Zugangsdaten.",
+				tone: "warning"
+			});
+			return;
+		}
 		const replyMsg = {
 			id: `sent-${Date.now()}`,
 			accountId: acc.id,
 			fromName: acc.displayName,
 			fromEmail: acc.email,
 			toEmail: selectedMessage.fromEmail,
-			subject: selectedMessage.subject.startsWith("Re:") ? selectedMessage.subject : `Re: ${selectedMessage.subject}`,
+			subject: replySubject,
 			preview: text.slice(0, 96),
-			body: acc?.signature ? `${text}\n\n${acc.signature}` : text,
+			body: fullBody,
 			receivedAt: (/* @__PURE__ */ new Date()).toISOString(),
 			folder: "sent",
 			category: "relevant",
@@ -20016,7 +20396,7 @@ function App() {
 			repliedCount: p.repliedCount + 1
 		}));
 		showToast({
-			title: "Antwort gesendet",
+			title: creds ? "Antwort verschlüsselt gesendet" : "Antwort gespeichert (Demo)",
 			description: `An ${selectedMessage.fromName}`
 		});
 	};
@@ -20039,75 +20419,7 @@ function App() {
 			description: sent ? "Überprüfe die Benachrichtigungsleiste." : "Erlaube Browser-Benachrichtigungen für System-Push."
 		});
 	};
-	const handleSimulateIncoming = async () => {
-		setIsSyncing(true);
-		window.setTimeout(async () => {
-			const template = SIMULATED_INCOMING_POOL[simIndexRef.current % SIMULATED_INCOMING_POOL.length];
-			simIndexRef.current += 1;
-			const classification = classifyMessage({
-				fromEmail: template.fromEmail,
-				fromName: template.fromName,
-				toEmail: template.toEmail,
-				subject: template.subject,
-				body: template.body,
-				hasUnsubscribeHeader: template.hasUnsubscribeHeader
-			}, rules, settings.sortingSensitivity, senderProfiles);
-			let initialFolder = "inbox";
-			if (classification.appliedActions?.targetFolder) initialFolder = classification.appliedActions.targetFolder;
-			else if (classification.appliedActions?.archive) initialFolder = "archive";
-			const newMsg = {
-				id: `in-${Date.now()}`,
-				accountId: accounts.some((a) => a.id === template.accountId) ? template.accountId : accounts[0].id,
-				fromName: template.fromName,
-				fromEmail: template.fromEmail,
-				toEmail: template.toEmail,
-				subject: template.subject,
-				preview: template.body.replace(/\n/g, " ").slice(0, 98),
-				body: template.body,
-				receivedAt: (/* @__PURE__ */ new Date()).toISOString(),
-				folder: initialFolder,
-				category: classification.category,
-				smartCategory: classification.smartCategory,
-				categoryScore: classification.score,
-				importance: classification.importance,
-				urgency: classification.urgency,
-				needsReply: classification.needsReply,
-				categoryReason: classification.reason,
-				scoreFactors: classification.factors,
-				categorySource: classification.source,
-				isRead: Boolean(classification.appliedActions?.markRead),
-				isStarred: Boolean(classification.appliedActions?.markStarred),
-				labels: classification.appliedActions?.label ? [classification.appliedActions.label] : void 0,
-				hasUnsubscribeHeader: template.hasUnsubscribeHeader,
-				hasExternalImages: template.hasExternalImages,
-				attachments: []
-			};
-			const nextMsgs = [newMsg, ...messages];
-			reapplyRules(nextMsgs, rules, settings.sortingSensitivity, senderProfiles);
-			setIsSyncing(false);
-			const catLabel = SMART_CATEGORY_LABELS[newMsg.smartCategory || newMsg.category];
-			if (shouldNotifyForCategory(newMsg.category, settings, newMsg.smartCategory)) {
-				const previewBody = settings.notificationPreview ? `${newMsg.fromName}: ${newMsg.subject}` : "Neue wichtige Nachricht im Posteingang.";
-				await dispatchPushNotification(`Neue Mail (${catLabel})`, previewBody);
-			}
-			showToast({
-				title: `Neu in „${catLabel}“`,
-				description: `${newMsg.fromName} — ${newMsg.subject}`,
-				actionLabel: "Öffnen",
-				onAction: () => {
-					setSection("mail");
-					setActiveFolder(newMsg.folder);
-					setActiveView(newMsg.category);
-					setSelectedMailId(newMsg.id);
-					setMessages((prev) => prev.map((m) => m.id === newMsg.id ? {
-						...m,
-						isRead: true
-					} : m));
-					setToast(null);
-				}
-			});
-		}, 360);
-	};
+	const handleSimulateIncoming = async () => {};
 	const handleAddRule = (input) => {
 		const nextRules = [{
 			...input,
@@ -20152,6 +20464,126 @@ function App() {
 	const handleDismissSuggestion = (id) => {
 		setSuggestions((prev) => prev.filter((s) => s.id !== id));
 	};
+	const syncAccounts = async (targetAccounts) => {
+		const enabled = targetAccounts.filter((a) => a.enabled);
+		const syncTargets = [];
+		for (const acc of enabled) {
+			const creds = await loadAccountCredentials(acc.id);
+			if (creds) syncTargets.push({
+				acc,
+				username: creds.username,
+				password: creds.password
+			});
+		}
+		if (syncTargets.length === 0) {
+			showToast({
+				title: accounts.length === 0 ? "Kein E-Mail-Konto eingerichtet" : "Keine Zugangsdaten gespeichert",
+				description: "Füge unter „Konten“ ein Postfach hinzu und aktiviere die sichere Speicherung.",
+				actionLabel: "Konten öffnen",
+				onAction: () => setSection("accounts")
+			});
+			return;
+		}
+		setIsSyncing(true);
+		const existingIds = new Set(messages.map((m) => m.id));
+		const newMsgs = [];
+		let firstError = "";
+		let syncedCount = 0;
+		for (const { acc, username, password } of syncTargets) {
+			const res = await fetchRealInbox({
+				imapHost: acc.imapHost,
+				imapPort: acc.imapPort,
+				username,
+				password,
+				limit: 20
+			});
+			if (!res.ok) {
+				firstError = firstError || `${acc.displayName}: ${res.message}`;
+				if (res.status === "auth_failed") setAccounts((prev) => prev.map((a) => a.id === acc.id ? {
+					...a,
+					authStatus: "failed"
+				} : a));
+				continue;
+			}
+			syncedCount += 1;
+			setAccounts((prev) => prev.map((a) => a.id === acc.id ? {
+				...a,
+				authStatus: "verified",
+				lastSyncedAt: (/* @__PURE__ */ new Date()).toISOString(),
+				inboxTotal: res.inboxTotal ?? a.inboxTotal
+			} : a));
+			for (const parsed of res.messages) {
+				const msgId = `imap-${acc.id}-${parsed.uid}`;
+				if (existingIds.has(msgId)) continue;
+				existingIds.add(msgId);
+				const classification = classifyMessage({
+					fromEmail: parsed.fromEmail,
+					fromName: parsed.fromName,
+					toEmail: parsed.toEmail || acc.email,
+					subject: parsed.subject,
+					body: parsed.body,
+					hasUnsubscribeHeader: parsed.hasUnsubscribeHeader
+				}, rules, settings.sortingSensitivity, senderProfiles);
+				let initialFolder = "inbox";
+				if (classification.appliedActions?.targetFolder) initialFolder = classification.appliedActions.targetFolder;
+				else if (classification.appliedActions?.archive) initialFolder = "archive";
+				newMsgs.push({
+					id: msgId,
+					accountId: acc.id,
+					fromName: parsed.fromName,
+					fromEmail: parsed.fromEmail,
+					toEmail: parsed.toEmail || acc.email,
+					cc: parsed.cc,
+					subject: parsed.subject,
+					preview: parsed.body.replace(/\s+/g, " ").slice(0, 100),
+					body: parsed.body,
+					receivedAt: parsed.receivedAt,
+					folder: initialFolder,
+					category: classification.category,
+					smartCategory: classification.smartCategory,
+					categoryScore: classification.score,
+					importance: classification.importance,
+					urgency: classification.urgency,
+					needsReply: classification.needsReply,
+					categoryReason: classification.reason,
+					scoreFactors: classification.factors,
+					categorySource: classification.source,
+					isRead: parsed.isRead || Boolean(classification.appliedActions?.markRead),
+					isStarred: Boolean(classification.appliedActions?.markStarred),
+					labels: classification.appliedActions?.label ? [classification.appliedActions.label] : void 0,
+					hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
+					hasExternalImages: parsed.hasExternalImages,
+					attachments: []
+				});
+			}
+		}
+		if (newMsgs.length > 0) {
+			const combined = [...newMsgs, ...messages].sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt));
+			reapplyRules(combined, rules, settings.sortingSensitivity, senderProfiles);
+			const importantNew = newMsgs.filter((m) => !m.isRead && shouldNotifyForCategory(m.category, settings, m.smartCategory));
+			if (importantNew.length > 0) {
+				const first = importantNew[0];
+				await dispatchPushNotification("FokusMail · Neue E-Mail", settings.notificationPreview ? `${first.fromName}: ${first.subject}` : `${importantNew.length} neue wichtige Nachricht(en).`);
+			}
+		}
+		setIsSyncing(false);
+		if (syncedCount === 0 && firstError) showToast({
+			title: "Synchronisierung fehlgeschlagen",
+			description: firstError,
+			tone: "warning"
+		});
+		else if (newMsgs.length > 0) showToast({
+			title: `${newMsgs.length} neue ${newMsgs.length === 1 ? "E-Mail" : "E-Mails"} abgerufen`,
+			description: firstError || "Verschlüsselt über TLS 1.2+ synchronisiert."
+		});
+		else showToast({
+			title: "Posteingang ist aktuell",
+			description: firstError || "Keine neuen Nachrichten vorhanden."
+		});
+	};
+	const handleSyncAll = async () => {
+		await syncAccounts(accounts);
+	};
 	const handleAddAccount = async (input, credentials) => {
 		const id = `acc-${Date.now()}`;
 		let hasCreds = false;
@@ -20167,6 +20599,7 @@ function App() {
 			title: acc.authStatus === "verified" ? "Konto per TLS angemeldet" : "Konto hinzugefügt",
 			description: acc.authStatus === "saved_local" ? `${acc.email} · Zugangsdaten lokal verschlüsselt gespeichert` : acc.email
 		});
+		if (hasCreds && acc.authStatus === "verified") syncAccounts([acc]);
 	};
 	const handleUpdateAccount = (id, patch) => {
 		setAccounts((prev) => prev.map((a) => a.id === id ? {
@@ -20177,6 +20610,7 @@ function App() {
 	const handleDeleteAccount = (id) => {
 		deleteAccountCredentials(id);
 		setAccounts((prev) => prev.filter((a) => a.id !== id));
+		setMessages((prev) => prev.filter((m) => m.accountId !== id));
 		if (activeAccountId === id) setActiveAccountId("all");
 		showToast({ title: "Konto & gespeicherte Zugangsdaten entfernt" });
 	};
@@ -20219,21 +20653,7 @@ function App() {
 		setSelectedMailId(null);
 		clearSelection();
 	};
-	const handleResetDemoData = () => {
-		const evaluated = applyRulesToMessages(INITIAL_MESSAGES, INITIAL_RULES, DEFAULT_SETTINGS.sortingSensitivity, INITIAL_SENDERS);
-		setAccounts(INITIAL_ACCOUNTS);
-		setRules(evaluated.rules);
-		setMessages(evaluated.messages);
-		setSettings(DEFAULT_SETTINGS);
-		setSenderProfiles(INITIAL_SENDERS);
-		setSuggestions([]);
-		setSelectedMailId(null);
-		clearSelection();
-		setActiveAccountId("all");
-		setActiveFolder("inbox");
-		setActiveView("relevant");
-		showToast({ title: "Beispieldaten wiederhergestellt" });
-	};
+	const handleResetDemoData = () => {};
 	import_react.useEffect(() => {
 		const onKeyDown = (e) => {
 			const target = e.target;
@@ -20509,9 +20929,9 @@ function App() {
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 										type: "button",
-										onClick: handleSimulateIncoming,
+										onClick: () => void handleSyncAll(),
 										disabled: isSyncing,
-										title: "Posteingang aktualisieren (Demo-Mail empfangen)",
+										title: "Posteingang synchronisieren (TLS)",
 										"aria-label": "Synchronisieren",
 										className: "min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0",
 										children: /* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: `h-4 w-4 ${isSyncing ? "animate-spin" : ""}` })
@@ -20791,11 +21211,17 @@ function App() {
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
 										className: "mt-4 text-base font-semibold text-[var(--md-text)]",
-										children: "Alles erledigt"
+										children: accounts.length === 0 ? "Willkommen bei FokusMail" : "Alles erledigt"
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-										className: "mt-1 text-xs text-[var(--md-text-muted)] max-w-[240px]",
-										children: searchQuery || hasActiveFilters ? "Keine E-Mails passen zu deiner Suche oder deinen Filtern." : activeFolder === "inbox" ? `Keine Nachrichten in der Ansicht „${VIEW_LABELS.get(activeView) || activeView}“.` : "Dieser Bereich ist aktuell leer."
+										className: "mt-1 text-xs text-[var(--md-text-muted)] max-w-[260px]",
+										children: accounts.length === 0 ? "Füge dein E-Mail-Konto hinzu, um Nachrichten direkt und verschlüsselt über TLS 1.2+ abzurufen und zu senden." : searchQuery || hasActiveFilters ? "Keine E-Mails passen zu deiner Suche oder deinen Filtern." : activeFolder === "inbox" ? `Keine Nachrichten in der Ansicht „${VIEW_LABELS.get(activeView) || activeView}“.` : "Dieser Bereich ist aktuell leer."
+									}),
+									accounts.length === 0 && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => setSection("accounts"),
+										className: "mt-5 min-h-[42px] px-5 rounded-full bg-[var(--md-primary)] text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] transition cursor-pointer",
+										children: "Konto hinzufügen"
 									})
 								]
 							}) : groupedMessages.map((group) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -20888,14 +21314,15 @@ function App() {
 					onResetDemoData: handleResetDemoData,
 					onExportBackup: handleExportBackup,
 					onImportBackup: handleImportBackup,
+					hideDemoActions: IS_BUILT_APP,
 					onSecureWipe: () => {
 						wipeAllSecureData().then(() => {
-							const evaluated = applyRulesToMessages(INITIAL_MESSAGES, INITIAL_RULES, DEFAULT_SETTINGS.sortingSensitivity, INITIAL_SENDERS);
-							setAccounts(INITIAL_ACCOUNTS);
+							const evaluated = applyRulesToMessages(DEFAULT_MESSAGES, DEFAULT_RULES, DEFAULT_SETTINGS.sortingSensitivity, DEFAULT_SENDERS);
+							setAccounts(DEFAULT_ACCOUNTS);
 							setRules(evaluated.rules);
 							setMessages(evaluated.messages);
 							setSettings(DEFAULT_SETTINGS);
-							setSenderProfiles(INITIAL_SENDERS);
+							setSenderProfiles(DEFAULT_SENDERS);
 							setSuggestions([]);
 							setSelectedMailId(null);
 							clearSelection();

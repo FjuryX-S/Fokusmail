@@ -38,7 +38,13 @@ import {
   SMART_CATEGORY_LABELS,
 } from './lib/categorizer';
 import {getDateGroupLabel} from './lib/format';
-import {deleteAccountCredentials, saveAccountCredentials} from './lib/imapClient';
+import {
+  deleteAccountCredentials,
+  fetchRealInbox,
+  loadAccountCredentials,
+  saveAccountCredentials,
+  sendRealMail,
+} from './lib/imapClient';
 import {
   applyDispositionToProfile,
   detectPendingFollowUps,
@@ -153,13 +159,19 @@ interface BackupPayload {
   suggestions?: LearningSuggestion[];
 }
 
+const IS_BUILT_APP = import.meta.env.PROD || Capacitor.isNativePlatform();
+const DEFAULT_ACCOUNTS: MailAccount[] = IS_BUILT_APP ? [] : INITIAL_ACCOUNTS;
+const DEFAULT_MESSAGES: MailMessage[] = IS_BUILT_APP ? [] : INITIAL_MESSAGES;
+const DEFAULT_RULES: SortingRule[] = IS_BUILT_APP ? [] : INITIAL_RULES;
+const DEFAULT_SENDERS: SenderProfile[] = IS_BUILT_APP ? [] : INITIAL_SENDERS;
+
 export default function App() {
   const [vaultReady, setVaultReady] = useState(false);
-  const [accounts, setAccounts] = useState<MailAccount[]>(INITIAL_ACCOUNTS);
-  const [messages, setMessages] = useState<MailMessage[]>(INITIAL_MESSAGES);
-  const [rules, setRules] = useState<SortingRule[]>(INITIAL_RULES);
+  const [accounts, setAccounts] = useState<MailAccount[]>(DEFAULT_ACCOUNTS);
+  const [messages, setMessages] = useState<MailMessage[]>(DEFAULT_MESSAGES);
+  const [rules, setRules] = useState<SortingRule[]>(DEFAULT_RULES);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
-  const [senderProfiles, setSenderProfiles] = useState<SenderProfile[]>(INITIAL_SENDERS);
+  const [senderProfiles, setSenderProfiles] = useState<SenderProfile[]>(DEFAULT_SENDERS);
   const [suggestions, setSuggestions] = useState<LearningSuggestion[]>([]);
 
   const [section, setSection] = useState<AppSection>('mail');
@@ -204,7 +216,7 @@ export default function App() {
       loadEncrypted<LearningSuggestion[]>(STORAGE_KEYS.suggestions),
     ]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions]) => {
       if (!active) return;
-      const loadedAcc = savedAcc && savedAcc.length > 0 ? savedAcc : INITIAL_ACCOUNTS;
+      const loadedAcc = savedAcc ?? DEFAULT_ACCOUNTS;
       const loadedSettings: AppSettings = savedSettings
         ? {
             ...DEFAULT_SETTINGS,
@@ -219,9 +231,9 @@ export default function App() {
                 : DEFAULT_SETTINGS.viewOrder,
           }
         : DEFAULT_SETTINGS;
-      const loadedRules = savedRules ?? INITIAL_RULES;
-      const loadedSenders = savedSenders ?? INITIAL_SENDERS;
-      const loadedMsgs = savedMsg ?? INITIAL_MESSAGES;
+      const loadedRules = savedRules ?? DEFAULT_RULES;
+      const loadedSenders = savedSenders ?? DEFAULT_SENDERS;
+      const loadedMsgs = savedMsg ?? DEFAULT_MESSAGES;
       const evaluated = applyRulesToMessages(
         loadedMsgs,
         loadedRules,
@@ -295,6 +307,7 @@ export default function App() {
       }
 
       if (Capacitor.isNativePlatform()) {
+        void StatusBar.setOverlaysWebView({overlay: false}).catch(() => {});
         void StatusBar.setStyle({
           style: isDark ? Style.Dark : Style.Light,
         }).catch(() => {});
@@ -1042,8 +1055,16 @@ export default function App() {
 
   const openCompose = useCallback(
     (draft?: Partial<ComposeDraft>) => {
+      if (accounts.length === 0) {
+        setSection('accounts');
+        showToast({
+          title: 'Zuerst ein Konto hinzufügen',
+          description: 'Verbinde ein E-Mail-Konto, um Nachrichten zu schreiben.',
+        });
+        return;
+      }
       const fallbackAcc =
-        activeAccountId !== 'all' ? activeAccountId : accounts[0]?.id || 'acc-gmail';
+        activeAccountId !== 'all' ? activeAccountId : accounts[0].id;
       setComposeDraft({
         accountId: draft?.accountId || fallbackAcc,
         to: draft?.to || '',
@@ -1054,14 +1075,57 @@ export default function App() {
       });
       setComposeOpen(true);
     },
-    [activeAccountId, accounts]
+    [activeAccountId, accounts, showToast]
   );
 
-  const handleSendMail = (draft: ComposeDraft) => {
+  const handleSendMail = async (draft: ComposeDraft) => {
     const acc = accountMap.get(draft.accountId) || accounts[0];
-    const fullBody = acc?.signature
+    if (!acc) {
+      showToast({
+        title: 'Kein Konto ausgewählt',
+        description: 'Bitte füge zuerst ein E-Mail-Konto hinzu.',
+        tone: 'warning',
+      });
+      return;
+    }
+
+    const fullBody = acc.signature
       ? `${draft.body.trim()}\n\n${acc.signature}`
       : draft.body;
+
+    const creds = await loadAccountCredentials(acc.id);
+    if (creds) {
+      showToast({title: 'Sende Nachricht…', description: `Über ${acc.smtpHost} (TLS)`});
+      const sendRes = await sendRealMail({
+        smtpHost: acc.smtpHost,
+        smtpPort: acc.smtpPort,
+        username: creds.username,
+        password: creds.password,
+        fromEmail: acc.email,
+        fromName: acc.displayName,
+        toEmail: draft.to,
+        cc: draft.cc || undefined,
+        subject: draft.subject,
+        body: fullBody,
+      });
+      if (!sendRes.ok) {
+        showToast({
+          title: 'Versand fehlgeschlagen',
+          description: sendRes.message,
+          tone: 'warning',
+        });
+        // Keep compose window open so the user never loses the written email
+        return;
+      }
+    } else if (IS_BUILT_APP) {
+      showToast({
+        title: 'Anmeldung erforderlich',
+        description: 'Bitte hinterlege unter „Konten“ zuerst deine SMTP-Zugangsdaten.',
+        tone: 'warning',
+      });
+      return;
+    }
+
     const newMsg: MailMessage = {
       id: `sent-${Date.now()}`,
       accountId: acc.id,
@@ -1102,11 +1166,15 @@ export default function App() {
       repliedCount: p.repliedCount + 1,
     }));
     setComposeOpen(false);
-    showToast({title: 'Nachricht gesendet', description: `An ${draft.to}`});
+    showToast({
+      title: creds ? 'Nachricht verschlüsselt gesendet' : 'Nachricht gespeichert (Demo)',
+      description: `An ${draft.to}`,
+    });
   };
 
   const handleSaveDraft = (draft: ComposeDraft) => {
     const acc = accountMap.get(draft.accountId) || accounts[0];
+    if (!acc) return;
     const draftMsg: MailMessage = {
       id: draft.draftId || `draft-${Date.now()}`,
       accountId: acc.id,
@@ -1136,20 +1204,55 @@ export default function App() {
     showToast({title: 'Als Entwurf gespeichert'});
   };
 
-  const handleQuickReply = (text: string) => {
+  const handleQuickReply = async (text: string) => {
     if (!selectedMessage) return;
     const acc = accountMap.get(selectedMessage.accountId) || accounts[0];
+    if (!acc) return;
+    const replySubject = selectedMessage.subject.startsWith('Re:')
+      ? selectedMessage.subject
+      : `Re: ${selectedMessage.subject}`;
+    const fullBody = acc.signature ? `${text}\n\n${acc.signature}` : text;
+
+    const creds = await loadAccountCredentials(acc.id);
+    if (creds) {
+      showToast({title: 'Sende Antwort…', description: `Über ${acc.smtpHost} (TLS)`});
+      const sendRes = await sendRealMail({
+        smtpHost: acc.smtpHost,
+        smtpPort: acc.smtpPort,
+        username: creds.username,
+        password: creds.password,
+        fromEmail: acc.email,
+        fromName: acc.displayName,
+        toEmail: selectedMessage.fromEmail,
+        subject: replySubject,
+        body: fullBody,
+      });
+      if (!sendRes.ok) {
+        showToast({
+          title: 'Antwort konnte nicht gesendet werden',
+          description: sendRes.message,
+          tone: 'warning',
+        });
+        return;
+      }
+    } else if (IS_BUILT_APP) {
+      showToast({
+        title: 'Anmeldung erforderlich',
+        description: 'Bitte hinterlege unter „Konten“ zuerst deine SMTP-Zugangsdaten.',
+        tone: 'warning',
+      });
+      return;
+    }
+
     const replyMsg: MailMessage = {
       id: `sent-${Date.now()}`,
       accountId: acc.id,
       fromName: acc.displayName,
       fromEmail: acc.email,
       toEmail: selectedMessage.fromEmail,
-      subject: selectedMessage.subject.startsWith('Re:')
-        ? selectedMessage.subject
-        : `Re: ${selectedMessage.subject}`,
+      subject: replySubject,
       preview: text.slice(0, 96),
-      body: acc?.signature ? `${text}\n\n${acc.signature}` : text,
+      body: fullBody,
       receivedAt: new Date().toISOString(),
       folder: 'sent',
       category: 'relevant',
@@ -1172,7 +1275,10 @@ export default function App() {
       ...p,
       repliedCount: p.repliedCount + 1,
     }));
-    showToast({title: 'Antwort gesendet', description: `An ${selectedMessage.fromName}`});
+    showToast({
+      title: creds ? 'Antwort verschlüsselt gesendet' : 'Antwort gespeichert (Demo)',
+      description: `An ${selectedMessage.fromName}`,
+    });
   };
 
   const handleRequestNotifications = async () => {
@@ -1208,6 +1314,7 @@ export default function App() {
   };
 
   const handleSimulateIncoming = async () => {
+    if (import.meta.env.PROD) return;
     setIsSyncing(true);
     window.setTimeout(async () => {
       const template =
@@ -1349,6 +1456,169 @@ export default function App() {
     setSuggestions((prev) => prev.filter((s) => s.id !== id));
   };
 
+  const syncAccounts = async (targetAccounts: MailAccount[]) => {
+    const enabled = targetAccounts.filter((a) => a.enabled);
+    const syncTargets: Array<{acc: MailAccount; username: string; password: string}> = [];
+    for (const acc of enabled) {
+      const creds = await loadAccountCredentials(acc.id);
+      if (creds) {
+        syncTargets.push({acc, username: creds.username, password: creds.password});
+      }
+    }
+
+    if (syncTargets.length === 0) {
+      if (IS_BUILT_APP) {
+        showToast({
+          title: accounts.length === 0 ? 'Kein E-Mail-Konto eingerichtet' : 'Keine Zugangsdaten gespeichert',
+          description: 'Füge unter „Konten“ ein Postfach hinzu und aktiviere die sichere Speicherung.',
+          actionLabel: 'Konten öffnen',
+          onAction: () => setSection('accounts'),
+        });
+      } else {
+        await handleSimulateIncoming();
+      }
+      return;
+    }
+
+    setIsSyncing(true);
+    const existingIds = new Set(messages.map((m) => m.id));
+    const newMsgs: MailMessage[] = [];
+    let firstError = '';
+    let syncedCount = 0;
+
+    for (const {acc, username, password} of syncTargets) {
+      const res = await fetchRealInbox({
+        imapHost: acc.imapHost,
+        imapPort: acc.imapPort,
+        username,
+        password,
+        limit: 20,
+      });
+      if (!res.ok) {
+        firstError = firstError || `${acc.displayName}: ${res.message}`;
+        if (res.status === 'auth_failed') {
+          setAccounts((prev) =>
+            prev.map((a) => (a.id === acc.id ? {...a, authStatus: 'failed'} : a))
+          );
+        }
+        continue;
+      }
+      syncedCount += 1;
+      setAccounts((prev) =>
+        prev.map((a) =>
+          a.id === acc.id
+            ? {
+                ...a,
+                authStatus: 'verified',
+                lastSyncedAt: new Date().toISOString(),
+                inboxTotal: res.inboxTotal ?? a.inboxTotal,
+              }
+            : a
+        )
+      );
+
+      for (const parsed of res.messages) {
+        const msgId = `imap-${acc.id}-${parsed.uid}`;
+        if (existingIds.has(msgId)) continue;
+        existingIds.add(msgId);
+
+        const classification = classifyMessage(
+          {
+            fromEmail: parsed.fromEmail,
+            fromName: parsed.fromName,
+            toEmail: parsed.toEmail || acc.email,
+            subject: parsed.subject,
+            body: parsed.body,
+            hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
+          },
+          rules,
+          settings.sortingSensitivity,
+          senderProfiles
+        );
+
+        let initialFolder: MailFolder = 'inbox';
+        if (classification.appliedActions?.targetFolder) {
+          initialFolder = classification.appliedActions.targetFolder;
+        } else if (classification.appliedActions?.archive) {
+          initialFolder = 'archive';
+        }
+
+        newMsgs.push({
+          id: msgId,
+          accountId: acc.id,
+          fromName: parsed.fromName,
+          fromEmail: parsed.fromEmail,
+          toEmail: parsed.toEmail || acc.email,
+          cc: parsed.cc,
+          subject: parsed.subject,
+          preview: parsed.body.replace(/\s+/g, ' ').slice(0, 100),
+          body: parsed.body,
+          receivedAt: parsed.receivedAt,
+          folder: initialFolder,
+          category: classification.category,
+          smartCategory: classification.smartCategory,
+          categoryScore: classification.score,
+          importance: classification.importance,
+          urgency: classification.urgency,
+          needsReply: classification.needsReply,
+          categoryReason: classification.reason,
+          scoreFactors: classification.factors,
+          categorySource: classification.source,
+          isRead: parsed.isRead || Boolean(classification.appliedActions?.markRead),
+          isStarred: Boolean(classification.appliedActions?.markStarred),
+          labels: classification.appliedActions?.label
+            ? [classification.appliedActions.label]
+            : undefined,
+          hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
+          hasExternalImages: parsed.hasExternalImages,
+          attachments: [],
+        });
+      }
+    }
+
+    if (newMsgs.length > 0) {
+      const combined = [...newMsgs, ...messages].sort(
+        (a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt)
+      );
+      reapplyRules(combined, rules, settings.sortingSensitivity, senderProfiles);
+      const importantNew = newMsgs.filter(
+        (m) =>
+          !m.isRead && shouldNotifyForCategory(m.category, settings, m.smartCategory)
+      );
+      if (importantNew.length > 0) {
+        const first = importantNew[0];
+        const bodyText = settings.notificationPreview
+          ? `${first.fromName}: ${first.subject}`
+          : `${importantNew.length} neue wichtige Nachricht(en).`;
+        await dispatchPushNotification('FokusMail · Neue E-Mail', bodyText);
+      }
+    }
+
+    setIsSyncing(false);
+
+    if (syncedCount === 0 && firstError) {
+      showToast({
+        title: 'Synchronisierung fehlgeschlagen',
+        description: firstError,
+        tone: 'warning',
+      });
+    } else if (newMsgs.length > 0) {
+      showToast({
+        title: `${newMsgs.length} neue ${newMsgs.length === 1 ? 'E-Mail' : 'E-Mails'} abgerufen`,
+        description: firstError || 'Verschlüsselt über TLS 1.2+ synchronisiert.',
+      });
+    } else {
+      showToast({
+        title: 'Posteingang ist aktuell',
+        description: firstError || 'Keine neuen Nachrichten vorhanden.',
+      });
+    }
+  };
+
+  const handleSyncAll = async () => {
+    await syncAccounts(accounts);
+  };
+
   // Accounts handlers
   const handleAddAccount = async (
     input: Omit<MailAccount, 'id' | 'lastSyncedAt'>,
@@ -1376,6 +1646,9 @@ export default function App() {
           ? `${acc.email} · Zugangsdaten lokal verschlüsselt gespeichert`
           : acc.email,
     });
+    if (hasCreds && acc.authStatus === 'verified') {
+      void syncAccounts([acc]);
+    }
   };
 
   const handleUpdateAccount = (id: string, patch: Partial<MailAccount>) => {
@@ -1387,6 +1660,7 @@ export default function App() {
   const handleDeleteAccount = (id: string) => {
     void deleteAccountCredentials(id);
     setAccounts((prev) => prev.filter((a) => a.id !== id));
+    setMessages((prev) => prev.filter((m) => m.accountId !== id));
     if (activeAccountId === id) setActiveAccountId('all');
     showToast({title: 'Konto & gespeicherte Zugangsdaten entfernt'});
   };
@@ -1437,6 +1711,7 @@ export default function App() {
   };
 
   const handleResetDemoData = () => {
+    if (import.meta.env.PROD) return;
     const evaluated = applyRulesToMessages(
       INITIAL_MESSAGES,
       INITIAL_RULES,
@@ -1840,9 +2115,9 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={handleSimulateIncoming}
+                    onClick={() => void handleSyncAll()}
                     disabled={isSyncing}
-                    title="Posteingang aktualisieren (Demo-Mail empfangen)"
+                    title="Posteingang synchronisieren (TLS)"
                     aria-label="Synchronisieren"
                     className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0"
                   >
@@ -2179,15 +2454,26 @@ export default function App() {
                       <Inbox className="h-6 w-6" />
                     </div>
                     <h3 className="mt-4 text-base font-semibold text-[var(--md-text)]">
-                      Alles erledigt
+                      {accounts.length === 0 ? 'Willkommen bei FokusMail' : 'Alles erledigt'}
                     </h3>
-                    <p className="mt-1 text-xs text-[var(--md-text-muted)] max-w-[240px]">
-                      {searchQuery || hasActiveFilters
-                        ? 'Keine E-Mails passen zu deiner Suche oder deinen Filtern.'
-                        : activeFolder === 'inbox'
-                          ? `Keine Nachrichten in der Ansicht „${VIEW_LABELS.get(activeView) || activeView}“.`
-                          : 'Dieser Bereich ist aktuell leer.'}
+                    <p className="mt-1 text-xs text-[var(--md-text-muted)] max-w-[260px]">
+                      {accounts.length === 0
+                        ? 'Füge dein E-Mail-Konto hinzu, um Nachrichten direkt und verschlüsselt über TLS 1.2+ abzurufen und zu senden.'
+                        : searchQuery || hasActiveFilters
+                          ? 'Keine E-Mails passen zu deiner Suche oder deinen Filtern.'
+                          : activeFolder === 'inbox'
+                            ? `Keine Nachrichten in der Ansicht „${VIEW_LABELS.get(activeView) || activeView}“.`
+                            : 'Dieser Bereich ist aktuell leer.'}
                     </p>
+                    {accounts.length === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSection('accounts')}
+                        className="mt-5 min-h-[42px] px-5 rounded-full bg-[var(--md-primary)] text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] transition cursor-pointer"
+                      >
+                        Konto hinzufügen
+                      </button>
+                    )}
                   </div>
                 ) : (
                   groupedMessages.map((group) => (
@@ -2336,19 +2622,20 @@ export default function App() {
             onResetDemoData={handleResetDemoData}
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
+            hideDemoActions={IS_BUILT_APP}
             onSecureWipe={() => {
               void wipeAllSecureData().then(() => {
                 const evaluated = applyRulesToMessages(
-                  INITIAL_MESSAGES,
-                  INITIAL_RULES,
+                  DEFAULT_MESSAGES,
+                  DEFAULT_RULES,
                   DEFAULT_SETTINGS.sortingSensitivity,
-                  INITIAL_SENDERS
+                  DEFAULT_SENDERS
                 );
-                setAccounts(INITIAL_ACCOUNTS);
+                setAccounts(DEFAULT_ACCOUNTS);
                 setRules(evaluated.rules);
                 setMessages(evaluated.messages);
                 setSettings(DEFAULT_SETTINGS);
-                setSenderProfiles(INITIAL_SENDERS);
+                setSenderProfiles(DEFAULT_SENDERS);
                 setSuggestions([]);
                 setSelectedMailId(null);
                 clearSelection();

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import path from 'node:path';
@@ -122,6 +123,552 @@ interface ImapCheckOutcome {
   message: string;
   inboxTotal?: number;
   inboxUnseen?: number;
+}
+
+export interface RawFetchedMail {
+  uid: string;
+  isRead: boolean;
+  rawHeaders: string;
+  rawBody: string;
+}
+
+interface ImapFetchOutcome {
+  ok: boolean;
+  code: 'OK' | 'AUTH_FAILED' | 'CONNECT_FAILED';
+  message: string;
+  inboxTotal?: number;
+  items: RawFetchedMail[];
+}
+
+const EMAIL_REGEX = /^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]{2,}$/;
+
+function isAsciiString(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    if (value.charCodeAt(i) > 127) return false;
+  }
+  return true;
+}
+
+function encodeMimeHeader(value: string): string {
+  const clean = value.replace(/[\r\n\0]/g, '').trim();
+  if (isAsciiString(clean)) return clean;
+  return `=?UTF-8?B?${Buffer.from(clean, 'utf8').toString('base64')}?=`;
+}
+
+function buildRfc5322Message(params: {
+  fromEmail: string;
+  fromName: string;
+  toEmail: string;
+  cc: string;
+  subject: string;
+  body: string;
+}): string {
+  const domain = params.fromEmail.split('@')[1] || 'fokusmail.local';
+  const safeName = params.fromName.replace(/[\r\n\0"]/g, '').trim();
+  const fromLine = safeName
+    ? isAsciiString(safeName)
+      ? `From: "${safeName}" <${params.fromEmail}>`
+      : `From: ${encodeMimeHeader(safeName)} <${params.fromEmail}>`
+    : `From: <${params.fromEmail}>`;
+
+  const headers = [
+    fromLine,
+    `To: <${params.toEmail}>`,
+    ...(params.cc ? [`Cc: <${params.cc}>`] : []),
+    `Subject: ${encodeMimeHeader(params.subject)}`,
+    `Date: ${new Date().toUTCString()}`,
+    `Message-ID: <${crypto.randomUUID()}@${domain}>`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: 8bit',
+  ];
+
+  // Normalize line endings and apply SMTP dot-stuffing per RFC 5321 §4.5.2
+  const normalizedBody = params.body
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split('\n')
+    .map((line) => (line.startsWith('.') ? `.${line}` : line))
+    .join('\r\n');
+
+  return `${headers.join('\r\n')}\r\n\r\n${normalizedBody}`;
+}
+
+/**
+ * Fetches up to `limit` newest messages from INBOX over pinned-IP TLSv1.2+
+ * using non-destructive BODY.PEEK so unread status is never changed on the server.
+ */
+async function fetchImapOverTls(
+  resolvedIp: string,
+  servername: string,
+  port: number,
+  username: string,
+  password: string,
+  limit: number
+): Promise<ImapFetchOutcome> {
+  return new Promise<ImapFetchOutcome>((resolve) => {
+    let settled = false;
+    let rawBuf = Buffer.alloc(0);
+    let stage: 'greeting' | 'login' | 'select' | 'search' | 'fetching' | 'done' = 'greeting';
+    let inboxTotal: number | undefined;
+    let uidsToFetch: string[] = [];
+    let currentFetchIdx = 0;
+    let currentTag = '';
+    const items: RawFetchedMail[] = [];
+    let curIsRead = false;
+    let curHeaders = '';
+    let curBody = '';
+    let waitingLiteralBytes = 0;
+    let waitingLiteralTarget: 'headers' | 'body' | 'discard' = 'discard';
+    let pendingTarget: 'headers' | 'body' | 'discard' = 'discard';
+
+    const finish = (outcome: ImapFetchOutcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        if (!socket.destroyed) {
+          socket.write('A999 LOGOUT\r\n');
+          socket.end();
+        }
+      } catch {
+        // ignore close errors
+      }
+      setTimeout(() => {
+        if (!socket.destroyed) socket.destroy();
+      }, 150);
+      resolve(outcome);
+    };
+
+    const startNextFetch = () => {
+      if (currentFetchIdx >= uidsToFetch.length) {
+        stage = 'done';
+        finish({
+          ok: true,
+          code: 'OK',
+          message: 'Posteingang erfolgreich abgerufen.',
+          inboxTotal,
+          items,
+        });
+        return;
+      }
+      const uid = uidsToFetch[currentFetchIdx];
+      currentTag = `F${currentFetchIdx + 1}`;
+      curIsRead = false;
+      curHeaders = '';
+      curBody = '';
+      pendingTarget = 'discard';
+      stage = 'fetching';
+      socket.write(
+        `${currentTag} UID FETCH ${uid} (FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE)] BODY.PEEK[TEXT]<0.24576>)\r\n`
+      );
+    };
+
+    const socket = tls.connect({
+      host: resolvedIp,
+      port,
+      servername,
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+    });
+
+    const timer = setTimeout(() => {
+      finish({
+        ok: false,
+        code: 'CONNECT_FAILED',
+        message: 'Zeitüberschreitung beim Abruf vom IMAP-Server.',
+        items,
+      });
+    }, 18_000);
+
+    const processBuffer = () => {
+      while (!settled) {
+        if (waitingLiteralBytes > 0) {
+          if (rawBuf.length < waitingLiteralBytes) return;
+          const literalChunk = rawBuf.subarray(0, waitingLiteralBytes).toString('utf8');
+          rawBuf = rawBuf.subarray(waitingLiteralBytes);
+          waitingLiteralBytes = 0;
+          if (waitingLiteralTarget === 'headers') {
+            curHeaders += literalChunk;
+          } else if (waitingLiteralTarget === 'body') {
+            curBody += literalChunk;
+          }
+          waitingLiteralTarget = 'discard';
+          continue;
+        }
+
+        const nlIdx = rawBuf.indexOf('\r\n');
+        if (nlIdx === -1) return;
+        const line = rawBuf.subarray(0, nlIdx).toString('utf8');
+        rawBuf = rawBuf.subarray(nlIdx + 2);
+
+        const litMatch = /\{(\d+)\}$/.exec(line);
+        if (litMatch) {
+          const byteLen = Number(litMatch[1]);
+          if (Number.isInteger(byteLen) && byteLen > 0 && byteLen <= 524_288) {
+            const upper = line.toUpperCase();
+            if (upper.includes('FLAGS (') && upper.includes('\\SEEN')) {
+              curIsRead = true;
+            }
+            if (upper.includes('BODY[HEADER')) {
+              waitingLiteralTarget = 'headers';
+            } else if (upper.includes('BODY[TEXT]')) {
+              waitingLiteralTarget = 'body';
+            } else {
+              waitingLiteralTarget = pendingTarget;
+            }
+            pendingTarget = 'discard';
+            waitingLiteralBytes = byteLen;
+            continue;
+          }
+        }
+
+        if (stage === 'greeting') {
+          if (/^\*\s+(OK|PREAUTH)\b/i.test(line)) {
+            stage = 'login';
+            socket.write(`A1 LOGIN ${escapeImapQuoted(username)} ${escapeImapQuoted(password)}\r\n`);
+          } else if (/^\*\s+BYE\b/i.test(line)) {
+            finish({
+              ok: false,
+              code: 'CONNECT_FAILED',
+              message: 'Der IMAP-Server hat die Verbindung abgelehnt.',
+              items: [],
+            });
+            return;
+          }
+        } else if (stage === 'login') {
+          if (/^A1\s+OK\b/i.test(line)) {
+            stage = 'select';
+            socket.write('A2 SELECT INBOX\r\n');
+          } else if (/^A1\s+(NO|BAD)\b/i.test(line)) {
+            finish({
+              ok: false,
+              code: 'AUTH_FAILED',
+              message: 'Anmeldung abgelehnt. Bitte prüfe deine gespeicherten Zugangsdaten.',
+              items: [],
+            });
+            return;
+          }
+        } else if (stage === 'select') {
+          const existsMatch = /^\*\s+(\d+)\s+EXISTS\b/i.exec(line);
+          if (existsMatch) inboxTotal = Number(existsMatch[1]);
+          if (/^A2\s+OK\b/i.test(line)) {
+            stage = 'search';
+            socket.write('A3 UID SEARCH ALL\r\n');
+          } else if (/^A2\s+(NO|BAD)\b/i.test(line)) {
+            finish({
+              ok: false,
+              code: 'CONNECT_FAILED',
+              message: 'Der Posteingang (INBOX) konnte nicht geöffnet werden.',
+              items: [],
+            });
+            return;
+          }
+        } else if (stage === 'search') {
+          if (/^\*\s+SEARCH\b/i.test(line)) {
+            const nums = line.slice(8).match(/\b\d+\b/g) || [];
+            uidsToFetch = nums.reverse().slice(0, limit);
+          } else if (/^A3\s+(OK|NO|BAD)\b/i.test(line)) {
+            startNextFetch();
+          }
+        } else if (stage === 'fetching') {
+          const upper = line.toUpperCase();
+          if (upper.includes('FLAGS (') && upper.includes('\\SEEN')) {
+            curIsRead = true;
+          }
+          if (upper.includes('BODY[HEADER')) pendingTarget = 'headers';
+          if (upper.includes('BODY[TEXT]')) pendingTarget = 'body';
+
+          if (upper.startsWith(`${currentTag} OK`)) {
+            items.push({
+              uid: uidsToFetch[currentFetchIdx],
+              isRead: curIsRead,
+              rawHeaders: curHeaders,
+              rawBody: curBody,
+            });
+            currentFetchIdx += 1;
+            startNextFetch();
+          } else if (
+            upper.startsWith(`${currentTag} NO`) ||
+            upper.startsWith(`${currentTag} BAD`)
+          ) {
+            currentFetchIdx += 1;
+            startNextFetch();
+          }
+        }
+      }
+    };
+
+    socket.on('data', (chunk: Buffer) => {
+      if (settled) return;
+      if (rawBuf.length + chunk.length > 2_000_000) {
+        finish({
+          ok: false,
+          code: 'CONNECT_FAILED',
+          message: 'Antwortgröße des IMAP-Servers überschritten.',
+          items,
+        });
+        return;
+      }
+      rawBuf = Buffer.concat([rawBuf, chunk]);
+      processBuffer();
+    });
+
+    socket.on('error', () => {
+      finish({
+        ok: false,
+        code: 'CONNECT_FAILED',
+        message: 'Verbindung zum IMAP-Server fehlgeschlagen.',
+        items,
+      });
+    });
+
+    socket.on('end', () => {
+      if (!settled) {
+        finish({
+          ok: false,
+          code: items.length > 0 ? 'OK' : 'CONNECT_FAILED',
+          message:
+            items.length > 0
+              ? 'Posteingang teilweise abgerufen.'
+              : 'Der IMAP-Server hat die Verbindung unerwartet beendet.',
+          inboxTotal,
+          items,
+        });
+      }
+    });
+  });
+}
+
+/**
+ * Sends a single UTF-8 RFC 5322 email over pinned-IP TLSv1.2+ SMTP
+ * (implicit SSL/TLS on 465 or mandatory STARTTLS on 587 BEFORE AUTH PLAIN).
+ */
+async function sendSmtpOverTls(params: {
+  resolvedIp: string;
+  servername: string;
+  port: number;
+  username: string;
+  password: string;
+  fromEmail: string;
+  fromName: string;
+  toEmail: string;
+  cc: string;
+  subject: string;
+  body: string;
+}): Promise<ImapCheckOutcome> {
+  return new Promise<ImapCheckOutcome>((resolve) => {
+    let settled = false;
+    let buffer = '';
+    let tlsUpgraded = params.port === 465;
+    let stage:
+      | 'greeting'
+      | 'ehlo_plain'
+      | 'starttls'
+      | 'ehlo_tls'
+      | 'auth'
+      | 'mail_from'
+      | 'rcpt_to'
+      | 'rcpt_cc'
+      | 'data_cmd'
+      | 'data_body' = 'greeting';
+    let activeSocket: net.Socket | tls.TLSSocket;
+
+    const finish = (outcome: ImapCheckOutcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        if (activeSocket && !activeSocket.destroyed) {
+          activeSocket.write('QUIT\r\n');
+          activeSocket.end();
+        }
+      } catch {
+        // ignore close errors
+      }
+      setTimeout(() => {
+        if (activeSocket && !activeSocket.destroyed) activeSocket.destroy();
+      }, 150);
+      resolve(outcome);
+    };
+
+    const handleTlsError = (err: NodeJS.ErrnoException) => {
+      if (
+        err.code === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
+        err.code === 'CERT_HAS_EXPIRED' ||
+        err.code === 'ERR_TLS_CERT_ALTNAME_INVALID'
+      ) {
+        finish({
+          ok: false,
+          code: 'CONNECT_FAILED',
+          message: 'TLS-Zertifikat des SMTP-Servers ist ungültig oder nicht vertrauenswürdig.',
+        });
+        return;
+      }
+      finish({
+        ok: false,
+        code: 'CONNECT_FAILED',
+        message: 'Verbindung zum SMTP-Server fehlgeschlagen. Prüfe Hostnamen und Port (465/587).',
+      });
+    };
+
+    const attachDataHandler = (sock: net.Socket | tls.TLSSocket) => {
+      sock.on('data', (chunk: Buffer) => {
+        if (settled) return;
+        buffer += chunk.toString('utf8');
+        if (buffer.length > 64_000) {
+          finish({
+            ok: false,
+            code: 'CONNECT_FAILED',
+            message: 'Unerwartete Antwortgröße vom SMTP-Server.',
+          });
+          return;
+        }
+
+        let nlIdx: number;
+        while ((nlIdx = buffer.indexOf('\r\n')) !== -1) {
+          const line = buffer.slice(0, nlIdx);
+          buffer = buffer.slice(nlIdx + 2);
+          if (/^\d{3}-/.test(line)) continue;
+          const codeMatch = /^(\d{3})\s/.exec(line);
+          if (!codeMatch) continue;
+          const code = Number(codeMatch[1]);
+
+          if (stage === 'greeting') {
+            if (code !== 220) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'SMTP-Server hat die Verbindung abgelehnt.'});
+              return;
+            }
+            stage = params.port === 587 && !tlsUpgraded ? 'ehlo_plain' : 'ehlo_tls';
+            sock.write('EHLO fokusmail.local\r\n');
+          } else if (stage === 'ehlo_plain') {
+            if (code !== 250) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'SMTP-EHLO vor STARTTLS fehlgeschlagen.'});
+              return;
+            }
+            stage = 'starttls';
+            sock.write('STARTTLS\r\n');
+          } else if (stage === 'starttls') {
+            if (code !== 220) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'Der SMTP-Server unterstützt kein verpflichtendes STARTTLS.'});
+              return;
+            }
+            buffer = '';
+            const plainSock = activeSocket;
+            plainSock.removeAllListeners('data');
+            plainSock.removeAllListeners('end');
+            const tlsSock = tls.connect({
+              socket: plainSock,
+              servername: params.servername,
+              minVersion: 'TLSv1.2',
+              rejectUnauthorized: true,
+            });
+            activeSocket = tlsSock;
+            tlsUpgraded = true;
+            stage = 'ehlo_tls';
+            attachDataHandler(tlsSock);
+            tlsSock.on('error', handleTlsError);
+            tlsSock.on('secureConnect', () => {
+              tlsSock.write('EHLO fokusmail.local\r\n');
+            });
+            return;
+          } else if (stage === 'ehlo_tls') {
+            if (code !== 250 || !tlsUpgraded) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'SMTP-TLS-Sitzung konnte nicht aufgebaut werden.'});
+              return;
+            }
+            const token = Buffer.from(`\0${params.username}\0${params.password}`, 'utf8').toString('base64');
+            stage = 'auth';
+            sock.write(`AUTH PLAIN ${token}\r\n`);
+          } else if (stage === 'auth') {
+            if (code === 235) {
+              stage = 'mail_from';
+              sock.write(`MAIL FROM:<${params.fromEmail}>\r\n`);
+            } else if (code === 535 || code === 534 || code === 530) {
+              finish({ok: false, code: 'AUTH_FAILED', message: 'SMTP-Anmeldung abgelehnt. Bitte prüfe Benutzername und Passwort.'});
+              return;
+            } else {
+              finish({ok: false, code: 'CONNECT_FAILED', message: `SMTP-Authentifizierung fehlgeschlagen (Code ${code}).`});
+              return;
+            }
+          } else if (stage === 'mail_from') {
+            if (code !== 250) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'Absenderadresse wurde vom SMTP-Server abgelehnt.'});
+              return;
+            }
+            stage = 'rcpt_to';
+            sock.write(`RCPT TO:<${params.toEmail}>\r\n`);
+          } else if (stage === 'rcpt_to') {
+            if (code !== 250 && code !== 251) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'Empfängeradresse wurde vom SMTP-Server abgelehnt.'});
+              return;
+            }
+            if (params.cc) {
+              stage = 'rcpt_cc';
+              sock.write(`RCPT TO:<${params.cc}>\r\n`);
+            } else {
+              stage = 'data_cmd';
+              sock.write('DATA\r\n');
+            }
+          } else if (stage === 'rcpt_cc') {
+            if (code !== 250 && code !== 251) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'Kopie-Adresse (Cc) wurde vom SMTP-Server abgelehnt.'});
+              return;
+            }
+            stage = 'data_cmd';
+            sock.write('DATA\r\n');
+          } else if (stage === 'data_cmd') {
+            if (code !== 354) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'SMTP-Server hat den Datenversand abgelehnt.'});
+              return;
+            }
+            stage = 'data_body';
+            const message = buildRfc5322Message({
+              fromEmail: params.fromEmail,
+              fromName: params.fromName,
+              toEmail: params.toEmail,
+              cc: params.cc,
+              subject: params.subject,
+              body: params.body,
+            });
+            sock.write(`${message}\r\n.\r\n`);
+          } else if (stage === 'data_body') {
+            if (code === 250) {
+              finish({ok: true, code: 'OK', message: 'E-Mail verschlüsselt über SMTP versendet.'});
+            } else {
+              finish({ok: false, code: 'CONNECT_FAILED', message: `Nachricht konnte nicht zugestellt werden (Code ${code}).`});
+            }
+            return;
+          }
+        }
+      });
+
+      sock.on('end', () => {
+        if (!settled) {
+          finish({ok: false, code: 'CONNECT_FAILED', message: 'Der SMTP-Server hat die Verbindung unerwartet beendet.'});
+        }
+      });
+    };
+
+    const timer = setTimeout(() => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim E-Mail-Versand.'});
+    }, 15_000);
+
+    if (params.port === 465) {
+      activeSocket = tls.connect({
+        host: params.resolvedIp,
+        port: params.port,
+        servername: params.servername,
+        minVersion: 'TLSv1.2',
+        rejectUnauthorized: true,
+      });
+    } else {
+      activeSocket = net.connect({host: params.resolvedIp, port: params.port});
+    }
+
+    activeSocket.on('error', handleTlsError);
+    attachDataHandler(activeSocket);
+  });
 }
 
 /**
@@ -531,10 +1078,16 @@ async function createApp() {
     next();
   });
 
+  // Allow larger message payload strictly on /api/smtp/send; keep 4kb limit everywhere else.
+  app.use('/api/smtp/send', express.json({limit: '256kb'}));
   app.use(express.json({limit: '4kb'}));
   app.use((err: Error, _req: Request, res: Response, next: NextFunction) => {
     if (err instanceof SyntaxError && 'body' in err) {
       res.status(400).json({ok: false, code: 'BAD_JSON', message: 'Ungültiges Anfrageformat.'});
+      return;
+    }
+    if ((err as {type?: string}).type === 'entity.too.large') {
+      res.status(413).json({ok: false, code: 'PAYLOAD_TOO_LARGE', message: 'Anfrage ist zu groß.'});
       return;
     }
     next(err);
@@ -708,6 +1261,147 @@ async function createApp() {
       code: result.code,
       message: result.message,
     });
+  });
+
+  app.post('/api/imap/fetch', async (req: Request, res: Response) => {
+    if (!isSameOrigin(req)) {
+      res.status(403).json({ok: false, code: 'FORBIDDEN', message: 'Ungültige Anfragequelle.'});
+      return;
+    }
+
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (isRateLimited(clientIp)) {
+      res.status(429).json({
+        ok: false,
+        code: 'RATE_LIMIT',
+        message: 'Zu viele Abrufversuche. Bitte warte eine Minute.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const imapHost = typeof body.imapHost === 'string' ? body.imapHost.trim().toLowerCase() : '';
+    const imapPort = Number(body.imapPort);
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const rawLimit = Number(body.limit);
+    const limit = Number.isInteger(rawLimit) ? Math.max(1, Math.min(25, rawLimit)) : 20;
+
+    if (!imapHost || isBlockedHostname(imapHost) || CONTROL_CHAR_REGEX.test(imapHost)) {
+      res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger oder blockierter IMAP-Server-Hostname.'});
+      return;
+    }
+    if (!Number.isInteger(imapPort) || !ALLOWED_IMAP_TLS_PORTS.has(imapPort)) {
+      res.status(400).json({ok: false, code: 'INVALID_PORT', message: 'Für den Mailabruf wird nur IMAP SSL/TLS über Port 993 unterstützt.'});
+      return;
+    }
+    if (!username || username.length > 254 || CONTROL_CHAR_REGEX.test(username) || !password || password.length > 256 || CONTROL_CHAR_REGEX.test(password)) {
+      res.status(400).json({ok: false, code: 'INVALID_CREDENTIALS', message: 'Ungültige IMAP-Anmeldedaten.'});
+      return;
+    }
+
+    const dnsResult = await resolvePublicMailHost(imapHost);
+    if (!dnsResult.ok) {
+      res.status(400).json({ok: false, code: dnsResult.code, message: dnsResult.message});
+      return;
+    }
+
+    const result = await fetchImapOverTls(dnsResult.ip, imapHost, imapPort, username, password, limit);
+    if (result.ok) {
+      res.status(200).json({
+        ok: true,
+        code: 'OK',
+        message: result.message,
+        inboxTotal: result.inboxTotal,
+        items: result.items,
+      });
+      return;
+    }
+
+    const httpStatus = result.code === 'AUTH_FAILED' ? 401 : 502;
+    res.status(httpStatus).json({ok: false, code: result.code, message: result.message, items: []});
+  });
+
+  app.post('/api/smtp/send', async (req: Request, res: Response) => {
+    if (!isSameOrigin(req)) {
+      res.status(403).json({ok: false, code: 'FORBIDDEN', message: 'Ungültige Anfragequelle.'});
+      return;
+    }
+
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (isRateLimited(clientIp)) {
+      res.status(429).json({
+        ok: false,
+        code: 'RATE_LIMIT',
+        message: 'Zu viele Sendeversuche. Bitte warte eine Minute.',
+      });
+      return;
+    }
+
+    const reqBody = (req.body || {}) as Record<string, unknown>;
+    const smtpHost = typeof reqBody.smtpHost === 'string' ? reqBody.smtpHost.trim().toLowerCase() : '';
+    const smtpPort = Number(reqBody.smtpPort);
+    const username = typeof reqBody.username === 'string' ? reqBody.username.trim() : '';
+    const password = typeof reqBody.password === 'string' ? reqBody.password : '';
+    const fromEmail = typeof reqBody.fromEmail === 'string' ? reqBody.fromEmail.trim() : '';
+    const fromName = typeof reqBody.fromName === 'string' ? reqBody.fromName.replace(CONTROL_CHAR_REGEX, '').trim() : '';
+    const toEmail = typeof reqBody.toEmail === 'string' ? reqBody.toEmail.trim() : '';
+    const cc = typeof reqBody.cc === 'string' ? reqBody.cc.trim() : '';
+    const subject = typeof reqBody.subject === 'string' ? reqBody.subject.replace(CONTROL_CHAR_REGEX, '').trim() : '';
+    const mailBody = typeof reqBody.body === 'string' ? reqBody.body : '';
+
+    if (!smtpHost || isBlockedHostname(smtpHost) || CONTROL_CHAR_REGEX.test(smtpHost)) {
+      res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger oder blockierter SMTP-Server-Hostname.'});
+      return;
+    }
+    if (!Number.isInteger(smtpPort) || !ALLOWED_SMTP_TLS_PORTS.has(smtpPort)) {
+      res.status(400).json({ok: false, code: 'INVALID_PORT', message: 'Für SMTP werden nur Port 465 (SSL/TLS) und Port 587 (STARTTLS) unterstützt.'});
+      return;
+    }
+    if (!username || username.length > 254 || CONTROL_CHAR_REGEX.test(username) || !password || password.length > 256 || CONTROL_CHAR_REGEX.test(password)) {
+      res.status(400).json({ok: false, code: 'INVALID_CREDENTIALS', message: 'Ungültige SMTP-Anmeldedaten.'});
+      return;
+    }
+    if (!EMAIL_REGEX.test(fromEmail) || !EMAIL_REGEX.test(toEmail) || CONTROL_CHAR_REGEX.test(fromEmail) || CONTROL_CHAR_REGEX.test(toEmail)) {
+      res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Absender- oder Empfängeradresse.'});
+      return;
+    }
+    if (cc && (!EMAIL_REGEX.test(cc) || CONTROL_CHAR_REGEX.test(cc))) {
+      res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Kopie-Adresse (Cc).'});
+      return;
+    }
+    if (!subject) {
+      res.status(400).json({ok: false, code: 'INVALID_SUBJECT', message: 'Bitte gib einen Betreff ein.'});
+      return;
+    }
+
+    const dnsResult = await resolvePublicMailHost(smtpHost);
+    if (!dnsResult.ok) {
+      res.status(400).json({ok: false, code: dnsResult.code, message: dnsResult.message});
+      return;
+    }
+
+    const result = await sendSmtpOverTls({
+      resolvedIp: dnsResult.ip,
+      servername: smtpHost,
+      port: smtpPort,
+      username,
+      password,
+      fromEmail,
+      fromName,
+      toEmail,
+      cc,
+      subject,
+      body: mailBody,
+    });
+
+    if (result.ok) {
+      res.status(200).json({ok: true, code: 'OK', message: result.message});
+      return;
+    }
+
+    const httpStatus = result.code === 'AUTH_FAILED' ? 401 : 502;
+    res.status(httpStatus).json({ok: false, code: result.code, message: result.message});
   });
 
   if (!IS_PROD) {

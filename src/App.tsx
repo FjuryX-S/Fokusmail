@@ -3,16 +3,20 @@ import {Capacitor} from '@capacitor/core';
 import {StatusBar, Style} from '@capacitor/status-bar';
 import {
   Archive,
+  ArrowLeftRight,
   CheckCheck,
   FileEdit,
+  Filter,
   Inbox,
   Menu,
   Moon,
   PenSquare,
+  Receipt,
   RefreshCw,
   Search,
   Send,
   Settings,
+  ShieldAlert,
   SlidersHorizontal,
   Star,
   Sun,
@@ -28,8 +32,18 @@ import {PWAInstallButton} from './components/PWAInstallButton';
 import {ReadingPane} from './components/ReadingPane';
 import {RulesView} from './components/RulesView';
 import {SettingsView} from './components/SettingsView';
-import {applyRulesToMessages, classifyMessage} from './lib/categorizer';
+import {
+  applyRulesToMessages,
+  classifyMessage,
+  SMART_CATEGORY_LABELS,
+} from './lib/categorizer';
 import {getDateGroupLabel} from './lib/format';
+import {
+  applyDispositionToProfile,
+  detectPendingFollowUps,
+  generateLearningSuggestions,
+  upsertSenderProfile,
+} from './lib/learning';
 import {
   BrowserNotificationState,
   dispatchPushNotification,
@@ -39,24 +53,35 @@ import {
   shouldNotifyForCategory,
 } from './lib/notifications';
 import {
+  ALL_SMART_VIEWS,
+  DEFAULT_SETTINGS,
+  DEFAULT_VIEW_ORDER,
+  INITIAL_ACCOUNTS,
+  INITIAL_MESSAGES,
+  INITIAL_RULES,
+  INITIAL_SENDERS,
+  SIMULATED_INCOMING_POOL,
+} from './lib/sampleData';
+import {
+  exportEncryptedBackup,
+  importEncryptedBackup,
   loadEncrypted,
   saveEncrypted,
   wipeAllSecureData,
 } from './lib/secureStorage';
 import {
-  DEFAULT_SETTINGS,
-  INITIAL_ACCOUNTS,
-  INITIAL_MESSAGES,
-  INITIAL_RULES,
-  SIMULATED_INCOMING_POOL,
-} from './lib/sampleData';
-import {
   AppSection,
   AppSettings,
+  LearningSuggestion,
   MailAccount,
   MailCategory,
   MailFolder,
   MailMessage,
+  SearchFilters,
+  SenderDisposition,
+  SenderProfile,
+  SmartCategory,
+  SmartViewId,
   SortingRule,
   ToastNotice,
 } from './types/mail';
@@ -66,6 +91,8 @@ const STORAGE_KEYS = {
   messages: 'messages_v2',
   rules: 'rules_v2',
   settings: 'settings_v2',
+  senders: 'senders_v2',
+  suggestions: 'suggestions_v2',
 };
 
 const LEGACY_KEYS = {
@@ -73,6 +100,15 @@ const LEGACY_KEYS = {
   messages: 'fokuspost_messages_v1',
   rules: 'fokuspost_rules_v1',
   settings: 'fokuspost_settings_v1',
+};
+
+const EMPTY_SEARCH_FILTERS: SearchFilters = {
+  sender: '',
+  recipient: '',
+  category: 'all',
+  timeframe: 'all',
+  hasAttachment: false,
+  unreadOnly: false,
 };
 
 const THEME_META_COLORS = {
@@ -95,9 +131,26 @@ const FOLDER_ITEMS: Array<{
   {id: 'starred', label: 'Markiert', Icon: Star},
   {id: 'sent', label: 'Gesendet', Icon: Send},
   {id: 'drafts', label: 'Entwürfe', Icon: FileEdit},
+  {id: 'invoices', label: 'Rechnungen', Icon: Receipt},
   {id: 'archive', label: 'Archiv', Icon: Archive},
+  {id: 'spam', label: 'Spam', Icon: ShieldAlert},
   {id: 'trash', label: 'Papierkorb', Icon: Trash2},
 ];
+
+const VIEW_LABELS = new Map<SmartViewId, string>(
+  ALL_SMART_VIEWS.map((v) => [v.id, v.label])
+);
+
+const PRIMARY_TAB_VIEWS = new Set<SmartViewId>(['relevant', 'other']);
+
+interface BackupPayload {
+  accounts?: MailAccount[];
+  messages?: MailMessage[];
+  rules?: SortingRule[];
+  settings?: Partial<AppSettings>;
+  senderProfiles?: SenderProfile[];
+  suggestions?: LearningSuggestion[];
+}
 
 export default function App() {
   const [vaultReady, setVaultReady] = useState(false);
@@ -105,14 +158,20 @@ export default function App() {
   const [messages, setMessages] = useState<MailMessage[]>(INITIAL_MESSAGES);
   const [rules, setRules] = useState<SortingRule[]>(INITIAL_RULES);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [senderProfiles, setSenderProfiles] = useState<SenderProfile[]>(INITIAL_SENDERS);
+  const [suggestions, setSuggestions] = useState<LearningSuggestion[]>([]);
 
   const [section, setSection] = useState<AppSection>('mail');
   const [activeFolder, setActiveFolder] = useState<MailFolder>('inbox');
-  const [activeCategory, setActiveCategory] = useState<MailCategory>('relevant');
+  const [activeView, setActiveView] = useState<SmartViewId>('relevant');
   const [activeAccountId, setActiveAccountId] = useState<string>('all');
   const [quickFilter, setQuickFilter] = useState<'all' | 'unread' | 'starred'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFilters, setSearchFilters] = useState<SearchFilters>(EMPTY_SEARCH_FILTERS);
+  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const [selectedMailId, setSelectedMailId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [dragOverFolder, setDragOverFolder] = useState<MailFolder | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [toast, setToast] = useState<ToastNotice | null>(null);
@@ -130,6 +189,7 @@ export default function App() {
 
   const simIndexRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   // Decrypt vault on boot (automatically migrates & removes any old plaintext localStorage keys)
   useEffect(() => {
@@ -139,12 +199,41 @@ export default function App() {
       loadEncrypted<MailMessage[]>(STORAGE_KEYS.messages, LEGACY_KEYS.messages),
       loadEncrypted<SortingRule[]>(STORAGE_KEYS.rules, LEGACY_KEYS.rules),
       loadEncrypted<Partial<AppSettings>>(STORAGE_KEYS.settings, LEGACY_KEYS.settings),
-    ]).then(([savedAcc, savedMsg, savedRules, savedSettings]) => {
+      loadEncrypted<SenderProfile[]>(STORAGE_KEYS.senders),
+      loadEncrypted<LearningSuggestion[]>(STORAGE_KEYS.suggestions),
+    ]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions]) => {
       if (!active) return;
-      if (savedAcc && savedAcc.length > 0) setAccounts(savedAcc);
-      if (savedMsg) setMessages(savedMsg);
-      if (savedRules) setRules(savedRules);
-      if (savedSettings) setSettings({...DEFAULT_SETTINGS, ...savedSettings});
+      const loadedAcc = savedAcc && savedAcc.length > 0 ? savedAcc : INITIAL_ACCOUNTS;
+      const loadedSettings: AppSettings = savedSettings
+        ? {
+            ...DEFAULT_SETTINGS,
+            ...savedSettings,
+            visibleViews:
+              savedSettings.visibleViews && savedSettings.visibleViews.length > 0
+                ? savedSettings.visibleViews
+                : DEFAULT_SETTINGS.visibleViews,
+            viewOrder:
+              savedSettings.viewOrder && savedSettings.viewOrder.length > 0
+                ? savedSettings.viewOrder
+                : DEFAULT_SETTINGS.viewOrder,
+          }
+        : DEFAULT_SETTINGS;
+      const loadedRules = savedRules ?? INITIAL_RULES;
+      const loadedSenders = savedSenders ?? INITIAL_SENDERS;
+      const loadedMsgs = savedMsg ?? INITIAL_MESSAGES;
+      const evaluated = applyRulesToMessages(
+        loadedMsgs,
+        loadedRules,
+        loadedSettings.sortingSensitivity,
+        loadedSenders
+      );
+
+      setAccounts(loadedAcc);
+      setSettings(loadedSettings);
+      setSenderProfiles(loadedSenders);
+      setRules(evaluated.rules);
+      setMessages(evaluated.messages);
+      if (savedSuggestions) setSuggestions(savedSuggestions);
       setVaultReady(true);
     });
     return () => {
@@ -172,6 +261,16 @@ export default function App() {
     if (!vaultReady) return;
     void saveEncrypted(STORAGE_KEYS.settings, settings);
   }, [vaultReady, settings]);
+
+  useEffect(() => {
+    if (!vaultReady) return;
+    void saveEncrypted(STORAGE_KEYS.senders, senderProfiles);
+  }, [vaultReady, senderProfiles]);
+
+  useEffect(() => {
+    if (!vaultReady) return;
+    void saveEncrypted(STORAGE_KEYS.suggestions, suggestions);
+  }, [vaultReady, suggestions]);
 
   // Apply Dark Mode, Material You Accent, and Power Saver Mode
   useEffect(() => {
@@ -219,8 +318,81 @@ export default function App() {
   const showToast = useCallback((notice: Omit<ToastNotice, 'id'>) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     setToast({...notice, id: String(Date.now())});
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 4200);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 4600);
   }, []);
+
+  // Automatically resurface due snoozed messages
+  useEffect(() => {
+    if (!vaultReady) return;
+    const checkSnoozes = () => {
+      const nowMs = Date.now();
+      let wokeCount = 0;
+      setMessages((prev) => {
+        let changed = false;
+        const next = prev.map((m) => {
+          if (m.snoozedUntil && new Date(m.snoozedUntil).getTime() <= nowMs) {
+            changed = true;
+            wokeCount += 1;
+            return {
+              ...m,
+              folder: 'inbox' as MailFolder,
+              snoozedUntil: undefined,
+              isRead: false,
+            };
+          }
+          return m;
+        });
+        return changed ? next : prev;
+      });
+      if (wokeCount > 0) {
+        showToast({
+          title:
+            wokeCount === 1
+              ? '1 Wiedervorlage ist fällig'
+              : `${wokeCount} Wiedervorlagen sind fällig`,
+          description: 'Zurück im Posteingang',
+        });
+      }
+    };
+
+    checkSnoozes();
+    const timer = window.setInterval(checkSnoozes, 30_000);
+    return () => window.clearInterval(timer);
+  }, [vaultReady, showToast]);
+
+  const reapplyRules = useCallback(
+    (
+      nextMsgs: MailMessage[],
+      nextRules: SortingRule[],
+      sensitivity: AppSettings['sortingSensitivity'],
+      nextSenders: SenderProfile[],
+      applyFolderActions = false
+    ) => {
+      const res = applyRulesToMessages(nextMsgs, nextRules, sensitivity, nextSenders, {
+        applyFolderActions,
+      });
+      setMessages(res.messages);
+      setRules(res.rules);
+    },
+    []
+  );
+
+  const recordBehaviorAndSuggest = useCallback(
+    (
+      email: string,
+      displayName: string,
+      mutate: (p: SenderProfile) => SenderProfile
+    ) => {
+      setSenderProfiles((prevProfiles) => {
+        const updated = upsertSenderProfile(prevProfiles, email, displayName, mutate);
+        setSuggestions((prevSugs) =>
+          generateLearningSuggestions(updated, rules, prevSugs)
+        );
+        return updated;
+      });
+    },
+    [rules]
+  );
 
   const updateSettings = useCallback(
     (patch: Partial<AppSettings>) => {
@@ -230,14 +402,12 @@ export default function App() {
           patch.sortingSensitivity &&
           patch.sortingSensitivity !== prev.sortingSensitivity
         ) {
-          setMessages((msgs) =>
-            applyRulesToMessages(msgs, rules, patch.sortingSensitivity!)
-          );
+          reapplyRules(messages, rules, patch.sortingSensitivity, senderProfiles);
         }
         return next;
       });
     },
-    [rules]
+    [messages, rules, senderProfiles, reapplyRules]
   );
 
   const toggleDarkQuick = () => {
@@ -245,54 +415,174 @@ export default function App() {
     updateSettings({themeMode: isCurrentlyDark ? 'light' : 'dark'});
   };
 
-  // Account map for fast lookup
+  // Lookups
   const accountMap = useMemo(() => {
     const map = new Map<string, MailAccount>();
     for (const a of accounts) map.set(a.id, a);
     return map;
   }, [accounts]);
 
-  // Folder & category counts
+  const senderMap = useMemo(() => {
+    const map = new Map<string, SenderProfile>();
+    for (const s of senderProfiles) map.set(s.email.toLowerCase(), s);
+    return map;
+  }, [senderProfiles]);
+
+  const pendingFollowUpIds = useMemo(() => {
+    const list = detectPendingFollowUps(messages, settings.followUpDays);
+    return new Set(list.map((m) => m.id));
+  }, [messages, settings.followUpDays]);
+
+  const hasActiveFilters = useMemo(() => {
+    return (
+      searchFilters.sender.trim() !== '' ||
+      searchFilters.recipient.trim() !== '' ||
+      searchFilters.category !== 'all' ||
+      searchFilters.timeframe !== 'all' ||
+      searchFilters.hasAttachment ||
+      searchFilters.unreadOnly
+    );
+  }, [searchFilters]);
+
+  // Folder & smart view counts
   const counts = useMemo(() => {
     const scoped = messages.filter(
       (m) => activeAccountId === 'all' || m.accountId === activeAccountId
     );
-    const inbox = scoped.filter((m) => m.folder === 'inbox');
+    const inbox = scoped.filter((m) => m.folder === 'inbox' && !m.snoozedUntil);
+
+    const viewCounts: Record<SmartViewId, number> = {
+      all: inbox.length,
+      unread: inbox.filter((m) => !m.isRead).length,
+      relevant: inbox.filter((m) => m.category === 'relevant' && !m.isRead).length,
+      priority: inbox.filter((m) => m.smartCategory === 'priority').length,
+      other: inbox.filter((m) => m.category === 'other' && !m.isRead).length,
+      newsletter: inbox.filter((m) => m.smartCategory === 'newsletter').length,
+      notifications: inbox.filter((m) => m.smartCategory === 'notifications').length,
+      orders: inbox.filter((m) => m.smartCategory === 'orders').length,
+      events: inbox.filter((m) => m.smartCategory === 'events').length,
+      attachments: inbox.filter((m) => m.attachments.length > 0).length,
+      needs_reply: inbox.filter((m) => m.needsReply && !m.hasReplied).length,
+      starred: scoped.filter((m) => m.isStarred && m.folder !== 'trash').length,
+      vip: inbox.filter((m) => senderMap.get(m.fromEmail.toLowerCase())?.isVip).length,
+      snoozed: scoped.filter((m) => Boolean(m.snoozedUntil)).length,
+      follow_ups: scoped.filter((m) => pendingFollowUpIds.has(m.id)).length,
+    };
+
     return {
       inboxUnread: inbox.filter((m) => !m.isRead).length,
       relevantTotal: inbox.filter((m) => m.category === 'relevant').length,
-      relevantUnread: inbox.filter((m) => m.category === 'relevant' && !m.isRead).length,
       otherTotal: inbox.filter((m) => m.category === 'other').length,
-      otherUnread: inbox.filter((m) => m.category === 'other' && !m.isRead).length,
-      starred: scoped.filter((m) => m.isStarred && m.folder !== 'trash').length,
+      starred: viewCounts.starred,
       drafts: scoped.filter((m) => m.folder === 'drafts').length,
+      invoices: scoped.filter((m) => m.folder === 'invoices').length,
+      spam: scoped.filter((m) => m.folder === 'spam').length,
+      viewCounts,
     };
-  }, [messages, activeAccountId]);
+  }, [messages, activeAccountId, senderMap, pendingFollowUpIds]);
+
+  const orderedSecondaryViews = useMemo(() => {
+    const order =
+      settings.viewOrder && settings.viewOrder.length > 0
+        ? settings.viewOrder
+        : DEFAULT_VIEW_ORDER;
+    const merged: SmartViewId[] = [...order];
+    for (const v of DEFAULT_VIEW_ORDER) {
+      if (!merged.includes(v)) merged.push(v);
+    }
+    return merged.filter(
+      (id) =>
+        settings.visibleViews.includes(id) &&
+        !(settings.focusedInboxEnabled && PRIMARY_TAB_VIEWS.has(id))
+    );
+  }, [settings.viewOrder, settings.visibleViews, settings.focusedInboxEnabled]);
 
   // Filtered messages
   const visibleMessages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const senderQ = searchFilters.sender.trim().toLowerCase();
+    const recipientQ = searchFilters.recipient.trim().toLowerCase();
+    const nowMs = Date.now();
+    const useSearchMode = Boolean(q || hasActiveFilters);
+
     return messages
       .filter((m) => {
         if (activeAccountId !== 'all' && m.accountId !== activeAccountId) return false;
-        if (activeFolder === 'starred') {
-          if (!m.isStarred || m.folder === 'trash') return false;
-        } else if (m.folder !== activeFolder) {
-          return false;
+
+        if (!useSearchMode) {
+          if (activeFolder === 'inbox') {
+            if (activeView === 'snoozed') {
+              if (!m.snoozedUntil) return false;
+            } else if (activeView === 'follow_ups') {
+              if (!pendingFollowUpIds.has(m.id)) return false;
+            } else if (activeView === 'starred') {
+              if (!m.isStarred || m.folder === 'trash') return false;
+            } else {
+              if (m.folder !== 'inbox' || m.snoozedUntil) return false;
+              switch (activeView) {
+                case 'relevant':
+                  if (settings.focusedInboxEnabled && m.category !== 'relevant') return false;
+                  break;
+                case 'other':
+                  if (settings.focusedInboxEnabled && m.category !== 'other') return false;
+                  break;
+                case 'unread':
+                  if (m.isRead) return false;
+                  break;
+                case 'priority':
+                case 'newsletter':
+                case 'notifications':
+                case 'orders':
+                case 'events':
+                  if (m.smartCategory !== activeView) return false;
+                  break;
+                case 'attachments':
+                  if (m.attachments.length === 0) return false;
+                  break;
+                case 'needs_reply':
+                  if (!m.needsReply || m.hasReplied) return false;
+                  break;
+                case 'vip':
+                  if (!senderMap.get(m.fromEmail.toLowerCase())?.isVip) return false;
+                  break;
+                case 'all':
+                default:
+                  break;
+              }
+            }
+          } else if (activeFolder === 'starred') {
+            if (!m.isStarred || m.folder === 'trash') return false;
+          } else if (m.folder !== activeFolder) {
+            return false;
+          }
+
+          if (quickFilter === 'unread' && m.isRead) return false;
+          if (quickFilter === 'starred' && !m.isStarred) return false;
+          return true;
         }
-        if (
-          activeFolder === 'inbox' &&
-          settings.focusedInboxEnabled &&
-          !q &&
-          m.category !== activeCategory
-        ) {
-          return false;
-        }
-        if (quickFilter === 'unread' && m.isRead) return false;
-        if (quickFilter === 'starred' && !m.isStarred) return false;
+
+        // Combined search across folders (excluding trash unless currently in trash)
+        if (activeFolder !== 'trash' && m.folder === 'trash') return false;
         if (q) {
-          const hay = `${m.fromName} ${m.fromEmail} ${m.subject} ${m.preview} ${m.body}`.toLowerCase();
-          return hay.includes(q);
+          const hay = `${m.fromName} ${m.fromEmail} ${m.toEmail} ${m.subject} ${m.preview} ${m.body}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (senderQ && !`${m.fromName} ${m.fromEmail}`.toLowerCase().includes(senderQ)) {
+          return false;
+        }
+        if (recipientQ && !`${m.toEmail} ${m.cc || ''}`.toLowerCase().includes(recipientQ)) {
+          return false;
+        }
+        if (searchFilters.category !== 'all' && m.smartCategory !== searchFilters.category) {
+          return false;
+        }
+        if (searchFilters.hasAttachment && m.attachments.length === 0) return false;
+        if (searchFilters.unreadOnly && m.isRead) return false;
+        if (searchFilters.timeframe !== 'all') {
+          const ageMs = nowMs - new Date(m.receivedAt).getTime();
+          if (searchFilters.timeframe === 'today' && ageMs > 86_400_000) return false;
+          if (searchFilters.timeframe === '7d' && ageMs > 7 * 86_400_000) return false;
+          if (searchFilters.timeframe === '30d' && ageMs > 30 * 86_400_000) return false;
         }
         return true;
       })
@@ -301,10 +591,14 @@ export default function App() {
     messages,
     activeAccountId,
     activeFolder,
-    activeCategory,
+    activeView,
     settings.focusedInboxEnabled,
     quickFilter,
     searchQuery,
+    searchFilters,
+    hasActiveFilters,
+    pendingFollowUpIds,
+    senderMap,
   ]);
 
   // Grouped by day
@@ -328,154 +622,365 @@ export default function App() {
   );
 
   // Actions
-  const handleSelectMail = (msg: MailMessage) => {
-    if (msg.folder === 'drafts') {
-      setComposeDraft({
-        accountId: msg.accountId,
-        to: msg.toEmail,
-        cc: msg.cc || '',
-        subject: msg.subject,
-        body: msg.body,
-        draftId: msg.id,
-      });
-      setComposeOpen(true);
-      return;
-    }
-    setSelectedMailId(msg.id);
-    if (!msg.isRead) {
-      setMessages((prev) =>
-        prev.map((m) => (m.id === msg.id ? {...m, isRead: true} : m))
-      );
-    }
-  };
+  const handleSelectMail = useCallback(
+    (msg: MailMessage) => {
+      if (msg.folder === 'drafts') {
+        setComposeDraft({
+          accountId: msg.accountId,
+          to: msg.toEmail,
+          cc: msg.cc || '',
+          subject: msg.subject,
+          body: msg.body,
+          draftId: msg.id,
+        });
+        setComposeOpen(true);
+        return;
+      }
+      setSelectedMailId(msg.id);
+      if (!msg.isRead) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === msg.id ? {...m, isRead: true} : m))
+        );
+      }
+      if (msg.folder === 'inbox') {
+        setSenderProfiles((prev) =>
+          upsertSenderProfile(prev, msg.fromEmail, msg.fromName, (p) => ({
+            ...p,
+            openedCount: p.openedCount + 1,
+          }))
+        );
+      }
+    },
+    []
+  );
 
-  const handleToggleStar = (id: string) => {
+  const handleToggleCheck = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const handleToggleStar = useCallback((id: string) => {
     setMessages((prev) =>
       prev.map((m) => (m.id === id ? {...m, isStarred: !m.isStarred} : m))
     );
-  };
+  }, []);
 
-  const handleToggleRead = (id: string) => {
+  const handleToggleRead = useCallback((id: string) => {
     setMessages((prev) =>
       prev.map((m) => (m.id === id ? {...m, isRead: !m.isRead} : m))
     );
-  };
+  }, []);
 
-  const handleArchive = (id: string) => {
-    const prevMsg = messages.find((m) => m.id === id);
-    if (!prevMsg) return;
-    setMessages((prev) =>
-      prev.map((m) => (m.id === id ? {...m, folder: 'archive'} : m))
-    );
-    if (selectedMailId === id) setSelectedMailId(null);
-    showToast({
-      title: 'Nachricht archiviert',
-      actionLabel: 'Rückgängig',
-      onAction: () => {
-        setMessages((prev) =>
-          prev.map((m) => (m.id === id ? {...m, folder: prevMsg.folder} : m))
-        );
-        setToast(null);
-      },
-    });
-  };
-
-  const handleDelete = (id: string) => {
-    const prevMsg = messages.find((m) => m.id === id);
-    if (!prevMsg) return;
-    if (prevMsg.folder === 'trash') {
-      setMessages((prev) => prev.filter((m) => m.id !== id));
-      if (selectedMailId === id) setSelectedMailId(null);
-      showToast({title: 'Endgültig gelöscht'});
-      return;
-    }
-    setMessages((prev) =>
-      prev.map((m) => (m.id === id ? {...m, folder: 'trash'} : m))
-    );
-    if (selectedMailId === id) setSelectedMailId(null);
-    showToast({
-      title: 'In Papierkorb verschoben',
-      actionLabel: 'Rückgängig',
-      onAction: () => {
-        setMessages((prev) =>
-          prev.map((m) => (m.id === id ? {...m, folder: prevMsg.folder} : m))
-        );
-        setToast(null);
-      },
-    });
-  };
-
-  const handleRestore = (id: string) => {
-    setMessages((prev) =>
-      prev.map((m) => (m.id === id ? {...m, folder: 'inbox'} : m))
-    );
-    showToast({title: 'Zurück im Posteingang'});
-  };
-
-  const handleMoveCategory = (
-    id: string,
-    target: MailCategory,
-    alwaysForSender = false
-  ) => {
-    const targetMsg = messages.find((m) => m.id === id);
-    if (!targetMsg) return;
-
-    if (alwaysForSender) {
-      const sender = targetMsg.fromEmail.toLowerCase();
-      const newRule: SortingRule = {
-        id: `rule-${Date.now()}`,
-        matchType: 'sender',
-        pattern: sender,
-        targetCategory: target,
-        createdAt: new Date().toISOString(),
-        hitCount: 1,
-      };
-      const nextRules = [
-        newRule,
-        ...rules.filter((r) => !(r.matchType === 'sender' && r.pattern.toLowerCase() === sender)),
-      ];
-      setRules(nextRules);
+  const handleMoveToFolder = useCallback(
+    (id: string, folder: MailFolder, labelOverride?: string) => {
+      const prevMsg = messages.find((m) => m.id === id);
+      if (!prevMsg) return;
       setMessages((prev) =>
-        applyRulesToMessages(prev, nextRules, settings.sortingSensitivity)
+        prev.map((m) =>
+          m.id === id
+            ? {...m, folder, snoozedUntil: undefined}
+            : m
+        )
+      );
+      if (selectedMailId === id && activeFolder !== folder) {
+        setSelectedMailId(null);
+      }
+      if (folder === 'spam') {
+        recordBehaviorAndSuggest(prevMsg.fromEmail, prevMsg.fromName, (p) => ({
+          ...p,
+          spamCount: p.spamCount + 1,
+        }));
+      }
+      const targetName =
+        labelOverride || FOLDER_ITEMS.find((f) => f.id === folder)?.label || folder;
+      showToast({
+        title: `In „${targetName}“ verschoben`,
+        actionLabel: 'Rückgängig',
+        onAction: () => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === id
+                ? {...m, folder: prevMsg.folder, snoozedUntil: prevMsg.snoozedUntil}
+                : m
+            )
+          );
+          setToast(null);
+        },
+      });
+    },
+    [messages, selectedMailId, activeFolder, recordBehaviorAndSuggest, showToast]
+  );
+
+  const handleArchive = useCallback(
+    (id: string) => {
+      const prevMsg = messages.find((m) => m.id === id);
+      if (!prevMsg) return;
+      setMessages((prev) =>
+        prev.map((m) => (m.id === id ? {...m, folder: 'archive', snoozedUntil: undefined} : m))
       );
       if (selectedMailId === id) setSelectedMailId(null);
+      recordBehaviorAndSuggest(prevMsg.fromEmail, prevMsg.fromName, (p) => ({
+        ...p,
+        archivedCount: p.archivedCount + 1,
+      }));
       showToast({
-        title: `Regel gespeichert: immer in ${target === 'relevant' ? 'Relevant' : 'Sonstiges'}`,
-        description: targetMsg.fromEmail,
+        title: 'Nachricht archiviert',
+        actionLabel: 'Rückgängig',
+        onAction: () => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === id ? {...m, folder: prevMsg.folder} : m))
+          );
+          setToast(null);
+        },
       });
-      return;
-    }
+    },
+    [messages, selectedMailId, recordBehaviorAndSuggest, showToast]
+  );
 
-    const prevCat = targetMsg.category;
-    const prevReason = targetMsg.categoryReason;
-    const prevSource = targetMsg.categorySource;
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === id
-          ? {
-              ...m,
-              category: target,
-              categorySource: 'manual',
-              categoryReason: 'Manuell verschoben',
-            }
-          : m
-      )
-    );
-    if (selectedMailId === id && activeFolder === 'inbox' && settings.focusedInboxEnabled) {
-      setSelectedMailId(null);
-    }
-    showToast({
-      title: `Nach ${target === 'relevant' ? 'Relevant' : 'Sonstiges'} verschoben`,
-      actionLabel: 'Immer so',
-      onAction: () => {
-        handleMoveCategory(id, target, true);
-      },
-    });
-    // Unused guard fallback kept clean
-    void prevCat;
-    void prevReason;
-    void prevSource;
-  };
+  const handleDelete = useCallback(
+    (id: string) => {
+      const prevMsg = messages.find((m) => m.id === id);
+      if (!prevMsg) return;
+      if (prevMsg.folder === 'trash') {
+        setMessages((prev) => prev.filter((m) => m.id !== id));
+        if (selectedMailId === id) setSelectedMailId(null);
+        showToast({title: 'Endgültig gelöscht'});
+        return;
+      }
+      setMessages((prev) =>
+        prev.map((m) => (m.id === id ? {...m, folder: 'trash', snoozedUntil: undefined} : m))
+      );
+      if (selectedMailId === id) setSelectedMailId(null);
+      if (!prevMsg.isRead && prevMsg.folder === 'inbox') {
+        recordBehaviorAndSuggest(prevMsg.fromEmail, prevMsg.fromName, (p) => ({
+          ...p,
+          deletedUnreadCount: p.deletedUnreadCount + 1,
+        }));
+      }
+      showToast({
+        title: 'In Papierkorb verschoben',
+        actionLabel: 'Rückgängig',
+        onAction: () => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === id ? {...m, folder: prevMsg.folder} : m))
+          );
+          setToast(null);
+        },
+      });
+    },
+    [messages, selectedMailId, recordBehaviorAndSuggest, showToast]
+  );
+
+  const handleRestore = useCallback(
+    (id: string) => {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === id ? {...m, folder: 'inbox', snoozedUntil: undefined} : m))
+      );
+      showToast({title: 'Zurück im Posteingang'});
+    },
+    [showToast]
+  );
+
+  const handleSnooze = useCallback(
+    (id: string, isoUntil: string) => {
+      const prevMsg = messages.find((m) => m.id === id);
+      if (!prevMsg) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === id
+            ? {
+                ...m,
+                snoozedUntil: isoUntil,
+                isArchivedBeforeSnooze: prevMsg.folder,
+              }
+            : m
+        )
+      );
+      if (selectedMailId === id) setSelectedMailId(null);
+      const when = new Date(isoUntil).toLocaleString('de-DE', {
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      showToast({
+        title: `Zurückgestellt bis ${when}`,
+        actionLabel: 'Rückgängig',
+        onAction: () => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === id
+                ? {...m, snoozedUntil: prevMsg.snoozedUntil, folder: prevMsg.folder}
+                : m
+            )
+          );
+          setToast(null);
+        },
+      });
+    },
+    [messages, selectedMailId, showToast]
+  );
+
+  const handleScheduleFollowUp = useCallback(
+    (id: string, isoUntil: string) => {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === id ? {...m, followUpAt: isoUntil} : m))
+      );
+      const when = new Date(isoUntil).toLocaleString('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      showToast({
+        title: `Follow-up geplant (${when})`,
+        description: 'Erscheint automatisch in der Ansicht „Follow-ups“.',
+      });
+    },
+    [showToast]
+  );
+
+  const handleSetSenderDisposition = useCallback(
+    (email: string, displayName: string, disposition: SenderDisposition) => {
+      const nextSenders = applyDispositionToProfile(
+        senderProfiles,
+        email,
+        displayName,
+        disposition
+      );
+      setSenderProfiles(nextSenders);
+
+      // Move existing inbox messages if blocked or auto-archived
+      const lower = email.toLowerCase();
+      let updatedMsgs = messages;
+      if (disposition === 'blocked') {
+        updatedMsgs = messages.map((m) =>
+          m.fromEmail.toLowerCase() === lower && m.folder !== 'trash'
+            ? {...m, folder: 'spam' as MailFolder}
+            : m
+        );
+      } else if (disposition === 'archive') {
+        updatedMsgs = messages.map((m) =>
+          m.fromEmail.toLowerCase() === lower && m.folder === 'inbox'
+            ? {...m, folder: 'archive' as MailFolder}
+            : m
+        );
+      }
+
+      reapplyRules(
+        updatedMsgs,
+        rules,
+        settings.sortingSensitivity,
+        nextSenders,
+        disposition === 'archive' || disposition === 'blocked'
+      );
+
+      setSuggestions((prev) =>
+        prev.filter((s) => s.senderEmail.toLowerCase() !== lower)
+      );
+
+      const labelMap: Record<SenderDisposition, string> = {
+        default: 'Standard-Sortierung',
+        vip: 'VIP-Absender',
+        relevant: 'Immer Relevant',
+        newsletter: 'Immer Newsletter',
+        notifications: 'Immer Benachrichtigung',
+        other: 'Immer Sonstiges',
+        archive: 'Automatisch archivieren',
+        blocked: 'Blockiert (Spam)',
+      };
+      showToast({
+        title: `${displayName || email}: ${labelMap[disposition]}`,
+        description: 'Dauerhaft gespeichert und angewendet.',
+      });
+    },
+    [senderProfiles, messages, rules, settings.sortingSensitivity, reapplyRules, showToast]
+  );
+
+  const handleMoveCategory = useCallback(
+    (id: string, target: MailCategory, alwaysForSender = false) => {
+      const targetMsg = messages.find((m) => m.id === id);
+      if (!targetMsg) return;
+
+      if (alwaysForSender) {
+        const sender = targetMsg.fromEmail.toLowerCase();
+        const newRule: SortingRule = {
+          id: `rule-${Date.now()}`,
+          name: `Absender: ${targetMsg.fromName || sender}`,
+          enabled: true,
+          matchMode: 'all',
+          matchType: 'sender',
+          pattern: sender,
+          targetCategory: target,
+          conditions: [
+            {id: `c-${Date.now()}`, field: 'sender', operator: 'equals', value: sender},
+          ],
+          actions: {
+            smartCategory: target,
+          },
+          createdAt: new Date().toISOString(),
+          hitCount: 0,
+        };
+        const nextRules = [
+          newRule,
+          ...rules.filter(
+            (r) => !(r.matchType === 'sender' && r.pattern.toLowerCase() === sender)
+          ),
+        ];
+        reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles);
+        if (selectedMailId === id) setSelectedMailId(null);
+        showToast({
+          title: `Regel gespeichert: immer in ${target === 'relevant' ? 'Relevant' : 'Sonstiges'}`,
+          description: targetMsg.fromEmail,
+        });
+        return;
+      }
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === id
+            ? {
+                ...m,
+                category: target,
+                smartCategory: target,
+                categorySource: 'manual',
+                categoryReason: 'Manuell verschoben',
+              }
+            : m
+        )
+      );
+      if (
+        selectedMailId === id &&
+        activeFolder === 'inbox' &&
+        settings.focusedInboxEnabled &&
+        (activeView === 'relevant' || activeView === 'other')
+      ) {
+        setSelectedMailId(null);
+      }
+      showToast({
+        title: `Nach ${target === 'relevant' ? 'Relevant' : 'Sonstiges'} verschoben`,
+        actionLabel: 'Immer so',
+        onAction: () => {
+          handleMoveCategory(id, target, true);
+        },
+      });
+    },
+    [
+      messages,
+      rules,
+      settings.sortingSensitivity,
+      settings.focusedInboxEnabled,
+      senderProfiles,
+      selectedMailId,
+      activeFolder,
+      activeView,
+      reapplyRules,
+      showToast,
+    ]
+  );
 
   const handleMarkAllRead = () => {
     const ids = new Set(visibleMessages.map((m) => m.id));
@@ -486,19 +991,70 @@ export default function App() {
     showToast({title: `${ids.size} Nachrichten als gelesen markiert`});
   };
 
-  const openCompose = (draft?: Partial<ComposeDraft>) => {
-    const fallbackAcc =
-      activeAccountId !== 'all' ? activeAccountId : accounts[0]?.id || 'acc-gmail';
-    setComposeDraft({
-      accountId: draft?.accountId || fallbackAcc,
-      to: draft?.to || '',
-      cc: draft?.cc || '',
-      subject: draft?.subject || '',
-      body: draft?.body || '',
-      draftId: draft?.draftId,
-    });
-    setComposeOpen(true);
+  // Bulk actions for multi-select
+  const clearSelection = () => setSelectedIds(new Set());
+
+  const handleBulkAction = (
+    action: 'read' | 'star' | 'archive' | 'delete' | 'relevant' | 'other'
+  ) => {
+    if (selectedIds.size === 0) return;
+    const count = selectedIds.size;
+    setMessages((prev) =>
+      prev.map((m) => {
+        if (!selectedIds.has(m.id)) return m;
+        switch (action) {
+          case 'read':
+            return {...m, isRead: true};
+          case 'star':
+            return {...m, isStarred: true};
+          case 'archive':
+            return {...m, folder: 'archive', snoozedUntil: undefined};
+          case 'delete':
+            return {...m, folder: 'trash', snoozedUntil: undefined};
+          case 'relevant':
+            return {
+              ...m,
+              category: 'relevant',
+              smartCategory: 'relevant',
+              categorySource: 'manual',
+              categoryReason: 'Mehrfachauswahl',
+            };
+          case 'other':
+            return {
+              ...m,
+              category: 'other',
+              smartCategory: 'other',
+              categorySource: 'manual',
+              categoryReason: 'Mehrfachauswahl',
+            };
+          default:
+            return m;
+        }
+      })
+    );
+    if (selectedMailId && selectedIds.has(selectedMailId) && (action === 'archive' || action === 'delete')) {
+      setSelectedMailId(null);
+    }
+    clearSelection();
+    showToast({title: `${count} Nachrichten aktualisiert`});
   };
+
+  const openCompose = useCallback(
+    (draft?: Partial<ComposeDraft>) => {
+      const fallbackAcc =
+        activeAccountId !== 'all' ? activeAccountId : accounts[0]?.id || 'acc-gmail';
+      setComposeDraft({
+        accountId: draft?.accountId || fallbackAcc,
+        to: draft?.to || '',
+        cc: draft?.cc || '',
+        subject: draft?.subject || '',
+        body: draft?.body || '',
+        draftId: draft?.draftId,
+      });
+      setComposeOpen(true);
+    },
+    [activeAccountId, accounts]
+  );
 
   const handleSendMail = (draft: ComposeDraft) => {
     const acc = accountMap.get(draft.accountId) || accounts[0];
@@ -518,17 +1074,32 @@ export default function App() {
       receivedAt: new Date().toISOString(),
       folder: 'sent',
       category: 'relevant',
+      smartCategory: 'relevant',
       categoryScore: 100,
+      importance: 80,
+      urgency: 30,
+      needsReply: false,
       categoryReason: 'Gesendet',
       categorySource: 'manual',
       isRead: true,
       isStarred: false,
       attachments: [],
     };
+    const recipientLower = draft.to.toLowerCase().trim();
     setMessages((prev) => [
       newMsg,
-      ...prev.filter((m) => (draft.draftId ? m.id !== draft.draftId : true)),
+      ...prev
+        .filter((m) => (draft.draftId ? m.id !== draft.draftId : true))
+        .map((m) =>
+          m.fromEmail.toLowerCase() === recipientLower && m.folder === 'inbox' && m.needsReply
+            ? {...m, hasReplied: true, needsReply: false}
+            : m
+        ),
     ]);
+    recordBehaviorAndSuggest(draft.to, draft.to.split('@')[0], (p) => ({
+      ...p,
+      repliedCount: p.repliedCount + 1,
+    }));
     setComposeOpen(false);
     showToast({title: 'Nachricht gesendet', description: `An ${draft.to}`});
   };
@@ -548,6 +1119,7 @@ export default function App() {
       receivedAt: new Date().toISOString(),
       folder: 'drafts',
       category: 'relevant',
+      smartCategory: 'relevant',
       categoryScore: 100,
       categoryReason: 'Entwurf',
       categorySource: 'manual',
@@ -580,6 +1152,7 @@ export default function App() {
       receivedAt: new Date().toISOString(),
       folder: 'sent',
       category: 'relevant',
+      smartCategory: 'relevant',
       categoryScore: 100,
       categoryReason: 'Antwort',
       categorySource: 'manual',
@@ -588,7 +1161,16 @@ export default function App() {
       isReplyThread: true,
       attachments: [],
     };
-    setMessages((prev) => [replyMsg, ...prev]);
+    setMessages((prev) => [
+      replyMsg,
+      ...prev.map((m) =>
+        m.id === selectedMessage.id ? {...m, hasReplied: true, needsReply: false} : m
+      ),
+    ]);
+    recordBehaviorAndSuggest(selectedMessage.fromEmail, selectedMessage.fromName, (p) => ({
+      ...p,
+      repliedCount: p.repliedCount + 1,
+    }));
     showToast({title: 'Antwort gesendet', description: `An ${selectedMessage.fromName}`});
   };
 
@@ -597,7 +1179,7 @@ export default function App() {
     setNotificationPermission(res);
     if (res === 'granted') {
       await dispatchPushNotification(
-        'FokusPost Benachrichtigungen aktiv',
+        'FokusMail Benachrichtigungen aktiv',
         'Du erhältst ab sofort Hinweise für wichtige E-Mails.'
       );
       showToast({title: 'Push-Benachrichtigungen aktiviert'});
@@ -613,7 +1195,7 @@ export default function App() {
 
   const handleSendTestNotification = async () => {
     const sent = await dispatchPushNotification(
-      'FokusPost · Test-Benachrichtigung',
+      'FokusMail · Test-Benachrichtigung',
       'Nur relevante Nachrichten melden — ruhig, schnell und sparsam.'
     );
     showToast({
@@ -635,13 +1217,22 @@ export default function App() {
         {
           fromEmail: template.fromEmail,
           fromName: template.fromName,
+          toEmail: template.toEmail,
           subject: template.subject,
           body: template.body,
           hasUnsubscribeHeader: template.hasUnsubscribeHeader,
         },
         rules,
-        settings.sortingSensitivity
+        settings.sortingSensitivity,
+        senderProfiles
       );
+
+      let initialFolder: MailFolder = 'inbox';
+      if (classification.appliedActions?.targetFolder) {
+        initialFolder = classification.appliedActions.targetFolder;
+      } else if (classification.appliedActions?.archive) {
+        initialFolder = 'archive';
+      }
 
       const newMsg: MailMessage = {
         id: `in-${Date.now()}`,
@@ -655,22 +1246,32 @@ export default function App() {
         preview: template.body.replace(/\n/g, ' ').slice(0, 98),
         body: template.body,
         receivedAt: new Date().toISOString(),
-        folder: 'inbox',
+        folder: initialFolder,
         category: classification.category,
+        smartCategory: classification.smartCategory,
         categoryScore: classification.score,
+        importance: classification.importance,
+        urgency: classification.urgency,
+        needsReply: classification.needsReply,
         categoryReason: classification.reason,
+        scoreFactors: classification.factors,
         categorySource: classification.source,
-        isRead: false,
-        isStarred: false,
+        isRead: Boolean(classification.appliedActions?.markRead),
+        isStarred: Boolean(classification.appliedActions?.markStarred),
+        labels: classification.appliedActions?.label
+          ? [classification.appliedActions.label]
+          : undefined,
         hasUnsubscribeHeader: template.hasUnsubscribeHeader,
+        hasExternalImages: template.hasExternalImages,
         attachments: [],
       };
 
-      setMessages((prev) => [newMsg, ...prev]);
+      const nextMsgs = [newMsg, ...messages];
+      reapplyRules(nextMsgs, rules, settings.sortingSensitivity, senderProfiles);
       setIsSyncing(false);
 
-      const catLabel = newMsg.category === 'relevant' ? 'Relevant' : 'Sonstiges';
-      if (shouldNotifyForCategory(newMsg.category, settings)) {
+      const catLabel = SMART_CATEGORY_LABELS[newMsg.smartCategory || newMsg.category];
+      if (shouldNotifyForCategory(newMsg.category, settings, newMsg.smartCategory)) {
         const previewBody = settings.notificationPreview
           ? `${newMsg.fromName}: ${newMsg.subject}`
           : 'Neue wichtige Nachricht im Posteingang.';
@@ -683,8 +1284,8 @@ export default function App() {
         actionLabel: 'Öffnen',
         onAction: () => {
           setSection('mail');
-          setActiveFolder('inbox');
-          setActiveCategory(newMsg.category);
+          setActiveFolder(newMsg.folder);
+          setActiveView(newMsg.category);
           setSelectedMailId(newMsg.id);
           setMessages((prev) =>
             prev.map((m) => (m.id === newMsg.id ? {...m, isRead: true} : m))
@@ -695,7 +1296,7 @@ export default function App() {
     }, 360);
   };
 
-  // Rules handlers
+  // Rules & learning handlers
   const handleAddRule = (input: Omit<SortingRule, 'id' | 'createdAt' | 'hitCount'>) => {
     const rule: SortingRule = {
       ...input,
@@ -704,20 +1305,47 @@ export default function App() {
       hitCount: 0,
     };
     const nextRules = [rule, ...rules];
-    setRules(nextRules);
-    setMessages((prev) =>
-      applyRulesToMessages(prev, nextRules, settings.sortingSensitivity)
-    );
+    reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles, true);
     showToast({title: 'Sortierregel gespeichert & angewendet'});
+  };
+
+  const handleToggleRule = (id: string) => {
+    const nextRules = rules.map((r) =>
+      r.id === id ? {...r, enabled: !(r.enabled ?? true)} : r
+    );
+    reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles);
   };
 
   const handleDeleteRule = (id: string) => {
     const nextRules = rules.filter((r) => r.id !== id);
-    setRules(nextRules);
-    setMessages((prev) =>
-      applyRulesToMessages(prev, nextRules, settings.sortingSensitivity)
-    );
+    reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles);
     showToast({title: 'Regel entfernt'});
+  };
+
+  const handleApplyAllRules = () => {
+    reapplyRules(messages, rules, settings.sortingSensitivity, senderProfiles, true);
+    showToast({
+      title: 'Alle Regeln neu ausgeführt',
+      description: 'Kategorien, Trefferzähler und Ordner wurden aktualisiert.',
+    });
+  };
+
+  const handleAcceptSuggestion = (id: string) => {
+    const sug = suggestions.find((s) => s.id === id);
+    if (!sug) return;
+    const map: Record<LearningSuggestion['suggestedAction'], SenderDisposition> = {
+      always_archive: 'archive',
+      always_newsletter: 'newsletter',
+      always_relevant: 'relevant',
+      mark_vip: 'vip',
+      block_spam: 'blocked',
+    };
+    handleSetSenderDisposition(sug.senderEmail, sug.senderName, map[sug.suggestedAction]);
+    setSuggestions((prev) => prev.filter((s) => s.id !== id));
+  };
+
+  const handleDismissSuggestion = (id: string) => {
+    setSuggestions((prev) => prev.filter((s) => s.id !== id));
   };
 
   // Accounts handlers
@@ -743,17 +1371,140 @@ export default function App() {
     showToast({title: 'Konto entfernt'});
   };
 
-  const handleResetDemoData = () => {
-    setAccounts(INITIAL_ACCOUNTS);
-    setRules(INITIAL_RULES);
-    setMessages(INITIAL_MESSAGES);
-    setSettings(DEFAULT_SETTINGS);
+  const handleExportBackup = async (password: string) => {
+    const envelope = await exportEncryptedBackup(
+      {accounts, messages, rules, settings, senderProfiles, suggestions},
+      password
+    );
+    const blob = new Blob([JSON.stringify(envelope, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fokusmail-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportBackup = async (fileJson: string, password: string) => {
+    const payload = await importEncryptedBackup<BackupPayload>(fileJson, password);
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Backup enthält keine gültigen Daten.');
+    }
+    const nextAcc = Array.isArray(payload.accounts) && payload.accounts.length > 0
+      ? payload.accounts
+      : accounts;
+    const nextSettings: AppSettings = payload.settings
+      ? {...DEFAULT_SETTINGS, ...payload.settings}
+      : settings;
+    const nextSenders = Array.isArray(payload.senderProfiles)
+      ? payload.senderProfiles
+      : senderProfiles;
+    const nextRules = Array.isArray(payload.rules) ? payload.rules : rules;
+    const nextMsgs = Array.isArray(payload.messages) ? payload.messages : messages;
+    const nextSuggestions = Array.isArray(payload.suggestions) ? payload.suggestions : [];
+
+    setAccounts(nextAcc);
+    setSettings(nextSettings);
+    setSenderProfiles(nextSenders);
+    setSuggestions(nextSuggestions);
+    reapplyRules(nextMsgs, nextRules, nextSettings.sortingSensitivity, nextSenders);
     setSelectedMailId(null);
+    clearSelection();
+  };
+
+  const handleResetDemoData = () => {
+    const evaluated = applyRulesToMessages(
+      INITIAL_MESSAGES,
+      INITIAL_RULES,
+      DEFAULT_SETTINGS.sortingSensitivity,
+      INITIAL_SENDERS
+    );
+    setAccounts(INITIAL_ACCOUNTS);
+    setRules(evaluated.rules);
+    setMessages(evaluated.messages);
+    setSettings(DEFAULT_SETTINGS);
+    setSenderProfiles(INITIAL_SENDERS);
+    setSuggestions([]);
+    setSelectedMailId(null);
+    clearSelection();
     setActiveAccountId('all');
     setActiveFolder('inbox');
-    setActiveCategory('relevant');
+    setActiveView('relevant');
     showToast({title: 'Beispieldaten wiederhergestellt'});
   };
+
+  // Keyboard shortcuts (desktop)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const editing =
+        tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable;
+
+      if (e.key === 'Escape') {
+        if (composeOpen) {
+          setComposeOpen(false);
+        } else if (mobileDrawerOpen) {
+          setMobileDrawerOpen(false);
+        } else if (selectedIds.size > 0) {
+          setSelectedIds(new Set());
+        } else if (filterPanelOpen) {
+          setFilterPanelOpen(false);
+        }
+        return;
+      }
+
+      if (editing || composeOpen || section !== 'mail') return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === 'c') {
+        e.preventDefault();
+        openCompose();
+      } else if (e.key === 'j' || e.key === 'k') {
+        if (visibleMessages.length === 0) return;
+        const idx = visibleMessages.findIndex((m) => m.id === selectedMailId);
+        const nextIdx =
+          e.key === 'j'
+            ? Math.min(visibleMessages.length - 1, idx < 0 ? 0 : idx + 1)
+            : Math.max(0, idx < 0 ? 0 : idx - 1);
+        handleSelectMail(visibleMessages[nextIdx]);
+      } else if (e.key === 'e' && selectedMailId) {
+        handleArchive(selectedMailId);
+      } else if (e.key === 's' && selectedMailId) {
+        handleToggleStar(selectedMailId);
+      } else if (e.key === 'r' && selectedMessage) {
+        e.preventDefault();
+        openCompose({
+          accountId: selectedMessage.accountId,
+          to: selectedMessage.fromEmail,
+          subject: selectedMessage.subject.startsWith('Re:')
+            ? selectedMessage.subject
+            : `Re: ${selectedMessage.subject}`,
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    composeOpen,
+    mobileDrawerOpen,
+    selectedIds.size,
+    filterPanelOpen,
+    section,
+    visibleMessages,
+    selectedMailId,
+    selectedMessage,
+    handleSelectMail,
+    handleArchive,
+    handleToggleStar,
+    openCompose,
+  ]);
 
   const folderLabel =
     FOLDER_ITEMS.find((f) => f.id === activeFolder)?.label || 'Posteingang';
@@ -764,12 +1515,19 @@ export default function App() {
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-color-scheme: dark)').matches);
 
+  const primaryActiveCat: MailCategory =
+    activeView === 'other' || activeView === 'newsletter' || activeView === 'notifications'
+      ? 'other'
+      : 'relevant';
+
+  const isFocusedTabSelected = activeView === 'relevant' || activeView === 'other';
+
   // Reusable navigation sidebar content (desktop + mobile drawer)
   const renderNavContent = (onAfterSelect?: () => void) => (
     <div className="flex flex-col h-full">
       <div className="px-5 pt-5 pb-4 flex items-center justify-between">
         <span className="text-xl font-bold tracking-tight text-[var(--md-text)] whitespace-nowrap">
-          FokusPost
+          FokusMail
         </span>
         {onAfterSelect && (
           <button
@@ -796,10 +1554,11 @@ export default function App() {
       </div>
 
       <div className="flex-1 overflow-y-auto mail-scroll px-3 space-y-5">
-        {/* Folders */}
+        {/* Folders (with drag-and-drop drop target support) */}
         <nav aria-label="Ordner" className="space-y-0.5">
           {FOLDER_ITEMS.map(({id, label, Icon}) => {
             const active = section === 'mail' && activeFolder === id;
+            const dropActive = dragOverFolder === id;
             const badge =
               id === 'inbox'
                 ? counts.inboxUnread
@@ -807,21 +1566,41 @@ export default function App() {
                   ? counts.starred
                   : id === 'drafts'
                     ? counts.drafts
-                    : 0;
+                    : id === 'invoices'
+                      ? counts.invoices
+                      : id === 'spam'
+                        ? counts.spam
+                        : 0;
             return (
               <button
                 key={id}
                 type="button"
+                onDragOver={(e) => {
+                  if (id === 'starred') return;
+                  e.preventDefault();
+                  setDragOverFolder(id);
+                }}
+                onDragLeave={() => setDragOverFolder((cur) => (cur === id ? null : cur))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOverFolder(null);
+                  const droppedId = e.dataTransfer.getData('text/plain');
+                  if (!droppedId || id === 'starred') return;
+                  handleMoveToFolder(droppedId, id, label);
+                }}
                 onClick={() => {
                   setSection('mail');
                   setActiveFolder(id);
+                  if (id === 'inbox') setActiveView('relevant');
                   setSelectedMailId(null);
                   onAfterSelect?.();
                 }}
                 className={`w-full min-h-[42px] flex items-center justify-between gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${
-                  active
-                    ? 'bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold'
-                    : 'text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)] hover:text-[var(--md-text)]'
+                  dropActive
+                    ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ring-2 ring-[var(--md-primary)] font-semibold'
+                    : active
+                      ? 'bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold'
+                      : 'text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)] hover:text-[var(--md-text)]'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
@@ -829,9 +1608,7 @@ export default function App() {
                   <span className="truncate">{label}</span>
                 </span>
                 {badge > 0 && (
-                  <span className="text-xs font-semibold tabular-nums">
-                    {badge}
-                  </span>
+                  <span className="text-xs font-semibold tabular-nums">{badge}</span>
                 )}
               </button>
             );
@@ -890,7 +1667,7 @@ export default function App() {
           </div>
         </div>
 
-        {/* App Sections (Desktop sidebar) */}
+        {/* App Sections */}
         <div className="pt-2 border-t border-[var(--md-outline)] space-y-0.5">
           <button
             type="button"
@@ -898,14 +1675,21 @@ export default function App() {
               setSection('rules');
               onAfterSelect?.();
             }}
-            className={`w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${
+            className={`w-full min-h-[40px] flex items-center justify-between gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${
               section === 'rules'
                 ? 'bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold'
                 : 'text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]'
             }`}
           >
-            <SlidersHorizontal className="h-[18px] w-[18px] shrink-0" />
-            <span>Sortierregeln</span>
+            <span className="flex items-center gap-3">
+              <SlidersHorizontal className="h-[18px] w-[18px] shrink-0" />
+              <span>Sortierregeln</span>
+            </span>
+            {suggestions.length > 0 && (
+              <span className="text-xs font-bold tabular-nums text-[var(--md-primary)]">
+                {suggestions.length}
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -985,15 +1769,15 @@ export default function App() {
       <div className="flex flex-1 min-w-0 h-full overflow-hidden">
         {section === 'mail' ? (
           <>
-            {/* Mail List Column (full screen on mobile unless mail is open) */}
+            {/* Mail List Column */}
             <section
               className={`flex flex-col h-full min-w-0 bg-[var(--md-surface)] ${
                 selectedMessage ? 'hidden lg:flex' : 'flex'
-              } w-full lg:w-[390px] xl:w-[425px] lg:shrink-0 lg:border-r border-[var(--md-outline)]`}
+              } w-full lg:w-[400px] xl:w-[435px] lg:shrink-0 lg:border-r border-[var(--md-outline)]`}
             >
-              {/* Mobile/Desktop Material You Search Bar */}
+              {/* Search Bar + Filter Toggle */}
               <div className="px-3 pt-2.5 pb-2 pt-safe shrink-0 bg-[var(--md-surface)]">
-                <div className="flex items-center gap-1.5 h-12 rounded-full bg-[var(--md-surface-subtle)] px-1.5">
+                <div className="flex items-center gap-1 h-12 rounded-full bg-[var(--md-surface-subtle)] px-1.5">
                   <button
                     type="button"
                     onClick={() => setMobileDrawerOpen(true)}
@@ -1004,10 +1788,11 @@ export default function App() {
                   </button>
                   <Search className="hidden lg:block ml-2.5 h-4 w-4 text-[var(--md-text-muted)] shrink-0" />
                   <input
+                    ref={searchInputRef}
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={`In ${folderLabel} suchen`}
+                    placeholder={`In ${folderLabel} suchen (/)`}
                     className="flex-1 min-w-0 bg-transparent px-1.5 text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
                   />
                   {searchQuery && (
@@ -1022,11 +1807,24 @@ export default function App() {
                   )}
                   <button
                     type="button"
+                    onClick={() => setFilterPanelOpen((o) => !o)}
+                    title="Erweiterte Suchfilter"
+                    aria-label="Erweiterte Suchfilter"
+                    className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full cursor-pointer shrink-0 transition ${
+                      filterPanelOpen || hasActiveFilters
+                        ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+                        : 'text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)]'
+                    }`}
+                  >
+                    <Filter className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleSimulateIncoming}
                     disabled={isSyncing}
                     title="Posteingang aktualisieren (Demo-Mail empfangen)"
                     aria-label="Synchronisieren"
-                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0"
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0"
                   >
                     <RefreshCw
                       className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`}
@@ -1037,7 +1835,7 @@ export default function App() {
                     onClick={toggleDarkQuick}
                     title={isDarkActive ? 'Heller Modus' : 'Dunkelmodus'}
                     aria-label="Farbmodus wechseln"
-                    className="lg:hidden min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0"
+                    className="lg:hidden min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0"
                   >
                     {isDarkActive ? (
                       <Sun className="h-4 w-4" />
@@ -1046,65 +1844,259 @@ export default function App() {
                     )}
                   </button>
                 </div>
+
+                {/* Combined Advanced Search Filter Panel */}
+                {filterPanelOpen && (
+                  <div className="mt-2 rounded-2xl bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] p-3 space-y-2.5 text-xs">
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={searchFilters.sender}
+                        onChange={(e) =>
+                          setSearchFilters((f) => ({...f, sender: e.target.value}))
+                        }
+                        placeholder="Absender…"
+                        className="rounded-xl bg-[var(--md-surface)] px-2.5 py-2 text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={searchFilters.recipient}
+                        onChange={(e) =>
+                          setSearchFilters((f) => ({...f, recipient: e.target.value}))
+                        }
+                        placeholder="Empfänger…"
+                        className="rounded-xl bg-[var(--md-surface)] px-2.5 py-2 text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        value={searchFilters.category}
+                        onChange={(e) =>
+                          setSearchFilters((f) => ({
+                            ...f,
+                            category: e.target.value as SmartCategory | 'all',
+                          }))
+                        }
+                        className="rounded-xl bg-[var(--md-surface)] px-2.5 py-2 text-[var(--md-text)] focus:outline-none"
+                      >
+                        <option value="all">Alle Kategorien</option>
+                        {(Object.keys(SMART_CATEGORY_LABELS) as SmartCategory[]).map((k) => (
+                          <option key={k} value={k}>
+                            {SMART_CATEGORY_LABELS[k]}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={searchFilters.timeframe}
+                        onChange={(e) =>
+                          setSearchFilters((f) => ({
+                            ...f,
+                            timeframe: e.target.value as SearchFilters['timeframe'],
+                          }))
+                        }
+                        className="rounded-xl bg-[var(--md-surface)] px-2.5 py-2 text-[var(--md-text)] focus:outline-none"
+                      >
+                        <option value="all">Jeder Zeitraum</option>
+                        <option value="today">Heute</option>
+                        <option value="7d">Letzte 7 Tage</option>
+                        <option value="30d">Letzte 30 Tage</option>
+                      </select>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                      <div className="flex items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer text-[var(--md-text-secondary)]">
+                          <input
+                            type="checkbox"
+                            checked={searchFilters.hasAttachment}
+                            onChange={(e) =>
+                              setSearchFilters((f) => ({
+                                ...f,
+                                hasAttachment: e.target.checked,
+                              }))
+                            }
+                          />
+                          Mit Anhang
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer text-[var(--md-text-secondary)]">
+                          <input
+                            type="checkbox"
+                            checked={searchFilters.unreadOnly}
+                            onChange={(e) =>
+                              setSearchFilters((f) => ({
+                                ...f,
+                                unreadOnly: e.target.checked,
+                              }))
+                            }
+                          />
+                          Ungelesen
+                        </label>
+                      </div>
+                      {hasActiveFilters && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchFilters(EMPTY_SEARCH_FILTERS)}
+                          className="font-semibold text-[var(--md-primary)] cursor-pointer"
+                        >
+                          Zurücksetzen
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* Outlook-style Focused / Other Switcher */}
-              {activeFolder === 'inbox' && settings.focusedInboxEnabled && !searchQuery ? (
-                <div className="px-3 pb-2 shrink-0 bg-[var(--md-surface)] border-b border-[var(--md-outline)]">
-                  <div className="relative grid grid-cols-2 rounded-full bg-[var(--md-surface-subtle)] p-1">
-                    {/* Sliding active indicator */}
-                    <div
-                      aria-hidden="true"
-                      className="absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--md-surface)] shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)]"
-                      style={{
-                        transform:
-                          activeCategory === 'relevant'
-                            ? 'translateX(0)'
-                            : 'translateX(100%)',
-                      }}
-                    />
+              {/* Bulk Selection Bar */}
+              {selectedIds.size > 0 && (
+                <div className="px-3 py-2 bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex flex-wrap items-center justify-between gap-2 text-xs font-medium shrink-0">
+                  <span className="tabular-nums font-semibold">
+                    {selectedIds.size} ausgewählt
+                  </span>
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => {
-                        setActiveCategory('relevant');
-                        setSelectedMailId(null);
-                      }}
-                      className={`relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
-                        activeCategory === 'relevant'
-                          ? 'text-[var(--md-primary)]'
-                          : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
-                      }`}
+                      onClick={() => handleBulkAction('read')}
+                      title="Als gelesen markieren"
+                      className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
                     >
-                      <span>Relevant</span>
-                      {counts.relevantUnread > 0 && (
-                        <span className="text-xs font-semibold tabular-nums opacity-85">
-                          {counts.relevantUnread}
-                        </span>
-                      )}
+                      <CheckCheck className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setActiveCategory('other');
-                        setSelectedMailId(null);
-                      }}
-                      className={`relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
-                        activeCategory === 'other'
-                          ? 'text-[var(--md-primary)]'
-                          : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
-                      }`}
+                      onClick={() => handleBulkAction('star')}
+                      title="Markieren"
+                      className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
                     >
-                      <span>Sonstiges</span>
-                      {counts.otherUnread > 0 && (
-                        <span className="text-xs font-semibold tabular-nums opacity-85">
-                          {counts.otherUnread}
-                        </span>
-                      )}
+                      <Star className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleBulkAction('archive')}
+                      title="Archivieren"
+                      className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
+                    >
+                      <Archive className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleBulkAction(
+                          primaryActiveCat === 'relevant' ? 'other' : 'relevant'
+                        )
+                      }
+                      title="Relevant / Sonstiges wechseln"
+                      className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
+                    >
+                      <ArrowLeftRight className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleBulkAction('delete')}
+                      title="Löschen"
+                      className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearSelection}
+                      className="ml-1 px-2 py-1 rounded-full hover:bg-black/10 font-semibold cursor-pointer"
+                    >
+                      Fertig
                     </button>
                   </div>
+                </div>
+              )}
+
+              {/* Outlook-style Focused / Other Switcher + Smart Views Strip */}
+              {activeFolder === 'inbox' && !searchQuery && !hasActiveFilters ? (
+                <div className="px-3 pb-2 shrink-0 bg-[var(--md-surface)] border-b border-[var(--md-outline)] space-y-2">
+                  {settings.focusedInboxEnabled && (
+                    <div className="relative grid grid-cols-2 rounded-full bg-[var(--md-surface-subtle)] p-1">
+                      <div
+                        aria-hidden="true"
+                        className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--md-surface)] shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+                          isFocusedTabSelected ? 'opacity-100' : 'opacity-40'
+                        }`}
+                        style={{
+                          transform:
+                            activeView === 'other'
+                              ? 'translateX(100%)'
+                              : 'translateX(0)',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveView('relevant');
+                          setSelectedMailId(null);
+                        }}
+                        className={`relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+                          activeView === 'relevant'
+                            ? 'text-[var(--md-primary)]'
+                            : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
+                        }`}
+                      >
+                        <span>Relevant</span>
+                        {counts.viewCounts.relevant > 0 && (
+                          <span className="text-xs font-semibold tabular-nums opacity-85">
+                            {counts.viewCounts.relevant}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveView('other');
+                          setSelectedMailId(null);
+                        }}
+                        className={`relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+                          activeView === 'other'
+                            ? 'text-[var(--md-primary)]'
+                            : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
+                        }`}
+                      >
+                        <span>Sonstiges</span>
+                        {counts.viewCounts.other > 0 && (
+                          <span className="text-xs font-semibold tabular-nums opacity-85">
+                            {counts.viewCounts.other}
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Scrollable Smart Views */}
+                  {orderedSecondaryViews.length > 0 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 mail-scroll">
+                      {orderedSecondaryViews.map((viewId) => {
+                        const active = activeView === viewId;
+                        const cnt = counts.viewCounts[viewId] || 0;
+                        return (
+                          <button
+                            key={viewId}
+                            type="button"
+                            onClick={() => {
+                              setActiveView(viewId);
+                              setSelectedMailId(null);
+                            }}
+                            className={`px-2.5 py-1.5 rounded-full text-[11.5px] font-medium whitespace-nowrap shrink-0 transition cursor-pointer flex items-center gap-1.5 ${
+                              active
+                                ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-semibold'
+                                : 'bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
+                            }`}
+                          >
+                            <span>{VIEW_LABELS.get(viewId) || viewId}</span>
+                            {cnt > 0 && (
+                              <span className="tabular-nums opacity-75">{cnt}</span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   {/* Quick inline filter row */}
-                  <div className="mt-2 px-1 flex items-center justify-between gap-2 text-xs">
+                  <div className="px-1 flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-1">
                       {(
                         [
@@ -1119,7 +2111,7 @@ export default function App() {
                           onClick={() => setQuickFilter(f.id)}
                           className={`px-2.5 py-1 rounded-full font-medium transition cursor-pointer whitespace-nowrap ${
                             quickFilter === f.id
-                              ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+                              ? 'text-[var(--md-primary)] bg-[var(--md-surface-subtle)]'
                               : 'text-[var(--md-text-muted)] hover:text-[var(--md-text)]'
                           }`}
                         >
@@ -1143,7 +2135,9 @@ export default function App() {
               ) : (
                 <div className="px-4 pb-2.5 flex items-center justify-between border-b border-[var(--md-outline)]">
                   <span className="text-sm font-semibold text-[var(--md-text)]">
-                    {searchQuery ? `Suchergebnisse (${visibleMessages.length})` : folderLabel}
+                    {searchQuery || hasActiveFilters
+                      ? `Suchergebnisse (${visibleMessages.length})`
+                      : folderLabel}
                   </span>
                   {activeAccountId !== 'all' && (
                     <button
@@ -1168,10 +2162,10 @@ export default function App() {
                       Alles erledigt
                     </h3>
                     <p className="mt-1 text-xs text-[var(--md-text-muted)] max-w-[240px]">
-                      {searchQuery
-                        ? 'Keine E-Mails passen zu deiner Suche.'
-                        : activeFolder === 'inbox' && activeCategory === 'relevant'
-                          ? 'Keine weiteren Nachrichten im Reiter „Relevant“.'
+                      {searchQuery || hasActiveFilters
+                        ? 'Keine E-Mails passen zu deiner Suche oder deinen Filtern.'
+                        : activeFolder === 'inbox'
+                          ? `Keine Nachrichten in der Ansicht „${VIEW_LABELS.get(activeView) || activeView}“.`
                           : 'Dieser Bereich ist aktuell leer.'}
                     </p>
                   </div>
@@ -1191,12 +2185,16 @@ export default function App() {
                               : undefined
                           }
                           isSelected={msg.id === selectedMailId}
+                          isChecked={selectedIds.has(msg.id)}
+                          selectionMode={selectedIds.size > 0}
                           showAvatar={settings.showAvatars}
                           showCategoryReason={settings.showCategoryReason}
                           compact={settings.compactDensity}
+                          isVip={Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip)}
                           swipeRight={settings.swipeRight}
                           swipeLeft={settings.swipeLeft}
                           onSelect={() => handleSelectMail(msg)}
+                          onToggleCheck={() => handleToggleCheck(msg.id)}
                           onToggleStar={() => handleToggleStar(msg.id)}
                           onToggleRead={() => handleToggleRead(msg.id)}
                           onArchive={() => handleArchive(msg.id)}
@@ -1208,6 +2206,15 @@ export default function App() {
                               false
                             )
                           }
+                          onSnooze={() => {
+                            const d = new Date();
+                            d.setDate(d.getDate() + 1);
+                            d.setHours(8, 0, 0, 0);
+                            handleSnooze(msg.id, d.toISOString());
+                          }}
+                          onSetSenderDisposition={(disp) =>
+                            handleSetSenderDisposition(msg.fromEmail, msg.fromName, disp)
+                          }
                         />
                       ))}
                     </div>
@@ -1216,7 +2223,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* Right Reading Pane (desktop always visible, mobile full screen when selected) */}
+            {/* Right Reading Pane */}
             <ReadingPane
               message={selectedMessage}
               account={
@@ -1224,6 +2231,13 @@ export default function App() {
                   ? accountMap.get(selectedMessage.accountId)
                   : undefined
               }
+              isVip={
+                selectedMessage
+                  ? Boolean(senderMap.get(selectedMessage.fromEmail.toLowerCase())?.isVip)
+                  : false
+              }
+              blockExternalImages={settings.blockExternalImages}
+              localAssistantEnabled={settings.localAssistantEnabled}
               onBack={() => setSelectedMailId(null)}
               onToggleStar={() => selectedMessage && handleToggleStar(selectedMessage.id)}
               onToggleRead={() => selectedMessage && handleToggleRead(selectedMessage.id)}
@@ -1232,6 +2246,18 @@ export default function App() {
               onRestore={() => selectedMessage && handleRestore(selectedMessage.id)}
               onMoveCategory={(target, always) =>
                 selectedMessage && handleMoveCategory(selectedMessage.id, target, always)
+              }
+              onSetSenderDisposition={(disp) =>
+                selectedMessage &&
+                handleSetSenderDisposition(
+                  selectedMessage.fromEmail,
+                  selectedMessage.fromName,
+                  disp
+                )
+              }
+              onSnooze={(iso) => selectedMessage && handleSnooze(selectedMessage.id, iso)}
+              onScheduleFollowUp={(iso) =>
+                selectedMessage && handleScheduleFollowUp(selectedMessage.id, iso)
               }
               onReply={(mode) => {
                 if (!selectedMessage) return;
@@ -1256,6 +2282,8 @@ export default function App() {
         ) : section === 'rules' ? (
           <RulesView
             rules={rules}
+            senderProfiles={senderProfiles}
+            suggestions={suggestions}
             sensitivity={settings.sortingSensitivity}
             focusedInboxEnabled={settings.focusedInboxEnabled}
             relevantCount={counts.relevantTotal}
@@ -1263,7 +2291,12 @@ export default function App() {
             onChangeSensitivity={(v) => updateSettings({sortingSensitivity: v})}
             onToggleFocusedInbox={(v) => updateSettings({focusedInboxEnabled: v})}
             onAddRule={handleAddRule}
+            onToggleRule={handleToggleRule}
             onDeleteRule={handleDeleteRule}
+            onApplyAllRules={handleApplyAllRules}
+            onAcceptSuggestion={handleAcceptSuggestion}
+            onDismissSuggestion={handleDismissSuggestion}
+            onUpdateSenderDisposition={handleSetSenderDisposition}
           />
         ) : section === 'accounts' ? (
           <AccountsView
@@ -1281,16 +2314,27 @@ export default function App() {
             onSendTestNotification={handleSendTestNotification}
             onSimulateIncoming={handleSimulateIncoming}
             onResetDemoData={handleResetDemoData}
+            onExportBackup={handleExportBackup}
+            onImportBackup={handleImportBackup}
             onSecureWipe={() => {
               void wipeAllSecureData().then(() => {
+                const evaluated = applyRulesToMessages(
+                  INITIAL_MESSAGES,
+                  INITIAL_RULES,
+                  DEFAULT_SETTINGS.sortingSensitivity,
+                  INITIAL_SENDERS
+                );
                 setAccounts(INITIAL_ACCOUNTS);
-                setRules(INITIAL_RULES);
-                setMessages(INITIAL_MESSAGES);
+                setRules(evaluated.rules);
+                setMessages(evaluated.messages);
                 setSettings(DEFAULT_SETTINGS);
+                setSenderProfiles(INITIAL_SENDERS);
+                setSuggestions([]);
                 setSelectedMailId(null);
+                clearSelection();
                 setActiveAccountId('all');
                 setActiveFolder('inbox');
-                setActiveCategory('relevant');
+                setActiveView('relevant');
                 showToast({
                   title: 'Alle lokalen Daten & Schlüssel sicher gelöscht',
                 });
@@ -1300,7 +2344,7 @@ export default function App() {
         )}
       </div>
 
-      {/* Mobile Floating Compose Button (Material 3 Extended FAB) */}
+      {/* Mobile Floating Compose Button */}
       {section === 'mail' && !selectedMessage && (
         <button
           type="button"
@@ -1312,7 +2356,7 @@ export default function App() {
         </button>
       )}
 
-      {/* Mobile Bottom Navigation Bar (Material You) */}
+      {/* Mobile Bottom Navigation Bar */}
       {!selectedMessage && (
         <nav
           aria-label="Hauptnavigation"
@@ -1321,7 +2365,7 @@ export default function App() {
           {(
             [
               {id: 'mail', label: 'Eingang', Icon: Inbox, badge: counts.inboxUnread},
-              {id: 'rules', label: 'Regeln', Icon: SlidersHorizontal, badge: 0},
+              {id: 'rules', label: 'Regeln', Icon: SlidersHorizontal, badge: suggestions.length},
               {id: 'accounts', label: 'Konten', Icon: Users, badge: 0},
               {id: 'settings', label: 'Optionen', Icon: Settings, badge: 0},
             ] as Array<{

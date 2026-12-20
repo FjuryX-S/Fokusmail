@@ -12225,6 +12225,19 @@ var Archive = createLucideIcon("archive", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ArrowDown = createLucideIcon("arrow-down", [["path", {
+	d: "M12 5v14",
+	key: "s699le"
+}], ["path", {
+	d: "m19 12-7 7-7-7",
+	key: "1idqje"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var ArrowLeftRight = createLucideIcon("arrow-left-right", [
 	["path", {
 		d: "M8 3 4 7l4 4",
@@ -12255,6 +12268,19 @@ var ArrowLeft = createLucideIcon("arrow-left", [["path", {
 }], ["path", {
 	d: "M19 12H5",
 	key: "x3x0zl"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var ArrowUp = createLucideIcon("arrow-up", [["path", {
+	d: "m5 12 7-7 7 7",
+	key: "hav0vg"
+}], ["path", {
+	d: "M12 19V5",
+	key: "x0mq9r"
 }]]);
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -12366,6 +12392,21 @@ var ChevronUp = createLucideIcon("chevron-up", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Clock = createLucideIcon("clock", [["path", {
+	d: "M12 6v6l4 2",
+	key: "mmk7yg"
+}], ["circle", {
+	cx: "12",
+	cy: "12",
+	r: "10",
+	key: "1mglay"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Copy = createLucideIcon("copy", [["rect", {
 	width: "14",
 	height: "14",
@@ -12398,6 +12439,71 @@ var Download = createLucideIcon("download", [
 		key: "brsn70"
 	}]
 ]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var EllipsisVertical = createLucideIcon("ellipsis-vertical", [
+	["circle", {
+		cx: "12",
+		cy: "12",
+		r: "1",
+		key: "41hilf"
+	}],
+	["circle", {
+		cx: "12",
+		cy: "5",
+		r: "1",
+		key: "gxeob9"
+	}],
+	["circle", {
+		cx: "12",
+		cy: "19",
+		r: "1",
+		key: "lyex9k"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var EyeOff = createLucideIcon("eye-off", [
+	["path", {
+		d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
+		key: "ct8e1f"
+	}],
+	["path", {
+		d: "M14.084 14.158a3 3 0 0 1-4.242-4.242",
+		key: "151rxh"
+	}],
+	["path", {
+		d: "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
+		key: "13bj9a"
+	}],
+	["path", {
+		d: "m2 2 20 20",
+		key: "1ooewy"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Eye = createLucideIcon("eye", [["path", {
+	d: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+	key: "1nclc0"
+}], ["circle", {
+	cx: "12",
+	cy: "12",
+	r: "3",
+	key: "1v7zrd"
+}]]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -12458,6 +12564,16 @@ var Forward = createLucideIcon("forward", [["path", {
 }], ["path", {
 	d: "M4 18v-2a4 4 0 0 1 4-4h12",
 	key: "jmiej9"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Funnel = createLucideIcon("funnel", [["path", {
+	d: "M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z",
+	key: "sc7q7i"
 }]]);
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -12621,6 +12737,16 @@ var Paperclip = createLucideIcon("paperclip", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Play = createLucideIcon("play", [["path", {
+	d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
+	key: "10ikf1"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Plus = createLucideIcon("plus", [["path", {
 	d: "M5 12h14",
 	key: "1ays0h"
@@ -12628,6 +12754,26 @@ var Plus = createLucideIcon("plus", [["path", {
 	d: "M12 5v14",
 	key: "s699le"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Receipt = createLucideIcon("receipt", [
+	["path", {
+		d: "M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z",
+		key: "q3az6g"
+	}],
+	["path", {
+		d: "M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8",
+		key: "1h4pet"
+	}],
+	["path", {
+		d: "M12 17.5v-11",
+		key: "1jc1ny"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -12767,6 +12913,26 @@ var Share = createLucideIcon("share", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ShieldAlert = createLucideIcon("shield-alert", [
+	["path", {
+		d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+		key: "oel41y"
+	}],
+	["path", {
+		d: "M12 8v4",
+		key: "1got3b"
+	}],
+	["path", {
+		d: "M12 16h.01",
+		key: "1drbdi"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var ShieldCheck = createLucideIcon("shield-check", [["path", {
 	d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
 	key: "oel41y"
@@ -12836,6 +13002,32 @@ var Smartphone = createLucideIcon("smartphone", [["rect", {
 	d: "M12 18h.01",
 	key: "mhygvu"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Sparkles = createLucideIcon("sparkles", [
+	["path", {
+		d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
+		key: "1s2grr"
+	}],
+	["path", {
+		d: "M20 2v4",
+		key: "1rf3ol"
+	}],
+	["path", {
+		d: "M22 4h-4",
+		key: "gwowj6"
+	}],
+	["circle", {
+		cx: "4",
+		cy: "20",
+		r: "2",
+		key: "6kqj1y"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -12931,6 +13123,46 @@ var Trash2 = createLucideIcon("trash-2", [
 	["path", {
 		d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
 		key: "e791ji"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var TriangleAlert = createLucideIcon("triangle-alert", [
+	["path", {
+		d: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+		key: "wmoenq"
+	}],
+	["path", {
+		d: "M12 9v4",
+		key: "juzpu7"
+	}],
+	["path", {
+		d: "M12 17h.01",
+		key: "p32p05"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Upload = createLucideIcon("upload", [
+	["path", {
+		d: "M12 3v12",
+		key: "1x0j5s"
+	}],
+	["path", {
+		d: "m17 8-5-5-5 5",
+		key: "7q97r8"
+	}],
+	["path", {
+		d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+		key: "ih7n3h"
 	}]
 ]);
 /**
@@ -13164,7 +13396,7 @@ function detectProviderFromEmail(email) {
 }
 // src/lib/security.ts
 /**
-* Security & input validation helpers for FokusPost.
+* Security & input validation helpers for FokusMail.
 * Prevents header injection, insecure plaintext mail configurations,
 * and internal/loopback server targeting.
 */
@@ -13855,6 +14087,387 @@ var ComposeModal = ({ open, accounts, initialDraft, onClose, onSend, onSaveDraft
 		})
 	});
 };
+// src/lib/categorizer.ts
+var SMART_CATEGORY_LABELS = {
+	relevant: "Relevant",
+	priority: "Priorität",
+	other: "Sonstiges",
+	newsletter: "Newsletter",
+	notifications: "Benachrichtigungen",
+	orders: "Bestellungen & Rechnungen",
+	events: "Termine & Einladungen"
+};
+var NEWSLETTER_SENDER_PATTERNS = [
+	/noreply@/i,
+	/no-reply@/i,
+	/newsletter@/i,
+	/news@/i,
+	/marketing@/i,
+	/promo@/i,
+	/deals@/i,
+	/offers@/i,
+	/digest@/i,
+	/info@.*\.shop/i,
+	/bounce/i
+];
+var NOTIFICATION_SENDER_PATTERNS = [
+	/notifications?@/i,
+	/updates?@/i,
+	/alerts?@/i,
+	/tracking@/i,
+	/system@/i,
+	/security@/i,
+	/service@/i
+];
+var PROMO_CONTENT_PATTERNS = [
+	{
+		regex: /\b(rabatt|gutschein|sale|angebot|sparen|prozent|%|\bdeals?\b|sonderaktion|flash sale)\b/i,
+		weight: -28,
+		label: "Werbemuster erkannt"
+	},
+	{
+		regex: /\b(abmelden|unsubscribe|newsletter|wochenrückblick|digest|neue kollektion|jetzt entdecken)\b/i,
+		weight: -30,
+		label: "Newsletter-Struktur"
+	},
+	{
+		regex: /\b(black friday|sommerschluss|versandkostenfrei|nur heute|letzte chance)\b/i,
+		weight: -24,
+		label: "Aktionsmail"
+	},
+	{
+		regex: /\b(folgen sie uns|social media|empfehlungen für dich|was du verpasst hast)\b/i,
+		weight: -18,
+		label: "Automatische Empfehlung"
+	}
+];
+var ORDER_PATTERNS = /\b(rechnung|jahresrechnung|zahlung|überweisung|quittung|steuer|bestellbestätigung|bestellung.*(versandt|bestätigt)|sendungsnummer|paket|lieferung|abschlag|guthaben)\b/i;
+var EVENT_PATTERNS = /\b(termin|terminerinnerung|terminverschiebung|meeting|einladung|besprechung|design-review|kalender|hütte bestätigt|vorsorge)\b/i;
+var URGENT_PATTERNS = /\b(dringend|eilig|sofort|frist|bis heute|bis morgen|bis freitag|bis \d{1,2}\s*uhr|letzte erinnerung|mahnung)\b/i;
+var SECURITY_PATTERNS = /\b(sicherheitscode|verifizierung|anmeldung|passwort|zwei-faktor|2fa|tan)\b/i;
+var QUESTION_OR_ACTION = /\?|\b(kannst du|könnten sie|hast du kurz|gib kurz bescheid|kurz prüfen|rückmeldung|freigeben|bitte bestätigen)\b/i;
+var GREETING_PATTERNS = /\b(hallo|hi|liebe[r]?|guten tag)\b/i;
+function extractDomain(email) {
+	const parts = email.toLowerCase().trim().split("@");
+	return parts.length === 2 ? parts[1] : "";
+}
+function getThreshold(sensitivity) {
+	if (sensitivity === "strict") return 22;
+	if (sensitivity === "all_relevant") return -999;
+	return 6;
+}
+function smartToPrimaryCategory(smart) {
+	if (smart === "newsletter" || smart === "other" || smart === "notifications") return "other";
+	return "relevant";
+}
+function evaluateCondition(cond, input, isVip) {
+	const val = cond.value.toLowerCase().trim();
+	const sender = input.fromEmail.toLowerCase();
+	const domain = extractDomain(sender);
+	const recipient = (input.toEmail || "").toLowerCase();
+	const haystack = `${input.subject}\n${input.body}`.toLowerCase();
+	const matchString = (target) => {
+		if (!val) return false;
+		if (cond.operator === "equals") return target === val;
+		if (cond.operator === "startsWith") return target.startsWith(val);
+		return target.includes(val);
+	};
+	switch (cond.field) {
+		case "sender": return matchString(sender);
+		case "recipient": return matchString(recipient);
+		case "domain": return matchString(domain) || domain === val.replace(/^@/, "");
+		case "subject": return matchString(input.subject.toLowerCase());
+		case "body": return matchString(input.body.toLowerCase());
+		case "keyword": return matchString(haystack);
+		case "hasAttachment": return (input.attachments?.length ?? 0) > 0;
+		case "attachmentType": return (input.attachments || []).some((a) => a.name.toLowerCase().includes(val) || a.mimeType.toLowerCase().includes(val));
+		case "isNewsletter": return Boolean(input.hasUnsubscribeHeader || NEWSLETTER_SENDER_PATTERNS.some((rx) => rx.test(sender)));
+		case "isVip": return isVip;
+		default: return false;
+	}
+}
+function matchesRule(rule, input, isVip) {
+	if (rule.enabled === false) return false;
+	if (rule.conditions && rule.conditions.length > 0) return (rule.matchMode || "all") === "all" ? rule.conditions.every((c) => evaluateCondition(c, input, isVip)) : rule.conditions.some((c) => evaluateCondition(c, input, isVip));
+	const senderLower = input.fromEmail.toLowerCase().trim();
+	const domain = extractDomain(senderLower);
+	const haystack = `${input.subject}\n${input.body}`.toLowerCase();
+	const pat = rule.pattern.toLowerCase().trim();
+	if (!pat) return false;
+	if (rule.matchType === "sender") return senderLower === pat;
+	if (rule.matchType === "domain") return domain === pat.replace(/^@/, "");
+	return haystack.includes(pat);
+}
+/**
+* Lightweight, zero-latency deterministic classifier inspired by Outlook Focused Inbox & Spark Smart Inbox.
+* Runs fully client-side with 3-axis scoring (importance, urgency, needsReply).
+*/
+function classifyMessage(input, rules, sensitivity = "balanced", senderProfiles = []) {
+	const senderLower = input.fromEmail.toLowerCase().trim();
+	const haystack = `${input.subject}\n${input.body}`;
+	const attachments = input.attachments || [];
+	const attachmentsCount = input.attachmentsCount ?? attachments.length;
+	const senderProfile = senderProfiles.find((p) => p.email.toLowerCase() === senderLower);
+	const isVip = Boolean(senderProfile?.isVip || senderProfile?.disposition === "vip");
+	for (const rule of rules) if (matchesRule(rule, {
+		...input,
+		attachments
+	}, isVip)) {
+		const smart = rule.actions?.smartCategory || (rule.targetCategory === "relevant" ? "relevant" : "other");
+		const primary = smartToPrimaryCategory(smart);
+		const label = rule.name || rule.pattern || "Eigene Regel";
+		return {
+			category: primary,
+			smartCategory: smart,
+			score: primary === "relevant" ? 95 : -95,
+			importance: smart === "priority" ? 98 : primary === "relevant" ? 85 : 20,
+			urgency: URGENT_PATTERNS.test(haystack) ? 80 : 30,
+			needsReply: primary === "relevant" && QUESTION_OR_ACTION.test(haystack),
+			reason: `Regel: ${label}`,
+			factors: [`Aktive Benutzerregel „${label}“`],
+			source: "rule",
+			matchedRuleId: rule.id,
+			appliedActions: rule.actions
+		};
+	}
+	if (senderProfile && senderProfile.disposition !== "default") {
+		const disp = senderProfile.disposition;
+		if (disp === "blocked") return {
+			category: "other",
+			smartCategory: "other",
+			score: -100,
+			importance: 0,
+			urgency: 0,
+			needsReply: false,
+			reason: "Blockierter Absender",
+			factors: ["Manuell als blockiert / Spam markiert"],
+			source: "rule",
+			appliedActions: {
+				targetFolder: "spam",
+				markRead: true
+			}
+		};
+		if (disp === "vip") return {
+			category: "relevant",
+			smartCategory: "priority",
+			score: 100,
+			importance: 98,
+			urgency: URGENT_PATTERNS.test(haystack) ? 92 : 55,
+			needsReply: QUESTION_OR_ACTION.test(haystack),
+			reason: "VIP-Absender",
+			factors: ["Als VIP-Kontakt festgelegt"],
+			source: "rule"
+		};
+		if (disp === "archive") return {
+			category: "other",
+			smartCategory: "other",
+			score: -75,
+			importance: 25,
+			urgency: 10,
+			needsReply: false,
+			reason: "Automatisch archivieren",
+			factors: ["Absenderregel: direkt ins Archiv"],
+			source: "rule",
+			appliedActions: { archive: true }
+		};
+		const smart = disp === "newsletter" ? "newsletter" : disp === "notifications" ? "notifications" : disp === "relevant" ? "relevant" : "other";
+		const primary = smartToPrimaryCategory(smart);
+		return {
+			category: primary,
+			smartCategory: smart,
+			score: primary === "relevant" ? 90 : -90,
+			importance: primary === "relevant" ? 82 : 18,
+			urgency: URGENT_PATTERNS.test(haystack) ? 70 : 15,
+			needsReply: primary === "relevant" && QUESTION_OR_ACTION.test(haystack),
+			reason: `Absenderregel (${SMART_CATEGORY_LABELS[smart]})`,
+			factors: [`Dauerhaft als „${SMART_CATEGORY_LABELS[smart]}“ festgelegt`],
+			source: "rule"
+		};
+	}
+	if (sensitivity === "all_relevant") return {
+		category: "relevant",
+		smartCategory: "relevant",
+		score: 100,
+		importance: 75,
+		urgency: URGENT_PATTERNS.test(haystack) ? 80 : 30,
+		needsReply: QUESTION_OR_ACTION.test(haystack),
+		reason: "Alle Mails auf Relevant",
+		factors: ["Filter-Empfindlichkeit steht auf Minimal"],
+		source: "smart"
+	};
+	let score = 10;
+	let importance = 45;
+	let urgency = 20;
+	const factors = [];
+	const isBulkSender = NEWSLETTER_SENDER_PATTERNS.some((rx) => rx.test(senderLower));
+	const isNotifSender = NOTIFICATION_SENDER_PATTERNS.some((rx) => rx.test(senderLower));
+	const isOrder = ORDER_PATTERNS.test(haystack);
+	const isEvent = EVENT_PATTERNS.test(haystack);
+	const isUrgent = URGENT_PATTERNS.test(haystack);
+	const isSecurity = SECURITY_PATTERNS.test(haystack);
+	const hasGreeting = GREETING_PATTERNS.test(haystack);
+	const hasQuestionOrAction = QUESTION_OR_ACTION.test(haystack);
+	const looksPersonalName = input.fromName.includes(" ") && !/team|shop|service|news|info|roasters|deals|magazin/i.test(input.fromName);
+	if (input.hasUnsubscribeHeader) {
+		score -= 36;
+		importance -= 25;
+		factors.push("Abmelde-Header (Newsletter)");
+	}
+	if (input.isReplyThread) {
+		score += 34;
+		importance += 25;
+		urgency += 15;
+		factors.push("Laufende Unterhaltung");
+	}
+	if (attachmentsCount > 0) {
+		score += 14;
+		importance += 12;
+		factors.push(`${attachmentsCount} Dateianhang`);
+	}
+	if (isBulkSender) {
+		score -= 22;
+		importance -= 18;
+		factors.push("Automatischer Massenversand");
+	} else if (looksPersonalName) {
+		score += 18;
+		importance += 16;
+		factors.push("Persönlicher Kontakt");
+	}
+	if (hasGreeting && !input.hasUnsubscribeHeader) {
+		score += 10;
+		importance += 6;
+		factors.push("Persönliche Anrede");
+	}
+	if (hasQuestionOrAction && !input.hasUnsubscribeHeader) {
+		score += 16;
+		urgency += 22;
+		factors.push("Frage oder Handlungsbedarf");
+	}
+	if (isUrgent) {
+		score += 24;
+		importance += 18;
+		urgency += 55;
+		factors.push("Hinweis auf Frist / Dringlichkeit");
+	}
+	if (isOrder) {
+		score += 26;
+		importance += 24;
+		factors.push("Bestellung oder Rechnung");
+	}
+	if (isEvent) {
+		score += 24;
+		importance += 20;
+		urgency += 30;
+		factors.push("Termin oder Einladung");
+	}
+	if (isSecurity) {
+		score += 34;
+		importance += 30;
+		urgency += 45;
+		factors.push("Sicherheitsrelevant");
+	}
+	for (const n of PROMO_CONTENT_PATTERNS) if (n.regex.test(haystack)) {
+		score += n.weight;
+		importance += Math.round(n.weight * .6);
+		factors.push(n.label);
+	}
+	if (senderProfile) {
+		if (senderProfile.repliedCount > 0) {
+			const boost = Math.min(24, senderProfile.repliedCount * 10);
+			score += boost;
+			importance += boost;
+			factors.push(`Bisher ${senderProfile.repliedCount}× beantwortet`);
+		}
+		if (senderProfile.deletedUnreadCount > 0) {
+			const pen = Math.min(25, senderProfile.deletedUnreadCount * 10);
+			score -= pen;
+			importance -= pen;
+		}
+		if (senderProfile.archivedCount > 1) score -= 10;
+	}
+	let smartCategory;
+	if (isSecurity || isUrgent && !input.hasUnsubscribeHeader && (looksPersonalName || input.isReplyThread)) smartCategory = "priority";
+	else if (isOrder) smartCategory = "orders";
+	else if (isEvent) smartCategory = "events";
+	else if (input.hasUnsubscribeHeader || PROMO_CONTENT_PATTERNS.some((p) => p.regex.test(haystack)) && !isOrder) smartCategory = "newsletter";
+	else if (isNotifSender || isBulkSender && !isOrder) smartCategory = "notifications";
+	else if (score >= getThreshold(sensitivity)) smartCategory = "relevant";
+	else smartCategory = "other";
+	const category = smartToPrimaryCategory(smartCategory);
+	const needsReply = category === "relevant" && !isBulkSender && !isNotifSender && (hasQuestionOrAction || Boolean(input.isReplyThread));
+	const reason = factors[0] || (category === "relevant" ? "Direkte Zustellung" : "Geringere Priorität");
+	return {
+		category,
+		smartCategory,
+		score: Math.max(-100, Math.min(100, Math.round(score))),
+		importance: Math.max(0, Math.min(100, Math.round(importance))),
+		urgency: Math.max(0, Math.min(100, Math.round(urgency))),
+		needsReply,
+		reason,
+		factors: Array.from(new Set(factors)).slice(0, 4),
+		source: "smart"
+	};
+}
+/**
+* Applies all enabled rules & smart classification in a single loop-safe pass,
+* returning updated messages AND accurate per-rule hit counts.
+*/
+function applyRulesToMessages(messages, rules, sensitivity, senderProfiles = [], options) {
+	const hitMap = /* @__PURE__ */ new Map();
+	return {
+		messages: messages.map((msg) => {
+			if (msg.folder === "sent" || msg.folder === "drafts") return msg;
+			const res = classifyMessage({
+				fromEmail: msg.fromEmail,
+				fromName: msg.fromName,
+				toEmail: msg.toEmail,
+				subject: msg.subject,
+				body: msg.body,
+				hasUnsubscribeHeader: msg.hasUnsubscribeHeader,
+				isReplyThread: msg.isReplyThread,
+				attachments: msg.attachments
+			}, rules, sensitivity, senderProfiles);
+			if (res.matchedRuleId) hitMap.set(res.matchedRuleId, (hitMap.get(res.matchedRuleId) || 0) + 1);
+			if (msg.categorySource === "manual" && res.source !== "rule") return {
+				...msg,
+				importance: res.importance,
+				urgency: res.urgency,
+				needsReply: msg.hasReplied ? false : res.needsReply
+			};
+			let nextFolder = msg.folder;
+			let nextRead = msg.isRead;
+			let nextStarred = msg.isStarred;
+			let nextLabels = msg.labels ? [...msg.labels] : [];
+			if (options?.applyFolderActions && res.appliedActions) {
+				if (res.appliedActions.targetFolder && msg.folder === "inbox") nextFolder = res.appliedActions.targetFolder;
+				else if (res.appliedActions.archive && msg.folder === "inbox") nextFolder = "archive";
+				if (res.appliedActions.markRead) nextRead = true;
+				if (res.appliedActions.markStarred) nextStarred = true;
+				if (res.appliedActions.label && !nextLabels.includes(res.appliedActions.label)) nextLabels.push(res.appliedActions.label);
+			}
+			return {
+				...msg,
+				folder: nextFolder,
+				category: res.category,
+				smartCategory: res.smartCategory,
+				categoryScore: res.score,
+				importance: res.importance,
+				urgency: res.urgency,
+				needsReply: msg.hasReplied ? false : res.needsReply,
+				categoryReason: res.reason,
+				scoreFactors: res.factors,
+				categorySource: res.source,
+				isRead: nextRead,
+				isStarred: nextStarred,
+				labels: nextLabels.length > 0 ? nextLabels : void 0
+			};
+		}),
+		rules: rules.map((r) => ({
+			...r,
+			hitCount: hitMap.get(r.id) || 0
+		}))
+	};
+}
 // src/lib/format.ts
 function formatMailTime(iso) {
 	const date = new Date(iso);
@@ -13913,6 +14526,171 @@ function getAvatarTone(seed) {
 	for (let i = 0; i < seed.length; i++) hash = hash * 31 + seed.charCodeAt(i) | 0;
 	return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
 }
+// src/lib/intelligence.ts
+var RISKY_EXTENSIONS = [
+	".exe",
+	".bat",
+	".cmd",
+	".scr",
+	".pif",
+	".msi",
+	".js",
+	".jse",
+	".vbs",
+	".vbe",
+	".ps1",
+	".hta",
+	".jar",
+	".iso",
+	".img",
+	".html",
+	".htm",
+	".svg"
+];
+var PHISHING_URGENCY = /\b(konto.*(gesperrt|deaktiviert|verifizieren)|sofort handeln|letzte warnung|passwort.*abläuft|kreditkarte.*bestätigen|tan.*eingeben|gewinnspiel|erbschaft|überweisen sie sofort|bitte klicken sie hier)\b/i;
+var IMPERSONATED_BRANDS = /\b(paypal|sparkasse|volksbank|dhl|postbank|amazon|apple|microsoft|google|telekom)\b/i;
+var TRUSTED_BRAND_DOMAINS = [
+	"paypal.com",
+	"paypal.de",
+	"sparkasse.de",
+	"volksbank.de",
+	"dhl.de",
+	"dhl.com",
+	"amazon.de",
+	"amazon.com",
+	"apple.com",
+	"microsoft.com",
+	"google.com",
+	"telekom.de"
+];
+var SUSPICIOUS_TLDS = /\.(xyz|top|click|zip|mov|tk|ml|ga|cf|gq|ru|cn)$/i;
+var URL_IN_TEXT = /https?:\/\/[^\s)>"']+/gi;
+function isRiskyAttachment(att) {
+	const lower = att.name.toLowerCase();
+	const matched = RISKY_EXTENSIONS.find((ext) => lower.endsWith(ext));
+	if (matched) return {
+		risky: true,
+		reason: `Potenziell gefährlicher Dateityp (${matched}) – vor dem Öffnen sorgfältig prüfen.`
+	};
+	if (/\.zip$|\.rar$|\.7z$/i.test(lower)) return {
+		risky: true,
+		reason: "Archiv-Datei – Inhalt könnte ausführbare Dateien verbergen."
+	};
+	return { risky: false };
+}
+function detectPhishingSignals(msg) {
+	const reasons = [];
+	let score = 0;
+	const domain = msg.fromEmail.toLowerCase().split("@")[1] || "";
+	const text = `${msg.subject}\n${msg.body}`;
+	if (SUSPICIOUS_TLDS.test(domain)) {
+		score += 35;
+		reasons.push(`Ungewöhnliche Absender-Domain (.${domain.split(".").pop()})`);
+	}
+	if (PHISHING_URGENCY.test(text)) {
+		score += 40;
+		reasons.push("Dringende Konto- oder Zahlungsaufforderung erkannt");
+	}
+	const brandMatch = IMPERSONATED_BRANDS.exec(msg.fromName) || IMPERSONATED_BRANDS.exec(msg.subject);
+	if (brandMatch && domain) {
+		const brand = brandMatch[1].toLowerCase();
+		if (!TRUSTED_BRAND_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`)) && !domain.includes(brand)) {
+			score += 45;
+			reasons.push(`Absendername nennt „${brandMatch[1]}“, Domain lautet jedoch „${domain}“`);
+		}
+	}
+	const urls = msg.body.match(URL_IN_TEXT) || [];
+	for (const rawUrl of urls) try {
+		const u = new URL(rawUrl);
+		if (u.protocol === "http:") {
+			score += 20;
+			reasons.push("Enthält unverschlüsselten http://-Link");
+			break;
+		}
+		if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(u.hostname)) {
+			score += 45;
+			reasons.push("Link verweist direkt auf eine IP-Adresse statt auf eine Domain");
+			break;
+		}
+	} catch {}
+	if (msg.attachments.some((a) => isRiskyAttachment(a).risky)) {
+		score += 25;
+		reasons.push("Anhang mit prüfungsbedürftigem Dateityp");
+	}
+	if (score >= 50) return {
+		level: "danger",
+		reasons
+	};
+	if (score >= 25) return {
+		level: "caution",
+		reasons
+	};
+	return {
+		level: "safe",
+		reasons: []
+	};
+}
+/**
+* 100% local, privacy-first text analysis (zero external API calls, zero data leaves the device).
+*/
+function analyzeMessageLocally(msg) {
+	const sentences = msg.body.replace(/\r/g, "").split("\n").map((l) => l.trim()).filter((l) => l.length > 0 && !/^(viele grüße|beste grüße|mit freundlichen grüßen|bis bald|danke &)/i.test(l)).join(" ").split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter((s) => s.length >= 16);
+	const summary = sentences.map((s, idx) => {
+		let w = idx === 0 ? 4 : 0;
+		if (/\?/.test(s)) w += 6;
+		if (/\b(termin|uhr|frist|rechnung|guthaben|€|eur|paket|sendungsnummer|bestätigt|freigabe|bitte|bis morgen|bis freitag|bis \d{1,2}\s*uhr)\b/i.test(s)) w += 8;
+		if (/\b(abmelden|unsubscribe|folgen sie uns|social media)\b/i.test(s)) w -= 10;
+		return {
+			s,
+			w,
+			idx
+		};
+	}).sort((a, b) => b.w - a.w).slice(0, 2).sort((a, b) => a.idx - b.idx).map((x) => x.s.length > 140 ? `${x.s.slice(0, 137)}…` : x.s);
+	const tasks = sentences.filter((s) => /\b(könntest du|könnten sie|bitte|gib kurz bescheid|kurz prüfen|rückmeldung|freigeben|mitbringen|bestätigen)\b/i.test(s)).slice(0, 3).map((s) => s.length > 120 ? `${s.slice(0, 117)}…` : s);
+	const deadlineRegex = /\b(heute|morgen|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|\d{1,2}\.\d{1,2}\.(?:\d{2,4})?|\d{1,2}:\d{2}\s*uhr|bis\s+\d{1,2}\s*uhr)\b/gi;
+	const deadlineHits = /* @__PURE__ */ new Set();
+	const textCombined = `${msg.subject}. ${msg.body}`;
+	let match;
+	while ((match = deadlineRegex.exec(textCombined)) !== null) {
+		deadlineHits.add(match[0]);
+		if (deadlineHits.size >= 4) break;
+	}
+	const isNewsletter = Boolean(msg.hasUnsubscribeHeader) || msg.smartCategory === "newsletter" || /\b(newsletter|abmelden|unsubscribe|rabatt|gutschein)\b/i.test(textCombined);
+	const needsReply = !isNewsletter && (Boolean(msg.needsReply) || tasks.length > 0 || /\?/.test(msg.body));
+	const firstName = msg.fromName.split(/\s+/)[0] || "";
+	const greeting = firstName && !/team|service|shop|gmbh|stadtwerke|praxis/i.test(msg.fromName) ? `Hallo ${firstName}, ` : "Guten Tag, ";
+	const replySuggestions = [];
+	if (needsReply) {
+		if (/\b(termin|uhr|freitag|dienstag|losfahren|verschieb)\b/i.test(textCombined)) {
+			replySuggestions.push(`${greeting}das passt für mich sehr gut. Vielen Dank für die Info!`);
+			replySuggestions.push(`${greeting}ich prüfe meinen Kalender und melde mich gleich mit einer Bestätigung.`);
+			replySuggestions.push(`${greeting}leider passt mir diese Zeit nicht. Können wir kurz eine Alternative abstimmen?`);
+		} else if (/\b(prüfen|freigabe|checkliste|protokoll|rückmeldung)\b/i.test(textCombined)) {
+			replySuggestions.push(`${greeting}danke dir! Ich schaue es mir sofort an und gebe dir rechtzeitig Rückmeldung.`);
+			replySuggestions.push(`${greeting}sieht für mich vollständig und gut aus – du kannst gerne weitermachen.`);
+			replySuggestions.push(`${greeting}kurze Rückfrage: Gibt es noch einen Punkt, den wir vorher anpassen sollten?`);
+		} else {
+			replySuggestions.push(`${greeting}vielen Dank für deine Nachricht! Ich kümmere mich darum und melde mich.`);
+			replySuggestions.push(`${greeting}einverstanden, das machen wir genau so.`);
+			replySuggestions.push(`${greeting}danke für den Hinweis – ich melde mich später noch einmal ausführlicher.`);
+		}
+	} else if (isNewsletter) replySuggestions.push("Für Newsletter ist in der Regel keine Antwort erforderlich.");
+	else {
+		replySuggestions.push(`${greeting}vielen Dank für die Information!`);
+		replySuggestions.push(`${greeting}ist angekommen, danke fürs Zusenden.`);
+	}
+	return {
+		summary: summary.length > 0 ? summary : [msg.preview],
+		tasks,
+		deadlines: Array.from(deadlineHits),
+		replySuggestions,
+		needsReply,
+		isNewsletter
+	};
+}
+function getExternalImageWarning(msg) {
+	return Boolean(msg.hasExternalImages) || /<img[^>]+src=["']https?:\/\//i.test(msg.body);
+}
 // src/components/Avatar.tsx
 var Avatar = ({ name, size = "md", className = "" }) => {
 	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -13950,22 +14728,30 @@ function getSwipeMeta(action, category) {
 			Icon: Star,
 			bg: "bg-amber-600 dark:bg-amber-700"
 		};
+		case "snooze": return {
+			label: "Später",
+			Icon: Clock,
+			bg: "bg-indigo-600 dark:bg-indigo-700"
+		};
 		default: return null;
 	}
 }
-var MailRow = ({ message, account, isSelected, showAvatar, showCategoryReason, compact, swipeRight, swipeLeft, onSelect, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory }) => {
+var MailRow = ({ message, account, isSelected, isChecked, selectionMode, showAvatar, showCategoryReason, compact, isVip, swipeRight, swipeLeft, onSelect, onToggleCheck, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory, onSnooze, onSetSenderDisposition }) => {
 	const [offsetX, setOffsetX] = import_react.useState(0);
 	const [swiping, setSwiping] = import_react.useState(false);
+	const [menuOpen, setMenuOpen] = import_react.useState(false);
 	const startRef = import_react.useRef(null);
+	const phishing = detectPhishingSignals(message);
 	const runSwipeAction = (action) => {
 		if (action === "archive") onArchive();
 		else if (action === "delete") onDelete();
 		else if (action === "move_category") onMoveCategory();
 		else if (action === "toggle_read") onToggleRead();
 		else if (action === "flag") onToggleStar();
+		else if (action === "snooze") onSnooze();
 	};
 	const handleTouchStart = (e) => {
-		if (swipeRight === "none" && swipeLeft === "none") return;
+		if (selectionMode || menuOpen || swipeRight === "none" && swipeLeft === "none") return;
 		const t = e.touches[0];
 		startRef.current = {
 			x: t.clientX,
@@ -14008,144 +14794,274 @@ var MailRow = ({ message, account, isSelected, showAvatar, showCategoryReason, c
 	const leftMeta = getSwipeMeta(swipeLeft, message.category);
 	const activeMeta = offsetX > 10 ? rightMeta : offsetX < -10 ? leftMeta : null;
 	const triggered = Math.abs(offsetX) >= SWIPE_THRESHOLD;
+	const smartLabel = message.smartCategory ? SMART_CATEGORY_LABELS[message.smartCategory] : message.category === "relevant" ? "Relevant" : "Sonstiges";
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "relative overflow-hidden border-b border-[var(--md-outline)] last:border-b-0",
-		children: [offsetX !== 0 && activeMeta && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-			className: `absolute inset-0 flex items-center px-5 text-white ${activeMeta.bg} ${offsetX > 0 ? "justify-start" : "justify-end"}`,
-			children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: `flex items-center gap-2 text-xs font-semibold transition-transform ${triggered ? "scale-105" : "scale-95 opacity-80"}`,
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx(activeMeta.Icon, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: activeMeta.label })]
-			})
-		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			role: "button",
-			tabIndex: 0,
-			onClick: onSelect,
-			onKeyDown: (e) => {
-				if (e.key === "Enter" || e.key === " ") {
-					e.preventDefault();
-					onSelect();
-				}
-			},
-			onTouchStart: handleTouchStart,
-			onTouchMove: handleTouchMove,
-			onTouchEnd: handleTouchEnd,
-			onTouchCancel: handleTouchEnd,
-			style: {
-				transform: offsetX ? `translateX(${offsetX}px)` : void 0,
-				transition: swiping ? "none" : "transform 180ms cubic-bezier(0.2, 0, 0, 1)"
-			},
-			className: `group relative flex items-start gap-3 px-4 ${compact ? "py-2.5" : "py-3.5"} cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] transition-colors ${isSelected ? "bg-[var(--md-selected-row)]" : message.isRead ? "bg-[var(--md-surface)] hover:bg-[var(--md-surface-subtle)]" : "bg-[var(--md-surface)] hover:bg-[var(--md-surface-subtle)]"}`,
-			children: [showAvatar && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "relative pt-0.5",
-				children: /* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
-					name: message.fromName,
-					size: compact ? "sm" : "md"
+		className: "relative border-b border-[var(--md-outline)] last:border-b-0",
+		children: [
+			offsetX !== 0 && activeMeta && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: `absolute inset-0 flex items-center px-5 text-white ${activeMeta.bg} ${offsetX > 0 ? "justify-start" : "justify-end"}`,
+				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: `flex items-center gap-2 text-xs font-semibold transition-transform ${triggered ? "scale-105" : "scale-95 opacity-80"}`,
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(activeMeta.Icon, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: activeMeta.label })]
 				})
-			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "min-w-0 flex-1",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex items-baseline justify-between gap-2",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-							className: `truncate text-[15px] leading-snug ${message.isRead ? "font-normal text-[var(--md-text-secondary)]" : "font-semibold text-[var(--md-text)]"}`,
-							children: [!message.isRead && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								"aria-label": "Ungelesen",
-								className: "mr-1.5 inline-block h-2 w-2 rounded-full bg-[var(--md-unread-bar)] align-middle"
-							}), message.folder === "sent" ? `An: ${message.toEmail}` : message.fromName]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				role: "button",
+				tabIndex: 0,
+				draggable: !selectionMode,
+				onDragStart: (e) => {
+					e.dataTransfer.setData("text/plain", message.id);
+					e.dataTransfer.effectAllowed = "move";
+				},
+				onClick: () => selectionMode ? onToggleCheck() : onSelect(),
+				onContextMenu: (e) => {
+					e.preventDefault();
+					setMenuOpen(true);
+				},
+				onKeyDown: (e) => {
+					if (e.key === "Enter" || e.key === " ") {
+						e.preventDefault();
+						if (selectionMode) onToggleCheck();
+						else onSelect();
+					}
+				},
+				onTouchStart: handleTouchStart,
+				onTouchMove: handleTouchMove,
+				onTouchEnd: handleTouchEnd,
+				onTouchCancel: handleTouchEnd,
+				style: {
+					transform: offsetX ? `translateX(${offsetX}px)` : void 0,
+					transition: swiping ? "none" : "transform 180ms cubic-bezier(0.2, 0, 0, 1)"
+				},
+				className: `group relative flex items-start gap-3 px-4 ${compact ? "py-2.5" : "py-3.5"} cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] transition-colors ${isChecked || isSelected ? "bg-[var(--md-selected-row)]" : "bg-[var(--md-surface)] hover:bg-[var(--md-surface-subtle)]"}`,
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					onClick: (e) => {
+						e.stopPropagation();
+						onToggleCheck();
+					},
+					"aria-label": isChecked ? "Auswahl aufheben" : "Nachricht auswählen",
+					className: "relative pt-0.5 shrink-0 cursor-pointer rounded-full focus-visible:outline-2",
+					children: isChecked ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: `${compact ? "h-8 w-8" : "h-10 w-10"} rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] flex items-center justify-center`,
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-4 w-4" })
+					}) : showAvatar ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "relative",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
+							name: message.fromName,
+							size: compact ? "sm" : "md"
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-							className: `shrink-0 text-xs tabular-nums ${message.isRead ? "text-[var(--md-text-muted)]" : "font-semibold text-[var(--md-primary)]"}`,
-							children: formatMailTime(message.receivedAt)
+							className: "hidden lg:group-hover:flex absolute inset-0 rounded-full bg-black/40 text-white items-center justify-center",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-4 w-4" })
 						})]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "mt-0.5 flex items-center justify-between gap-2",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: `truncate text-sm leading-snug ${message.isRead ? "font-normal text-[var(--md-text-secondary)]" : "font-semibold text-[var(--md-text)]"}`,
-							children: message.subject
-						}), message.attachments.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx(Paperclip, {
-							className: "h-3.5 w-3.5 shrink-0 text-[var(--md-text-muted)]",
-							"aria-label": `${message.attachments.length} Anhang`
-						})]
-					}),
-					!compact && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-						className: "mt-0.5 line-clamp-1 text-[13px] leading-relaxed text-[var(--md-text-muted)]",
-						children: message.preview
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "mt-1 flex items-center justify-between gap-2",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex min-w-0 items-center gap-1.5 text-[11.5px] text-[var(--md-text-muted)] truncate",
-							children: [account && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "truncate",
-								children: account.displayName
-							}), showCategoryReason && message.folder === "inbox" && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [account && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								"aria-hidden": "true",
-								children: "·"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: "truncate",
-								children: message.categoryReason
-							})] })]
-						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-center gap-0.5 shrink-0",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "hidden lg:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity",
+					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", { className: `h-6 w-6 mt-1 rounded-full border-2 flex items-center justify-center ${selectionMode ? "border-[var(--md-primary)]" : "border-[var(--md-outline-strong)]"}` })
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "min-w-0 flex-1",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-baseline justify-between gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: `truncate text-[15px] leading-snug ${message.isRead ? "font-normal text-[var(--md-text-secondary)]" : "font-semibold text-[var(--md-text)]"}`,
 								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: (e) => {
-											e.stopPropagation();
-											onMoveCategory();
-										},
-										title: message.category === "relevant" ? "Nach Sonstiges verschieben" : "Nach Relevant verschieben",
-										className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeftRight, { className: "h-3.5 w-3.5" })
+									!message.isRead && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										"aria-label": "Ungelesen",
+										className: "mr-1.5 inline-block h-2 w-2 rounded-full bg-[var(--md-unread-bar)] align-middle"
 									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: (e) => {
-											e.stopPropagation();
-											onToggleRead();
-										},
-										title: message.isRead ? "Als ungelesen markieren" : "Als gelesen markieren",
-										className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
-										children: message.isRead ? /* @__PURE__ */ import_jsx_runtime.jsx(MailOpen, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(MailCheck, { className: "h-3.5 w-3.5" })
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: (e) => {
-											e.stopPropagation();
-											onArchive();
-										},
-										title: "Archivieren",
-										className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(Archive, { className: "h-3.5 w-3.5" })
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: (e) => {
-											e.stopPropagation();
-											onDelete();
-										},
-										title: "Löschen",
-										className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 cursor-pointer",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-3.5 w-3.5" })
+									message.folder === "sent" ? `An: ${message.toEmail}` : message.fromName,
+									isVip && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "ml-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400",
+										children: "VIP"
 									})
 								]
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-								type: "button",
-								onClick: (e) => {
-									e.stopPropagation();
-									onToggleStar();
-								},
-								"aria-label": message.isStarred ? "Markierung entfernen" : "Markieren",
-								className: "min-h-[32px] min-w-[32px] -mr-1 flex items-center justify-center rounded-full hover:bg-[var(--md-surface-container-high)] cursor-pointer",
-								children: /* @__PURE__ */ import_jsx_runtime.jsx(Star, { className: `h-4 w-4 transition-colors ${message.isStarred ? "fill-amber-500 text-amber-500" : "text-[var(--md-text-muted)]"}` })
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: `shrink-0 text-xs tabular-nums ${message.isRead ? "text-[var(--md-text-muted)]" : "font-semibold text-[var(--md-primary)]"}`,
+								children: formatMailTime(message.receivedAt)
 							})]
-						})]
-					})
-				]
-			})]
-		})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mt-0.5 flex items-center justify-between gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: `truncate text-sm leading-snug ${message.isRead ? "font-normal text-[var(--md-text-secondary)]" : "font-semibold text-[var(--md-text)]"}`,
+								children: message.subject
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-1 shrink-0",
+								children: [phishing.level !== "safe" && /* @__PURE__ */ import_jsx_runtime.jsx(ShieldAlert, {
+									className: `h-3.5 w-3.5 ${phishing.level === "danger" ? "text-rose-600" : "text-amber-600"}`,
+									"aria-label": "Sicherheitshinweis"
+								}), message.attachments.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx(Paperclip, {
+									className: "h-3.5 w-3.5 text-[var(--md-text-muted)]",
+									"aria-label": `${message.attachments.length} Anhang`
+								})]
+							})]
+						}),
+						!compact && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "mt-0.5 line-clamp-1 text-[13px] leading-relaxed text-[var(--md-text-muted)]",
+							children: message.preview
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mt-1 flex items-center justify-between gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex min-w-0 items-center gap-1.5 text-[11.5px] text-[var(--md-text-muted)] truncate",
+								children: [
+									account && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "truncate",
+										children: account.displayName
+									}),
+									showCategoryReason && message.folder === "inbox" && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+										account && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											"aria-hidden": "true",
+											children: "·"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "truncate font-medium text-[var(--md-primary)]",
+											children: smartLabel
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											"aria-hidden": "true",
+											children: "·"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "truncate",
+											children: message.categoryReason
+										})
+									] }),
+									message.needsReply && message.folder === "inbox" && !message.hasReplied && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										"aria-hidden": "true",
+										children: "·"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "truncate font-medium text-[var(--md-text-secondary)]",
+										children: "Antwort offen"
+									})] }),
+									message.snoozedUntil && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										"aria-hidden": "true",
+										children: "·"
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+										className: "truncate tabular-nums",
+										children: ["Wiedervorlage ", formatMailTime(message.snoozedUntil)]
+									})] })
+								]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-0.5 shrink-0",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "hidden lg:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity",
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: (e) => {
+													e.stopPropagation();
+													onSnooze();
+												},
+												title: "Zurückstellen (Wiedervorlage)",
+												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
+												children: /* @__PURE__ */ import_jsx_runtime.jsx(Clock, { className: "h-3.5 w-3.5" })
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: (e) => {
+													e.stopPropagation();
+													onToggleRead();
+												},
+												title: message.isRead ? "Als ungelesen markieren" : "Als gelesen markieren",
+												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
+												children: message.isRead ? /* @__PURE__ */ import_jsx_runtime.jsx(MailOpen, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(MailCheck, { className: "h-3.5 w-3.5" })
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: (e) => {
+													e.stopPropagation();
+													onArchive();
+												},
+												title: "Archivieren",
+												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
+												children: /* @__PURE__ */ import_jsx_runtime.jsx(Archive, { className: "h-3.5 w-3.5" })
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												onClick: (e) => {
+													e.stopPropagation();
+													onDelete();
+												},
+												title: "Löschen",
+												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 cursor-pointer",
+												children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-3.5 w-3.5" })
+											})
+										]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: (e) => {
+											e.stopPropagation();
+											onToggleStar();
+										},
+										"aria-label": message.isStarred ? "Markierung entfernen" : "Markieren",
+										className: "min-h-[32px] min-w-[32px] flex items-center justify-center rounded-full hover:bg-[var(--md-surface-container-high)] cursor-pointer",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(Star, { className: `h-4 w-4 transition-colors ${message.isStarred ? "fill-amber-500 text-amber-500" : "text-[var(--md-text-muted)]"}` })
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: (e) => {
+											e.stopPropagation();
+											setMenuOpen((v) => !v);
+										},
+										"aria-label": "Absender-Optionen",
+										className: "min-h-[30px] min-w-[30px] -mr-1.5 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] cursor-pointer",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(EllipsisVertical, { className: "h-4 w-4" })
+									})
+								]
+							})]
+						})
+					]
+				})]
+			}),
+			menuOpen && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "fixed inset-0 z-40",
+				onClick: () => setMenuOpen(false)
+			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "absolute right-3 top-10 z-50 w-64 rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-xl p-1.5 anim-scale-in",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "px-3 py-1.5 text-[11px] font-medium text-[var(--md-text-muted)] truncate border-b border-[var(--md-outline)] mb-1",
+					children: message.fromEmail
+				}), [
+					{
+						disp: "vip",
+						label: "Als VIP-Absender markieren"
+					},
+					{
+						disp: "relevant",
+						label: "Immer als Relevant behandeln"
+					},
+					{
+						disp: "newsletter",
+						label: "Immer als Newsletter behandeln"
+					},
+					{
+						disp: "notifications",
+						label: "Immer als Benachrichtigung"
+					},
+					{
+						disp: "other",
+						label: "Immer als Sonstiges behandeln"
+					},
+					{
+						disp: "archive",
+						label: "Automatisch archivieren"
+					},
+					{
+						disp: "blocked",
+						label: "Absender blockieren (Spam)"
+					}
+				].map((opt) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					onClick: () => {
+						onSetSenderDisposition(opt.disp);
+						setMenuOpen(false);
+					},
+					className: `w-full text-left px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${opt.disp === "blocked" ? "text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40" : "text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
+					children: opt.label
+				}, opt.disp))]
+			})] })
+		]
 	});
 };
 // src/hooks/useOnlineStatus.ts
@@ -14290,7 +15206,7 @@ var PWAInstallButton = ({ variant = "card" }) => {
 				/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
 					className: "mt-3 text-xs leading-relaxed text-[var(--md-text-muted)] rounded-2xl bg-[var(--md-surface-subtle)] p-3.5",
 					children: [
-						"FokusPost ist eine ",
+						"FokusMail ist eine ",
 						/* @__PURE__ */ import_jsx_runtime.jsx("strong", {
 							className: "text-[var(--md-text)]",
 							children: "Progressive Web App (PWA)"
@@ -14360,11 +15276,48 @@ var PWAInstallButton = ({ variant = "card" }) => {
 	})] });
 };
 // src/components/ReadingPane.tsx
-var ReadingPane = ({ message, account, onBack, onToggleStar, onToggleRead, onArchive, onDelete, onRestore, onMoveCategory, onReply, onQuickReply }) => {
+function addHours(hours) {
+	return new Date(Date.now() + hours * 36e5).toISOString();
+}
+function nextMorning() {
+	const d = /* @__PURE__ */ new Date();
+	d.setDate(d.getDate() + 1);
+	d.setHours(8, 0, 0, 0);
+	return d.toISOString();
+}
+function nextMondayMorning() {
+	const d = /* @__PURE__ */ new Date();
+	const delta = (8 - d.getDay()) % 7 || 7;
+	d.setDate(d.getDate() + delta);
+	d.setHours(8, 0, 0, 0);
+	return d.toISOString();
+}
+var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistantEnabled, onBack, onToggleStar, onToggleRead, onArchive, onDelete, onRestore, onMoveCategory, onSetSenderDisposition, onSnooze, onScheduleFollowUp, onReply, onQuickReply }) => {
 	const [replyText, setReplyText] = import_react.useState("");
 	const [showThread, setShowThread] = import_react.useState(false);
 	const [activeAttachment, setActiveAttachment] = import_react.useState(null);
 	const [showMoveMenu, setShowMoveMenu] = import_react.useState(false);
+	const [showSnoozeMenu, setShowSnoozeMenu] = import_react.useState(false);
+	const [showScoreDetail, setShowScoreDetail] = import_react.useState(false);
+	const [showAssistant, setShowAssistant] = import_react.useState(false);
+	const [imagesAllowedOnce, setImagesAllowedOnce] = import_react.useState(false);
+	const [customSnoozeDate, setCustomSnoozeDate] = import_react.useState("");
+	import_react.useEffect(() => {
+		setReplyText("");
+		setShowThread(false);
+		setActiveAttachment(null);
+		setShowMoveMenu(false);
+		setShowSnoozeMenu(false);
+		setShowScoreDetail(false);
+		setShowAssistant(false);
+		setImagesAllowedOnce(false);
+		setCustomSnoozeDate("");
+	}, [message?.id]);
+	const phishing = import_react.useMemo(() => message ? detectPhishingSignals(message) : {
+		level: "safe",
+		reasons: []
+	}, [message]);
+	const localAnalysis = import_react.useMemo(() => message && localAssistantEnabled ? analyzeMessageLocally(message) : null, [message, localAssistantEnabled]);
 	if (!message) return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "hidden lg:flex flex-1 flex-col items-center justify-center px-8 text-center bg-[var(--md-surface)]",
 		children: [
@@ -14378,12 +15331,14 @@ var ReadingPane = ({ message, account, onBack, onToggleStar, onToggleRead, onArc
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 				className: "mt-1.5 max-w-xs text-sm text-[var(--md-text-muted)]",
-				children: "Wähle eine Nachricht aus der Liste, um sie hier zu lesen, zu beantworten oder neu zu sortieren."
+				children: "Wähle eine Nachricht aus der Liste, um sie hier zu lesen, zu beantworten oder intelligent zu sortieren."
 			})
 		]
 	});
 	const targetCategory = message.category === "relevant" ? "other" : "relevant";
 	const targetLabel = targetCategory === "relevant" ? "Relevant" : "Sonstiges";
+	const smartLabel = message.smartCategory ? SMART_CATEGORY_LABELS[message.smartCategory] : message.category === "relevant" ? "Relevant" : "Sonstiges";
+	const hasRemoteImages = getExternalImageWarning(message);
 	const handleSendQuickReply = (e) => {
 		e.preventDefault();
 		if (!replyText.trim()) return;
@@ -14396,7 +15351,7 @@ var ReadingPane = ({ message, account, onBack, onToggleStar, onToggleRead, onArc
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "sticky top-0 z-20 flex items-center justify-between gap-2 px-3 sm:px-5 h-14 border-b border-[var(--md-outline)] bg-[var(--md-surface)]/95 backdrop-blur-sm",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "flex items-center gap-1",
+					className: "flex items-center gap-0.5 sm:gap-1",
 					children: [
 						onBack && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
@@ -14421,7 +15376,71 @@ var ReadingPane = ({ message, account, onBack, onToggleStar, onToggleRead, onArc
 							"aria-label": "Als ungelesen markieren",
 							children: /* @__PURE__ */ import_jsx_runtime.jsx(MailOpen, { className: "h-5 w-5" })
 						}),
-						message.folder === "trash" || message.folder === "archive" ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "relative",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => setShowSnoozeMenu((v) => !v),
+								className: "min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
+								title: message.folder === "sent" ? "Follow-up planen" : "Wiedervorlage",
+								"aria-label": "Wiedervorlage oder Erinnerung",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(Clock, { className: "h-5 w-5" })
+							}), showSnoozeMenu && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "fixed inset-0 z-30",
+								onClick: () => setShowSnoozeMenu(false)
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "absolute left-0 mt-2 z-40 w-64 rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-xl p-2 space-y-1 anim-scale-in",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "px-2.5 py-1 text-[11px] font-semibold text-[var(--md-text-muted)]",
+										children: message.folder === "sent" ? "Follow-up erinnern" : "Zurückstellen bis"
+									}),
+									[
+										{
+											label: "Später heute (+3 Std.)",
+											value: addHours(3)
+										},
+										{
+											label: "Morgen früh (08:00)",
+											value: nextMorning()
+										},
+										{
+											label: "Nächste Woche (Mo 08:00)",
+											value: nextMondayMorning()
+										}
+									].map((opt) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => {
+											if (message.folder === "sent") onScheduleFollowUp(opt.value);
+											else onSnooze(opt.value);
+											setShowSnoozeMenu(false);
+										},
+										className: "w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
+										children: opt.label
+									}, opt.label)),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "pt-1.5 mt-1 border-t border-[var(--md-outline)] px-2 space-y-1.5",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "datetime-local",
+											value: customSnoozeDate,
+											onChange: (e) => setCustomSnoozeDate(e.target.value),
+											className: "w-full rounded-xl bg-[var(--md-surface-subtle)] px-2.5 py-1.5 text-xs text-[var(--md-text)]"
+										}), customSnoozeDate && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => {
+												const iso = new Date(customSnoozeDate).toISOString();
+												if (message.folder === "sent") onScheduleFollowUp(iso);
+												else onSnooze(iso);
+												setShowSnoozeMenu(false);
+											},
+											className: "w-full py-1.5 rounded-xl bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-medium cursor-pointer",
+											children: "Datum speichern"
+										})]
+									})
+								]
+							})] })]
+						}),
+						message.folder === "trash" || message.folder === "archive" || message.folder === "spam" ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 							type: "button",
 							onClick: onRestore,
 							className: "min-h-[40px] px-3 inline-flex items-center gap-1.5 rounded-full text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer whitespace-nowrap",
@@ -14449,45 +15468,62 @@ var ReadingPane = ({ message, account, onBack, onToggleStar, onToggleRead, onArc
 						type: "button",
 						onClick: () => setShowMoveMenu((v) => !v),
 						className: "min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] px-3.5 text-xs font-medium text-[var(--md-text)] transition cursor-pointer whitespace-nowrap shrink-0",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeftRight, { className: "h-3.5 w-3.5 text-[var(--md-primary)]" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Nach ", targetLabel] })]
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeftRight, { className: "h-3.5 w-3.5 text-[var(--md-primary)]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Sortieren" })]
 					}), showMoveMenu && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 						className: "fixed inset-0 z-30",
 						onClick: () => setShowMoveMenu(false)
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "absolute right-0 mt-2 z-40 w-64 rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-xl p-1.5 anim-scale-in",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: () => {
-								onMoveCategory(targetCategory, false);
-								setShowMoveMenu(false);
-							},
-							className: "w-full text-left px-3 py-2.5 rounded-xl text-sm text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "font-medium",
-								children: "Nur diese Nachricht"
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "text-xs text-[var(--md-text-muted)]",
-								children: [
-									"Nach ",
-									targetLabel,
-									" verschieben"
-								]
-							})]
-						}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-							type: "button",
-							onClick: () => {
-								onMoveCategory(targetCategory, true);
-								setShowMoveMenu(false);
-							},
-							className: "w-full text-left px-3 py-2.5 rounded-xl text-sm text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "font-medium",
-								children: ["Immer nach ", targetLabel]
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "text-xs text-[var(--md-text-muted)] truncate",
-								children: ["Regel für ", message.fromEmail]
-							})]
-						})]
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => {
+									onMoveCategory(targetCategory, false);
+									setShowMoveMenu(false);
+								},
+								className: "w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
+								children: ["Nur diese Mail nach ", targetLabel]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "my-1 border-t border-[var(--md-outline)]" }),
+							[
+								{
+									disp: "vip",
+									label: "Als VIP-Absender markieren"
+								},
+								{
+									disp: "relevant",
+									label: "Immer als Relevant"
+								},
+								{
+									disp: "newsletter",
+									label: "Immer als Newsletter"
+								},
+								{
+									disp: "notifications",
+									label: "Immer als Benachrichtigung"
+								},
+								{
+									disp: "other",
+									label: "Immer als Sonstiges"
+								},
+								{
+									disp: "archive",
+									label: "Immer archivieren"
+								},
+								{
+									disp: "blocked",
+									label: "Absender blockieren (Spam)"
+								}
+							].map((opt) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => {
+									onSetSenderDisposition(opt.disp);
+									setShowMoveMenu(false);
+								},
+								className: `w-full text-left px-3 py-2 rounded-xl text-xs font-medium cursor-pointer ${opt.disp === "blocked" ? "text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40" : "text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
+								children: opt.label
+							}, opt.disp))
+						]
 					})] })]
 				})]
 			}),
@@ -14501,22 +15537,89 @@ var ReadingPane = ({ message, account, onBack, onToggleStar, onToggleRead, onArc
 							children: message.subject
 						}),
 						message.folder === "inbox" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--md-text-muted)]",
-							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									className: "font-medium text-[var(--md-primary)]",
-									children: message.category === "relevant" ? "Relevant" : "Sonstiges"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									"aria-hidden": "true",
-									children: "·"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: message.categoryReason }),
-								account && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-									"aria-hidden": "true",
-									children: "·"
-								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: account.displayName })] })
-							]
+							className: "mt-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => setShowScoreDetail((v) => !v),
+								className: "flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--md-text-muted)] hover:text-[var(--md-text)] cursor-pointer text-left",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "font-semibold text-[var(--md-primary)]",
+										children: smartLabel
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										"aria-hidden": "true",
+										children: "·"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: message.categoryReason }),
+									account && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										"aria-hidden": "true",
+										children: "·"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: account.displayName })] }),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										"aria-hidden": "true",
+										children: "·"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "underline underline-offset-2",
+										children: "Bewertung"
+									})
+								]
+							}), showScoreDetail && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "mt-2.5 rounded-2xl bg-[var(--md-surface-subtle)] p-3.5 text-xs space-y-2 anim-fade-up",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "grid grid-cols-3 gap-3 tabular-nums",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-[var(--md-text-muted)]",
+											children: "Wichtigkeit"
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "font-semibold text-[var(--md-text)] mt-0.5",
+											children: [message.importance ?? 50, " / 100"]
+										})] }),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-[var(--md-text-muted)]",
+											children: "Dringlichkeit"
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "font-semibold text-[var(--md-text)] mt-0.5",
+											children: [message.urgency ?? 20, " / 100"]
+										})] }),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-[var(--md-text-muted)]",
+											children: "Handlungsbedarf"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "font-semibold text-[var(--md-text)] mt-0.5",
+											children: message.needsReply ? "Antwort empfohlen" : "Kein direkter Bedarf"
+										})] })
+									]
+								}), message.scoreFactors && message.scoreFactors.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "pt-2 border-t border-[var(--md-outline)] text-[var(--md-text-secondary)]",
+									children: ["Gründe: ", message.scoreFactors.join(" · ")]
+								})]
+							})]
+						}),
+						phishing.level !== "safe" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							role: "alert",
+							className: `mt-4 rounded-2xl p-4 flex items-start gap-3 text-xs leading-relaxed ${phishing.level === "danger" ? "bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200" : "bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200"}`,
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldAlert, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "font-semibold",
+								children: phishing.level === "danger" ? "Achtung: Möglicher Phishing-Versuch erkannt" : "Sicherheitshinweis für diese Nachricht"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "mt-1 opacity-90",
+								children: phishing.reasons.join(" · ")
+							})] })]
+						}),
+						hasRemoteImages && blockExternalImages && !imagesAllowedOnce && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mt-3 rounded-2xl bg-[var(--md-surface-subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-text-secondary)]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "inline-flex items-center gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(EyeOff, { className: "h-3.5 w-3.5 text-[var(--md-primary)] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Externe Bilder & Tracking-Pixel wurden zum Datenschutz blockiert." })]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => setImagesAllowedOnce(true),
+								className: "font-medium text-[var(--md-primary)] hover:underline cursor-pointer whitespace-nowrap",
+								children: "Für diese Mail freigeben"
+							})]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "mt-6 flex items-start justify-between gap-4 pb-5 border-b border-[var(--md-outline)]",
@@ -14529,13 +15632,20 @@ var ReadingPane = ({ message, account, onBack, onToggleStar, onToggleRead, onArc
 									className: "min-w-0",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "flex flex-wrap items-baseline gap-x-2",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "font-semibold text-[15px] text-[var(--md-text)]",
-											children: message.fromName
-										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "text-xs text-[var(--md-text-muted)] truncate",
-											children: message.fromEmail
-										})]
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "font-semibold text-[15px] text-[var(--md-text)]",
+												children: message.fromName
+											}),
+											isVip && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-xs font-semibold text-amber-700 dark:text-amber-400",
+												children: "VIP"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-xs text-[var(--md-text-muted)] truncate",
+												children: message.fromEmail
+											})
+										]
 									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "mt-0.5 text-xs text-[var(--md-text-muted)]",
 										children: [
@@ -14547,6 +15657,62 @@ var ReadingPane = ({ message, account, onBack, onToggleStar, onToggleRead, onArc
 									})]
 								})]
 							})
+						}),
+						localAssistantEnabled && localAnalysis && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mt-4",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => setShowAssistant((v) => !v),
+								className: "inline-flex items-center gap-1.5 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: showAssistant ? "Lokale Übersicht ausblenden" : "Zusammenfassung & Aufgaben (lokal)" })]
+							}), showAssistant && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "mt-2.5 rounded-2xl bg-[var(--md-surface-subtle)] p-4 space-y-3 text-xs anim-fade-up",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "font-semibold text-[var(--md-text)]",
+										children: "Zusammenfassung"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "mt-1 text-[var(--md-text-secondary)] leading-relaxed",
+										children: localAnalysis.summary.join(" ")
+									})] }),
+									(localAnalysis.tasks.length > 0 || localAnalysis.deadlines.length > 0) && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "pt-2 border-t border-[var(--md-outline)] space-y-1.5",
+										children: [localAnalysis.tasks.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+											className: "font-semibold text-[var(--md-text)]",
+											children: ["Erkannte Aufgaben:", " "]
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-[var(--md-text-secondary)]",
+											children: localAnalysis.tasks.join(" · ")
+										})] }), localAnalysis.deadlines.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+											className: "font-semibold text-[var(--md-text)]",
+											children: ["Termine / Fristen:", " "]
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-[var(--md-text-secondary)]",
+											children: localAnalysis.deadlines.join(", ")
+										})] })]
+									}),
+									localAnalysis.replySuggestions.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "pt-2 border-t border-[var(--md-outline)] space-y-1.5",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "font-semibold text-[var(--md-text)]",
+											children: "Antwortvorschläge (klicken zum Übernehmen)"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "flex flex-col gap-1.5",
+											children: localAnalysis.replySuggestions.map((sug, i) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+												type: "button",
+												disabled: localAnalysis.isNewsletter && i === 0 && sug.startsWith("Für Newsletter"),
+												onClick: () => setReplyText(sug),
+												className: "text-left rounded-xl bg-[var(--md-surface)] hover:bg-[var(--md-primary-container)] px-3 py-2 text-[var(--md-text-secondary)] hover:text-[var(--md-on-primary-container)] transition cursor-pointer disabled:cursor-default disabled:hover:bg-[var(--md-surface)]",
+												children: sug
+											}, i))
+										})]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "text-[11px] text-[var(--md-text-muted)]",
+										children: "Lokal auf deinem Gerät berechnet · Keine Datenübertragung an externe KI-Dienste."
+									})
+								]
+							})]
 						}),
 						message.thread && message.thread.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "mt-5",
@@ -14587,21 +15753,28 @@ var ReadingPane = ({ message, account, onBack, onToggleStar, onToggleRead, onArc
 								] })]
 							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 								className: "flex flex-wrap gap-3",
-								children: message.attachments.map((att) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-									type: "button",
-									onClick: () => setActiveAttachment(att),
-									className: "flex items-center gap-3 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] px-4 py-3 text-left transition cursor-pointer",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx(FileText, { className: "h-5 w-5 text-[var(--md-primary)] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "min-w-0",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-											className: "text-sm font-medium text-[var(--md-text)] truncate max-w-[200px]",
-											children: att.name
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "text-xs text-[var(--md-text-muted)] tabular-nums",
-											children: [att.sizeLabel, " · Vorschau öffnen"]
+								children: message.attachments.map((att) => {
+									const safety = isRiskyAttachment(att);
+									return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => setActiveAttachment(att),
+										className: "flex items-center gap-3 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] px-4 py-3 text-left transition cursor-pointer",
+										children: [safety.risky ? /* @__PURE__ */ import_jsx_runtime.jsx(ShieldAlert, { className: "h-5 w-5 text-amber-600 shrink-0" }) : /* @__PURE__ */ import_jsx_runtime.jsx(FileText, { className: "h-5 w-5 text-[var(--md-primary)] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "text-sm font-medium text-[var(--md-text)] truncate max-w-[200px]",
+												children: att.name
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "text-xs text-[var(--md-text-muted)] tabular-nums",
+												children: [
+													att.sizeLabel,
+													" · ",
+													safety.risky ? "Vorsicht prüfen" : "Vorschau öffnen"
+												]
+											})]
 										})]
-									})]
-								}, att.id))
+									}, att.id);
+								})
 							})]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -14668,6 +15841,10 @@ var ReadingPane = ({ message, account, onBack, onToggleStar, onToggleRead, onArc
 								children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-5 w-5" })
 							})]
 						}),
+						isRiskyAttachment(activeAttachment).risky && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "mt-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200",
+							children: isRiskyAttachment(activeAttachment).reason
+						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "mt-4 rounded-2xl bg-[var(--md-surface-subtle)] p-4 text-sm text-[var(--md-text-secondary)] whitespace-pre-line font-mono leading-relaxed",
 							children: activeAttachment.previewText || "Keine Textvorschau für diese Datei verfügbar."
@@ -14684,324 +15861,367 @@ var ReadingPane = ({ message, account, onBack, onToggleStar, onToggleRead, onArc
 		]
 	});
 };
-// src/lib/categorizer.ts
-var NEWSLETTER_SENDER_PATTERNS = [
-	/noreply@/i,
-	/no-reply@/i,
-	/newsletter@/i,
-	/news@/i,
-	/marketing@/i,
-	/promo@/i,
-	/deals@/i,
-	/offers@/i,
-	/notifications?@/i,
-	/updates?@/i,
-	/digest@/i,
-	/info@.*\.shop/i,
-	/bounce/i
-];
-var PROMO_CONTENT_PATTERNS = [
-	{
-		regex: /\b(rabatt|gutschein|sale|angebot|sparen|prozent|%|\bdeals?\b|sonderaktion|flash sale)\b/i,
-		weight: -28,
-		label: "Werbemuster erkannt"
-	},
-	{
-		regex: /\b(abmelden|unsubscribe|newsletter|wochenrückblick|digest|neue kollektion|jetzt entdecken)\b/i,
-		weight: -30,
-		label: "Newsletter-Struktur"
-	},
-	{
-		regex: /\b(black friday|sommerschluss|versandkostenfrei|nur heute|letzte chance)\b/i,
-		weight: -24,
-		label: "Aktionsmail"
-	},
-	{
-		regex: /\b(folgen sie uns|social media|empfehlungen für dich|was du verpasst hast)\b/i,
-		weight: -18,
-		label: "Automatische Benachrichtigung"
+// src/lib/learning.ts
+function upsertSenderProfile(profiles, email, displayName, mutate) {
+	const key = email.toLowerCase().trim();
+	const idx = profiles.findIndex((p) => p.email.toLowerCase() === key);
+	const base = idx >= 0 ? profiles[idx] : {
+		email: key,
+		displayName: displayName || key,
+		disposition: "default",
+		isVip: false,
+		isBlocked: false,
+		repliedCount: 0,
+		archivedCount: 0,
+		deletedUnreadCount: 0,
+		spamCount: 0,
+		openedCount: 0,
+		lastInteractionAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	const updated = mutate({
+		...base,
+		displayName: displayName || base.displayName,
+		lastInteractionAt: (/* @__PURE__ */ new Date()).toISOString()
+	});
+	if (idx >= 0) {
+		const copy = [...profiles];
+		copy[idx] = updated;
+		return copy;
 	}
-];
-var RELEVANT_CONTENT_PATTERNS = [
-	{
-		regex: /\b(termin|meeting|einladung|rückruf|besprechung|uhr|datum|kalender|treffen)\b/i,
-		weight: 26,
-		label: "Terminbezug"
-	},
-	{
-		regex: /\b(rechnung|zahlung|überweisung|quittung|steuer|vertrag|mahnung|lohn|gehalt)\b/i,
-		weight: 30,
-		label: "Finanz- oder Vertragsdokument"
-	},
-	{
-		regex: /\b(dringend|wichtig|frist|bis morgen|bis freitag|rückmeldung|bestätigung|genehmigung)\b/i,
-		weight: 28,
-		label: "Dringende Rückmeldung"
-	},
-	{
-		regex: /\b(bestellung.*(versandt|bestätigt)|sendungsnummer|paket|lieferung heute|flugticket|buchungsbestätigung|bahn|arzt)\b/i,
-		weight: 24,
-		label: "Wichtige Transaktion"
-	},
-	{
-		regex: /\b(sicherheitscode|verifizierung|anmeldung|passwort|zwei-faktor|2fa|tan)\b/i,
-		weight: 32,
-		label: "Sicherheitsrelevant"
-	},
-	{
-		regex: /\b(hallo|hi|liebe[r]?|guten tag|kannst du|könnten sie|hast du kurz)\b/i,
-		weight: 14,
-		label: "Direkte Ansprache"
-	},
-	{
-		regex: /\?/,
-		weight: 10,
-		label: "Enthält eine Frage"
-	}
-];
-function extractDomain(email) {
-	const parts = email.toLowerCase().trim().split("@");
-	return parts.length === 2 ? parts[1] : "";
+	return [updated, ...profiles];
 }
-function getThreshold(sensitivity) {
-	if (sensitivity === "strict") return 22;
-	if (sensitivity === "all_relevant") return -999;
-	return 6;
+function applyDispositionToProfile(profiles, email, displayName, disposition, folderOverride) {
+	return upsertSenderProfile(profiles, email, displayName, (p) => ({
+		...p,
+		disposition,
+		folderOverride,
+		isVip: disposition === "vip" ? true : disposition === "blocked" ? false : p.isVip,
+		isBlocked: disposition === "blocked"
+	}));
 }
 /**
-* Lightweight, zero-latency deterministic classifier inspired by Outlook Focused Inbox.
-* Runs fully client-side (<0.2ms per email) to save battery and network traffic.
+* Generates transparent, consent-based rule suggestions from repeated user actions.
+* Never mutates rules automatically!
 */
-function classifyMessage(input, rules, sensitivity = "balanced") {
-	const senderLower = input.fromEmail.toLowerCase().trim();
-	const domain = extractDomain(senderLower);
-	const haystack = `${input.subject}\n${input.body}`.toLowerCase();
-	const senderRule = rules.find((r) => r.matchType === "sender" && r.pattern.toLowerCase() === senderLower);
-	if (senderRule) return {
-		category: senderRule.targetCategory,
-		score: senderRule.targetCategory === "relevant" ? 100 : -100,
-		reason: `Eigene Regel (${senderRule.pattern})`,
-		source: "rule",
-		matchedRuleId: senderRule.id
-	};
-	const domainRule = rules.find((r) => r.matchType === "domain" && domain === r.pattern.toLowerCase().replace(/^@/, ""));
-	if (domainRule) return {
-		category: domainRule.targetCategory,
-		score: domainRule.targetCategory === "relevant" ? 95 : -95,
-		reason: `Domain-Regel (@${domainRule.pattern.replace(/^@/, "")})`,
-		source: "rule",
-		matchedRuleId: domainRule.id
-	};
-	const keywordRule = rules.find((r) => r.matchType === "keyword" && r.pattern.trim() && haystack.includes(r.pattern.toLowerCase()));
-	if (keywordRule) return {
-		category: keywordRule.targetCategory,
-		score: keywordRule.targetCategory === "relevant" ? 90 : -90,
-		reason: `Schlüsselwort-Regel („${keywordRule.pattern}“)`,
-		source: "rule",
-		matchedRuleId: keywordRule.id
-	};
-	if (sensitivity === "all_relevant") return {
-		category: "relevant",
-		score: 100,
-		reason: "Alle Mails auf Relevant eingestellt",
-		source: "smart"
-	};
-	let score = 10;
-	let topPositive = null;
-	let topNegative = null;
-	if (input.hasUnsubscribeHeader) {
-		score -= 36;
-		topNegative = {
-			weight: 36,
-			label: "Abmelde-Header (Newsletter)"
-		};
+function generateLearningSuggestions(profiles, existingRules, existingSuggestions) {
+	const next = [...existingSuggestions];
+	const hasSuggestion = (email, action) => next.some((s) => s.senderEmail.toLowerCase() === email.toLowerCase() && s.suggestedAction === action);
+	const hasSenderRule = (email) => existingRules.some((r) => (r.enabled ?? true) && (r.matchType === "sender" && r.pattern.toLowerCase() === email.toLowerCase() || (r.conditions || []).some((c) => c.field === "sender" && c.value.toLowerCase() === email.toLowerCase())));
+	for (const p of profiles) {
+		if (p.disposition !== "default" || hasSenderRule(p.email)) continue;
+		if (p.deletedUnreadCount >= 2 && !hasSuggestion(p.email, "always_newsletter")) next.unshift({
+			id: `sug-news-${p.email}`,
+			senderEmail: p.email,
+			senderName: p.displayName,
+			suggestedAction: "always_newsletter",
+			reason: `Du hast ${p.deletedUnreadCount}× Nachrichten dieses Absenders ungelesen gelöscht.`,
+			createdAt: (/* @__PURE__ */ new Date()).toISOString()
+		});
+		else if (p.archivedCount >= 2 && !hasSuggestion(p.email, "always_archive")) next.unshift({
+			id: `sug-arch-${p.email}`,
+			senderEmail: p.email,
+			senderName: p.displayName,
+			suggestedAction: "always_archive",
+			reason: `Du hast ${p.archivedCount}× Nachrichten dieses Absenders direkt archiviert.`,
+			createdAt: (/* @__PURE__ */ new Date()).toISOString()
+		});
+		else if (p.repliedCount >= 2 && !p.isVip && !hasSuggestion(p.email, "mark_vip")) next.unshift({
+			id: `sug-vip-${p.email}`,
+			senderEmail: p.email,
+			senderName: p.displayName,
+			suggestedAction: "mark_vip",
+			reason: `Du hast ${p.repliedCount}× direkt auf diesen Kontakt geantwortet.`,
+			createdAt: (/* @__PURE__ */ new Date()).toISOString()
+		});
+		else if (p.spamCount >= 2 && !hasSuggestion(p.email, "block_spam")) next.unshift({
+			id: `sug-spam-${p.email}`,
+			senderEmail: p.email,
+			senderName: p.displayName,
+			suggestedAction: "block_spam",
+			reason: `Du hast ${p.spamCount}× Nachrichten dieses Absenders als Spam markiert.`,
+			createdAt: (/* @__PURE__ */ new Date()).toISOString()
+		});
 	}
-	if (input.isReplyThread) {
-		score += 34;
-		topPositive = {
-			weight: 34,
-			label: "Laufende Unterhaltung"
-		};
-	}
-	if ((input.attachmentsCount ?? 0) > 0) {
-		score += 14;
-		if (!topPositive || 14 > topPositive.weight) topPositive = {
-			weight: 14,
-			label: "Enthält Dateianhang"
-		};
-	}
-	if (NEWSLETTER_SENDER_PATTERNS.some((rx) => rx.test(senderLower))) {
-		score -= 22;
-		if (!topNegative || 22 > topNegative.weight) topNegative = {
-			weight: 22,
-			label: "Automatischer Absender"
-		};
-	} else if (input.fromName.includes(" ") && !/team|shop|service|news|info/i.test(input.fromName)) {
-		score += 18;
-		if (!topPositive || 18 > topPositive.weight) topPositive = {
-			weight: 18,
-			label: "Persönlicher Kontakt"
-		};
-	}
-	for (const p of RELEVANT_CONTENT_PATTERNS) if (p.regex.test(haystack)) {
-		score += p.weight;
-		if (!topPositive || p.weight > topPositive.weight) topPositive = {
-			weight: p.weight,
-			label: p.label
-		};
-	}
-	for (const n of PROMO_CONTENT_PATTERNS) if (n.regex.test(haystack)) {
-		score += n.weight;
-		const absW = Math.abs(n.weight);
-		if (!topNegative || absW > topNegative.weight) topNegative = {
-			weight: absW,
-			label: n.label
-		};
-	}
-	const threshold = getThreshold(sensitivity);
-	const category = score >= threshold ? "relevant" : "other";
-	const reason = category === "relevant" ? topPositive?.label || "Direkte Zustellung" : topNegative?.label || "Geringere Priorität";
-	return {
-		category,
-		score: Math.max(-100, Math.min(100, Math.round(score))),
-		reason,
-		source: "smart"
-	};
+	return next.slice(0, 12);
 }
-function applyRulesToMessages(messages, rules, sensitivity) {
-	return messages.map((msg) => {
-		if (msg.folder === "sent" || msg.folder === "drafts") return msg;
-		const res = classifyMessage({
-			fromEmail: msg.fromEmail,
-			fromName: msg.fromName,
-			subject: msg.subject,
-			body: msg.body,
-			hasUnsubscribeHeader: msg.hasUnsubscribeHeader,
-			isReplyThread: msg.isReplyThread,
-			attachmentsCount: msg.attachments.length
-		}, rules, sensitivity);
-		if (msg.categorySource === "manual" && res.source !== "rule") return msg;
-		return {
-			...msg,
-			category: res.category,
-			categoryScore: res.score,
-			categoryReason: res.reason,
-			categorySource: res.source
-		};
+/**
+* Detects conflicting enabled rules targeting the same sender/domain with different outcomes.
+*/
+function detectRuleConflicts(rules) {
+	const active = rules.filter((r) => r.enabled ?? true);
+	const conflicts = [];
+	const ruleKey = (r) => {
+		if (r.conditions && r.conditions.length === 1) {
+			const c = r.conditions[0];
+			if (c.field === "sender" || c.field === "domain") return `${c.field}:${c.value.toLowerCase().replace(/^@/, "")}`;
+			return null;
+		}
+		if (r.matchType === "sender" || r.matchType === "domain") return `${r.matchType}:${r.pattern.toLowerCase().replace(/^@/, "")}`;
+		return null;
+	};
+	const ruleOutcome = (r) => {
+		return `${r.actions?.smartCategory || r.targetCategory}|${r.actions?.targetFolder || (r.actions?.archive ? "archive" : "")}`;
+	};
+	for (let i = 0; i < active.length; i++) {
+		const kA = ruleKey(active[i]);
+		if (!kA) continue;
+		for (let j = i + 1; j < active.length; j++) {
+			const kB = ruleKey(active[j]);
+			if (!kB || kA !== kB) continue;
+			if (ruleOutcome(active[i]) !== ruleOutcome(active[j])) conflicts.push({
+				ruleAId: active[i].id,
+				ruleBId: active[j].id,
+				message: `Konflikt für „${kA.split(":")[1]}“: Zwei aktive Regeln weisen unterschiedliche Ziele zu. Die obere Regel hat Vorrang.`
+			});
+		}
+	}
+	return conflicts;
+}
+/**
+* Detects sent emails awaiting a reply beyond threshold days or with manual followUpAt due.
+*/
+function detectPendingFollowUps(messages, defaultDays = 3) {
+	const now = Date.now();
+	const thresholdMs = Math.max(1, defaultDays) * 864e5;
+	return messages.filter((msg) => {
+		if (msg.folder !== "sent") return false;
+		const recipient = msg.toEmail.toLowerCase();
+		const sentTime = new Date(msg.receivedAt).getTime();
+		if (messages.some((other) => other.folder === "inbox" && other.fromEmail.toLowerCase() === recipient && new Date(other.receivedAt).getTime() > sentTime)) return false;
+		if (msg.followUpAt) return new Date(msg.followUpAt).getTime() <= now;
+		return /\?|\b(rückmeldung|freigabe|bescheid|prüfen|antwort|termin)\b/i.test(`${msg.subject}\n${msg.body}`) && now - sentTime >= thresholdMs;
 	});
 }
 // src/components/RulesView.tsx
-var RulesView = ({ rules, sensitivity, focusedInboxEnabled, relevantCount, otherCount, onChangeSensitivity, onToggleFocusedInbox, onAddRule, onDeleteRule }) => {
-	const [matchType, setMatchType] = import_react.useState("sender");
-	const [pattern, setPattern] = import_react.useState("");
-	const [targetCategory, setTargetCategory] = import_react.useState("relevant");
+var FIELD_LABELS = {
+	sender: "Absender",
+	recipient: "Empfänger",
+	domain: "Domain",
+	subject: "Betreff",
+	body: "Inhalt",
+	keyword: "Schlüsselwort",
+	hasAttachment: "Hat Anhang",
+	attachmentType: "Dateityp",
+	isNewsletter: "Ist Newsletter",
+	isVip: "Ist VIP"
+};
+var BOOLEAN_FIELDS = /* @__PURE__ */ new Set([
+	"hasAttachment",
+	"isNewsletter",
+	"isVip"
+]);
+var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInboxEnabled, relevantCount, otherCount, onChangeSensitivity, onToggleFocusedInbox, onAddRule, onToggleRule, onDeleteRule, onApplyAllRules, onAcceptSuggestion, onDismissSuggestion, onUpdateSenderDisposition }) => {
+	const [ruleName, setRuleName] = import_react.useState("");
+	const [matchMode, setMatchMode] = import_react.useState("all");
+	const [conditions, setConditions] = import_react.useState([{
+		id: "nc-1",
+		field: "domain",
+		operator: "equals",
+		value: ""
+	}]);
+	const [targetSmart, setTargetSmart] = import_react.useState("orders");
+	const [targetFolder, setTargetFolder] = import_react.useState("");
+	const [markRead, setMarkRead] = import_react.useState(false);
+	const [markStarred, setMarkStarred] = import_react.useState(false);
+	const [actionLabel, setActionLabel] = import_react.useState("");
 	const [testSender, setTestSender] = import_react.useState("angebote@beispiel-shop.de");
 	const [testSubject, setTestSubject] = import_react.useState("Nur heute: 25 % Rabatt im Winter-Sale");
 	const [testBody, setTestBody] = import_react.useState("Jetzt entdecken und mit unserem Gutschein sparen. Abmelden jederzeit.");
+	const conflicts = import_react.useMemo(() => detectRuleConflicts(rules), [rules]);
 	const testResult = import_react.useMemo(() => classifyMessage({
 		fromEmail: testSender,
 		fromName: testSender.split("@")[0] || "Absender",
 		subject: testSubject,
 		body: testBody
-	}, rules, sensitivity), [
+	}, rules, sensitivity, senderProfiles), [
 		testSender,
 		testSubject,
 		testBody,
 		rules,
-		sensitivity
+		sensitivity,
+		senderProfiles
 	]);
+	const addCondition = () => {
+		setConditions((prev) => [...prev, {
+			id: `nc-${Date.now()}`,
+			field: "subject",
+			operator: "contains",
+			value: ""
+		}]);
+	};
+	const updateCondition = (id, patch) => {
+		setConditions((prev) => prev.map((c) => {
+			if (c.id !== id) return c;
+			const next = {
+				...c,
+				...patch
+			};
+			if (patch.field && BOOLEAN_FIELDS.has(patch.field)) {
+				next.operator = "isTrue";
+				next.value = "true";
+			}
+			return next;
+		}));
+	};
+	const removeCondition = (id) => {
+		setConditions((prev) => prev.length > 1 ? prev.filter((c) => c.id !== id) : prev);
+	};
 	const handleSubmit = (e) => {
 		e.preventDefault();
-		const cleaned = pattern.trim().toLowerCase();
-		if (!cleaned) return;
+		const cleaned = conditions.filter((c) => BOOLEAN_FIELDS.has(c.field) || c.value.trim().length > 0);
+		if (cleaned.length === 0) return;
+		const first = cleaned[0];
+		const matchType = first.field === "sender" ? "sender" : first.field === "domain" ? "domain" : "keyword";
 		onAddRule({
+			name: ruleName.trim() || `${FIELD_LABELS[first.field]} → ${SMART_CATEGORY_LABELS[targetSmart]}`,
+			enabled: true,
+			matchMode,
 			matchType,
-			pattern: matchType === "domain" ? cleaned.replace(/^@/, "") : cleaned,
-			targetCategory
+			pattern: first.value.trim().toLowerCase().replace(/^@/, ""),
+			targetCategory: smartToPrimaryCategory(targetSmart),
+			conditions: cleaned.map((c) => ({
+				...c,
+				value: c.value.trim()
+			})),
+			actions: {
+				smartCategory: targetSmart,
+				targetFolder: targetFolder || void 0,
+				markRead: markRead || void 0,
+				markStarred: markStarred || void 0,
+				label: actionLabel.trim() || void 0
+			}
 		});
-		setPattern("");
+		setRuleName("");
+		setConditions([{
+			id: `nc-${Date.now()}`,
+			field: "domain",
+			operator: "equals",
+			value: ""
+		}]);
+		setTargetFolder("");
+		setMarkRead(false);
+		setMarkStarred(false);
+		setActionLabel("");
 	};
+	const activeSuggestions = suggestions.filter((s) => !s.dismissed);
+	const managedSenders = senderProfiles.filter((p) => p.disposition !== "default" || p.isVip || p.isBlocked);
 	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 		className: "flex-1 overflow-y-auto mail-scroll bg-[var(--md-bg)] px-4 sm:px-8 py-6 pb-24 lg:pb-10 anim-fade-up",
 		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "max-w-4xl mx-auto space-y-6",
 			children: [
-				/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
-					className: "text-2xl font-bold text-[var(--md-text)]",
-					children: "Sortierregeln"
-				}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
-					className: "mt-1 text-sm text-[var(--md-text-muted)]",
-					children: [
-						"Steuere, wie FokusPost eingehende Nachrichten ressourcenschonend direkt auf deinem Gerät in",
-						" ",
-						/* @__PURE__ */ import_jsx_runtime.jsx("strong", {
-							className: "text-[var(--md-text)]",
-							children: "Relevant"
-						}),
-						" und",
-						" ",
-						/* @__PURE__ */ import_jsx_runtime.jsx("strong", {
-							className: "text-[var(--md-text)]",
-							children: "Sonstiges"
-						}),
-						" aufteilt."
-					]
-				})] }),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-					className: "grid grid-cols-1 sm:grid-cols-3 gap-3",
+					className: "flex flex-wrap items-end justify-between gap-3",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
+						className: "text-2xl font-bold text-[var(--md-text)]",
+						children: "Sortierregeln & Lernen"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "mt-1 text-sm text-[var(--md-text-muted)]",
+						children: "Steuere, wie FokusMail Nachrichten lokal, transparent und konfliktfrei sortiert."
+					})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: onApplyAllRules,
+						className: "min-h-[42px] inline-flex items-center gap-2 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-4 text-xs font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Play, { className: "h-3.5 w-3.5" }), "Auf vorhandene Mails anwenden"]
+					})]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "grid grid-cols-2 sm:grid-cols-4 gap-3",
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "rounded-3xl bg-[var(--md-surface)] p-5 border border-[var(--md-outline)]",
-							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "text-xs font-medium text-[var(--md-text-muted)]",
-									children: "In Relevant"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "mt-1 text-2xl font-bold tabular-nums text-[var(--md-text)]",
-									children: relevantCount
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "mt-1 text-xs text-[var(--md-text-muted)]",
-									children: "Wichtige Nachrichten"
-								})
-							]
+							className: "rounded-3xl bg-[var(--md-surface)] p-4 border border-[var(--md-outline)]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-xs font-medium text-[var(--md-text-muted)]",
+								children: "Relevant"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "mt-1 text-2xl font-bold tabular-nums text-[var(--md-text)]",
+								children: relevantCount
+							})]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "rounded-3xl bg-[var(--md-surface)] p-5 border border-[var(--md-outline)]",
-							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "text-xs font-medium text-[var(--md-text-muted)]",
-									children: "In Sonstiges"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "mt-1 text-2xl font-bold tabular-nums text-[var(--md-text)]",
-									children: otherCount
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "mt-1 text-xs text-[var(--md-text-muted)]",
-									children: "Newsletter & Hinweise"
-								})
-							]
+							className: "rounded-3xl bg-[var(--md-surface)] p-4 border border-[var(--md-outline)]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-xs font-medium text-[var(--md-text-muted)]",
+								children: "Sonstiges"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "mt-1 text-2xl font-bold tabular-nums text-[var(--md-text)]",
+								children: otherCount
+							})]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "rounded-3xl bg-[var(--md-surface)] p-5 border border-[var(--md-outline)]",
-							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "text-xs font-medium text-[var(--md-text-muted)]",
-									children: "Aktive Regeln"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "mt-1 text-2xl font-bold tabular-nums text-[var(--md-text)]",
-									children: rules.length
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "mt-1 text-xs text-[var(--md-text-muted)]",
-									children: "Lernen beim Verschieben mit"
-								})
-							]
+							className: "rounded-3xl bg-[var(--md-surface)] p-4 border border-[var(--md-outline)]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-xs font-medium text-[var(--md-text-muted)]",
+								children: "Aktive Regeln"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "mt-1 text-2xl font-bold tabular-nums text-[var(--md-text)]",
+								children: rules.filter((r) => r.enabled ?? true).length
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "rounded-3xl bg-[var(--md-surface)] p-4 border border-[var(--md-outline)]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-xs font-medium text-[var(--md-text-muted)]",
+								children: "Lernvorschläge"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "mt-1 text-2xl font-bold tabular-nums text-[var(--md-text)]",
+								children: activeSuggestions.length
+							})]
 						})
 					]
+				}),
+				activeSuggestions.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+					className: "rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 border border-[var(--md-outline)] space-y-3",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+						className: "text-base font-semibold text-[var(--md-text)]",
+						children: "Lernvorschläge (wartet auf deine Zustimmung)"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "mt-0.5 text-xs text-[var(--md-text-muted)]",
+						children: "FokusMail ändert keine Regeln ohne deine ausdrückliche Bestätigung."
+					})] }), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "divide-y divide-[var(--md-outline)]",
+						children: activeSuggestions.map((s) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "min-w-0",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "text-sm font-medium text-[var(--md-text)] truncate",
+									children: [
+										s.senderName,
+										" (",
+										s.senderEmail,
+										")"
+									]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-xs text-[var(--md-text-muted)] mt-0.5",
+									children: s.reason
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2 shrink-0",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: () => onAcceptSuggestion(s.id),
+									className: "min-h-[36px] inline-flex items-center gap-1 rounded-full bg-[var(--md-primary)] px-3.5 text-xs font-medium text-[var(--md-on-primary)] cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-3.5 w-3.5" }), "Übernehmen"]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => onDismissSuggestion(s.id),
+									className: "min-h-[36px] px-3 rounded-full text-xs font-medium text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
+									children: "Ignorieren"
+								})]
+							})]
+						}, s.id))
+					})]
+				}),
+				conflicts.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "rounded-2xl bg-amber-50 dark:bg-amber-950/40 p-4 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(TriangleAlert, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "space-y-1",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "font-semibold",
+							children: "Regelkonflikt erkannt"
+						}), conflicts.map((c, idx) => /* @__PURE__ */ import_jsx_runtime.jsx("p", { children: c.message }, idx))]
+					})]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 					className: "rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 border border-[var(--md-outline)] space-y-5",
@@ -15009,10 +16229,10 @@ var RulesView = ({ rules, sensitivity, focusedInboxEnabled, relevantCount, other
 						className: "flex items-start justify-between gap-4",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("h2", {
 							className: "text-base font-semibold text-[var(--md-text)] flex items-center gap-2",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(SlidersHorizontal, { className: "h-4 w-4 text-[var(--md-primary)]" }), "Posteingang mit Relevanz"]
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(SlidersHorizontal, { className: "h-4 w-4 text-[var(--md-primary)]" }), "Intelligenter Posteingang"]
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 							className: "mt-1 text-sm text-[var(--md-text-muted)]",
-							children: "Wie in Outlook wird der Posteingang in die Reiter „Relevant“ und „Sonstiges“ getrennt."
+							children: "Trennt Nachrichten übersichtlich in Relevant, Priorität, Bestellungen, Termine, Newsletter & Sonstiges."
 						})] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 							type: "button",
 							role: "switch",
@@ -15021,45 +16241,39 @@ var RulesView = ({ rules, sensitivity, focusedInboxEnabled, relevantCount, other
 							className: `relative h-8 w-14 shrink-0 rounded-full transition-colors cursor-pointer ${focusedInboxEnabled ? "bg-[var(--md-primary)]" : "bg-[var(--md-surface-container-high)]"}`,
 							children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${focusedInboxEnabled ? "translate-x-7" : "translate-x-1"}` })
 						})]
-					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "pt-4 border-t border-[var(--md-outline)]",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "text-xs font-medium text-[var(--md-text-muted)] mb-2.5",
-							children: "Filter-Empfindlichkeit"
-						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "grid grid-cols-1 sm:grid-cols-3 gap-2",
-							children: [
-								{
-									id: "balanced",
-									title: "Ausgewogen",
-									desc: "Empfohlen · Kontakte, Termine & Rechnungen in Relevant."
-								},
-								{
-									id: "strict",
-									title: "Streng",
-									desc: "Nur klare persönliche oder dringende Mails in Relevant."
-								},
-								{
-									id: "all_relevant",
-									title: "Minimal",
-									desc: "Sortiert nur nach deinen eigenen Regeln aus."
-								}
-							].map((opt) => {
-								const active = sensitivity === opt.id;
-								return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-									type: "button",
-									onClick: () => onChangeSensitivity(opt.id),
-									className: `rounded-2xl p-3.5 text-left transition cursor-pointer border ${active ? "bg-[var(--md-primary-container)] border-transparent text-[var(--md-on-primary-container)]" : "bg-[var(--md-surface-subtle)] border-transparent text-[var(--md-text)] hover:bg-[var(--md-surface-container-high)]"}`,
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "text-sm font-semibold",
-										children: opt.title
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: `mt-1 text-xs leading-snug ${active ? "opacity-85" : "text-[var(--md-text-muted)]"}`,
-										children: opt.desc
-									})]
-								}, opt.id);
-							})
-						})]
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "pt-4 border-t border-[var(--md-outline)] grid grid-cols-1 sm:grid-cols-3 gap-2",
+						children: [
+							{
+								id: "balanced",
+								title: "Ausgewogen",
+								desc: "Kontakte, Termine & Rechnungen in Relevant."
+							},
+							{
+								id: "strict",
+								title: "Streng",
+								desc: "Nur klare persönliche oder dringende Mails."
+							},
+							{
+								id: "all_relevant",
+								title: "Minimal",
+								desc: "Sortiert nur nach deinen eigenen Regeln."
+							}
+						].map((opt) => {
+							const active = sensitivity === opt.id;
+							return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => onChangeSensitivity(opt.id),
+								className: `rounded-2xl p-3.5 text-left transition cursor-pointer ${active ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]" : "bg-[var(--md-surface-subtle)] text-[var(--md-text)] hover:bg-[var(--md-surface-container-high)]"}`,
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-sm font-semibold",
+									children: opt.title
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: `mt-1 text-xs leading-snug ${active ? "opacity-85" : "text-[var(--md-text-muted)]"}`,
+									children: opt.desc
+								})]
+							}, opt.id);
+						})
 					})]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
@@ -15067,115 +16281,330 @@ var RulesView = ({ rules, sensitivity, focusedInboxEnabled, relevantCount, other
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
 							className: "text-base font-semibold text-[var(--md-text)]",
-							children: "Eigene Regeln"
+							children: "Erweiterter Regel-Editor"
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "mt-1 text-sm text-[var(--md-text-muted)]",
-							children: "Regeln haben Vorrang vor der automatischen Erkennung und sortieren bestehende Mails sofort neu."
+							className: "mt-1 text-xs text-[var(--md-text-muted)]",
+							children: "Kombiniere mehrere Bedingungen mit UND/ODER. Regeln laufen einmalig ohne Endlosschleifen und haben Vorrang vor der Automatik."
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
 							onSubmit: handleSubmit,
-							className: "mt-4 grid grid-cols-1 sm:grid-cols-12 gap-2.5",
+							className: "mt-4 space-y-4",
 							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
-									value: matchType,
-									onChange: (e) => setMatchType(e.target.value),
-									className: "sm:col-span-3 min-h-[44px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40",
-									"aria-label": "Regeltyp",
-									children: [
-										/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-											value: "sender",
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+										type: "text",
+										value: ruleName,
+										onChange: (e) => setRuleName(e.target.value),
+										placeholder: "Regelname (optional)",
+										className: "sm:col-span-2 min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+										value: matchMode,
+										onChange: (e) => setMatchMode(e.target.value),
+										className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-xs font-medium text-[var(--md-text)] focus:outline-none",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+											value: "all",
 											className: "bg-[var(--md-surface)]",
-											children: "Absender"
-										}),
-										/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-											value: "domain",
+											children: "ALLE Bedingungen (UND)"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+											value: "any",
 											className: "bg-[var(--md-surface)]",
-											children: "Domain"
-										}),
-										/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-											value: "keyword",
-											className: "bg-[var(--md-surface)]",
-											children: "Schlüsselwort"
-										})
-									]
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-									type: "text",
-									value: pattern,
-									onChange: (e) => setPattern(e.target.value),
-									placeholder: matchType === "sender" ? "name@beispiel.de" : matchType === "domain" ? "beispiel.de" : "z. B. Rechnung",
-									className: "sm:col-span-5 min-h-[44px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40"
-								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
-									value: targetCategory,
-									onChange: (e) => setTargetCategory(e.target.value),
-									className: "sm:col-span-2 min-h-[44px] rounded-2xl bg-[var(--md-surface-subtle)] px-3 text-sm text-[var(--md-text)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40",
-									"aria-label": "Zielkategorie",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-										value: "relevant",
-										className: "bg-[var(--md-surface)]",
-										children: "Relevant"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("option", {
-										value: "other",
-										className: "bg-[var(--md-surface)]",
-										children: "Sonstiges"
+											children: "EINE Bedingung (ODER)"
+										})]
 									})]
 								}),
-								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-									type: "submit",
-									className: "sm:col-span-2 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--md-primary)] text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] transition cursor-pointer whitespace-nowrap px-3",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "h-4 w-4" }), "Anlegen"]
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "space-y-2",
+									children: [conditions.map((cond) => {
+										const isBool = BOOLEAN_FIELDS.has(cond.field);
+										return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "grid grid-cols-12 gap-2 items-center",
+											children: [
+												/* @__PURE__ */ import_jsx_runtime.jsx("select", {
+													value: cond.field,
+													onChange: (e) => updateCondition(cond.id, { field: e.target.value }),
+													className: "col-span-4 sm:col-span-3 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none",
+													children: Object.keys(FIELD_LABELS).map((k) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+														value: k,
+														className: "bg-[var(--md-surface)]",
+														children: FIELD_LABELS[k]
+													}, k))
+												}),
+												!isBool ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+													value: cond.operator,
+													onChange: (e) => updateCondition(cond.id, { operator: e.target.value }),
+													className: "col-span-4 sm:col-span-3 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none",
+													children: [
+														/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+															value: "contains",
+															className: "bg-[var(--md-surface)]",
+															children: "enthält"
+														}),
+														/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+															value: "equals",
+															className: "bg-[var(--md-surface)]",
+															children: "ist gleich"
+														}),
+														/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+															value: "startsWith",
+															className: "bg-[var(--md-surface)]",
+															children: "beginnt mit"
+														})
+													]
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+													type: "text",
+													value: cond.value,
+													onChange: (e) => updateCondition(cond.id, { value: e.target.value }),
+													placeholder: "Wert eingeben…",
+													className: "col-span-3 sm:col-span-5 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none"
+												})] }) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+													className: "col-span-7 sm:col-span-8 text-xs text-[var(--md-text-muted)] px-2",
+													children: "trifft zu"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+													type: "button",
+													onClick: () => removeCondition(cond.id),
+													disabled: conditions.length === 1,
+													className: "col-span-1 min-h-[36px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-30 cursor-pointer",
+													"aria-label": "Bedingung entfernen",
+													children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-3.5 w-3.5" })
+												})
+											]
+										}, cond.id);
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: addCondition,
+										className: "inline-flex items-center gap-1 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer pt-1",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "h-3.5 w-3.5" }), "Weitere Bedingung hinzufügen"]
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "pt-3 border-t border-[var(--md-outline)] space-y-3",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-xs font-semibold text-[var(--md-text)]",
+											children: "DANN Aktionen ausführen:"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "grid grid-cols-1 sm:grid-cols-3 gap-2.5",
+											children: [
+												/* @__PURE__ */ import_jsx_runtime.jsx("select", {
+													value: targetSmart,
+													onChange: (e) => setTargetSmart(e.target.value),
+													className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none",
+													children: Object.keys(SMART_CATEGORY_LABELS).map((k) => /* @__PURE__ */ import_jsx_runtime.jsxs("option", {
+														value: k,
+														className: "bg-[var(--md-surface)]",
+														children: ["Kategorie: ", SMART_CATEGORY_LABELS[k]]
+													}, k))
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+													value: targetFolder,
+													onChange: (e) => setTargetFolder(e.target.value),
+													className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none",
+													children: [
+														/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+															value: "",
+															className: "bg-[var(--md-surface)]",
+															children: "Ordner beibehalten"
+														}),
+														/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+															value: "invoices",
+															className: "bg-[var(--md-surface)]",
+															children: "Ordner: Rechnungen"
+														}),
+														/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+															value: "archive",
+															className: "bg-[var(--md-surface)]",
+															children: "Archivieren"
+														}),
+														/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+															value: "spam",
+															className: "bg-[var(--md-surface)]",
+															children: "In Spam"
+														})
+													]
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+													type: "text",
+													value: actionLabel,
+													onChange: (e) => setActionLabel(e.target.value),
+													placeholder: "Label (optional)",
+													className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-xs text-[var(--md-text)] focus:outline-none"
+												})
+											]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "flex flex-wrap items-center justify-between gap-3",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "flex flex-wrap items-center gap-4 text-xs text-[var(--md-text-secondary)]",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+													className: "inline-flex items-center gap-2 cursor-pointer",
+													children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+														type: "checkbox",
+														checked: markStarred,
+														onChange: (e) => setMarkStarred(e.target.checked)
+													}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Als wichtig markieren" })]
+												}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+													className: "inline-flex items-center gap-2 cursor-pointer",
+													children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+														type: "checkbox",
+														checked: markRead,
+														onChange: (e) => setMarkRead(e.target.checked)
+													}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Als gelesen markieren" })]
+												})]
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+												type: "submit",
+												className: "min-h-[42px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] px-5 text-xs font-semibold text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "h-4 w-4" }), "Regel speichern"]
+											})]
+										})
+									]
 								})
 							]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "mt-5 divide-y divide-[var(--md-outline)]",
-							children: rules.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-								className: "py-6 text-center text-sm text-[var(--md-text-muted)]",
-								children: "Noch keine eigenen Regeln angelegt. Verschiebe eine Nachricht mit „Immer nach …“, um hier automatisch Regeln zu sammeln."
-							}) : rules.map((rule) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center justify-between gap-3 py-3.5",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "min-w-0",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										className: "text-sm font-medium text-[var(--md-text)] truncate",
-										children: rule.matchType === "domain" ? `@${rule.pattern}` : rule.pattern
+							className: "mt-6 pt-4 border-t border-[var(--md-outline)] divide-y divide-[var(--md-outline)]",
+							children: rules.map((rule) => {
+								const enabled = rule.enabled ?? true;
+								const target = rule.actions?.smartCategory ? SMART_CATEGORY_LABELS[rule.actions.smartCategory] : rule.targetCategory === "relevant" ? "Relevant" : "Sonstiges";
+								const condSummary = rule.conditions && rule.conditions.length > 0 ? rule.conditions.map((c) => BOOLEAN_FIELDS.has(c.field) ? FIELD_LABELS[c.field] : `${FIELD_LABELS[c.field]} „${c.value}“`).join(rule.matchMode === "any" ? " ODER " : " UND ") : `${rule.matchType}: ${rule.pattern}`;
+								return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "py-3.5 flex items-center justify-between gap-3",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: `min-w-0 ${enabled ? "" : "opacity-50"}`,
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-sm font-medium text-[var(--md-text)] truncate",
+											children: rule.name || rule.pattern
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "mt-0.5 text-xs text-[var(--md-text-muted)] flex flex-wrap items-center gap-1.5",
+											children: [
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: condSummary }),
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													"aria-hidden": "true",
+													children: "→"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: "font-medium text-[var(--md-primary)]",
+													children: target
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													"aria-hidden": "true",
+													children: "·"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+													className: "tabular-nums",
+													children: [rule.hitCount, " Treffer"]
+												})
+											]
+										})]
 									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "mt-0.5 text-xs text-[var(--md-text-muted)] flex items-center gap-1.5",
-										children: [
-											/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: rule.matchType === "sender" ? "Absender" : rule.matchType === "domain" ? "Domain" : "Schlüsselwort" }),
-											/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-												"aria-hidden": "true",
-												children: "·"
-											}),
-											/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-												className: "font-medium text-[var(--md-primary)]",
-												children: ["Immer in ", rule.targetCategory === "relevant" ? "Relevant" : "Sonstiges"]
-											})
-										]
+										className: "flex items-center gap-2 shrink-0",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											role: "switch",
+											"aria-checked": enabled,
+											onClick: () => onToggleRule(rule.id),
+											className: `relative h-6 w-11 rounded-full transition-colors cursor-pointer ${enabled ? "bg-[var(--md-primary)]" : "bg-[var(--md-surface-container-high)]"}`,
+											children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${enabled ? "translate-x-6" : "translate-x-1"}` })
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => onDeleteRule(rule.id),
+											className: "min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer",
+											"aria-label": "Regel löschen",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-4 w-4" })
+										})]
 									})]
-								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: () => onDeleteRule(rule.id),
-									className: "min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer shrink-0",
-									"aria-label": "Regel löschen",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-4 w-4" })
-								})]
-							}, rule.id))
+								}, rule.id);
+							})
 						})
 					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+					className: "rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 border border-[var(--md-outline)]",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+						className: "text-base font-semibold text-[var(--md-text)]",
+						children: "Verwaltete Absender & VIPs"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "mt-3 divide-y divide-[var(--md-outline)]",
+						children: managedSenders.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "py-4 text-xs text-[var(--md-text-muted)]",
+							children: "Noch keine dauerhaften Absender-Einstellungen. Nutze das ⋮-Menü an einer Mail, um VIPs, Newsletter oder blockierte Absender festzulegen."
+						}) : managedSenders.map((p) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "py-3 flex flex-wrap items-center justify-between gap-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "min-w-0",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-sm font-medium text-[var(--md-text)] truncate",
+									children: p.displayName
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "text-xs text-[var(--md-text-muted)] truncate",
+									children: [
+										p.email,
+										" · ",
+										p.repliedCount,
+										"× beantwortet · ",
+										p.archivedCount,
+										"× archiviert"
+									]
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+								value: p.disposition,
+								onChange: (e) => onUpdateSenderDisposition(p.email, p.displayName, e.target.value),
+								className: "min-h-[36px] rounded-full bg-[var(--md-surface-subtle)] px-3 text-xs font-medium text-[var(--md-text)] cursor-pointer",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+										value: "default",
+										className: "bg-[var(--md-surface)]",
+										children: "Automatisch"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+										value: "vip",
+										className: "bg-[var(--md-surface)]",
+										children: "VIP / Priorität"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+										value: "relevant",
+										className: "bg-[var(--md-surface)]",
+										children: "Relevant"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+										value: "newsletter",
+										className: "bg-[var(--md-surface)]",
+										children: "Newsletter"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+										value: "notifications",
+										className: "bg-[var(--md-surface)]",
+										children: "Benachrichtigungen"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+										value: "other",
+										className: "bg-[var(--md-surface)]",
+										children: "Sonstiges"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+										value: "archive",
+										className: "bg-[var(--md-surface)]",
+										children: "Archivieren"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+										value: "blocked",
+										className: "bg-[var(--md-surface)]",
+										children: "Blockiert (Spam)"
+									})
+								]
+							})]
+						}, p.email))
+					})]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 					className: "rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 border border-[var(--md-outline)]",
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
 							className: "text-base font-semibold text-[var(--md-text)]",
-							children: "Sortier-Test"
-						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "mt-1 text-sm text-[var(--md-text-muted)]",
-							children: "Prüfe sofort, in welchen Reiter eine Beispiel-Mail einsortiert würde."
+							children: "Sortier-Test (3-Achsen-Bewertung)"
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3",
@@ -15184,13 +16613,13 @@ var RulesView = ({ rules, sensitivity, focusedInboxEnabled, relevantCount, other
 								value: testSender,
 								onChange: (e) => setTestSender(e.target.value),
 								placeholder: "Absender-E-Mail",
-								className: "min-h-[44px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40"
+								className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none"
 							}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
 								type: "text",
 								value: testSubject,
 								onChange: (e) => setTestSubject(e.target.value),
 								placeholder: "Betreff",
-								className: "min-h-[44px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40"
+								className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none"
 							})]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
@@ -15198,30 +16627,36 @@ var RulesView = ({ rules, sensitivity, focusedInboxEnabled, relevantCount, other
 							value: testBody,
 							onChange: (e) => setTestBody(e.target.value),
 							placeholder: "Kurzer Nachrichtentext…",
-							className: "mt-3 w-full rounded-2xl bg-[var(--md-surface-subtle)] px-4 py-3 text-sm text-[var(--md-text)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/40"
+							className: "mt-3 w-full rounded-2xl bg-[var(--md-surface-subtle)] px-4 py-3 text-sm text-[var(--md-text)] focus:outline-none"
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "mt-4 rounded-2xl bg-[var(--md-surface-subtle)] px-4 py-3.5 flex flex-wrap items-center justify-between gap-2",
+							className: "mt-4 rounded-2xl bg-[var(--md-surface-subtle)] px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "text-xs text-[var(--md-text-muted)]",
-								children: "Ergebnis"
+								className: "text-[var(--md-text-muted)]",
+								children: "Kategorie"
 							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 								className: "text-sm font-semibold text-[var(--md-text)]",
 								children: [
-									"Landet in „",
-									testResult.category === "relevant" ? "Relevant" : "Sonstiges",
-									"“"
+									SMART_CATEGORY_LABELS[testResult.smartCategory],
+									" (",
+									testResult.reason,
+									")"
 								]
 							})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "text-xs text-[var(--md-text-muted)]",
+								className: "flex items-center gap-4 tabular-nums text-[var(--md-text-secondary)]",
 								children: [
-									testResult.reason,
-									" · Prioritätswert",
-									" ",
-									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "font-mono tabular-nums text-[var(--md-text)]",
-										children: testResult.score
-									})
+									/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Wichtigkeit: ", /* @__PURE__ */ import_jsx_runtime.jsx("strong", {
+										className: "text-[var(--md-text)]",
+										children: testResult.importance
+									})] }),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Dringlichkeit: ", /* @__PURE__ */ import_jsx_runtime.jsx("strong", {
+										className: "text-[var(--md-text)]",
+										children: testResult.urgency
+									})] }),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["Antwort: ", /* @__PURE__ */ import_jsx_runtime.jsx("strong", {
+										className: "text-[var(--md-text)]",
+										children: testResult.needsReply ? "Ja" : "Nein"
+									})] })
 								]
 							})]
 						})
@@ -15231,6 +16666,626 @@ var RulesView = ({ rules, sensitivity, focusedInboxEnabled, relevantCount, other
 		})
 	});
 };
+// src/lib/sampleData.ts
+var now = Date.now();
+var minsAgo = (m) => (/* @__PURE__ */ new Date(now - m * 6e4)).toISOString();
+var hoursAgo = (h) => (/* @__PURE__ */ new Date(now - h * 36e5)).toISOString();
+var daysAgo = (d) => (/* @__PURE__ */ new Date(now - d * 864e5)).toISOString();
+var ALL_SMART_VIEWS = [
+	{
+		id: "relevant",
+		label: "Relevant"
+	},
+	{
+		id: "priority",
+		label: "Priorität"
+	},
+	{
+		id: "other",
+		label: "Sonstiges"
+	},
+	{
+		id: "all",
+		label: "Alles"
+	},
+	{
+		id: "unread",
+		label: "Ungelesen"
+	},
+	{
+		id: "newsletter",
+		label: "Newsletter"
+	},
+	{
+		id: "notifications",
+		label: "Benachrichtigungen"
+	},
+	{
+		id: "orders",
+		label: "Bestellungen & Rechnungen"
+	},
+	{
+		id: "events",
+		label: "Termine"
+	},
+	{
+		id: "needs_reply",
+		label: "Noch zu beantworten"
+	},
+	{
+		id: "attachments",
+		label: "Mit Anhängen"
+	},
+	{
+		id: "starred",
+		label: "Markiert"
+	},
+	{
+		id: "vip",
+		label: "VIP-Absender"
+	},
+	{
+		id: "snoozed",
+		label: "Zurückgestellt"
+	},
+	{
+		id: "follow_ups",
+		label: "Follow-ups"
+	}
+];
+var DEFAULT_VIEW_ORDER = ALL_SMART_VIEWS.map((v) => v.id);
+var DEFAULT_SETTINGS = {
+	themeMode: "system",
+	accent: "ocean",
+	powerSaver: false,
+	compactDensity: false,
+	showAvatars: true,
+	showCategoryReason: true,
+	sortingSensitivity: "balanced",
+	focusedInboxEnabled: true,
+	swipeRight: "move_category",
+	swipeLeft: "archive",
+	notificationScope: "relevant",
+	notificationPreview: false,
+	quietHoursEnabled: true,
+	quietHoursStart: "22:00",
+	quietHoursEnd: "07:00",
+	soundEnabled: true,
+	blockExternalImages: true,
+	localAssistantEnabled: true,
+	followUpDays: 3,
+	visibleViews: [
+		"relevant",
+		"priority",
+		"other",
+		"needs_reply",
+		"orders",
+		"events",
+		"newsletter",
+		"attachments",
+		"snoozed",
+		"follow_ups"
+	],
+	viewOrder: DEFAULT_VIEW_ORDER
+};
+var INITIAL_ACCOUNTS = [
+	{
+		id: "acc-gmail",
+		displayName: "Privat (Gmail)",
+		email: "max.weber@gmail.com",
+		providerId: "gmail",
+		imapHost: "imap.gmail.com",
+		imapPort: 993,
+		smtpHost: "smtp.gmail.com",
+		smtpPort: 465,
+		encryption: "SSL/TLS",
+		syncInterval: "push",
+		enabled: true,
+		color: "#C84B31",
+		signature: "Viele Grüße\nMax Weber",
+		lastSyncedAt: minsAgo(2)
+	},
+	{
+		id: "acc-outlook",
+		displayName: "Beruflich (Outlook)",
+		email: "m.weber@nordwerk-studio.de",
+		providerId: "outlook",
+		imapHost: "outlook.office365.com",
+		imapPort: 993,
+		smtpHost: "smtp.office365.com",
+		smtpPort: 587,
+		encryption: "STARTTLS",
+		syncInterval: "push",
+		enabled: true,
+		color: "#0F62FE",
+		signature: "Beste Grüße\nMax Weber\nProduktentwicklung · Nordwerk Studio",
+		lastSyncedAt: minsAgo(1)
+	},
+	{
+		id: "acc-gmx",
+		displayName: "Rechnungen & Verträge (GMX)",
+		email: "max.weber@gmx.de",
+		providerId: "gmx",
+		imapHost: "imap.gmx.net",
+		imapPort: 993,
+		smtpHost: "mail.gmx.net",
+		smtpPort: 465,
+		encryption: "SSL/TLS",
+		syncInterval: "15m",
+		enabled: true,
+		color: "#1C449C",
+		signature: "Mit freundlichen Grüßen\nMax Weber",
+		lastSyncedAt: minsAgo(11)
+	}
+];
+var INITIAL_SENDERS = [{
+	email: "h.lindner@nordwerk-studio.de",
+	displayName: "Hannah Lindner",
+	disposition: "vip",
+	isVip: true,
+	isBlocked: false,
+	repliedCount: 5,
+	archivedCount: 0,
+	deletedUnreadCount: 0,
+	spamCount: 0,
+	openedCount: 12,
+	lastInteractionAt: minsAgo(14)
+}, {
+	email: "lukas.brenner@posteo.de",
+	displayName: "Lukas Brenner",
+	disposition: "default",
+	isVip: false,
+	isBlocked: false,
+	repliedCount: 3,
+	archivedCount: 0,
+	deletedUnreadCount: 0,
+	spamCount: 0,
+	openedCount: 6,
+	lastInteractionAt: hoursAgo(5)
+}];
+var INITIAL_RULES = [
+	{
+		id: "rule-1",
+		name: "Nordwerk Rechnungen",
+		enabled: true,
+		matchMode: "all",
+		matchType: "domain",
+		pattern: "nordwerk-studio.de",
+		targetCategory: "relevant",
+		conditions: [{
+			id: "c-1",
+			field: "domain",
+			operator: "equals",
+			value: "nordwerk-studio.de"
+		}, {
+			id: "c-2",
+			field: "subject",
+			operator: "contains",
+			value: "Rechnung"
+		}],
+		actions: {
+			smartCategory: "orders",
+			markStarred: true,
+			label: "Rechnungen"
+		},
+		createdAt: daysAgo(14),
+		hitCount: 0
+	},
+	{
+		id: "rule-2",
+		name: "Nordwerk Team",
+		enabled: true,
+		matchMode: "all",
+		matchType: "domain",
+		pattern: "nordwerk-studio.de",
+		targetCategory: "relevant",
+		conditions: [{
+			id: "c-3",
+			field: "domain",
+			operator: "equals",
+			value: "nordwerk-studio.de"
+		}],
+		actions: { smartCategory: "relevant" },
+		createdAt: daysAgo(12),
+		hitCount: 0
+	},
+	{
+		id: "rule-3",
+		name: "Bergfreunde Deals",
+		enabled: true,
+		matchMode: "all",
+		matchType: "domain",
+		pattern: "bergfreunde-deals.example",
+		targetCategory: "other",
+		conditions: [{
+			id: "c-4",
+			field: "domain",
+			operator: "equals",
+			value: "bergfreunde-deals.example"
+		}],
+		actions: { smartCategory: "newsletter" },
+		createdAt: daysAgo(9),
+		hitCount: 0
+	}
+];
+function seedMessage(msg, rules, senders) {
+	const result = classifyMessage({
+		fromEmail: msg.fromEmail,
+		fromName: msg.fromName,
+		toEmail: msg.toEmail,
+		subject: msg.subject,
+		body: msg.body,
+		hasUnsubscribeHeader: msg.hasUnsubscribeHeader,
+		isReplyThread: msg.isReplyThread,
+		attachments: msg.attachments
+	}, rules, DEFAULT_SETTINGS.sortingSensitivity, senders);
+	return {
+		...msg,
+		category: result.category,
+		smartCategory: result.smartCategory,
+		categoryScore: result.score,
+		importance: result.importance,
+		urgency: result.urgency,
+		needsReply: result.needsReply,
+		categoryReason: result.reason,
+		scoreFactors: result.factors,
+		categorySource: result.source
+	};
+}
+var INITIAL_MESSAGES = [
+	seedMessage({
+		id: "m-1",
+		accountId: "acc-outlook",
+		fromName: "Hannah Lindner",
+		fromEmail: "h.lindner@nordwerk-studio.de",
+		toEmail: "m.weber@nordwerk-studio.de",
+		subject: "Finaler Zeitplan für den Release am Donnerstag",
+		preview: "Hallo Max, ich habe die Checkliste mit dem QA-Team abgestimmt. Könntest du bis 16 Uhr kurz prüfen…",
+		body: `Hallo Max,
+
+ich habe die Checkliste für den Release am Donnerstag mit dem QA-Team abgestimmt. Zwei Kleinigkeiten bei den Push-Benachrichtigungen unter Android 15 sind noch offen, sollten aber bis morgen Mittag gelöst sein.
+
+Könntest du bis 16 Uhr kurz prüfen, ob das angehängte Übergabeprotokoll aus deiner Sicht vollständig ist?
+
+Viele Grüße
+Hannah`,
+		receivedAt: minsAgo(14),
+		folder: "inbox",
+		isRead: false,
+		isStarred: true,
+		isReplyThread: true,
+		attachments: [{
+			id: "att-1",
+			name: "Release-Checkliste-Q4.pdf",
+			sizeLabel: "420 KB",
+			mimeType: "application/pdf",
+			previewText: "1. Datenbank-Migration geprüft\n2. Push-Tokens unter Android 15 verifiziert\n3. Dark-Mode-Kontrast nach WCAG AA abgenommen\n4. Rollback-Plan freigegeben"
+		}],
+		thread: [{
+			id: "t-1",
+			fromName: "Max Weber",
+			fromEmail: "m.weber@nordwerk-studio.de",
+			toEmail: "h.lindner@nordwerk-studio.de",
+			sentAt: hoursAgo(4),
+			body: "Hi Hannah, schickst du mir die finale Release-Checkliste sobald QA durch ist? Ich lese sie direkt gegen."
+		}]
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-2",
+		accountId: "acc-gmx",
+		fromName: "Stadtwerke München",
+		fromEmail: "abrechnung@swm-service.example",
+		toEmail: "max.weber@gmx.de",
+		subject: "Ihre Jahresrechnung 2026 liegt bereit",
+		preview: "Guten Tag Herr Weber, Ihre aktuelle Strom- und Gasabrechnung steht als PDF-Dokument zur Verfügung…",
+		body: `Guten Tag Herr Weber,
+
+Ihre aktuelle Jahresrechnung für den Zeitraum 01.01.2026 – 19.12.2026 steht als PDF-Dokument im Anhang bereit.
+
+Ihr Guthaben in Höhe von 148,20 € wird automatisch innerhalb von 10 Werktagen auf Ihr hinterlegtes Konto überwiesen. Der neue monatliche Abschlag ab Januar beträgt 89,00 €.
+
+Bei Fragen erreichen Sie uns jederzeit über das Kundenportal oder telefonisch.
+
+Mit freundlichen Grüßen
+Ihr Kundenservice-Team`,
+		receivedAt: hoursAgo(2),
+		folder: "inbox",
+		isRead: false,
+		isStarred: false,
+		attachments: [{
+			id: "att-2",
+			name: "Jahresrechnung_2026.pdf",
+			sizeLabel: "1,2 MB",
+			mimeType: "application/pdf",
+			previewText: "Rechnungsnummer: SWM-2026-88412\nVerbrauch Strom: 2.140 kWh\nGuthaben: 148,20 EUR\nNeuer Abschlag: 89,00 EUR / Monat"
+		}]
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-3",
+		accountId: "acc-gmail",
+		fromName: "Lukas Brenner",
+		fromEmail: "lukas.brenner@posteo.de",
+		toEmail: "max.weber@gmail.com",
+		subject: "Wochenende in Garmisch – Hütte bestätigt",
+		preview: "Hi Max, gute Nachrichten: Die Reservierung für das erste Januarwochenende ist durch! Sollen wir Freitag…",
+		body: `Hi Max,
+
+gute Nachrichten: Die Reservierung für die Hütte am ersten Januarwochenende ist gerade bestätigt worden!
+
+Sollen wir Freitag schon gegen 15 Uhr losfahren, damit wir vor dem großen Rückreise- und Abendverkehr ankommen? Ich packe Schneeketten und Stirnlampen ein.
+
+Gib kurz Bescheid, ob das für dich passt.
+
+Bis bald
+Lukas`,
+		receivedAt: hoursAgo(5),
+		folder: "inbox",
+		isRead: false,
+		isStarred: false,
+		attachments: []
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-4",
+		accountId: "acc-gmail",
+		fromName: "Bergfreunde Deals",
+		fromEmail: "newsletter@bergfreunde-deals.example",
+		toEmail: "max.weber@gmail.com",
+		subject: "Bis zu 40 % Rabatt auf Winterjacken – Nur heute!",
+		preview: "Winter-Sale gestartet: Sichern Sie sich jetzt Top-Angebote mit unserem Gutschein. Versandkostenfrei…",
+		body: `Hallo Outdoor-Fan,
+
+unser großer Winter-Sale ist gestartet! Sparen Sie bis zu 40 % Rabatt auf ausgewählte Hardshell- und Daunenjacken.
+
+Nur heute mit dem Gutschein WINTER20 zusätzlich versandkostenfrei bestellen.
+
+Jetzt entdecken und letzte Chance nutzen!
+Wenn Sie keinen Newsletter mehr erhalten möchten, können Sie sich jederzeit abmelden.`,
+		receivedAt: minsAgo(48),
+		folder: "inbox",
+		isRead: false,
+		isStarred: false,
+		hasUnsubscribeHeader: true,
+		hasExternalImages: true,
+		attachments: []
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-5",
+		accountId: "acc-outlook",
+		fromName: "Jonas Keller",
+		fromEmail: "j.keller@nordwerk-studio.de",
+		toEmail: "m.weber@nordwerk-studio.de",
+		subject: "Terminverschiebung Design-Review auf 14:30 Uhr",
+		preview: "Hi zusammen, unser Design-Review verschiebt sich heute um 30 Minuten nach hinten auf 14:30 Uhr…",
+		body: `Hi Max,
+
+kurze Info: Unser Design-Review verschiebt sich heute um 30 Minuten nach hinten auf 14:30 Uhr, da das Kundengespräch davor etwas länger dauert.
+
+Der Besprechungsraum (Alpen 2) und der Einwahllink bleiben unverändert.
+
+Danke & bis später
+Jonas`,
+		receivedAt: daysAgo(1),
+		folder: "inbox",
+		isRead: true,
+		isStarred: false,
+		attachments: []
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-6",
+		accountId: "acc-gmail",
+		fromName: "TechBrief Wochenrückblick",
+		fromEmail: "digest@techbrief-media.example",
+		toEmail: "max.weber@gmail.com",
+		subject: "Dein Wochenrückblick: Android 16, Akku-Tipps & neue Hardware",
+		preview: "Diese Woche in TechBrief: Warum ressourcensparende Apps im Alltag wieder im Mittelpunkt stehen…",
+		body: `Hallo Max,
+
+in dieser Ausgabe unseres wöchentlichen Newsletter-Digests:
+- Android 16: Verbesserte Hintergrundsteuerung für längere Akkulaufzeit
+- Praxisvergleich: Material You Farbschemata in dunklen Umgebungen
+- Empfehlungen für dich: 5 schlanke Open-Source-Tools
+
+Folgen Sie uns auf unseren Social-Media-Kanälen oder passen Sie Ihre Themen hier an. Abmelden jederzeit mit einem Klick.`,
+		receivedAt: daysAgo(1),
+		folder: "inbox",
+		isRead: false,
+		isStarred: false,
+		hasUnsubscribeHeader: true,
+		hasExternalImages: true,
+		attachments: []
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-7",
+		accountId: "acc-gmx",
+		fromName: "DHL Paketservice",
+		fromEmail: "noreply@dhl-tracking.example",
+		toEmail: "max.weber@gmx.de",
+		subject: "Ihr Paket wird heute zwischen 12:30 und 15:00 Uhr zugestellt",
+		preview: "Gute Nachrichten: Ihre Sendung befindet sich im Zustellfahrzeug. Sendungsnummer 003404341928…",
+		body: `Guten Tag,
+
+Ihre Sendung befindet sich in der Zustellung und wird voraussichtlich heute zwischen 12:30 und 15:00 Uhr an Ihre Hausadresse geliefert.
+
+Sendungsnummer: 00340434192817263544
+Absender: Bücherhaus Lindemann
+
+Falls Sie nicht zu Hause sind, können Sie einen Wunschort oder eine Packstation festlegen.`,
+		receivedAt: hoursAgo(6),
+		folder: "inbox",
+		isRead: true,
+		isStarred: false,
+		attachments: []
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-8",
+		accountId: "acc-gmail",
+		fromName: "Nordic Coffee Roasters",
+		fromEmail: "offers@nordic-coffee.example",
+		toEmail: "max.weber@gmail.com",
+		subject: "Neue Kollektion: Winter-Röstung & 15 % Gutschein",
+		preview: "Entdecken Sie unsere neue helle Filterröstung aus Äthiopien – jetzt mit 15 Prozent Vorteil…",
+		body: `Liebe Kaffeefreunde,
+
+die neue Kollektion ist da! Unsere limitierte Winter-Röstung bringt feine Noten von Orange und gerösteter Haselnuss direkt in Ihre Tasse.
+
+Sichern Sie sich 15 % Rabatt auf die erste Bestellung mit dem Gutschein WINTERBOHNE.
+Hier abmelden, falls Sie keine Angebote mehr erhalten möchten.`,
+		receivedAt: daysAgo(2),
+		folder: "inbox",
+		isRead: true,
+		isStarred: false,
+		hasUnsubscribeHeader: true,
+		hasExternalImages: true,
+		attachments: []
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-9",
+		accountId: "acc-gmail",
+		fromName: "Dr. Katrin Hoffmann",
+		fromEmail: "praxis@zahnarzt-hoffmann.example",
+		toEmail: "max.weber@gmail.com",
+		subject: "Terminerinnerung: Vorsorge am Dienstag um 09:15 Uhr",
+		preview: "Guten Tag Herr Weber, wir möchten Sie freundlich an Ihren kommenden Termin am Dienstag erinnern…",
+		body: `Guten Tag Herr Weber,
+
+wir möchten Sie freundlich an Ihren Vorsorgetermin am Dienstag, den 22.12., um 09:15 Uhr erinnern.
+
+Bitte bringen Sie Ihre elektronische Gesundheitskarte mit. Falls Sie den Termin nicht wahrnehmen können, geben Sie uns bitte mindestens 24 Stunden vorher Bescheid.
+
+Mit freundlichen Grüßen
+Praxisteam Dr. Katrin Hoffmann`,
+		receivedAt: daysAgo(3),
+		folder: "inbox",
+		isRead: true,
+		isStarred: true,
+		attachments: []
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-10",
+		accountId: "acc-outlook",
+		fromName: "CloudShop Benachrichtigungen",
+		fromEmail: "no-reply@cloudshop-news.example",
+		toEmail: "m.weber@nordwerk-studio.de",
+		subject: "Sonderaktion: Zubehör im Flash Sale",
+		preview: "Nur für kurze Zeit ausgewählte Kabel, Docks und Adapter reduziert. Jetzt entdecken…",
+		body: `Sehr geehrter Kunde,
+
+im aktuellen Flash Sale warten attraktive Sonderaktionen auf Büro-Zubehör, USB-C Docks und Displays.
+
+Jetzt entdecken und sparen!
+Zum Abmelden klicken Sie bitte auf den Link in Ihren Kontoeinstellungen.`,
+		receivedAt: daysAgo(4),
+		folder: "inbox",
+		isRead: true,
+		isStarred: false,
+		hasUnsubscribeHeader: true,
+		hasExternalImages: true,
+		attachments: []
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-11",
+		accountId: "acc-outlook",
+		fromName: "Max Weber",
+		fromEmail: "m.weber@nordwerk-studio.de",
+		toEmail: "agentur@kreativ-partner.example",
+		subject: "Re: Freigabe Entwurf Q1-Kampagne",
+		preview: "Hallo Team, habt ihr bereits eine Rückmeldung zu den überarbeiteten Motiven?",
+		body: `Hallo Team,
+
+habt ihr bereits eine Rückmeldung zu den überarbeiteten Motiven für die Q1-Kampagne? Wir würden den Termin gerne bis Ende der Woche fixieren.
+
+Beste Grüße
+Max`,
+		receivedAt: daysAgo(4),
+		folder: "sent",
+		isRead: true,
+		isStarred: false,
+		attachments: []
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-12",
+		accountId: "acc-gmail",
+		fromName: "Max Weber",
+		fromEmail: "max.weber@gmail.com",
+		toEmail: "lukas.brenner@posteo.de",
+		subject: "Packliste Garmisch",
+		preview: "Entwurf: Stirnlampen, Thermoskanne, Hüttenschuhe…",
+		body: `Hi Lukas,
+
+hier schon mal meine kurze Packliste:
+- Stirnlampen & Ersatzakkus
+- Thermoskanne
+- Hüttenschuhe
+- Schneeketten (bringst du mit)`,
+		receivedAt: hoursAgo(3),
+		folder: "drafts",
+		isRead: true,
+		isStarred: false,
+		attachments: []
+	}, INITIAL_RULES, INITIAL_SENDERS),
+	seedMessage({
+		id: "m-13",
+		accountId: "acc-gmx",
+		fromName: "PayPal Sicherheitsteam",
+		fromEmail: "alert@secure-verify-account.xyz",
+		toEmail: "max.weber@gmx.de",
+		subject: "Letzte Warnung: Ihr Konto wird heute gesperrt – sofort handeln",
+		preview: "Bitte klicken Sie hier und bestätigen Sie Ihre Zugangsdaten unter http://198.51.100.24/login…",
+		body: `Sehr geehrter Kunde,
+
+Ihr Konto wurde vorübergehend eingeschränkt. Sie müssen sofort handeln und Ihr Passwort sowie Ihre Kreditkarte bestätigen.
+
+Bitte klicken Sie hier: http://198.51.100.24/verify`,
+		receivedAt: hoursAgo(3),
+		folder: "spam",
+		isRead: false,
+		isStarred: false,
+		hasExternalImages: true,
+		attachments: []
+	}, INITIAL_RULES, INITIAL_SENDERS)
+];
+var SIMULATED_INCOMING_POOL = [
+	{
+		accountId: "acc-outlook",
+		fromName: "Stefan Krüger",
+		fromEmail: "s.krueger@nordwerk-studio.de",
+		toEmail: "m.weber@nordwerk-studio.de",
+		subject: "Dringend: Kurze Freigabe für Kundenvorschau",
+		body: "Hallo Max,\n\nder Kunde hat gerade um einen früheren Link zur Vorschau gebeten. Könntest du die aktuelle Version bis 17 Uhr freigeben?\n\nDanke & viele Grüße\nStefan",
+		hasUnsubscribeHeader: false,
+		hasExternalImages: false
+	},
+	{
+		accountId: "acc-gmail",
+		fromName: "ReiseClub Angebote",
+		fromEmail: "promo@reiseclub-deals.example",
+		toEmail: "max.weber@gmail.com",
+		subject: "Flash Sale: 30 % Rabatt auf Städtereisen im Frühling",
+		body: "Nur heute sichern: Mit unserem Gutschein sparen Sie bis zu 30 Prozent bei Buchung eines Wochenendtrips. Jetzt entdecken oder jederzeit vom Newsletter abmelden.",
+		hasUnsubscribeHeader: true,
+		hasExternalImages: true
+	},
+	{
+		accountId: "acc-gmx",
+		fromName: "Hausverwaltung Isarblick",
+		fromEmail: "verwaltung@isarblick-wohnen.example",
+		toEmail: "max.weber@gmx.de",
+		subject: "Wichtige Info: Heizungswartung am Freitag",
+		body: "Guten Tag Herr Weber,\n\nam kommenden Freitag zwischen 08:00 und 11:00 Uhr findet die jährliche Wartung der Heizungsanlage statt. Bitte geben Sie kurz Rückmeldung, ob der Zugang möglich ist.\n\nFreundliche Grüße\nHausverwaltung Isarblick",
+		hasUnsubscribeHeader: false,
+		hasExternalImages: false
+	},
+	{
+		accountId: "acc-gmail",
+		fromName: "Kino Magazin",
+		fromEmail: "newsletter@kinomagazin.example",
+		toEmail: "max.weber@gmail.com",
+		subject: "Dein Wochenrückblick: Die besten Filmstarts im Januar",
+		body: "Hallo Filmfan, hier sind unsere Empfehlungen für dich und was du diese Woche verpasst hast. Folgen Sie uns auf Social Media oder hier abmelden.",
+		hasUnsubscribeHeader: true,
+		hasExternalImages: true
+	}
+];
 // src/lib/secureStorage.ts
 /**
 * Client-side encrypted storage using Web Crypto API (AES-256-GCM).
@@ -15372,6 +17427,59 @@ async function wipeAllSecureData() {
 function isEncryptionSupported() {
 	return isWebCryptoAvailable();
 }
+var BACKUP_ITERATIONS = 31e4;
+async function deriveBackupKey(password, salt) {
+	const baseKey = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+	return window.crypto.subtle.deriveKey({
+		name: "PBKDF2",
+		salt: salt.buffer,
+		iterations: BACKUP_ITERATIONS,
+		hash: "SHA-256"
+	}, baseKey, {
+		name: "AES-GCM",
+		length: 256
+	}, false, ["encrypt", "decrypt"]);
+}
+async function exportEncryptedBackup(data, password) {
+	if (!isWebCryptoAvailable()) throw new Error("Verschlüsselung wird in diesem Browser nicht unterstützt.");
+	if (password.length < 8) throw new Error("Das Backup-Passwort muss mindestens 8 Zeichen lang sein.");
+	const salt = window.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16));
+	const iv = window.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(12));
+	const key = await deriveBackupKey(password, salt);
+	const encoded = new TextEncoder().encode(JSON.stringify(data));
+	const ctBuf = await window.crypto.subtle.encrypt({
+		name: "AES-GCM",
+		iv
+	}, key, encoded);
+	return {
+		format: "fokusmail-backup",
+		version: 1,
+		createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+		kdf: "PBKDF2-SHA256",
+		iterations: BACKUP_ITERATIONS,
+		salt: bytesToBase64(salt),
+		iv: bytesToBase64(iv),
+		ct: bytesToBase64(new Uint8Array(ctBuf))
+	};
+}
+async function importEncryptedBackup(rawJson, password) {
+	if (!isWebCryptoAvailable()) throw new Error("Verschlüsselung wird in diesem Browser nicht unterstützt.");
+	const parsed = JSON.parse(rawJson);
+	if (parsed.format !== "fokusmail-backup" && parsed.format !== "fokuspost-backup" || parsed.version !== 1 || !parsed.salt || !parsed.iv || !parsed.ct) throw new Error("Ungültige FokusMail-Backup-Datei.");
+	const salt = base64ToBytes(parsed.salt);
+	const iv = base64ToBytes(parsed.iv);
+	const ct = base64ToBytes(parsed.ct);
+	const key = await deriveBackupKey(password, salt);
+	try {
+		const plainBuf = await window.crypto.subtle.decrypt({
+			name: "AES-GCM",
+			iv: iv.buffer
+		}, key, ct.buffer);
+		return JSON.parse(new TextDecoder().decode(plainBuf));
+	} catch {
+		throw new Error("Falsches Passwort oder beschädigte Backup-Datei.");
+	}
+}
 // src/components/SettingsView.tsx
 var ACCENTS = [
 	{
@@ -15414,6 +17522,10 @@ var SWIPE_OPTIONS = [
 		label: "Relevant / Sonstiges wechseln"
 	},
 	{
+		value: "snooze",
+		label: "Zurückstellen (Wiedervorlage)"
+	},
+	{
 		value: "toggle_read",
 		label: "Gelesen / Ungelesen"
 	},
@@ -15426,6 +17538,7 @@ var SWIPE_OPTIONS = [
 		label: "Deaktiviert"
 	}
 ];
+var VIEW_LABEL_MAP = new Map(ALL_SMART_VIEWS.map((v) => [v.id, v.label]));
 var ToggleRow = ({ title, description, checked, onChange }) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 	className: "flex items-start justify-between gap-4 py-3",
 	children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -15443,7 +17556,84 @@ var ToggleRow = ({ title, description, checked, onChange }) => /* @__PURE__ */ i
 		children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${checked ? "translate-x-6" : "translate-x-1"}` })
 	})]
 });
-var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotifications, onSendTestNotification, onSimulateIncoming, onResetDemoData, onSecureWipe }) => {
+var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotifications, onSendTestNotification, onSimulateIncoming, onResetDemoData, onSecureWipe, onExportBackup, onImportBackup }) => {
+	const [backupPassword, setBackupPassword] = import_react.useState("");
+	const [backupBusy, setBackupBusy] = import_react.useState(false);
+	const [backupStatus, setBackupStatus] = import_react.useState(null);
+	const fileInputRef = import_react.useRef(null);
+	const orderedViews = (() => {
+		const existing = settings.viewOrder && settings.viewOrder.length > 0 ? [...settings.viewOrder] : [...DEFAULT_VIEW_ORDER];
+		for (const v of DEFAULT_VIEW_ORDER) if (!existing.includes(v)) existing.push(v);
+		return existing;
+	})();
+	const toggleViewVisible = (id) => {
+		const isVisible = settings.visibleViews.includes(id);
+		if (isVisible && settings.visibleViews.length <= 2) return;
+		onUpdate({ visibleViews: isVisible ? settings.visibleViews.filter((v) => v !== id) : [...settings.visibleViews, id] });
+	};
+	const moveView = (index, delta) => {
+		const target = index + delta;
+		if (target < 0 || target >= orderedViews.length) return;
+		const next = [...orderedViews];
+		const [item] = next.splice(index, 1);
+		next.splice(target, 0, item);
+		onUpdate({ viewOrder: next });
+	};
+	const handleExportClick = async () => {
+		if (backupPassword.length < 8) {
+			setBackupStatus({
+				tone: "err",
+				text: "Bitte gib ein Passwort mit mindestens 8 Zeichen ein."
+			});
+			return;
+		}
+		setBackupBusy(true);
+		setBackupStatus(null);
+		try {
+			await onExportBackup(backupPassword);
+			setBackupStatus({
+				tone: "ok",
+				text: "Verschlüsseltes FokusMail-Backup heruntergeladen (AES-256-GCM)."
+			});
+			setBackupPassword("");
+		} catch (err) {
+			setBackupStatus({
+				tone: "err",
+				text: err instanceof Error ? err.message : "Backup fehlgeschlagen."
+			});
+		} finally {
+			setBackupBusy(false);
+		}
+	};
+	const handleFileChange = async (e) => {
+		const file = e.target.files?.[0];
+		e.target.value = "";
+		if (!file) return;
+		if (backupPassword.length < 8) {
+			setBackupStatus({
+				tone: "err",
+				text: "Gib zuerst das Backup-Passwort ein (mind. 8 Zeichen) und wähle dann die Datei."
+			});
+			return;
+		}
+		setBackupBusy(true);
+		setBackupStatus(null);
+		try {
+			await onImportBackup(await file.text(), backupPassword);
+			setBackupStatus({
+				tone: "ok",
+				text: "Backup erfolgreich entschlüsselt und wiederhergestellt."
+			});
+			setBackupPassword("");
+		} catch (err) {
+			setBackupStatus({
+				tone: "err",
+				text: err instanceof Error ? err.message : "Wiederherstellung fehlgeschlagen."
+			});
+		} finally {
+			setBackupBusy(false);
+		}
+	};
 	const permissionText = notificationPermission === "granted" ? "Erlaubt" : notificationPermission === "denied" ? "Im Browser blockiert" : notificationPermission === "unsupported" ? "Nicht unterstützt (In-App-Hinweis aktiv)" : "Noch nicht aktiviert";
 	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 		className: "flex-1 overflow-y-auto mail-scroll bg-[var(--md-bg)] px-4 sm:px-8 py-6 pb-24 lg:pb-10 anim-fade-up",
@@ -15455,7 +17645,7 @@ var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotif
 					children: "Einstellungen"
 				}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 					className: "mt-1 text-sm text-[var(--md-text-muted)]",
-					children: "Darstellung, Material You Farben, Push-Benachrichtigungen und ressourcenschonender Betrieb."
+					children: "Darstellung, intelligente Ansichten, Datenschutz, verschlüsselte Backups und ressourcenschonender Betrieb in FokusMail."
 				})] }),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 					className: "rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 border border-[var(--md-outline)] space-y-5",
@@ -15533,11 +17723,94 @@ var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotif
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
 									title: "Sortiergrund in der Liste zeigen",
-									description: "Zeigt dezent an, warum eine Mail in Relevant oder Sonstiges liegt.",
+									description: "Zeigt dezent an, warum eine Mail in einer Kategorie liegt.",
 									checked: settings.showCategoryReason,
 									onChange: (v) => onUpdate({ showCategoryReason: v })
 								})
 							]
+						})
+					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+					className: "rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 border border-[var(--md-outline)] space-y-4",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-4 w-4 text-[var(--md-primary)]" }), /* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+								className: "text-base font-semibold text-[var(--md-text)]",
+								children: "Intelligente Ansichten anpassen"
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "text-xs text-[var(--md-text-muted)]",
+							children: "Bestimme, welche Filter-Ansichten im Posteingang erscheinen und in welcher Reihenfolge sie angeordnet sind. Nachrichten werden dabei nie verschoben."
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "grid grid-cols-1 sm:grid-cols-2 gap-2",
+							children: orderedViews.map((viewId, index) => {
+								const visible = settings.visibleViews.includes(viewId);
+								const label = VIEW_LABEL_MAP.get(viewId) || viewId;
+								return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: `flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 border ${visible ? "bg-[var(--md-surface-subtle)] border-[var(--md-outline)]" : "bg-[var(--md-bg)] border-dashed border-[var(--md-outline)] opacity-70"}`,
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => toggleViewVisible(viewId),
+										className: "flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer",
+										"aria-label": `${label} ${visible ? "ausblenden" : "einblenden"}`,
+										children: [visible ? /* @__PURE__ */ import_jsx_runtime.jsx(Eye, { className: "h-4 w-4 text-[var(--md-primary)] shrink-0" }) : /* @__PURE__ */ import_jsx_runtime.jsx(EyeOff, { className: "h-4 w-4 text-[var(--md-text-muted)] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-xs font-medium text-[var(--md-text)] truncate",
+											children: label
+										})]
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center gap-0.5 shrink-0",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											disabled: index === 0,
+											onClick: () => moveView(index, -1),
+											className: "p-1.5 rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] disabled:opacity-30 cursor-pointer",
+											"aria-label": "Nach oben",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(ArrowUp, { className: "h-3.5 w-3.5" })
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											disabled: index === orderedViews.length - 1,
+											onClick: () => moveView(index, 1),
+											className: "p-1.5 rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] disabled:opacity-30 cursor-pointer",
+											"aria-label": "Nach unten",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(ArrowDown, { className: "h-3.5 w-3.5" })
+										})]
+									})]
+								}, viewId);
+							})
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "pt-2 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-sm font-medium text-[var(--md-text)]",
+								children: "Follow-up-Erinnerung (Tage)"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-xs text-[var(--md-text-muted)]",
+								children: "Gesendete Mails ohne Antwort erscheinen nach dieser Frist unter „Follow-ups“."
+							})] }), /* @__PURE__ */ import_jsx_runtime.jsx("select", {
+								value: settings.followUpDays,
+								onChange: (e) => onUpdate({ followUpDays: Number(e.target.value) }),
+								className: "min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm font-medium text-[var(--md-text)] tabular-nums focus:outline-none",
+								children: [
+									1,
+									2,
+									3,
+									5,
+									7,
+									14
+								].map((d) => /* @__PURE__ */ import_jsx_runtime.jsxs("option", {
+									value: d,
+									className: "bg-[var(--md-surface)]",
+									children: [
+										d,
+										" ",
+										d === 1 ? "Tag" : "Tage"
+									]
+								}, d))
+							})]
 						})
 					]
 				}),
@@ -15569,11 +17842,15 @@ var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotif
 							className: "text-xs font-medium text-[var(--md-text-muted)] mb-2.5",
 							children: "Benachrichtigen bei"
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "grid grid-cols-3 gap-2",
+							className: "grid grid-cols-2 sm:grid-cols-4 gap-2",
 							children: [
 								{
+									id: "priority_only",
+									label: "Nur Priorität"
+								},
+								{
 									id: "relevant",
-									label: "Nur Relevant"
+									label: "Relevant"
 								},
 								{
 									id: "all",
@@ -15714,11 +17991,25 @@ var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotif
 							className: "flex items-center gap-2",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "h-4 w-4 text-[var(--md-primary)]" }), /* @__PURE__ */ import_jsx_runtime.jsx("h2", {
 								className: "text-base font-semibold text-[var(--md-text)]",
-								children: "Datenschutz & Verschlüsselung"
+								children: "Datenschutz, lokaler Assistent & Verschlüsselung"
 							})]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "space-y-1.5 text-xs leading-relaxed text-[var(--md-text-secondary)]",
+							className: "divide-y divide-[var(--md-outline)]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
+								title: "Externe Bilder & Tracking-Pixel blockieren",
+								description: "Verhindert automatisch, dass Absender erfahren, wann und wo du eine Nachricht öffnest (Standard: aktiv).",
+								checked: settings.blockExternalImages,
+								onChange: (v) => onUpdate({ blockExternalImages: v })
+							}), /* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
+								title: "Lokalen Assistenten aktivieren (Offline)",
+								description: "Erstellt Zusammenfassungen, Aufgaben, Fristen und Antwortvorschläge rein auf deinem Gerät — ohne externe Server oder KI-Dienste.",
+								checked: settings.localAssistantEnabled,
+								onChange: (v) => onUpdate({ localAssistantEnabled: v })
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "space-y-1.5 text-xs leading-relaxed text-[var(--md-text-secondary)] pt-2 border-t border-[var(--md-outline)]",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
 								/* @__PURE__ */ import_jsx_runtime.jsx("strong", {
 									className: "text-[var(--md-text)]",
@@ -15734,6 +18025,57 @@ var SettingsView = ({ settings, notificationPermission, onUpdate, onRequestNotif
 								" ",
 								"Unverschlüsseltes HTTP, Klartext-Ports (25/110/143) und Android-Cloud-Backups sind vollständig gesperrt. Keine Tracker, keine Analyse-Skripte, keine Datenweitergabe an Dritte."
 							] })]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "pt-3 border-t border-[var(--md-outline)] space-y-3",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-sm font-semibold text-[var(--md-text)]",
+									children: "Verschlüsseltes Backup (Export / Wiederherstellen)"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "text-xs text-[var(--md-text-muted)]",
+									children: "Sichert Kontoprofile, Regeln, Absender-Präferenzen und Nachrichten lokal mit PBKDF2-SHA256 (310.000 Durchläufe) und AES-256-GCM."
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex flex-col sm:flex-row gap-2",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "password",
+											value: backupPassword,
+											onChange: (e) => setBackupPassword(e.target.value),
+											placeholder: "Backup-Passwort (mind. 8 Zeichen)",
+											autoComplete: "new-password",
+											className: "flex-1 min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											disabled: backupBusy,
+											onClick: () => void handleExportClick(),
+											className: "min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-4 text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer whitespace-nowrap",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-3.5 w-3.5" }), "Exportieren"]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											disabled: backupBusy,
+											onClick: () => fileInputRef.current?.click(),
+											className: "min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-text)] px-4 text-xs font-semibold disabled:opacity-50 cursor-pointer whitespace-nowrap",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(Upload, { className: "h-3.5 w-3.5" }), "Importieren"]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											ref: fileInputRef,
+											type: "file",
+											accept: ".json,application/json",
+											onChange: (e) => void handleFileChange(e),
+											className: "hidden"
+										})
+									]
+								}),
+								backupStatus && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: `text-xs font-medium ${backupStatus.tone === "ok" ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`,
+									children: backupStatus.text
+								})
+							]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "pt-2 border-t border-[var(--md-outline)] flex justify-end",
@@ -15765,7 +18107,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-Daz13jfS.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-BCCmNNyV.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokuspost_mail";
 var channelInitialized = false;
@@ -15781,7 +18123,7 @@ async function ensureAndroidChannel() {
 		await LocalNotifications.createChannel({
 			id: ANDROID_CHANNEL_ID,
 			name: "Wichtige E-Mails",
-			description: "Benachrichtigungen für relevante und neue E-Mails in FokusPost",
+			description: "Benachrichtigungen für relevante und neue E-Mails in FokusMail",
 			importance: 4,
 			visibility: 0,
 			vibration: true
@@ -15833,9 +18175,10 @@ function isWithinQuietHours(settings, now = /* @__PURE__ */ new Date()) {
 	if (start <= end) return current >= start && current < end;
 	return current >= start || current < end;
 }
-function shouldNotifyForCategory(category, settings) {
+function shouldNotifyForCategory(category, settings, smartCategory) {
 	if (settings.notificationScope === "off") return false;
 	if (isWithinQuietHours(settings)) return false;
+	if (settings.notificationScope === "priority_only") return smartCategory === "priority";
 	if (settings.notificationScope === "relevant" && category !== "relevant") return false;
 	return true;
 }
@@ -15881,450 +18224,28 @@ async function dispatchPushNotification(title, body, tag = "fokuspost-mail") {
 		}
 	}
 }
-// src/lib/sampleData.ts
-var now = Date.now();
-var minsAgo = (m) => (/* @__PURE__ */ new Date(now - m * 6e4)).toISOString();
-var hoursAgo = (h) => (/* @__PURE__ */ new Date(now - h * 36e5)).toISOString();
-var daysAgo = (d) => (/* @__PURE__ */ new Date(now - d * 864e5)).toISOString();
-var DEFAULT_SETTINGS = {
-	themeMode: "system",
-	accent: "ocean",
-	powerSaver: false,
-	compactDensity: false,
-	showAvatars: true,
-	showCategoryReason: true,
-	sortingSensitivity: "balanced",
-	focusedInboxEnabled: true,
-	swipeRight: "move_category",
-	swipeLeft: "archive",
-	notificationScope: "relevant",
-	notificationPreview: false,
-	quietHoursEnabled: true,
-	quietHoursStart: "22:00",
-	quietHoursEnd: "07:00",
-	soundEnabled: true
-};
-var INITIAL_ACCOUNTS = [
-	{
-		id: "acc-gmail",
-		displayName: "Privat (Gmail)",
-		email: "max.weber@gmail.com",
-		providerId: "gmail",
-		imapHost: "imap.gmail.com",
-		imapPort: 993,
-		smtpHost: "smtp.gmail.com",
-		smtpPort: 465,
-		encryption: "SSL/TLS",
-		syncInterval: "push",
-		enabled: true,
-		color: "#C84B31",
-		signature: "Viele Grüße\nMax Weber",
-		lastSyncedAt: minsAgo(2)
-	},
-	{
-		id: "acc-outlook",
-		displayName: "Beruflich (Outlook)",
-		email: "m.weber@nordwerk-studio.de",
-		providerId: "outlook",
-		imapHost: "outlook.office365.com",
-		imapPort: 993,
-		smtpHost: "smtp.office365.com",
-		smtpPort: 587,
-		encryption: "STARTTLS",
-		syncInterval: "push",
-		enabled: true,
-		color: "#0F62FE",
-		signature: "Beste Grüße\nMax Weber\nProduktentwicklung · Nordwerk Studio",
-		lastSyncedAt: minsAgo(1)
-	},
-	{
-		id: "acc-gmx",
-		displayName: "Rechnungen & Verträge (GMX)",
-		email: "max.weber@gmx.de",
-		providerId: "gmx",
-		imapHost: "imap.gmx.net",
-		imapPort: 993,
-		smtpHost: "mail.gmx.net",
-		smtpPort: 465,
-		encryption: "SSL/TLS",
-		syncInterval: "15m",
-		enabled: true,
-		color: "#1C449C",
-		signature: "Mit freundlichen Grüßen\nMax Weber",
-		lastSyncedAt: minsAgo(11)
-	}
-];
-var INITIAL_RULES = [{
-	id: "rule-1",
-	matchType: "domain",
-	pattern: "nordwerk-studio.de",
-	targetCategory: "relevant",
-	createdAt: daysAgo(12),
-	hitCount: 14
-}, {
-	id: "rule-2",
-	matchType: "domain",
-	pattern: "bergfreunde-deals.example",
-	targetCategory: "other",
-	createdAt: daysAgo(9),
-	hitCount: 6
-}];
-function seedMessage(msg, rules) {
-	const result = classifyMessage({
-		fromEmail: msg.fromEmail,
-		fromName: msg.fromName,
-		subject: msg.subject,
-		body: msg.body,
-		hasUnsubscribeHeader: msg.hasUnsubscribeHeader,
-		isReplyThread: msg.isReplyThread,
-		attachmentsCount: msg.attachments.length
-	}, rules, DEFAULT_SETTINGS.sortingSensitivity);
-	return {
-		...msg,
-		category: result.category,
-		categoryScore: result.score,
-		categoryReason: result.reason,
-		categorySource: result.source
-	};
-}
-var INITIAL_MESSAGES = [
-	seedMessage({
-		id: "m-1",
-		accountId: "acc-outlook",
-		fromName: "Hannah Lindner",
-		fromEmail: "h.lindner@nordwerk-studio.de",
-		toEmail: "m.weber@nordwerk-studio.de",
-		subject: "Finaler Zeitplan für den Release am Donnerstag",
-		preview: "Hallo Max, ich habe die Checkliste mit dem QA-Team abgestimmt. Könntest du bis 16 Uhr kurz prüfen…",
-		body: `Hallo Max,
-
-ich habe die Checkliste für den Release am Donnerstag mit dem QA-Team abgestimmt. Zwei Kleinigkeiten bei den Push-Benachrichtigungen unter Android 15 sind noch offen, sollten aber bis morgen Mittag gelöst sein.
-
-Könntest du bis 16 Uhr kurz prüfen, ob das angehängte Übergabeprotokoll aus deiner Sicht vollständig ist?
-
-Viele Grüße
-Hannah`,
-		receivedAt: minsAgo(14),
-		folder: "inbox",
-		isRead: false,
-		isStarred: true,
-		isReplyThread: true,
-		attachments: [{
-			id: "att-1",
-			name: "Release-Checkliste-Q4.pdf",
-			sizeLabel: "420 KB",
-			mimeType: "application/pdf",
-			previewText: "1. Datenbank-Migration geprüft\n2. Push-Tokens unter Android 15 verifiziert\n3. Dark-Mode-Kontrast nach WCAG AA abgenommen\n4. Rollback-Plan freigegeben"
-		}],
-		thread: [{
-			id: "t-1",
-			fromName: "Max Weber",
-			fromEmail: "m.weber@nordwerk-studio.de",
-			toEmail: "h.lindner@nordwerk-studio.de",
-			sentAt: hoursAgo(4),
-			body: "Hi Hannah, schickst du mir die finale Release-Checkliste sobald QA durch ist? Ich lese sie direkt gegen."
-		}]
-	}, INITIAL_RULES),
-	seedMessage({
-		id: "m-2",
-		accountId: "acc-gmx",
-		fromName: "Stadtwerke München",
-		fromEmail: "abrechnung@swm-service.example",
-		toEmail: "max.weber@gmx.de",
-		subject: "Ihre Jahresrechnung 2026 liegt bereit",
-		preview: "Guten Tag Herr Weber, Ihre aktuelle Strom- und Gasabrechnung steht als PDF-Dokument zur Verfügung…",
-		body: `Guten Tag Herr Weber,
-
-Ihre aktuelle Jahresrechnung für den Zeitraum 01.01.2026 – 19.12.2026 steht als PDF-Dokument im Anhang bereit.
-
-Ihr Guthaben in Höhe von 148,20 € wird automatisch innerhalb von 10 Werktagen auf Ihr hinterlegtes Konto überwiesen. Der neue monatliche Abschlag ab Januar beträgt 89,00 €.
-
-Bei Fragen erreichen Sie uns jederzeit über das Kundenportal oder telefonisch.
-
-Mit freundlichen Grüßen
-Ihr Kundenservice-Team`,
-		receivedAt: hoursAgo(2),
-		folder: "inbox",
-		isRead: false,
-		isStarred: false,
-		attachments: [{
-			id: "att-2",
-			name: "Jahresrechnung_2026.pdf",
-			sizeLabel: "1,2 MB",
-			mimeType: "application/pdf",
-			previewText: "Rechnungsnummer: SWM-2026-88412\nVerbrauch Strom: 2.140 kWh\nGuthaben: 148,20 EUR\nNeuer Abschlag: 89,00 EUR / Monat"
-		}]
-	}, INITIAL_RULES),
-	seedMessage({
-		id: "m-3",
-		accountId: "acc-gmail",
-		fromName: "Lukas Brenner",
-		fromEmail: "lukas.brenner@posteo.de",
-		toEmail: "max.weber@gmail.com",
-		subject: "Wochenende in Garmisch – Hütte bestätigt",
-		preview: "Hi Max, gute Nachrichten: Die Reservierung für das erste Januarwochenende ist durch! Sollen wir Freitag…",
-		body: `Hi Max,
-
-gute Nachrichten: Die Reservierung für die Hütte am ersten Januarwochenende ist gerade bestätigt worden!
-
-Sollen wir Freitag schon gegen 15 Uhr losfahren, damit wir vor dem großen Rückreise- und Abendverkehr ankommen? Ich packe Schneeketten und Stirnlampen ein.
-
-Gib kurz Bescheid, ob das für dich passt.
-
-Bis bald
-Lukas`,
-		receivedAt: hoursAgo(5),
-		folder: "inbox",
-		isRead: false,
-		isStarred: false,
-		attachments: []
-	}, INITIAL_RULES),
-	seedMessage({
-		id: "m-4",
-		accountId: "acc-gmail",
-		fromName: "Bergfreunde Deals",
-		fromEmail: "newsletter@bergfreunde-deals.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Bis zu 40 % Rabatt auf Winterjacken – Nur heute!",
-		preview: "Winter-Sale gestartet: Sichern Sie sich jetzt Top-Angebote mit unserem Gutschein. Versandkostenfrei…",
-		body: `Hallo Outdoor-Fan,
-
-unser großer Winter-Sale ist gestartet! Sparen Sie bis zu 40 % Rabatt auf ausgewählte Hardshell- und Daunenjacken.
-
-Nur heute mit dem Gutschein WINTER20 zusätzlich versandkostenfrei bestellen.
-
-Jetzt entdecken und letzte Chance nutzen!
-Wenn Sie keinen Newsletter mehr erhalten möchten, können Sie sich jederzeit abmelden.`,
-		receivedAt: minsAgo(48),
-		folder: "inbox",
-		isRead: false,
-		isStarred: false,
-		hasUnsubscribeHeader: true,
-		attachments: []
-	}, INITIAL_RULES),
-	seedMessage({
-		id: "m-5",
-		accountId: "acc-outlook",
-		fromName: "Jonas Keller",
-		fromEmail: "j.keller@nordwerk-studio.de",
-		toEmail: "m.weber@nordwerk-studio.de",
-		subject: "Terminverschiebung Design-Review auf 14:30 Uhr",
-		preview: "Hi zusammen, unser Design-Review verschiebt sich heute um 30 Minuten nach hinten auf 14:30 Uhr…",
-		body: `Hi Max,
-
-kurze Info: Unser Design-Review verschiebt sich heute um 30 Minuten nach hinten auf 14:30 Uhr, da das Kundengespräch davor etwas länger dauert.
-
-Der Besprechungsraum (Alpen 2) und der Einwahllink bleiben unverändert.
-
-Danke & bis später
-Jonas`,
-		receivedAt: daysAgo(1),
-		folder: "inbox",
-		isRead: true,
-		isStarred: false,
-		attachments: []
-	}, INITIAL_RULES),
-	seedMessage({
-		id: "m-6",
-		accountId: "acc-gmail",
-		fromName: "TechBrief Wochenrückblick",
-		fromEmail: "digest@techbrief-media.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Dein Wochenrückblick: Android 16, Akku-Tipps & neue Hardware",
-		preview: "Diese Woche in TechBrief: Warum ressourcensparende Apps im Alltag wieder im Mittelpunkt stehen…",
-		body: `Hallo Max,
-
-in dieser Ausgabe unseres wöchentlichen Newsletter-Digests:
-- Android 16: Verbesserte Hintergrundsteuerung für längere Akkulaufzeit
-- Praxisvergleich: Material You Farbschemata in dunklen Umgebungen
-- Empfehlungen für dich: 5 schlanke Open-Source-Tools
-
-Folgen Sie uns auf unseren Social-Media-Kanälen oder passen Sie Ihre Themen hier an. Abmelden jederzeit mit einem Klick.`,
-		receivedAt: daysAgo(1),
-		folder: "inbox",
-		isRead: false,
-		isStarred: false,
-		hasUnsubscribeHeader: true,
-		attachments: []
-	}, INITIAL_RULES),
-	seedMessage({
-		id: "m-7",
-		accountId: "acc-gmx",
-		fromName: "DHL Paketservice",
-		fromEmail: "noreply@dhl-tracking.example",
-		toEmail: "max.weber@gmx.de",
-		subject: "Ihr Paket wird heute zwischen 12:30 und 15:00 Uhr zugestellt",
-		preview: "Gute Nachrichten: Ihre Sendung befindet sich im Zustellfahrzeug. Sendungsnummer 003404341928…",
-		body: `Guten Tag,
-
-Ihre Sendung befindet sich in der Zustellung und wird voraussichtlich heute zwischen 12:30 und 15:00 Uhr an Ihre Hausadresse geliefert.
-
-Sendungsnummer: 00340434192817263544
-Absender: Bücherhaus Lindemann
-
-Falls Sie nicht zu Hause sind, können Sie einen Wunschort oder eine Packstation festlegen.`,
-		receivedAt: hoursAgo(6),
-		folder: "inbox",
-		isRead: true,
-		isStarred: false,
-		attachments: []
-	}, INITIAL_RULES),
-	seedMessage({
-		id: "m-8",
-		accountId: "acc-gmail",
-		fromName: "Nordic Coffee Roasters",
-		fromEmail: "offers@nordic-coffee.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Neue Kollektion: Winter-Röstung & 15 % Gutschein",
-		preview: "Entdecken Sie unsere neue helle Filterröstung aus Äthiopien – jetzt mit 15 Prozent Vorteil…",
-		body: `Liebe Kaffeefreunde,
-
-die neue Kollektion ist da! Unsere limitierte Winter-Röstung bringt feine Noten von Orange und gerösteter Haselnuss direkt in Ihre Tasse.
-
-Sichern Sie sich 15 % Rabatt auf die erste Bestellung mit dem Gutschein WINTERBOHNE.
-Hier abmelden, falls Sie keine Angebote mehr erhalten möchten.`,
-		receivedAt: daysAgo(2),
-		folder: "inbox",
-		isRead: true,
-		isStarred: false,
-		hasUnsubscribeHeader: true,
-		attachments: []
-	}, INITIAL_RULES),
-	seedMessage({
-		id: "m-9",
-		accountId: "acc-gmail",
-		fromName: "Dr. Katrin Hoffmann",
-		fromEmail: "praxis@zahnarzt-hoffmann.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Terminerinnerung: Vorsorge am Dienstag um 09:15 Uhr",
-		preview: "Guten Tag Herr Weber, wir möchten Sie freundlich an Ihren kommenden Termin am Dienstag erinnern…",
-		body: `Guten Tag Herr Weber,
-
-wir möchten Sie freundlich an Ihren Vorsorgetermin am Dienstag, den 22.12., um 09:15 Uhr erinnern.
-
-Bitte bringen Sie Ihre elektronische Gesundheitskarte mit. Falls Sie den Termin nicht wahrnehmen können, geben Sie uns bitte mindestens 24 Stunden vorher Bescheid.
-
-Mit freundlichen Grüßen
-Praxisteam Dr. Katrin Hoffmann`,
-		receivedAt: daysAgo(3),
-		folder: "inbox",
-		isRead: true,
-		isStarred: true,
-		attachments: []
-	}, INITIAL_RULES),
-	seedMessage({
-		id: "m-10",
-		accountId: "acc-outlook",
-		fromName: "CloudShop Benachrichtigungen",
-		fromEmail: "no-reply@cloudshop-news.example",
-		toEmail: "m.weber@nordwerk-studio.de",
-		subject: "Sonderaktion: Zubehör im Flash Sale",
-		preview: "Nur für kurze Zeit ausgewählte Kabel, Docks und Adapter reduziert. Jetzt entdecken…",
-		body: `Sehr geehrter Kunde,
-
-im aktuellen Flash Sale warten attraktive Sonderaktionen auf Büro-Zubehör, USB-C Docks und Displays.
-
-Jetzt entdecken und sparen!
-Zum Abmelden klicken Sie bitte auf den Link in Ihren Kontoeinstellungen.`,
-		receivedAt: daysAgo(4),
-		folder: "inbox",
-		isRead: true,
-		isStarred: false,
-		hasUnsubscribeHeader: true,
-		attachments: []
-	}, INITIAL_RULES),
-	seedMessage({
-		id: "m-11",
-		accountId: "acc-outlook",
-		fromName: "Max Weber",
-		fromEmail: "m.weber@nordwerk-studio.de",
-		toEmail: "h.lindner@nordwerk-studio.de",
-		subject: "Re: Status Android-Release",
-		preview: "Hallo Hannah, die Synchronisierung läuft jetzt deutlich sparsamer im Hintergrund…",
-		body: `Hallo Hannah,
-
-die Synchronisierung läuft jetzt deutlich sparsamer im Hintergrund. Ich schicke dir morgen Vormittag noch die aktualisierten Messwerte aus dem Batterietest.
-
-Beste Grüße
-Max`,
-		receivedAt: daysAgo(2),
-		folder: "sent",
-		isRead: true,
-		isStarred: false,
-		attachments: []
-	}, INITIAL_RULES),
-	seedMessage({
-		id: "m-12",
-		accountId: "acc-gmail",
-		fromName: "Max Weber",
-		fromEmail: "max.weber@gmail.com",
-		toEmail: "lukas.brenner@posteo.de",
-		subject: "Packliste Garmisch",
-		preview: "Entwurf: Stirnlampen, Thermoskanne, Hüttenschuhe…",
-		body: `Hi Lukas,
-
-hier schon mal meine kurze Packliste:
-- Stirnlampen & Ersatzakkus
-- Thermoskanne
-- Hüttenschuhe
-- Schneeketten (bringst du mit)`,
-		receivedAt: hoursAgo(3),
-		folder: "drafts",
-		isRead: true,
-		isStarred: false,
-		attachments: []
-	}, INITIAL_RULES)
-];
-var SIMULATED_INCOMING_POOL = [
-	{
-		accountId: "acc-outlook",
-		fromName: "Stefan Krüger",
-		fromEmail: "s.krueger@nordwerk-studio.de",
-		toEmail: "m.weber@nordwerk-studio.de",
-		subject: "Dringend: Kurze Freigabe für Kundenvorschau",
-		body: "Hallo Max,\n\nder Kunde hat gerade um einen früheren Link zur Vorschau gebeten. Könntest du die aktuelle Version bis 17 Uhr freigeben?\n\nDanke & viele Grüße\nStefan",
-		hasUnsubscribeHeader: false
-	},
-	{
-		accountId: "acc-gmail",
-		fromName: "ReiseClub Angebote",
-		fromEmail: "promo@reiseclub-deals.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Flash Sale: 30 % Rabatt auf Städtereisen im Frühling",
-		body: "Nur heute sichern: Mit unserem Gutschein sparen Sie bis zu 30 Prozent bei Buchung eines Wochenendtrips. Jetzt entdecken oder jederzeit vom Newsletter abmelden.",
-		hasUnsubscribeHeader: true
-	},
-	{
-		accountId: "acc-gmx",
-		fromName: "Hausverwaltung Isarblick",
-		fromEmail: "verwaltung@isarblick-wohnen.example",
-		toEmail: "max.weber@gmx.de",
-		subject: "Wichtige Info: Heizungswartung am Freitag",
-		body: "Guten Tag Herr Weber,\n\nam kommenden Freitag zwischen 08:00 und 11:00 Uhr findet die jährliche Wartung der Heizungsanlage statt. Bitte geben Sie kurz Rückmeldung, ob der Zugang möglich ist.\n\nFreundliche Grüße\nHausverwaltung Isarblick",
-		hasUnsubscribeHeader: false
-	},
-	{
-		accountId: "acc-gmail",
-		fromName: "Kino Magazin",
-		fromEmail: "newsletter@kinomagazin.example",
-		toEmail: "max.weber@gmail.com",
-		subject: "Dein Wochenrückblick: Die besten Filmstarts im Januar",
-		body: "Hallo Filmfan, hier sind unsere Empfehlungen für dich und was du diese Woche verpasst hast. Folgen Sie uns auf Social Media oder hier abmelden.",
-		hasUnsubscribeHeader: true
-	}
-];
 // src/App.tsx
 var STORAGE_KEYS = {
 	accounts: "accounts_v2",
 	messages: "messages_v2",
 	rules: "rules_v2",
-	settings: "settings_v2"
+	settings: "settings_v2",
+	senders: "senders_v2",
+	suggestions: "suggestions_v2"
 };
 var LEGACY_KEYS = {
 	accounts: "fokuspost_accounts_v1",
 	messages: "fokuspost_messages_v1",
 	rules: "fokuspost_rules_v1",
 	settings: "fokuspost_settings_v1"
+};
+var EMPTY_SEARCH_FILTERS = {
+	sender: "",
+	recipient: "",
+	category: "all",
+	timeframe: "all",
+	hasAttachment: false,
+	unreadOnly: false
 };
 var THEME_META_COLORS = {
 	light: {
@@ -16358,9 +18279,19 @@ var FOLDER_ITEMS = [
 		Icon: FilePen
 	},
 	{
+		id: "invoices",
+		label: "Rechnungen",
+		Icon: Receipt
+	},
+	{
 		id: "archive",
 		label: "Archiv",
 		Icon: Archive
+	},
+	{
+		id: "spam",
+		label: "Spam",
+		Icon: ShieldAlert
 	},
 	{
 		id: "trash",
@@ -16368,19 +18299,27 @@ var FOLDER_ITEMS = [
 		Icon: Trash2
 	}
 ];
+var VIEW_LABELS = new Map(ALL_SMART_VIEWS.map((v) => [v.id, v.label]));
+var PRIMARY_TAB_VIEWS = /* @__PURE__ */ new Set(["relevant", "other"]);
 function App() {
 	const [vaultReady, setVaultReady] = import_react.useState(false);
 	const [accounts, setAccounts] = import_react.useState(INITIAL_ACCOUNTS);
 	const [messages, setMessages] = import_react.useState(INITIAL_MESSAGES);
 	const [rules, setRules] = import_react.useState(INITIAL_RULES);
 	const [settings, setSettings] = import_react.useState(DEFAULT_SETTINGS);
+	const [senderProfiles, setSenderProfiles] = import_react.useState(INITIAL_SENDERS);
+	const [suggestions, setSuggestions] = import_react.useState([]);
 	const [section, setSection] = import_react.useState("mail");
 	const [activeFolder, setActiveFolder] = import_react.useState("inbox");
-	const [activeCategory, setActiveCategory] = import_react.useState("relevant");
+	const [activeView, setActiveView] = import_react.useState("relevant");
 	const [activeAccountId, setActiveAccountId] = import_react.useState("all");
 	const [quickFilter, setQuickFilter] = import_react.useState("all");
 	const [searchQuery, setSearchQuery] = import_react.useState("");
+	const [searchFilters, setSearchFilters] = import_react.useState(EMPTY_SEARCH_FILTERS);
+	const [filterPanelOpen, setFilterPanelOpen] = import_react.useState(false);
 	const [selectedMailId, setSelectedMailId] = import_react.useState(null);
+	const [selectedIds, setSelectedIds] = import_react.useState(() => /* @__PURE__ */ new Set());
+	const [dragOverFolder, setDragOverFolder] = import_react.useState(null);
 	const [mobileDrawerOpen, setMobileDrawerOpen] = import_react.useState(false);
 	const [isSyncing, setIsSyncing] = import_react.useState(false);
 	const [toast, setToast] = import_react.useState(null);
@@ -16395,22 +18334,34 @@ function App() {
 	});
 	const simIndexRef = import_react.useRef(0);
 	const toastTimerRef = import_react.useRef(null);
+	const searchInputRef = import_react.useRef(null);
 	import_react.useEffect(() => {
 		let active = true;
 		Promise.all([
 			loadEncrypted(STORAGE_KEYS.accounts, LEGACY_KEYS.accounts),
 			loadEncrypted(STORAGE_KEYS.messages, LEGACY_KEYS.messages),
 			loadEncrypted(STORAGE_KEYS.rules, LEGACY_KEYS.rules),
-			loadEncrypted(STORAGE_KEYS.settings, LEGACY_KEYS.settings)
-		]).then(([savedAcc, savedMsg, savedRules, savedSettings]) => {
+			loadEncrypted(STORAGE_KEYS.settings, LEGACY_KEYS.settings),
+			loadEncrypted(STORAGE_KEYS.senders),
+			loadEncrypted(STORAGE_KEYS.suggestions)
+		]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions]) => {
 			if (!active) return;
-			if (savedAcc && savedAcc.length > 0) setAccounts(savedAcc);
-			if (savedMsg) setMessages(savedMsg);
-			if (savedRules) setRules(savedRules);
-			if (savedSettings) setSettings({
+			const loadedAcc = savedAcc && savedAcc.length > 0 ? savedAcc : INITIAL_ACCOUNTS;
+			const loadedSettings = savedSettings ? {
 				...DEFAULT_SETTINGS,
-				...savedSettings
-			});
+				...savedSettings,
+				visibleViews: savedSettings.visibleViews && savedSettings.visibleViews.length > 0 ? savedSettings.visibleViews : DEFAULT_SETTINGS.visibleViews,
+				viewOrder: savedSettings.viewOrder && savedSettings.viewOrder.length > 0 ? savedSettings.viewOrder : DEFAULT_SETTINGS.viewOrder
+			} : DEFAULT_SETTINGS;
+			const loadedRules = savedRules ?? INITIAL_RULES;
+			const loadedSenders = savedSenders ?? INITIAL_SENDERS;
+			const evaluated = applyRulesToMessages(savedMsg ?? INITIAL_MESSAGES, loadedRules, loadedSettings.sortingSensitivity, loadedSenders);
+			setAccounts(loadedAcc);
+			setSettings(loadedSettings);
+			setSenderProfiles(loadedSenders);
+			setRules(evaluated.rules);
+			setMessages(evaluated.messages);
+			if (savedSuggestions) setSuggestions(savedSuggestions);
 			setVaultReady(true);
 		});
 		return () => {
@@ -16433,6 +18384,14 @@ function App() {
 		if (!vaultReady) return;
 		saveEncrypted(STORAGE_KEYS.settings, settings);
 	}, [vaultReady, settings]);
+	import_react.useEffect(() => {
+		if (!vaultReady) return;
+		saveEncrypted(STORAGE_KEYS.senders, senderProfiles);
+	}, [vaultReady, senderProfiles]);
+	import_react.useEffect(() => {
+		if (!vaultReady) return;
+		saveEncrypted(STORAGE_KEYS.suggestions, suggestions);
+	}, [vaultReady, suggestions]);
 	import_react.useEffect(() => {
 		const root = document.documentElement;
 		const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -16468,18 +18427,66 @@ function App() {
 			...notice,
 			id: String(Date.now())
 		});
-		toastTimerRef.current = window.setTimeout(() => setToast(null), 4200);
+		toastTimerRef.current = window.setTimeout(() => setToast(null), 4600);
 	}, []);
+	import_react.useEffect(() => {
+		if (!vaultReady) return;
+		const checkSnoozes = () => {
+			const nowMs = Date.now();
+			let wokeCount = 0;
+			setMessages((prev) => {
+				let changed = false;
+				const next = prev.map((m) => {
+					if (m.snoozedUntil && new Date(m.snoozedUntil).getTime() <= nowMs) {
+						changed = true;
+						wokeCount += 1;
+						return {
+							...m,
+							folder: "inbox",
+							snoozedUntil: void 0,
+							isRead: false
+						};
+					}
+					return m;
+				});
+				return changed ? next : prev;
+			});
+			if (wokeCount > 0) showToast({
+				title: wokeCount === 1 ? "1 Wiedervorlage ist fällig" : `${wokeCount} Wiedervorlagen sind fällig`,
+				description: "Zurück im Posteingang"
+			});
+		};
+		checkSnoozes();
+		const timer = window.setInterval(checkSnoozes, 3e4);
+		return () => window.clearInterval(timer);
+	}, [vaultReady, showToast]);
+	const reapplyRules = import_react.useCallback((nextMsgs, nextRules, sensitivity, nextSenders, applyFolderActions = false) => {
+		const res = applyRulesToMessages(nextMsgs, nextRules, sensitivity, nextSenders, { applyFolderActions });
+		setMessages(res.messages);
+		setRules(res.rules);
+	}, []);
+	const recordBehaviorAndSuggest = import_react.useCallback((email, displayName, mutate) => {
+		setSenderProfiles((prevProfiles) => {
+			const updated = upsertSenderProfile(prevProfiles, email, displayName, mutate);
+			setSuggestions((prevSugs) => generateLearningSuggestions(updated, rules, prevSugs));
+			return updated;
+		});
+	}, [rules]);
 	const updateSettings = import_react.useCallback((patch) => {
 		setSettings((prev) => {
 			const next = {
 				...prev,
 				...patch
 			};
-			if (patch.sortingSensitivity && patch.sortingSensitivity !== prev.sortingSensitivity) setMessages((msgs) => applyRulesToMessages(msgs, rules, patch.sortingSensitivity));
+			if (patch.sortingSensitivity && patch.sortingSensitivity !== prev.sortingSensitivity) reapplyRules(messages, rules, patch.sortingSensitivity, senderProfiles);
 			return next;
 		});
-	}, [rules]);
+	}, [
+		messages,
+		rules,
+		senderProfiles,
+		reapplyRules
+	]);
 	const toggleDarkQuick = () => {
 		const isCurrentlyDark = document.documentElement.classList.contains("dark");
 		updateSettings({ themeMode: isCurrentlyDark ? "light" : "dark" });
@@ -16489,40 +18496,143 @@ function App() {
 		for (const a of accounts) map.set(a.id, a);
 		return map;
 	}, [accounts]);
+	const senderMap = import_react.useMemo(() => {
+		const map = /* @__PURE__ */ new Map();
+		for (const s of senderProfiles) map.set(s.email.toLowerCase(), s);
+		return map;
+	}, [senderProfiles]);
+	const pendingFollowUpIds = import_react.useMemo(() => {
+		const list = detectPendingFollowUps(messages, settings.followUpDays);
+		return new Set(list.map((m) => m.id));
+	}, [messages, settings.followUpDays]);
+	const hasActiveFilters = import_react.useMemo(() => {
+		return searchFilters.sender.trim() !== "" || searchFilters.recipient.trim() !== "" || searchFilters.category !== "all" || searchFilters.timeframe !== "all" || searchFilters.hasAttachment || searchFilters.unreadOnly;
+	}, [searchFilters]);
 	const counts = import_react.useMemo(() => {
 		const scoped = messages.filter((m) => activeAccountId === "all" || m.accountId === activeAccountId);
-		const inbox = scoped.filter((m) => m.folder === "inbox");
+		const inbox = scoped.filter((m) => m.folder === "inbox" && !m.snoozedUntil);
+		const viewCounts = {
+			all: inbox.length,
+			unread: inbox.filter((m) => !m.isRead).length,
+			relevant: inbox.filter((m) => m.category === "relevant" && !m.isRead).length,
+			priority: inbox.filter((m) => m.smartCategory === "priority").length,
+			other: inbox.filter((m) => m.category === "other" && !m.isRead).length,
+			newsletter: inbox.filter((m) => m.smartCategory === "newsletter").length,
+			notifications: inbox.filter((m) => m.smartCategory === "notifications").length,
+			orders: inbox.filter((m) => m.smartCategory === "orders").length,
+			events: inbox.filter((m) => m.smartCategory === "events").length,
+			attachments: inbox.filter((m) => m.attachments.length > 0).length,
+			needs_reply: inbox.filter((m) => m.needsReply && !m.hasReplied).length,
+			starred: scoped.filter((m) => m.isStarred && m.folder !== "trash").length,
+			vip: inbox.filter((m) => senderMap.get(m.fromEmail.toLowerCase())?.isVip).length,
+			snoozed: scoped.filter((m) => Boolean(m.snoozedUntil)).length,
+			follow_ups: scoped.filter((m) => pendingFollowUpIds.has(m.id)).length
+		};
 		return {
 			inboxUnread: inbox.filter((m) => !m.isRead).length,
 			relevantTotal: inbox.filter((m) => m.category === "relevant").length,
-			relevantUnread: inbox.filter((m) => m.category === "relevant" && !m.isRead).length,
 			otherTotal: inbox.filter((m) => m.category === "other").length,
-			otherUnread: inbox.filter((m) => m.category === "other" && !m.isRead).length,
-			starred: scoped.filter((m) => m.isStarred && m.folder !== "trash").length,
-			drafts: scoped.filter((m) => m.folder === "drafts").length
+			starred: viewCounts.starred,
+			drafts: scoped.filter((m) => m.folder === "drafts").length,
+			invoices: scoped.filter((m) => m.folder === "invoices").length,
+			spam: scoped.filter((m) => m.folder === "spam").length,
+			viewCounts
 		};
-	}, [messages, activeAccountId]);
+	}, [
+		messages,
+		activeAccountId,
+		senderMap,
+		pendingFollowUpIds
+	]);
+	const orderedSecondaryViews = import_react.useMemo(() => {
+		const merged = [...settings.viewOrder && settings.viewOrder.length > 0 ? settings.viewOrder : DEFAULT_VIEW_ORDER];
+		for (const v of DEFAULT_VIEW_ORDER) if (!merged.includes(v)) merged.push(v);
+		return merged.filter((id) => settings.visibleViews.includes(id) && !(settings.focusedInboxEnabled && PRIMARY_TAB_VIEWS.has(id)));
+	}, [
+		settings.viewOrder,
+		settings.visibleViews,
+		settings.focusedInboxEnabled
+	]);
 	const visibleMessages = import_react.useMemo(() => {
 		const q = searchQuery.trim().toLowerCase();
+		const senderQ = searchFilters.sender.trim().toLowerCase();
+		const recipientQ = searchFilters.recipient.trim().toLowerCase();
+		const nowMs = Date.now();
+		const useSearchMode = Boolean(q || hasActiveFilters);
 		return messages.filter((m) => {
 			if (activeAccountId !== "all" && m.accountId !== activeAccountId) return false;
-			if (activeFolder === "starred") {
-				if (!m.isStarred || m.folder === "trash") return false;
-			} else if (m.folder !== activeFolder) return false;
-			if (activeFolder === "inbox" && settings.focusedInboxEnabled && !q && m.category !== activeCategory) return false;
-			if (quickFilter === "unread" && m.isRead) return false;
-			if (quickFilter === "starred" && !m.isStarred) return false;
-			if (q) return `${m.fromName} ${m.fromEmail} ${m.subject} ${m.preview} ${m.body}`.toLowerCase().includes(q);
+			if (!useSearchMode) {
+				if (activeFolder === "inbox") {
+					if (activeView === "snoozed") {
+						if (!m.snoozedUntil) return false;
+					} else if (activeView === "follow_ups") {
+						if (!pendingFollowUpIds.has(m.id)) return false;
+					} else if (activeView === "starred") {
+						if (!m.isStarred || m.folder === "trash") return false;
+					} else {
+						if (m.folder !== "inbox" || m.snoozedUntil) return false;
+						switch (activeView) {
+							case "relevant":
+								if (settings.focusedInboxEnabled && m.category !== "relevant") return false;
+								break;
+							case "other":
+								if (settings.focusedInboxEnabled && m.category !== "other") return false;
+								break;
+							case "unread":
+								if (m.isRead) return false;
+								break;
+							case "priority":
+							case "newsletter":
+							case "notifications":
+							case "orders":
+							case "events":
+								if (m.smartCategory !== activeView) return false;
+								break;
+							case "attachments":
+								if (m.attachments.length === 0) return false;
+								break;
+							case "needs_reply":
+								if (!m.needsReply || m.hasReplied) return false;
+								break;
+							case "vip": if (!senderMap.get(m.fromEmail.toLowerCase())?.isVip) return false;
+						}
+					}
+				} else if (activeFolder === "starred") {
+					if (!m.isStarred || m.folder === "trash") return false;
+				} else if (m.folder !== activeFolder) return false;
+				if (quickFilter === "unread" && m.isRead) return false;
+				if (quickFilter === "starred" && !m.isStarred) return false;
+				return true;
+			}
+			if (activeFolder !== "trash" && m.folder === "trash") return false;
+			if (q) {
+				if (!`${m.fromName} ${m.fromEmail} ${m.toEmail} ${m.subject} ${m.preview} ${m.body}`.toLowerCase().includes(q)) return false;
+			}
+			if (senderQ && !`${m.fromName} ${m.fromEmail}`.toLowerCase().includes(senderQ)) return false;
+			if (recipientQ && !`${m.toEmail} ${m.cc || ""}`.toLowerCase().includes(recipientQ)) return false;
+			if (searchFilters.category !== "all" && m.smartCategory !== searchFilters.category) return false;
+			if (searchFilters.hasAttachment && m.attachments.length === 0) return false;
+			if (searchFilters.unreadOnly && m.isRead) return false;
+			if (searchFilters.timeframe !== "all") {
+				const ageMs = nowMs - new Date(m.receivedAt).getTime();
+				if (searchFilters.timeframe === "today" && ageMs > 864e5) return false;
+				if (searchFilters.timeframe === "7d" && ageMs > 6048e5) return false;
+				if (searchFilters.timeframe === "30d" && ageMs > 2592e6) return false;
+			}
 			return true;
 		}).sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime());
 	}, [
 		messages,
 		activeAccountId,
 		activeFolder,
-		activeCategory,
+		activeView,
 		settings.focusedInboxEnabled,
 		quickFilter,
-		searchQuery
+		searchQuery,
+		searchFilters,
+		hasActiveFilters,
+		pendingFollowUpIds,
+		senderMap
 	]);
 	const groupedMessages = import_react.useMemo(() => {
 		const groups = [];
@@ -16538,7 +18648,7 @@ function App() {
 		return groups;
 	}, [visibleMessages]);
 	const selectedMessage = import_react.useMemo(() => messages.find((m) => m.id === selectedMailId) || null, [messages, selectedMailId]);
-	const handleSelectMail = (msg) => {
+	const handleSelectMail = import_react.useCallback((msg) => {
 		if (msg.folder === "drafts") {
 			setComposeDraft({
 				accountId: msg.accountId,
@@ -16556,27 +18666,77 @@ function App() {
 			...m,
 			isRead: true
 		} : m));
-	};
-	const handleToggleStar = (id) => {
+		if (msg.folder === "inbox") setSenderProfiles((prev) => upsertSenderProfile(prev, msg.fromEmail, msg.fromName, (p) => ({
+			...p,
+			openedCount: p.openedCount + 1
+		})));
+	}, []);
+	const handleToggleCheck = import_react.useCallback((id) => {
+		setSelectedIds((prev) => {
+			const next = new Set(prev);
+			if (next.has(id)) next.delete(id);
+			else next.add(id);
+			return next;
+		});
+	}, []);
+	const handleToggleStar = import_react.useCallback((id) => {
 		setMessages((prev) => prev.map((m) => m.id === id ? {
 			...m,
 			isStarred: !m.isStarred
 		} : m));
-	};
-	const handleToggleRead = (id) => {
+	}, []);
+	const handleToggleRead = import_react.useCallback((id) => {
 		setMessages((prev) => prev.map((m) => m.id === id ? {
 			...m,
 			isRead: !m.isRead
 		} : m));
-	};
-	const handleArchive = (id) => {
+	}, []);
+	const handleMoveToFolder = import_react.useCallback((id, folder, labelOverride) => {
 		const prevMsg = messages.find((m) => m.id === id);
 		if (!prevMsg) return;
 		setMessages((prev) => prev.map((m) => m.id === id ? {
 			...m,
-			folder: "archive"
+			folder,
+			snoozedUntil: void 0
+		} : m));
+		if (selectedMailId === id && activeFolder !== folder) setSelectedMailId(null);
+		if (folder === "spam") recordBehaviorAndSuggest(prevMsg.fromEmail, prevMsg.fromName, (p) => ({
+			...p,
+			spamCount: p.spamCount + 1
+		}));
+		const targetName = labelOverride || FOLDER_ITEMS.find((f) => f.id === folder)?.label || folder;
+		showToast({
+			title: `In „${targetName}“ verschoben`,
+			actionLabel: "Rückgängig",
+			onAction: () => {
+				setMessages((prev) => prev.map((m) => m.id === id ? {
+					...m,
+					folder: prevMsg.folder,
+					snoozedUntil: prevMsg.snoozedUntil
+				} : m));
+				setToast(null);
+			}
+		});
+	}, [
+		messages,
+		selectedMailId,
+		activeFolder,
+		recordBehaviorAndSuggest,
+		showToast
+	]);
+	const handleArchive = import_react.useCallback((id) => {
+		const prevMsg = messages.find((m) => m.id === id);
+		if (!prevMsg) return;
+		setMessages((prev) => prev.map((m) => m.id === id ? {
+			...m,
+			folder: "archive",
+			snoozedUntil: void 0
 		} : m));
 		if (selectedMailId === id) setSelectedMailId(null);
+		recordBehaviorAndSuggest(prevMsg.fromEmail, prevMsg.fromName, (p) => ({
+			...p,
+			archivedCount: p.archivedCount + 1
+		}));
 		showToast({
 			title: "Nachricht archiviert",
 			actionLabel: "Rückgängig",
@@ -16588,8 +18748,13 @@ function App() {
 				setToast(null);
 			}
 		});
-	};
-	const handleDelete = (id) => {
+	}, [
+		messages,
+		selectedMailId,
+		recordBehaviorAndSuggest,
+		showToast
+	]);
+	const handleDelete = import_react.useCallback((id) => {
 		const prevMsg = messages.find((m) => m.id === id);
 		if (!prevMsg) return;
 		if (prevMsg.folder === "trash") {
@@ -16600,9 +18765,14 @@ function App() {
 		}
 		setMessages((prev) => prev.map((m) => m.id === id ? {
 			...m,
-			folder: "trash"
+			folder: "trash",
+			snoozedUntil: void 0
 		} : m));
 		if (selectedMailId === id) setSelectedMailId(null);
+		if (!prevMsg.isRead && prevMsg.folder === "inbox") recordBehaviorAndSuggest(prevMsg.fromEmail, prevMsg.fromName, (p) => ({
+			...p,
+			deletedUnreadCount: p.deletedUnreadCount + 1
+		}));
 		showToast({
 			title: "In Papierkorb verschoben",
 			actionLabel: "Rückgängig",
@@ -16614,29 +18784,127 @@ function App() {
 				setToast(null);
 			}
 		});
-	};
-	const handleRestore = (id) => {
+	}, [
+		messages,
+		selectedMailId,
+		recordBehaviorAndSuggest,
+		showToast
+	]);
+	const handleRestore = import_react.useCallback((id) => {
 		setMessages((prev) => prev.map((m) => m.id === id ? {
 			...m,
-			folder: "inbox"
+			folder: "inbox",
+			snoozedUntil: void 0
 		} : m));
 		showToast({ title: "Zurück im Posteingang" });
-	};
-	const handleMoveCategory = (id, target, alwaysForSender = false) => {
+	}, [showToast]);
+	const handleSnooze = import_react.useCallback((id, isoUntil) => {
+		const prevMsg = messages.find((m) => m.id === id);
+		if (!prevMsg) return;
+		setMessages((prev) => prev.map((m) => m.id === id ? {
+			...m,
+			snoozedUntil: isoUntil,
+			isArchivedBeforeSnooze: prevMsg.folder
+		} : m));
+		if (selectedMailId === id) setSelectedMailId(null);
+		const when = new Date(isoUntil).toLocaleString("de-DE", {
+			weekday: "short",
+			hour: "2-digit",
+			minute: "2-digit"
+		});
+		showToast({
+			title: `Zurückgestellt bis ${when}`,
+			actionLabel: "Rückgängig",
+			onAction: () => {
+				setMessages((prev) => prev.map((m) => m.id === id ? {
+					...m,
+					snoozedUntil: prevMsg.snoozedUntil,
+					folder: prevMsg.folder
+				} : m));
+				setToast(null);
+			}
+		});
+	}, [
+		messages,
+		selectedMailId,
+		showToast
+	]);
+	const handleScheduleFollowUp = import_react.useCallback((id, isoUntil) => {
+		setMessages((prev) => prev.map((m) => m.id === id ? {
+			...m,
+			followUpAt: isoUntil
+		} : m));
+		const when = new Date(isoUntil).toLocaleString("de-DE", {
+			day: "2-digit",
+			month: "2-digit",
+			hour: "2-digit",
+			minute: "2-digit"
+		});
+		showToast({
+			title: `Follow-up geplant (${when})`,
+			description: "Erscheint automatisch in der Ansicht „Follow-ups“."
+		});
+	}, [showToast]);
+	const handleSetSenderDisposition = import_react.useCallback((email, displayName, disposition) => {
+		const nextSenders = applyDispositionToProfile(senderProfiles, email, displayName, disposition);
+		setSenderProfiles(nextSenders);
+		const lower = email.toLowerCase();
+		let updatedMsgs = messages;
+		if (disposition === "blocked") updatedMsgs = messages.map((m) => m.fromEmail.toLowerCase() === lower && m.folder !== "trash" ? {
+			...m,
+			folder: "spam"
+		} : m);
+		else if (disposition === "archive") updatedMsgs = messages.map((m) => m.fromEmail.toLowerCase() === lower && m.folder === "inbox" ? {
+			...m,
+			folder: "archive"
+		} : m);
+		reapplyRules(updatedMsgs, rules, settings.sortingSensitivity, nextSenders, disposition === "archive" || disposition === "blocked");
+		setSuggestions((prev) => prev.filter((s) => s.senderEmail.toLowerCase() !== lower));
+		showToast({
+			title: `${displayName || email}: ${{
+				default: "Standard-Sortierung",
+				vip: "VIP-Absender",
+				relevant: "Immer Relevant",
+				newsletter: "Immer Newsletter",
+				notifications: "Immer Benachrichtigung",
+				other: "Immer Sonstiges",
+				archive: "Automatisch archivieren",
+				blocked: "Blockiert (Spam)"
+			}[disposition]}`,
+			description: "Dauerhaft gespeichert und angewendet."
+		});
+	}, [
+		senderProfiles,
+		messages,
+		rules,
+		settings.sortingSensitivity,
+		reapplyRules,
+		showToast
+	]);
+	const handleMoveCategory = import_react.useCallback((id, target, alwaysForSender = false) => {
 		const targetMsg = messages.find((m) => m.id === id);
 		if (!targetMsg) return;
 		if (alwaysForSender) {
 			const sender = targetMsg.fromEmail.toLowerCase();
 			const nextRules = [{
 				id: `rule-${Date.now()}`,
+				name: `Absender: ${targetMsg.fromName || sender}`,
+				enabled: true,
+				matchMode: "all",
 				matchType: "sender",
 				pattern: sender,
 				targetCategory: target,
+				conditions: [{
+					id: `c-${Date.now()}`,
+					field: "sender",
+					operator: "equals",
+					value: sender
+				}],
+				actions: { smartCategory: target },
 				createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-				hitCount: 1
+				hitCount: 0
 			}, ...rules.filter((r) => !(r.matchType === "sender" && r.pattern.toLowerCase() === sender))];
-			setRules(nextRules);
-			setMessages((prev) => applyRulesToMessages(prev, nextRules, settings.sortingSensitivity));
+			reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles);
 			if (selectedMailId === id) setSelectedMailId(null);
 			showToast({
 				title: `Regel gespeichert: immer in ${target === "relevant" ? "Relevant" : "Sonstiges"}`,
@@ -16644,16 +18912,14 @@ function App() {
 			});
 			return;
 		}
-		targetMsg.category;
-		targetMsg.categoryReason;
-		targetMsg.categorySource;
 		setMessages((prev) => prev.map((m) => m.id === id ? {
 			...m,
 			category: target,
+			smartCategory: target,
 			categorySource: "manual",
 			categoryReason: "Manuell verschoben"
 		} : m));
-		if (selectedMailId === id && activeFolder === "inbox" && settings.focusedInboxEnabled) setSelectedMailId(null);
+		if (selectedMailId === id && activeFolder === "inbox" && settings.focusedInboxEnabled && (activeView === "relevant" || activeView === "other")) setSelectedMailId(null);
 		showToast({
 			title: `Nach ${target === "relevant" ? "Relevant" : "Sonstiges"} verschoben`,
 			actionLabel: "Immer so",
@@ -16661,7 +18927,18 @@ function App() {
 				handleMoveCategory(id, target, true);
 			}
 		});
-	};
+	}, [
+		messages,
+		rules,
+		settings.sortingSensitivity,
+		settings.focusedInboxEnabled,
+		senderProfiles,
+		selectedMailId,
+		activeFolder,
+		activeView,
+		reapplyRules,
+		showToast
+	]);
 	const handleMarkAllRead = () => {
 		const ids = new Set(visibleMessages.map((m) => m.id));
 		if (ids.size === 0) return;
@@ -16671,7 +18948,53 @@ function App() {
 		} : m));
 		showToast({ title: `${ids.size} Nachrichten als gelesen markiert` });
 	};
-	const openCompose = (draft) => {
+	const clearSelection = () => setSelectedIds(/* @__PURE__ */ new Set());
+	const handleBulkAction = (action) => {
+		if (selectedIds.size === 0) return;
+		const count = selectedIds.size;
+		setMessages((prev) => prev.map((m) => {
+			if (!selectedIds.has(m.id)) return m;
+			switch (action) {
+				case "read": return {
+					...m,
+					isRead: true
+				};
+				case "star": return {
+					...m,
+					isStarred: true
+				};
+				case "archive": return {
+					...m,
+					folder: "archive",
+					snoozedUntil: void 0
+				};
+				case "delete": return {
+					...m,
+					folder: "trash",
+					snoozedUntil: void 0
+				};
+				case "relevant": return {
+					...m,
+					category: "relevant",
+					smartCategory: "relevant",
+					categorySource: "manual",
+					categoryReason: "Mehrfachauswahl"
+				};
+				case "other": return {
+					...m,
+					category: "other",
+					smartCategory: "other",
+					categorySource: "manual",
+					categoryReason: "Mehrfachauswahl"
+				};
+				default: return m;
+			}
+		}));
+		if (selectedMailId && selectedIds.has(selectedMailId) && (action === "archive" || action === "delete")) setSelectedMailId(null);
+		clearSelection();
+		showToast({ title: `${count} Nachrichten aktualisiert` });
+	};
+	const openCompose = import_react.useCallback((draft) => {
 		const fallbackAcc = activeAccountId !== "all" ? activeAccountId : accounts[0]?.id || "acc-gmail";
 		setComposeDraft({
 			accountId: draft?.accountId || fallbackAcc,
@@ -16682,7 +19005,7 @@ function App() {
 			draftId: draft?.draftId
 		});
 		setComposeOpen(true);
-	};
+	}, [activeAccountId, accounts]);
 	const handleSendMail = (draft) => {
 		const acc = accountMap.get(draft.accountId) || accounts[0];
 		const fullBody = acc?.signature ? `${draft.body.trim()}\n\n${acc.signature}` : draft.body;
@@ -16699,14 +19022,27 @@ function App() {
 			receivedAt: (/* @__PURE__ */ new Date()).toISOString(),
 			folder: "sent",
 			category: "relevant",
+			smartCategory: "relevant",
 			categoryScore: 100,
+			importance: 80,
+			urgency: 30,
+			needsReply: false,
 			categoryReason: "Gesendet",
 			categorySource: "manual",
 			isRead: true,
 			isStarred: false,
 			attachments: []
 		};
-		setMessages((prev) => [newMsg, ...prev.filter((m) => draft.draftId ? m.id !== draft.draftId : true)]);
+		const recipientLower = draft.to.toLowerCase().trim();
+		setMessages((prev) => [newMsg, ...prev.filter((m) => draft.draftId ? m.id !== draft.draftId : true).map((m) => m.fromEmail.toLowerCase() === recipientLower && m.folder === "inbox" && m.needsReply ? {
+			...m,
+			hasReplied: true,
+			needsReply: false
+		} : m)]);
+		recordBehaviorAndSuggest(draft.to, draft.to.split("@")[0], (p) => ({
+			...p,
+			repliedCount: p.repliedCount + 1
+		}));
 		setComposeOpen(false);
 		showToast({
 			title: "Nachricht gesendet",
@@ -16728,6 +19064,7 @@ function App() {
 			receivedAt: (/* @__PURE__ */ new Date()).toISOString(),
 			folder: "drafts",
 			category: "relevant",
+			smartCategory: "relevant",
 			categoryScore: 100,
 			categoryReason: "Entwurf",
 			categorySource: "manual",
@@ -16754,6 +19091,7 @@ function App() {
 			receivedAt: (/* @__PURE__ */ new Date()).toISOString(),
 			folder: "sent",
 			category: "relevant",
+			smartCategory: "relevant",
 			categoryScore: 100,
 			categoryReason: "Antwort",
 			categorySource: "manual",
@@ -16762,7 +19100,15 @@ function App() {
 			isReplyThread: true,
 			attachments: []
 		};
-		setMessages((prev) => [replyMsg, ...prev]);
+		setMessages((prev) => [replyMsg, ...prev.map((m) => m.id === selectedMessage.id ? {
+			...m,
+			hasReplied: true,
+			needsReply: false
+		} : m)]);
+		recordBehaviorAndSuggest(selectedMessage.fromEmail, selectedMessage.fromName, (p) => ({
+			...p,
+			repliedCount: p.repliedCount + 1
+		}));
 		showToast({
 			title: "Antwort gesendet",
 			description: `An ${selectedMessage.fromName}`
@@ -16772,7 +19118,7 @@ function App() {
 		const res = await requestNotificationPermission();
 		setNotificationPermission(res);
 		if (res === "granted") {
-			await dispatchPushNotification("FokusPost Benachrichtigungen aktiv", "Du erhältst ab sofort Hinweise für wichtige E-Mails.");
+			await dispatchPushNotification("FokusMail Benachrichtigungen aktiv", "Du erhältst ab sofort Hinweise für wichtige E-Mails.");
 			showToast({ title: "Push-Benachrichtigungen aktiviert" });
 		} else if (res === "denied") showToast({
 			title: "Benachrichtigungen im Browser blockiert",
@@ -16781,7 +19127,7 @@ function App() {
 		else showToast({ title: "In-App-Benachrichtigungen sind aktiv" });
 	};
 	const handleSendTestNotification = async () => {
-		const sent = await dispatchPushNotification("FokusPost · Test-Benachrichtigung", "Nur relevante Nachrichten melden — ruhig, schnell und sparsam.");
+		const sent = await dispatchPushNotification("FokusMail · Test-Benachrichtigung", "Nur relevante Nachrichten melden — ruhig, schnell und sparsam.");
 		showToast({
 			title: sent ? "Push-Benachrichtigung gesendet" : "Test-Hinweis (In-App)",
 			description: sent ? "Überprüfe die Benachrichtigungsleiste." : "Erlaube Browser-Benachrichtigungen für System-Push."
@@ -16795,10 +19141,14 @@ function App() {
 			const classification = classifyMessage({
 				fromEmail: template.fromEmail,
 				fromName: template.fromName,
+				toEmail: template.toEmail,
 				subject: template.subject,
 				body: template.body,
 				hasUnsubscribeHeader: template.hasUnsubscribeHeader
-			}, rules, settings.sortingSensitivity);
+			}, rules, settings.sortingSensitivity, senderProfiles);
+			let initialFolder = "inbox";
+			if (classification.appliedActions?.targetFolder) initialFolder = classification.appliedActions.targetFolder;
+			else if (classification.appliedActions?.archive) initialFolder = "archive";
 			const newMsg = {
 				id: `in-${Date.now()}`,
 				accountId: accounts.some((a) => a.id === template.accountId) ? template.accountId : accounts[0].id,
@@ -16809,20 +19159,28 @@ function App() {
 				preview: template.body.replace(/\n/g, " ").slice(0, 98),
 				body: template.body,
 				receivedAt: (/* @__PURE__ */ new Date()).toISOString(),
-				folder: "inbox",
+				folder: initialFolder,
 				category: classification.category,
+				smartCategory: classification.smartCategory,
 				categoryScore: classification.score,
+				importance: classification.importance,
+				urgency: classification.urgency,
+				needsReply: classification.needsReply,
 				categoryReason: classification.reason,
+				scoreFactors: classification.factors,
 				categorySource: classification.source,
-				isRead: false,
-				isStarred: false,
+				isRead: Boolean(classification.appliedActions?.markRead),
+				isStarred: Boolean(classification.appliedActions?.markStarred),
+				labels: classification.appliedActions?.label ? [classification.appliedActions.label] : void 0,
 				hasUnsubscribeHeader: template.hasUnsubscribeHeader,
+				hasExternalImages: template.hasExternalImages,
 				attachments: []
 			};
-			setMessages((prev) => [newMsg, ...prev]);
+			const nextMsgs = [newMsg, ...messages];
+			reapplyRules(nextMsgs, rules, settings.sortingSensitivity, senderProfiles);
 			setIsSyncing(false);
-			const catLabel = newMsg.category === "relevant" ? "Relevant" : "Sonstiges";
-			if (shouldNotifyForCategory(newMsg.category, settings)) {
+			const catLabel = SMART_CATEGORY_LABELS[newMsg.smartCategory || newMsg.category];
+			if (shouldNotifyForCategory(newMsg.category, settings, newMsg.smartCategory)) {
 				const previewBody = settings.notificationPreview ? `${newMsg.fromName}: ${newMsg.subject}` : "Neue wichtige Nachricht im Posteingang.";
 				await dispatchPushNotification(`Neue Mail (${catLabel})`, previewBody);
 			}
@@ -16832,8 +19190,8 @@ function App() {
 				actionLabel: "Öffnen",
 				onAction: () => {
 					setSection("mail");
-					setActiveFolder("inbox");
-					setActiveCategory(newMsg.category);
+					setActiveFolder(newMsg.folder);
+					setActiveView(newMsg.category);
 					setSelectedMailId(newMsg.id);
 					setMessages((prev) => prev.map((m) => m.id === newMsg.id ? {
 						...m,
@@ -16851,15 +19209,42 @@ function App() {
 			createdAt: (/* @__PURE__ */ new Date()).toISOString(),
 			hitCount: 0
 		}, ...rules];
-		setRules(nextRules);
-		setMessages((prev) => applyRulesToMessages(prev, nextRules, settings.sortingSensitivity));
+		reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles, true);
 		showToast({ title: "Sortierregel gespeichert & angewendet" });
+	};
+	const handleToggleRule = (id) => {
+		const nextRules = rules.map((r) => r.id === id ? {
+			...r,
+			enabled: !(r.enabled ?? true)
+		} : r);
+		reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles);
 	};
 	const handleDeleteRule = (id) => {
 		const nextRules = rules.filter((r) => r.id !== id);
-		setRules(nextRules);
-		setMessages((prev) => applyRulesToMessages(prev, nextRules, settings.sortingSensitivity));
+		reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles);
 		showToast({ title: "Regel entfernt" });
+	};
+	const handleApplyAllRules = () => {
+		reapplyRules(messages, rules, settings.sortingSensitivity, senderProfiles, true);
+		showToast({
+			title: "Alle Regeln neu ausgeführt",
+			description: "Kategorien, Trefferzähler und Ordner wurden aktualisiert."
+		});
+	};
+	const handleAcceptSuggestion = (id) => {
+		const sug = suggestions.find((s) => s.id === id);
+		if (!sug) return;
+		handleSetSenderDisposition(sug.senderEmail, sug.senderName, {
+			always_archive: "archive",
+			always_newsletter: "newsletter",
+			always_relevant: "relevant",
+			mark_vip: "vip",
+			block_spam: "blocked"
+		}[sug.suggestedAction]);
+		setSuggestions((prev) => prev.filter((s) => s.id !== id));
+	};
+	const handleDismissSuggestion = (id) => {
+		setSuggestions((prev) => prev.filter((s) => s.id !== id));
 	};
 	const handleAddAccount = (input) => {
 		const acc = {
@@ -16884,19 +19269,115 @@ function App() {
 		if (activeAccountId === id) setActiveAccountId("all");
 		showToast({ title: "Konto entfernt" });
 	};
-	const handleResetDemoData = () => {
-		setAccounts(INITIAL_ACCOUNTS);
-		setRules(INITIAL_RULES);
-		setMessages(INITIAL_MESSAGES);
-		setSettings(DEFAULT_SETTINGS);
+	const handleExportBackup = async (password) => {
+		const envelope = await exportEncryptedBackup({
+			accounts,
+			messages,
+			rules,
+			settings,
+			senderProfiles,
+			suggestions
+		}, password);
+		const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: "application/json" });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement("a");
+		a.href = url;
+		a.download = `fokusmail-backup-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`;
+		document.body.appendChild(a);
+		a.click();
+		a.remove();
+		URL.revokeObjectURL(url);
+	};
+	const handleImportBackup = async (fileJson, password) => {
+		const payload = await importEncryptedBackup(fileJson, password);
+		if (!payload || typeof payload !== "object") throw new Error("Backup enthält keine gültigen Daten.");
+		const nextAcc = Array.isArray(payload.accounts) && payload.accounts.length > 0 ? payload.accounts : accounts;
+		const nextSettings = payload.settings ? {
+			...DEFAULT_SETTINGS,
+			...payload.settings
+		} : settings;
+		const nextSenders = Array.isArray(payload.senderProfiles) ? payload.senderProfiles : senderProfiles;
+		const nextRules = Array.isArray(payload.rules) ? payload.rules : rules;
+		const nextMsgs = Array.isArray(payload.messages) ? payload.messages : messages;
+		const nextSuggestions = Array.isArray(payload.suggestions) ? payload.suggestions : [];
+		setAccounts(nextAcc);
+		setSettings(nextSettings);
+		setSenderProfiles(nextSenders);
+		setSuggestions(nextSuggestions);
+		reapplyRules(nextMsgs, nextRules, nextSettings.sortingSensitivity, nextSenders);
 		setSelectedMailId(null);
+		clearSelection();
+	};
+	const handleResetDemoData = () => {
+		const evaluated = applyRulesToMessages(INITIAL_MESSAGES, INITIAL_RULES, DEFAULT_SETTINGS.sortingSensitivity, INITIAL_SENDERS);
+		setAccounts(INITIAL_ACCOUNTS);
+		setRules(evaluated.rules);
+		setMessages(evaluated.messages);
+		setSettings(DEFAULT_SETTINGS);
+		setSenderProfiles(INITIAL_SENDERS);
+		setSuggestions([]);
+		setSelectedMailId(null);
+		clearSelection();
 		setActiveAccountId("all");
 		setActiveFolder("inbox");
-		setActiveCategory("relevant");
+		setActiveView("relevant");
 		showToast({ title: "Beispieldaten wiederhergestellt" });
 	};
+	import_react.useEffect(() => {
+		const onKeyDown = (e) => {
+			const target = e.target;
+			const tag = target?.tagName?.toLowerCase();
+			const editing = tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable;
+			if (e.key === "Escape") {
+				if (composeOpen) setComposeOpen(false);
+				else if (mobileDrawerOpen) setMobileDrawerOpen(false);
+				else if (selectedIds.size > 0) setSelectedIds(/* @__PURE__ */ new Set());
+				else if (filterPanelOpen) setFilterPanelOpen(false);
+				return;
+			}
+			if (editing || composeOpen || section !== "mail") return;
+			if (e.key === "/") {
+				e.preventDefault();
+				searchInputRef.current?.focus();
+			} else if (e.key === "c") {
+				e.preventDefault();
+				openCompose();
+			} else if (e.key === "j" || e.key === "k") {
+				if (visibleMessages.length === 0) return;
+				const idx = visibleMessages.findIndex((m) => m.id === selectedMailId);
+				const nextIdx = e.key === "j" ? Math.min(visibleMessages.length - 1, idx < 0 ? 0 : idx + 1) : Math.max(0, idx < 0 ? 0 : idx - 1);
+				handleSelectMail(visibleMessages[nextIdx]);
+			} else if (e.key === "e" && selectedMailId) handleArchive(selectedMailId);
+			else if (e.key === "s" && selectedMailId) handleToggleStar(selectedMailId);
+			else if (e.key === "r" && selectedMessage) {
+				e.preventDefault();
+				openCompose({
+					accountId: selectedMessage.accountId,
+					to: selectedMessage.fromEmail,
+					subject: selectedMessage.subject.startsWith("Re:") ? selectedMessage.subject : `Re: ${selectedMessage.subject}`
+				});
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [
+		composeOpen,
+		mobileDrawerOpen,
+		selectedIds.size,
+		filterPanelOpen,
+		section,
+		visibleMessages,
+		selectedMailId,
+		selectedMessage,
+		handleSelectMail,
+		handleArchive,
+		handleToggleStar,
+		openCompose
+	]);
 	const folderLabel = FOLDER_ITEMS.find((f) => f.id === activeFolder)?.label || "Posteingang";
 	const isDarkActive = settings.themeMode === "dark" || settings.themeMode === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+	const primaryActiveCat = activeView === "other" || activeView === "newsletter" || activeView === "notifications" ? "other" : "relevant";
+	const isFocusedTabSelected = activeView === "relevant" || activeView === "other";
 	const renderNavContent = (onAfterSelect) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex flex-col h-full",
 		children: [
@@ -16904,7 +19385,7 @@ function App() {
 				className: "px-5 pt-5 pb-4 flex items-center justify-between",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 					className: "text-xl font-bold tracking-tight text-[var(--md-text)] whitespace-nowrap",
-					children: "FokusPost"
+					children: "FokusMail"
 				}), onAfterSelect && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					onClick: onAfterSelect,
@@ -16930,16 +19411,31 @@ function App() {
 						className: "space-y-0.5",
 						children: FOLDER_ITEMS.map(({ id, label, Icon }) => {
 							const active = section === "mail" && activeFolder === id;
-							const badge = id === "inbox" ? counts.inboxUnread : id === "starred" ? counts.starred : id === "drafts" ? counts.drafts : 0;
+							const dropActive = dragOverFolder === id;
+							const badge = id === "inbox" ? counts.inboxUnread : id === "starred" ? counts.starred : id === "drafts" ? counts.drafts : id === "invoices" ? counts.invoices : id === "spam" ? counts.spam : 0;
 							return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 								type: "button",
+								onDragOver: (e) => {
+									if (id === "starred") return;
+									e.preventDefault();
+									setDragOverFolder(id);
+								},
+								onDragLeave: () => setDragOverFolder((cur) => cur === id ? null : cur),
+								onDrop: (e) => {
+									e.preventDefault();
+									setDragOverFolder(null);
+									const droppedId = e.dataTransfer.getData("text/plain");
+									if (!droppedId || id === "starred") return;
+									handleMoveToFolder(droppedId, id, label);
+								},
 								onClick: () => {
 									setSection("mail");
 									setActiveFolder(id);
+									if (id === "inbox") setActiveView("relevant");
 									setSelectedMailId(null);
 									onAfterSelect?.();
 								},
-								className: `w-full min-h-[42px] flex items-center justify-between gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${active ? "bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)] hover:text-[var(--md-text)]"}`,
+								className: `w-full min-h-[42px] flex items-center justify-between gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${dropActive ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ring-2 ring-[var(--md-primary)] font-semibold" : active ? "bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)] hover:text-[var(--md-text)]"}`,
 								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 									className: "flex items-center gap-3 min-w-0",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Icon, { className: "h-[18px] w-[18px] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
@@ -17001,8 +19497,14 @@ function App() {
 									setSection("rules");
 									onAfterSelect?.();
 								},
-								className: `w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${section === "rules" ? "bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]"}`,
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(SlidersHorizontal, { className: "h-[18px] w-[18px] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Sortierregeln" })]
+								className: `w-full min-h-[40px] flex items-center justify-between gap-3 px-3.5 rounded-full text-sm transition cursor-pointer ${section === "rules" ? "bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)]"}`,
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "flex items-center gap-3",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(SlidersHorizontal, { className: "h-[18px] w-[18px] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Sortierregeln" })]
+								}), suggestions.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "text-xs font-bold tabular-nums text-[var(--md-primary)]",
+									children: suggestions.length
+								})]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 								type: "button",
@@ -17056,12 +19558,12 @@ function App() {
 			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				className: "flex flex-1 min-w-0 h-full overflow-hidden",
 				children: section === "mail" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
-					className: `flex flex-col h-full min-w-0 bg-[var(--md-surface)] ${selectedMessage ? "hidden lg:flex" : "flex"} w-full lg:w-[390px] xl:w-[425px] lg:shrink-0 lg:border-r border-[var(--md-outline)]`,
+					className: `flex flex-col h-full min-w-0 bg-[var(--md-surface)] ${selectedMessage ? "hidden lg:flex" : "flex"} w-full lg:w-[400px] xl:w-[435px] lg:shrink-0 lg:border-r border-[var(--md-outline)]`,
 					children: [
-						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "px-3 pt-2.5 pb-2 pt-safe shrink-0 bg-[var(--md-surface)]",
-							children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center gap-1.5 h-12 rounded-full bg-[var(--md-surface-subtle)] px-1.5",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-1 h-12 rounded-full bg-[var(--md-surface-subtle)] px-1.5",
 								children: [
 									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 										type: "button",
@@ -17072,10 +19574,11 @@ function App() {
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx(Search, { className: "hidden lg:block ml-2.5 h-4 w-4 text-[var(--md-text-muted)] shrink-0" }),
 									/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+										ref: searchInputRef,
 										type: "search",
 										value: searchQuery,
 										onChange: (e) => setSearchQuery(e.target.value),
-										placeholder: `In ${folderLabel} suchen`,
+										placeholder: `In ${folderLabel} suchen (/)`,
 										className: "flex-1 min-w-0 bg-transparent px-1.5 text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
 									}),
 									searchQuery && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
@@ -17087,11 +19590,19 @@ function App() {
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 										type: "button",
+										onClick: () => setFilterPanelOpen((o) => !o),
+										title: "Erweiterte Suchfilter",
+										"aria-label": "Erweiterte Suchfilter",
+										className: `min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full cursor-pointer shrink-0 transition ${filterPanelOpen || hasActiveFilters ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]" : "text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)]"}`,
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(Funnel, { className: "h-4 w-4" })
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
 										onClick: handleSimulateIncoming,
 										disabled: isSyncing,
 										title: "Posteingang aktualisieren (Demo-Mail empfangen)",
 										"aria-label": "Synchronisieren",
-										className: "min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0",
+										className: "min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0",
 										children: /* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: `h-4 w-4 ${isSyncing ? "animate-spin" : ""}` })
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
@@ -17099,83 +19610,258 @@ function App() {
 										onClick: toggleDarkQuick,
 										title: isDarkActive ? "Heller Modus" : "Dunkelmodus",
 										"aria-label": "Farbmodus wechseln",
-										className: "lg:hidden min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0",
+										className: "lg:hidden min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0",
 										children: isDarkActive ? /* @__PURE__ */ import_jsx_runtime.jsx(Sun, { className: "h-4 w-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Moon, { className: "h-4 w-4" })
 									})
 								]
-							})
-						}),
-						activeFolder === "inbox" && settings.focusedInboxEnabled && !searchQuery ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "px-3 pb-2 shrink-0 bg-[var(--md-surface)] border-b border-[var(--md-outline)]",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "relative grid grid-cols-2 rounded-full bg-[var(--md-surface-subtle)] p-1",
+							}), filterPanelOpen && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "mt-2 rounded-2xl bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] p-3 space-y-2.5 text-xs",
 								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-										"aria-hidden": "true",
-										className: "absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--md-surface)] shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)]",
-										style: { transform: activeCategory === "relevant" ? "translateX(0)" : "translateX(100%)" }
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: () => {
-											setActiveCategory("relevant");
-											setSelectedMailId(null);
-										},
-										className: `relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${activeCategory === "relevant" ? "text-[var(--md-primary)]" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Relevant" }), counts.relevantUnread > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "text-xs font-semibold tabular-nums opacity-85",
-											children: counts.relevantUnread
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "grid grid-cols-2 gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "text",
+											value: searchFilters.sender,
+											onChange: (e) => setSearchFilters((f) => ({
+												...f,
+												sender: e.target.value
+											})),
+											placeholder: "Absender…",
+											className: "rounded-xl bg-[var(--md-surface)] px-2.5 py-2 text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "text",
+											value: searchFilters.recipient,
+											onChange: (e) => setSearchFilters((f) => ({
+												...f,
+												recipient: e.target.value
+											})),
+											placeholder: "Empfänger…",
+											className: "rounded-xl bg-[var(--md-surface)] px-2.5 py-2 text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
 										})]
 									}),
-									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: () => {
-											setActiveCategory("other");
-											setSelectedMailId(null);
-										},
-										className: `relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${activeCategory === "other" ? "text-[var(--md-primary)]" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Sonstiges" }), counts.otherUnread > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "text-xs font-semibold tabular-nums opacity-85",
-											children: counts.otherUnread
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "grid grid-cols-2 gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+											value: searchFilters.category,
+											onChange: (e) => setSearchFilters((f) => ({
+												...f,
+												category: e.target.value
+											})),
+											className: "rounded-xl bg-[var(--md-surface)] px-2.5 py-2 text-[var(--md-text)] focus:outline-none",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+												value: "all",
+												children: "Alle Kategorien"
+											}), Object.keys(SMART_CATEGORY_LABELS).map((k) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+												value: k,
+												children: SMART_CATEGORY_LABELS[k]
+											}, k))]
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+											value: searchFilters.timeframe,
+											onChange: (e) => setSearchFilters((f) => ({
+												...f,
+												timeframe: e.target.value
+											})),
+											className: "rounded-xl bg-[var(--md-surface)] px-2.5 py-2 text-[var(--md-text)] focus:outline-none",
+											children: [
+												/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+													value: "all",
+													children: "Jeder Zeitraum"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+													value: "today",
+													children: "Heute"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+													value: "7d",
+													children: "Letzte 7 Tage"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+													value: "30d",
+													children: "Letzte 30 Tage"
+												})
+											]
+										})]
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex flex-wrap items-center justify-between gap-2 pt-0.5",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "flex items-center gap-3",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+												className: "inline-flex items-center gap-1.5 cursor-pointer text-[var(--md-text-secondary)]",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+													type: "checkbox",
+													checked: searchFilters.hasAttachment,
+													onChange: (e) => setSearchFilters((f) => ({
+														...f,
+														hasAttachment: e.target.checked
+													}))
+												}), "Mit Anhang"]
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+												className: "inline-flex items-center gap-1.5 cursor-pointer text-[var(--md-text-secondary)]",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+													type: "checkbox",
+													checked: searchFilters.unreadOnly,
+													onChange: (e) => setSearchFilters((f) => ({
+														...f,
+														unreadOnly: e.target.checked
+													}))
+												}), "Ungelesen"]
+											})]
+										}), hasActiveFilters && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => setSearchFilters(EMPTY_SEARCH_FILTERS),
+											className: "font-semibold text-[var(--md-primary)] cursor-pointer",
+											children: "Zurücksetzen"
 										})]
 									})
 								]
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "mt-2 px-1 flex items-center justify-between gap-2 text-xs",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "flex items-center gap-1",
-									children: [
-										{
-											id: "all",
-											label: "Alle"
-										},
-										{
-											id: "unread",
-											label: "Ungelesen"
-										},
-										{
-											id: "starred",
-											label: "Markiert"
-										}
-									].map((f) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => setQuickFilter(f.id),
-										className: `px-2.5 py-1 rounded-full font-medium transition cursor-pointer whitespace-nowrap ${quickFilter === f.id ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]" : "text-[var(--md-text-muted)] hover:text-[var(--md-text)]"}`,
-										children: f.label
-									}, f.id))
-								}), visibleMessages.some((m) => !m.isRead) && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-									type: "button",
-									onClick: handleMarkAllRead,
-									className: "inline-flex items-center gap-1 px-2 py-1 rounded-full text-[var(--md-text-muted)] hover:text-[var(--md-primary)] cursor-pointer whitespace-nowrap",
-									title: "Alle sichtbaren als gelesen markieren",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx(CheckCheck, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Gelesen" })]
-								})]
 							})]
+						}),
+						selectedIds.size > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "px-3 py-2 bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex flex-wrap items-center justify-between gap-2 text-xs font-medium shrink-0",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "tabular-nums font-semibold",
+								children: [selectedIds.size, " ausgewählt"]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-1",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => handleBulkAction("read"),
+										title: "Als gelesen markieren",
+										className: "p-1.5 rounded-full hover:bg-black/10 cursor-pointer",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(CheckCheck, { className: "h-4 w-4" })
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => handleBulkAction("star"),
+										title: "Markieren",
+										className: "p-1.5 rounded-full hover:bg-black/10 cursor-pointer",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(Star, { className: "h-4 w-4" })
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => handleBulkAction("archive"),
+										title: "Archivieren",
+										className: "p-1.5 rounded-full hover:bg-black/10 cursor-pointer",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(Archive, { className: "h-4 w-4" })
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => handleBulkAction(primaryActiveCat === "relevant" ? "other" : "relevant"),
+										title: "Relevant / Sonstiges wechseln",
+										className: "p-1.5 rounded-full hover:bg-black/10 cursor-pointer",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeftRight, { className: "h-4 w-4" })
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => handleBulkAction("delete"),
+										title: "Löschen",
+										className: "p-1.5 rounded-full hover:bg-black/10 cursor-pointer",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "h-4 w-4" })
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: clearSelection,
+										className: "ml-1 px-2 py-1 rounded-full hover:bg-black/10 font-semibold cursor-pointer",
+										children: "Fertig"
+									})
+								]
+							})]
+						}),
+						activeFolder === "inbox" && !searchQuery && !hasActiveFilters ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "px-3 pb-2 shrink-0 bg-[var(--md-surface)] border-b border-[var(--md-outline)] space-y-2",
+							children: [
+								settings.focusedInboxEnabled && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "relative grid grid-cols-2 rounded-full bg-[var(--md-surface-subtle)] p-1",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											"aria-hidden": "true",
+											className: `absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--md-surface)] shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${isFocusedTabSelected ? "opacity-100" : "opacity-40"}`,
+											style: { transform: activeView === "other" ? "translateX(100%)" : "translateX(0)" }
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => {
+												setActiveView("relevant");
+												setSelectedMailId(null);
+											},
+											className: `relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${activeView === "relevant" ? "text-[var(--md-primary)]" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Relevant" }), counts.viewCounts.relevant > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-xs font-semibold tabular-nums opacity-85",
+												children: counts.viewCounts.relevant
+											})]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => {
+												setActiveView("other");
+												setSelectedMailId(null);
+											},
+											className: `relative z-10 min-h-[38px] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${activeView === "other" ? "text-[var(--md-primary)]" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Sonstiges" }), counts.viewCounts.other > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-xs font-semibold tabular-nums opacity-85",
+												children: counts.viewCounts.other
+											})]
+										})
+									]
+								}),
+								orderedSecondaryViews.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "flex items-center gap-1.5 overflow-x-auto pb-0.5 mail-scroll",
+									children: orderedSecondaryViews.map((viewId) => {
+										const active = activeView === viewId;
+										const cnt = counts.viewCounts[viewId] || 0;
+										return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => {
+												setActiveView(viewId);
+												setSelectedMailId(null);
+											},
+											className: `px-2.5 py-1.5 rounded-full text-[11.5px] font-medium whitespace-nowrap shrink-0 transition cursor-pointer flex items-center gap-1.5 ${active ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-semibold" : "bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: VIEW_LABELS.get(viewId) || viewId }), cnt > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "tabular-nums opacity-75",
+												children: cnt
+											})]
+										}, viewId);
+									})
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "px-1 flex items-center justify-between gap-2 text-xs",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "flex items-center gap-1",
+										children: [
+											{
+												id: "all",
+												label: "Alle"
+											},
+											{
+												id: "unread",
+												label: "Ungelesen"
+											},
+											{
+												id: "starred",
+												label: "Markiert"
+											}
+										].map((f) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => setQuickFilter(f.id),
+											className: `px-2.5 py-1 rounded-full font-medium transition cursor-pointer whitespace-nowrap ${quickFilter === f.id ? "text-[var(--md-primary)] bg-[var(--md-surface-subtle)]" : "text-[var(--md-text-muted)] hover:text-[var(--md-text)]"}`,
+											children: f.label
+										}, f.id))
+									}), visibleMessages.some((m) => !m.isRead) && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: handleMarkAllRead,
+										className: "inline-flex items-center gap-1 px-2 py-1 rounded-full text-[var(--md-text-muted)] hover:text-[var(--md-primary)] cursor-pointer whitespace-nowrap",
+										title: "Alle sichtbaren als gelesen markieren",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(CheckCheck, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Gelesen" })]
+									})]
+								})
+							]
 						}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "px-4 pb-2.5 flex items-center justify-between border-b border-[var(--md-outline)]",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 								className: "text-sm font-semibold text-[var(--md-text)]",
-								children: searchQuery ? `Suchergebnisse (${visibleMessages.length})` : folderLabel
+								children: searchQuery || hasActiveFilters ? `Suchergebnisse (${visibleMessages.length})` : folderLabel
 							}), activeAccountId !== "all" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 								type: "button",
 								onClick: () => setActiveAccountId("all"),
@@ -17198,7 +19884,7 @@ function App() {
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 										className: "mt-1 text-xs text-[var(--md-text-muted)] max-w-[240px]",
-										children: searchQuery ? "Keine E-Mails passen zu deiner Suche." : activeFolder === "inbox" && activeCategory === "relevant" ? "Keine weiteren Nachrichten im Reiter „Relevant“." : "Dieser Bereich ist aktuell leer."
+										children: searchQuery || hasActiveFilters ? "Keine E-Mails passen zu deiner Suche oder deinen Filtern." : activeFolder === "inbox" ? `Keine Nachrichten in der Ansicht „${VIEW_LABELS.get(activeView) || activeView}“.` : "Dieser Bereich ist aktuell leer."
 									})
 								]
 							}) : groupedMessages.map((group) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -17208,23 +19894,37 @@ function App() {
 								message: msg,
 								account: activeAccountId === "all" ? accountMap.get(msg.accountId) : void 0,
 								isSelected: msg.id === selectedMailId,
+								isChecked: selectedIds.has(msg.id),
+								selectionMode: selectedIds.size > 0,
 								showAvatar: settings.showAvatars,
 								showCategoryReason: settings.showCategoryReason,
 								compact: settings.compactDensity,
+								isVip: Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip),
 								swipeRight: settings.swipeRight,
 								swipeLeft: settings.swipeLeft,
 								onSelect: () => handleSelectMail(msg),
+								onToggleCheck: () => handleToggleCheck(msg.id),
 								onToggleStar: () => handleToggleStar(msg.id),
 								onToggleRead: () => handleToggleRead(msg.id),
 								onArchive: () => handleArchive(msg.id),
 								onDelete: () => handleDelete(msg.id),
-								onMoveCategory: () => handleMoveCategory(msg.id, msg.category === "relevant" ? "other" : "relevant", false)
+								onMoveCategory: () => handleMoveCategory(msg.id, msg.category === "relevant" ? "other" : "relevant", false),
+								onSnooze: () => {
+									const d = /* @__PURE__ */ new Date();
+									d.setDate(d.getDate() + 1);
+									d.setHours(8, 0, 0, 0);
+									handleSnooze(msg.id, d.toISOString());
+								},
+								onSetSenderDisposition: (disp) => handleSetSenderDisposition(msg.fromEmail, msg.fromName, disp)
 							}, msg.id))] }, group.label))
 						})
 					]
 				}), /* @__PURE__ */ import_jsx_runtime.jsx(ReadingPane, {
 					message: selectedMessage,
 					account: selectedMessage ? accountMap.get(selectedMessage.accountId) : void 0,
+					isVip: selectedMessage ? Boolean(senderMap.get(selectedMessage.fromEmail.toLowerCase())?.isVip) : false,
+					blockExternalImages: settings.blockExternalImages,
+					localAssistantEnabled: settings.localAssistantEnabled,
 					onBack: () => setSelectedMailId(null),
 					onToggleStar: () => selectedMessage && handleToggleStar(selectedMessage.id),
 					onToggleRead: () => selectedMessage && handleToggleRead(selectedMessage.id),
@@ -17232,6 +19932,9 @@ function App() {
 					onDelete: () => selectedMessage && handleDelete(selectedMessage.id),
 					onRestore: () => selectedMessage && handleRestore(selectedMessage.id),
 					onMoveCategory: (target, always) => selectedMessage && handleMoveCategory(selectedMessage.id, target, always),
+					onSetSenderDisposition: (disp) => selectedMessage && handleSetSenderDisposition(selectedMessage.fromEmail, selectedMessage.fromName, disp),
+					onSnooze: (iso) => selectedMessage && handleSnooze(selectedMessage.id, iso),
+					onScheduleFollowUp: (iso) => selectedMessage && handleScheduleFollowUp(selectedMessage.id, iso),
 					onReply: (mode) => {
 						if (!selectedMessage) return;
 						openCompose({
@@ -17244,6 +19947,8 @@ function App() {
 					onQuickReply: handleQuickReply
 				})] }) : section === "rules" ? /* @__PURE__ */ import_jsx_runtime.jsx(RulesView, {
 					rules,
+					senderProfiles,
+					suggestions,
 					sensitivity: settings.sortingSensitivity,
 					focusedInboxEnabled: settings.focusedInboxEnabled,
 					relevantCount: counts.relevantTotal,
@@ -17251,7 +19956,12 @@ function App() {
 					onChangeSensitivity: (v) => updateSettings({ sortingSensitivity: v }),
 					onToggleFocusedInbox: (v) => updateSettings({ focusedInboxEnabled: v }),
 					onAddRule: handleAddRule,
-					onDeleteRule: handleDeleteRule
+					onToggleRule: handleToggleRule,
+					onDeleteRule: handleDeleteRule,
+					onApplyAllRules: handleApplyAllRules,
+					onAcceptSuggestion: handleAcceptSuggestion,
+					onDismissSuggestion: handleDismissSuggestion,
+					onUpdateSenderDisposition: handleSetSenderDisposition
 				}) : section === "accounts" ? /* @__PURE__ */ import_jsx_runtime.jsx(AccountsView, {
 					accounts,
 					onAddAccount: handleAddAccount,
@@ -17265,16 +19975,22 @@ function App() {
 					onSendTestNotification: handleSendTestNotification,
 					onSimulateIncoming: handleSimulateIncoming,
 					onResetDemoData: handleResetDemoData,
+					onExportBackup: handleExportBackup,
+					onImportBackup: handleImportBackup,
 					onSecureWipe: () => {
 						wipeAllSecureData().then(() => {
+							const evaluated = applyRulesToMessages(INITIAL_MESSAGES, INITIAL_RULES, DEFAULT_SETTINGS.sortingSensitivity, INITIAL_SENDERS);
 							setAccounts(INITIAL_ACCOUNTS);
-							setRules(INITIAL_RULES);
-							setMessages(INITIAL_MESSAGES);
+							setRules(evaluated.rules);
+							setMessages(evaluated.messages);
 							setSettings(DEFAULT_SETTINGS);
+							setSenderProfiles(INITIAL_SENDERS);
+							setSuggestions([]);
 							setSelectedMailId(null);
+							clearSelection();
 							setActiveAccountId("all");
 							setActiveFolder("inbox");
-							setActiveCategory("relevant");
+							setActiveView("relevant");
 							showToast({ title: "Alle lokalen Daten & Schlüssel sicher gelöscht" });
 						});
 					}
@@ -17300,7 +20016,7 @@ function App() {
 						id: "rules",
 						label: "Regeln",
 						Icon: SlidersHorizontal,
-						badge: 0
+						badge: suggestions.length
 					},
 					{
 						id: "accounts",

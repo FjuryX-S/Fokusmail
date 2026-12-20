@@ -1,11 +1,11 @@
-# FokusPost als eigenständige Android-APK bauen
+# FokusMail als eigenständige Android-APK bauen
 
 Dieses Projekt enthält jetzt ein vollständiges, eigenständiges **Capacitor Android-Projekt** im Ordner `android/` (`appId: de.fokuspost.mail`). Die gesamte App läuft komplett offline im Paket – sie lädt **keine** externe Webseite nach.
 
 Nativ integriert:
 - **Echte Android-Benachrichtigungen** über `@capacitor/local-notifications` (inkl. `POST_NOTIFICATIONS` für Android 13+)
 - **Dynamische Statusleiste** über `@capacitor/status-bar` (passt sich automatisch an Hell-/Dunkelmodus an)
-- **Eigenes FokusPost-App-Icon** & Benachrichtigungs-Symbol (`ic_stat_fokuspost`)
+- **Eigenes FokusMail-App-Icon** & Benachrichtigungs-Symbol (`ic_stat_fokuspost`)
 
 ---
 
@@ -13,7 +13,7 @@ Nativ integriert:
 
 1. Synchronisiere dieses Projekt über den **GitHub-Button** in AI Studio in dein GitHub-Repository.
 2. Öffne auf GitHub den Reiter **Actions** → **Android APK bauen**.
-3. Nach ca. 2 Minuten kannst du unten unter **Artifacts** die fertige Datei **`FokusPost-Android-APK`** herunterladen, entpacken und auf deinem Android-Smartphone installieren.
+3. Nach ca. 2 Minuten kannst du unten unter **Artifacts** die fertige Datei **`FokusMail-Android-APK`** herunterladen, entpacken und auf deinem Android-Smartphone installieren.
 
 *(Der Workflow startet bei jedem Push automatisch oder manuell per Klick auf „Run workflow“.)*
 

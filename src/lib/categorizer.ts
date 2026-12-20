@@ -1,12 +1,38 @@
-import {MailCategory, MailMessage, SortingRule, SortingSensitivity} from '../types/mail';
+import {
+  MailCategory,
+  MailFolder,
+  MailMessage,
+  RuleActions,
+  RuleCondition,
+  SenderProfile,
+  SmartCategory,
+  SortingRule,
+  SortingSensitivity,
+} from '../types/mail';
 
 export interface ClassificationResult {
   category: MailCategory;
+  smartCategory: SmartCategory;
   score: number;
+  importance: number;
+  urgency: number;
+  needsReply: boolean;
   reason: string;
+  factors: string[];
   source: 'rule' | 'smart';
   matchedRuleId?: string;
+  appliedActions?: RuleActions;
 }
+
+export const SMART_CATEGORY_LABELS: Record<SmartCategory, string> = {
+  relevant: 'Relevant',
+  priority: 'Priorität',
+  other: 'Sonstiges',
+  newsletter: 'Newsletter',
+  notifications: 'Benachrichtigungen',
+  orders: 'Bestellungen & Rechnungen',
+  events: 'Termine & Einladungen',
+};
 
 const NEWSLETTER_SENDER_PATTERNS = [
   /noreply@/i,
@@ -17,29 +43,34 @@ const NEWSLETTER_SENDER_PATTERNS = [
   /promo@/i,
   /deals@/i,
   /offers@/i,
-  /notifications?@/i,
-  /updates?@/i,
   /digest@/i,
   /info@.*\.shop/i,
   /bounce/i,
+];
+
+const NOTIFICATION_SENDER_PATTERNS = [
+  /notifications?@/i,
+  /updates?@/i,
+  /alerts?@/i,
+  /tracking@/i,
+  /system@/i,
+  /security@/i,
+  /service@/i,
 ];
 
 const PROMO_CONTENT_PATTERNS: Array<{regex: RegExp; weight: number; label: string}> = [
   {regex: /\b(rabatt|gutschein|sale|angebot|sparen|prozent|%|\bdeals?\b|sonderaktion|flash sale)\b/i, weight: -28, label: 'Werbemuster erkannt'},
   {regex: /\b(abmelden|unsubscribe|newsletter|wochenrückblick|digest|neue kollektion|jetzt entdecken)\b/i, weight: -30, label: 'Newsletter-Struktur'},
   {regex: /\b(black friday|sommerschluss|versandkostenfrei|nur heute|letzte chance)\b/i, weight: -24, label: 'Aktionsmail'},
-  {regex: /\b(folgen sie uns|social media|empfehlungen für dich|was du verpasst hast)\b/i, weight: -18, label: 'Automatische Benachrichtigung'},
+  {regex: /\b(folgen sie uns|social media|empfehlungen für dich|was du verpasst hast)\b/i, weight: -18, label: 'Automatische Empfehlung'},
 ];
 
-const RELEVANT_CONTENT_PATTERNS: Array<{regex: RegExp; weight: number; label: string}> = [
-  {regex: /\b(termin|meeting|einladung|rückruf|besprechung|uhr|datum|kalender|treffen)\b/i, weight: 26, label: 'Terminbezug'},
-  {regex: /\b(rechnung|zahlung|überweisung|quittung|steuer|vertrag|mahnung|lohn|gehalt)\b/i, weight: 30, label: 'Finanz- oder Vertragsdokument'},
-  {regex: /\b(dringend|wichtig|frist|bis morgen|bis freitag|rückmeldung|bestätigung|genehmigung)\b/i, weight: 28, label: 'Dringende Rückmeldung'},
-  {regex: /\b(bestellung.*(versandt|bestätigt)|sendungsnummer|paket|lieferung heute|flugticket|buchungsbestätigung|bahn|arzt)\b/i, weight: 24, label: 'Wichtige Transaktion'},
-  {regex: /\b(sicherheitscode|verifizierung|anmeldung|passwort|zwei-faktor|2fa|tan)\b/i, weight: 32, label: 'Sicherheitsrelevant'},
-  {regex: /\b(hallo|hi|liebe[r]?|guten tag|kannst du|könnten sie|hast du kurz)\b/i, weight: 14, label: 'Direkte Ansprache'},
-  {regex: /\?/, weight: 10, label: 'Enthält eine Frage'},
-];
+const ORDER_PATTERNS = /\b(rechnung|jahresrechnung|zahlung|überweisung|quittung|steuer|bestellbestätigung|bestellung.*(versandt|bestätigt)|sendungsnummer|paket|lieferung|abschlag|guthaben)\b/i;
+const EVENT_PATTERNS = /\b(termin|terminerinnerung|terminverschiebung|meeting|einladung|besprechung|design-review|kalender|hütte bestätigt|vorsorge)\b/i;
+const URGENT_PATTERNS = /\b(dringend|eilig|sofort|frist|bis heute|bis morgen|bis freitag|bis \d{1,2}\s*uhr|letzte erinnerung|mahnung)\b/i;
+const SECURITY_PATTERNS = /\b(sicherheitscode|verifizierung|anmeldung|passwort|zwei-faktor|2fa|tan)\b/i;
+const QUESTION_OR_ACTION = /\?|\b(kannst du|könnten sie|hast du kurz|gib kurz bescheid|kurz prüfen|rückmeldung|freigeben|bitte bestätigen)\b/i;
+const GREETING_PATTERNS = /\b(hallo|hi|liebe[r]?|guten tag)\b/i;
 
 function extractDomain(email: string): string {
   const parts = email.toLowerCase().trim().split('@');
@@ -49,181 +80,470 @@ function extractDomain(email: string): string {
 function getThreshold(sensitivity: SortingSensitivity): number {
   if (sensitivity === 'strict') return 22;
   if (sensitivity === 'all_relevant') return -999;
-  return 6; // balanced
+  return 6;
+}
+
+export function smartToPrimaryCategory(smart: SmartCategory): MailCategory {
+  if (smart === 'newsletter' || smart === 'other' || smart === 'notifications') {
+    return 'other';
+  }
+  return 'relevant';
+}
+
+function evaluateCondition(
+  cond: RuleCondition,
+  input: {
+    fromEmail: string;
+    toEmail?: string;
+    subject: string;
+    body: string;
+    hasUnsubscribeHeader?: boolean;
+    attachments?: Array<{name: string; mimeType: string}>;
+  },
+  isVip: boolean
+): boolean {
+  const val = cond.value.toLowerCase().trim();
+  const sender = input.fromEmail.toLowerCase();
+  const domain = extractDomain(sender);
+  const recipient = (input.toEmail || '').toLowerCase();
+  const haystack = `${input.subject}\n${input.body}`.toLowerCase();
+
+  const matchString = (target: string): boolean => {
+    if (!val) return false;
+    if (cond.operator === 'equals') return target === val;
+    if (cond.operator === 'startsWith') return target.startsWith(val);
+    return target.includes(val);
+  };
+
+  switch (cond.field) {
+    case 'sender':
+      return matchString(sender);
+    case 'recipient':
+      return matchString(recipient);
+    case 'domain':
+      return matchString(domain) || domain === val.replace(/^@/, '');
+    case 'subject':
+      return matchString(input.subject.toLowerCase());
+    case 'body':
+      return matchString(input.body.toLowerCase());
+    case 'keyword':
+      return matchString(haystack);
+    case 'hasAttachment':
+      return (input.attachments?.length ?? 0) > 0;
+    case 'attachmentType':
+      return (input.attachments || []).some(
+        (a) => a.name.toLowerCase().includes(val) || a.mimeType.toLowerCase().includes(val)
+      );
+    case 'isNewsletter':
+      return Boolean(
+        input.hasUnsubscribeHeader ||
+          NEWSLETTER_SENDER_PATTERNS.some((rx) => rx.test(sender))
+      );
+    case 'isVip':
+      return isVip;
+    default:
+      return false;
+  }
+}
+
+function matchesRule(
+  rule: SortingRule,
+  input: {
+    fromEmail: string;
+    toEmail?: string;
+    subject: string;
+    body: string;
+    hasUnsubscribeHeader?: boolean;
+    attachments?: Array<{name: string; mimeType: string}>;
+  },
+  isVip: boolean
+): boolean {
+  if (rule.enabled === false) return false;
+
+  if (rule.conditions && rule.conditions.length > 0) {
+    const mode = rule.matchMode || 'all';
+    return mode === 'all'
+      ? rule.conditions.every((c) => evaluateCondition(c, input, isVip))
+      : rule.conditions.some((c) => evaluateCondition(c, input, isVip));
+  }
+
+  // Legacy rule format compatibility
+  const senderLower = input.fromEmail.toLowerCase().trim();
+  const domain = extractDomain(senderLower);
+  const haystack = `${input.subject}\n${input.body}`.toLowerCase();
+  const pat = rule.pattern.toLowerCase().trim();
+  if (!pat) return false;
+
+  if (rule.matchType === 'sender') return senderLower === pat;
+  if (rule.matchType === 'domain') return domain === pat.replace(/^@/, '');
+  return haystack.includes(pat);
 }
 
 /**
- * Lightweight, zero-latency deterministic classifier inspired by Outlook Focused Inbox.
- * Runs fully client-side (<0.2ms per email) to save battery and network traffic.
+ * Lightweight, zero-latency deterministic classifier inspired by Outlook Focused Inbox & Spark Smart Inbox.
+ * Runs fully client-side with 3-axis scoring (importance, urgency, needsReply).
  */
 export function classifyMessage(
   input: {
     fromEmail: string;
     fromName: string;
+    toEmail?: string;
     subject: string;
     body: string;
     hasUnsubscribeHeader?: boolean;
     isReplyThread?: boolean;
     attachmentsCount?: number;
+    attachments?: Array<{name: string; mimeType: string}>;
   },
   rules: SortingRule[],
-  sensitivity: SortingSensitivity = 'balanced'
+  sensitivity: SortingSensitivity = 'balanced',
+  senderProfiles: SenderProfile[] = []
 ): ClassificationResult {
   const senderLower = input.fromEmail.toLowerCase().trim();
-  const domain = extractDomain(senderLower);
-  const haystack = `${input.subject}\n${input.body}`.toLowerCase();
+  const haystack = `${input.subject}\n${input.body}`;
+  const attachments = input.attachments || [];
+  const attachmentsCount = input.attachmentsCount ?? attachments.length;
 
-  // 1. User-defined rules always win (exact sender > domain > keyword)
-  const senderRule = rules.find(
-    (r) => r.matchType === 'sender' && r.pattern.toLowerCase() === senderLower
-  );
-  if (senderRule) {
-    return {
-      category: senderRule.targetCategory,
-      score: senderRule.targetCategory === 'relevant' ? 100 : -100,
-      reason: `Eigene Regel (${senderRule.pattern})`,
-      source: 'rule',
-      matchedRuleId: senderRule.id,
-    };
+  const senderProfile = senderProfiles.find((p) => p.email.toLowerCase() === senderLower);
+  const isVip = Boolean(senderProfile?.isVip || senderProfile?.disposition === 'vip');
+
+  // 1. User-defined explicit rules ALWAYS take top priority (single-pass, loop-safe)
+  for (const rule of rules) {
+    if (matchesRule(rule, {...input, attachments}, isVip)) {
+      const smart: SmartCategory =
+        rule.actions?.smartCategory || (rule.targetCategory === 'relevant' ? 'relevant' : 'other');
+      const primary = smartToPrimaryCategory(smart);
+      const label = rule.name || rule.pattern || 'Eigene Regel';
+      return {
+        category: primary,
+        smartCategory: smart,
+        score: primary === 'relevant' ? 95 : -95,
+        importance: smart === 'priority' ? 98 : primary === 'relevant' ? 85 : 20,
+        urgency: URGENT_PATTERNS.test(haystack) ? 80 : 30,
+        needsReply: primary === 'relevant' && QUESTION_OR_ACTION.test(haystack),
+        reason: `Regel: ${label}`,
+        factors: [`Aktive Benutzerregel „${label}“`],
+        source: 'rule',
+        matchedRuleId: rule.id,
+        appliedActions: rule.actions,
+      };
+    }
   }
 
-  const domainRule = rules.find(
-    (r) => r.matchType === 'domain' && domain === r.pattern.toLowerCase().replace(/^@/, '')
-  );
-  if (domainRule) {
+  // 2. Explicit sender disposition (from self-learning / context menu)
+  if (senderProfile && senderProfile.disposition !== 'default') {
+    const disp = senderProfile.disposition;
+    if (disp === 'blocked') {
+      return {
+        category: 'other',
+        smartCategory: 'other',
+        score: -100,
+        importance: 0,
+        urgency: 0,
+        needsReply: false,
+        reason: 'Blockierter Absender',
+        factors: ['Manuell als blockiert / Spam markiert'],
+        source: 'rule',
+        appliedActions: {targetFolder: 'spam', markRead: true},
+      };
+    }
+    if (disp === 'vip') {
+      return {
+        category: 'relevant',
+        smartCategory: 'priority',
+        score: 100,
+        importance: 98,
+        urgency: URGENT_PATTERNS.test(haystack) ? 92 : 55,
+        needsReply: QUESTION_OR_ACTION.test(haystack),
+        reason: 'VIP-Absender',
+        factors: ['Als VIP-Kontakt festgelegt'],
+        source: 'rule',
+      };
+    }
+    if (disp === 'archive') {
+      return {
+        category: 'other',
+        smartCategory: 'other',
+        score: -75,
+        importance: 25,
+        urgency: 10,
+        needsReply: false,
+        reason: 'Automatisch archivieren',
+        factors: ['Absenderregel: direkt ins Archiv'],
+        source: 'rule',
+        appliedActions: {archive: true},
+      };
+    }
+    const smart: SmartCategory =
+      disp === 'newsletter'
+        ? 'newsletter'
+        : disp === 'notifications'
+          ? 'notifications'
+          : disp === 'relevant'
+            ? 'relevant'
+            : 'other';
+    const primary = smartToPrimaryCategory(smart);
     return {
-      category: domainRule.targetCategory,
-      score: domainRule.targetCategory === 'relevant' ? 95 : -95,
-      reason: `Domain-Regel (@${domainRule.pattern.replace(/^@/, '')})`,
+      category: primary,
+      smartCategory: smart,
+      score: primary === 'relevant' ? 90 : -90,
+      importance: primary === 'relevant' ? 82 : 18,
+      urgency: URGENT_PATTERNS.test(haystack) ? 70 : 15,
+      needsReply: primary === 'relevant' && QUESTION_OR_ACTION.test(haystack),
+      reason: `Absenderregel (${SMART_CATEGORY_LABELS[smart]})`,
+      factors: [`Dauerhaft als „${SMART_CATEGORY_LABELS[smart]}“ festgelegt`],
       source: 'rule',
-      matchedRuleId: domainRule.id,
-    };
-  }
-
-  const keywordRule = rules.find(
-    (r) => r.matchType === 'keyword' && r.pattern.trim() && haystack.includes(r.pattern.toLowerCase())
-  );
-  if (keywordRule) {
-    return {
-      category: keywordRule.targetCategory,
-      score: keywordRule.targetCategory === 'relevant' ? 90 : -90,
-      reason: `Schlüsselwort-Regel („${keywordRule.pattern}“)`,
-      source: 'rule',
-      matchedRuleId: keywordRule.id,
     };
   }
 
   if (sensitivity === 'all_relevant') {
     return {
       category: 'relevant',
+      smartCategory: 'relevant',
       score: 100,
-      reason: 'Alle Mails auf Relevant eingestellt',
+      importance: 75,
+      urgency: URGENT_PATTERNS.test(haystack) ? 80 : 30,
+      needsReply: QUESTION_OR_ACTION.test(haystack),
+      reason: 'Alle Mails auf Relevant',
+      factors: ['Filter-Empfindlichkeit steht auf Minimal'],
       source: 'smart',
     };
   }
 
-  // 2. Smart heuristic scoring
+  // 3. Multi-factor smart relevance & 3-axis scoring
   let score = 10;
-  let topPositive: {weight: number; label: string} | null = null;
-  let topNegative: {weight: number; label: string} | null = null;
+  let importance = 45;
+  let urgency = 20;
+  const factors: string[] = [];
+
+  const isBulkSender = NEWSLETTER_SENDER_PATTERNS.some((rx) => rx.test(senderLower));
+  const isNotifSender = NOTIFICATION_SENDER_PATTERNS.some((rx) => rx.test(senderLower));
+  const isOrder = ORDER_PATTERNS.test(haystack);
+  const isEvent = EVENT_PATTERNS.test(haystack);
+  const isUrgent = URGENT_PATTERNS.test(haystack);
+  const isSecurity = SECURITY_PATTERNS.test(haystack);
+  const hasGreeting = GREETING_PATTERNS.test(haystack);
+  const hasQuestionOrAction = QUESTION_OR_ACTION.test(haystack);
+  const looksPersonalName =
+    input.fromName.includes(' ') && !/team|shop|service|news|info|roasters|deals|magazin/i.test(input.fromName);
 
   if (input.hasUnsubscribeHeader) {
     score -= 36;
-    topNegative = {weight: 36, label: 'Abmelde-Header (Newsletter)'};
+    importance -= 25;
+    factors.push('Abmelde-Header (Newsletter)');
   }
-
   if (input.isReplyThread) {
     score += 34;
-    topPositive = {weight: 34, label: 'Laufende Unterhaltung'};
+    importance += 25;
+    urgency += 15;
+    factors.push('Laufende Unterhaltung');
   }
-
-  if ((input.attachmentsCount ?? 0) > 0) {
+  if (attachmentsCount > 0) {
     score += 14;
-    if (!topPositive || 14 > topPositive.weight) {
-      topPositive = {weight: 14, label: 'Enthält Dateianhang'};
-    }
+    importance += 12;
+    factors.push(`${attachmentsCount} Dateianhang`);
   }
-
-  const isBulkSender = NEWSLETTER_SENDER_PATTERNS.some((rx) => rx.test(senderLower));
   if (isBulkSender) {
     score -= 22;
-    if (!topNegative || 22 > topNegative.weight) {
-      topNegative = {weight: 22, label: 'Automatischer Absender'};
-    }
-  } else if (input.fromName.includes(' ') && !/team|shop|service|news|info/i.test(input.fromName)) {
+    importance -= 18;
+    factors.push('Automatischer Massenversand');
+  } else if (looksPersonalName) {
     score += 18;
-    if (!topPositive || 18 > topPositive.weight) {
-      topPositive = {weight: 18, label: 'Persönlicher Kontakt'};
-    }
+    importance += 16;
+    factors.push('Persönlicher Kontakt');
   }
-
-  for (const p of RELEVANT_CONTENT_PATTERNS) {
-    if (p.regex.test(haystack)) {
-      score += p.weight;
-      if (!topPositive || p.weight > topPositive.weight) {
-        topPositive = {weight: p.weight, label: p.label};
-      }
-    }
+  if (hasGreeting && !input.hasUnsubscribeHeader) {
+    score += 10;
+    importance += 6;
+    factors.push('Persönliche Anrede');
+  }
+  if (hasQuestionOrAction && !input.hasUnsubscribeHeader) {
+    score += 16;
+    urgency += 22;
+    factors.push('Frage oder Handlungsbedarf');
+  }
+  if (isUrgent) {
+    score += 24;
+    importance += 18;
+    urgency += 55;
+    factors.push('Hinweis auf Frist / Dringlichkeit');
+  }
+  if (isOrder) {
+    score += 26;
+    importance += 24;
+    factors.push('Bestellung oder Rechnung');
+  }
+  if (isEvent) {
+    score += 24;
+    importance += 20;
+    urgency += 30;
+    factors.push('Termin oder Einladung');
+  }
+  if (isSecurity) {
+    score += 34;
+    importance += 30;
+    urgency += 45;
+    factors.push('Sicherheitsrelevant');
   }
 
   for (const n of PROMO_CONTENT_PATTERNS) {
     if (n.regex.test(haystack)) {
       score += n.weight;
-      const absW = Math.abs(n.weight);
-      if (!topNegative || absW > topNegative.weight) {
-        topNegative = {weight: absW, label: n.label};
-      }
+      importance += Math.round(n.weight * 0.6);
+      factors.push(n.label);
     }
   }
 
-  const threshold = getThreshold(sensitivity);
-  const category: MailCategory = score >= threshold ? 'relevant' : 'other';
+  // Historical sender behavior boost/penalty
+  if (senderProfile) {
+    if (senderProfile.repliedCount > 0) {
+      const boost = Math.min(24, senderProfile.repliedCount * 10);
+      score += boost;
+      importance += boost;
+      factors.push(`Bisher ${senderProfile.repliedCount}× beantwortet`);
+    }
+    if (senderProfile.deletedUnreadCount > 0) {
+      const pen = Math.min(25, senderProfile.deletedUnreadCount * 10);
+      score -= pen;
+      importance -= pen;
+    }
+    if (senderProfile.archivedCount > 1) {
+      score -= 10;
+    }
+  }
+
+  // Determine granular smartCategory
+  let smartCategory: SmartCategory;
+  if (isSecurity || (isUrgent && !input.hasUnsubscribeHeader && (looksPersonalName || input.isReplyThread))) {
+    smartCategory = 'priority';
+  } else if (isOrder) {
+    smartCategory = 'orders';
+  } else if (isEvent) {
+    smartCategory = 'events';
+  } else if (
+    input.hasUnsubscribeHeader ||
+    (PROMO_CONTENT_PATTERNS.some((p) => p.regex.test(haystack)) && !isOrder)
+  ) {
+    smartCategory = 'newsletter';
+  } else if (isNotifSender || (isBulkSender && !isOrder)) {
+    smartCategory = 'notifications';
+  } else if (score >= getThreshold(sensitivity)) {
+    smartCategory = 'relevant';
+  } else {
+    smartCategory = 'other';
+  }
+
+  const category = smartToPrimaryCategory(smartCategory);
+  const needsReply =
+    category === 'relevant' &&
+    !isBulkSender &&
+    !isNotifSender &&
+    (hasQuestionOrAction || Boolean(input.isReplyThread));
 
   const reason =
-    category === 'relevant'
-      ? topPositive?.label || 'Direkte Zustellung'
-      : topNegative?.label || 'Geringere Priorität';
+    factors[0] ||
+    (category === 'relevant' ? 'Direkte Zustellung' : 'Geringere Priorität');
 
   return {
     category,
+    smartCategory,
     score: Math.max(-100, Math.min(100, Math.round(score))),
+    importance: Math.max(0, Math.min(100, Math.round(importance))),
+    urgency: Math.max(0, Math.min(100, Math.round(urgency))),
+    needsReply,
     reason,
+    factors: Array.from(new Set(factors)).slice(0, 4),
     source: 'smart',
   };
 }
 
+/**
+ * Applies all enabled rules & smart classification in a single loop-safe pass,
+ * returning updated messages AND accurate per-rule hit counts.
+ */
 export function applyRulesToMessages(
   messages: MailMessage[],
   rules: SortingRule[],
-  sensitivity: SortingSensitivity
-): MailMessage[] {
-  return messages.map((msg) => {
+  sensitivity: SortingSensitivity,
+  senderProfiles: SenderProfile[] = [],
+  options?: {applyFolderActions?: boolean}
+): {messages: MailMessage[]; rules: SortingRule[]} {
+  const hitMap = new Map<string, number>();
+
+  const nextMessages = messages.map((msg) => {
     if (msg.folder === 'sent' || msg.folder === 'drafts') return msg;
     const res = classifyMessage(
       {
         fromEmail: msg.fromEmail,
         fromName: msg.fromName,
+        toEmail: msg.toEmail,
         subject: msg.subject,
         body: msg.body,
         hasUnsubscribeHeader: msg.hasUnsubscribeHeader,
         isReplyThread: msg.isReplyThread,
-        attachmentsCount: msg.attachments.length,
+        attachments: msg.attachments,
       },
       rules,
-      sensitivity
+      sensitivity,
+      senderProfiles
     );
-    // Respect explicit single-message manual overrides unless a new matching rule explicitly applies
-    if (msg.categorySource === 'manual' && res.source !== 'rule') {
-      return msg;
+
+    if (res.matchedRuleId) {
+      hitMap.set(res.matchedRuleId, (hitMap.get(res.matchedRuleId) || 0) + 1);
     }
+
+    // Respect single-message manual overrides unless an explicit rule matches
+    if (msg.categorySource === 'manual' && res.source !== 'rule') {
+      return {
+        ...msg,
+        importance: res.importance,
+        urgency: res.urgency,
+        needsReply: msg.hasReplied ? false : res.needsReply,
+      };
+    }
+
+    let nextFolder: MailFolder = msg.folder;
+    let nextRead = msg.isRead;
+    let nextStarred = msg.isStarred;
+    let nextLabels = msg.labels ? [...msg.labels] : [];
+
+    if (options?.applyFolderActions && res.appliedActions) {
+      if (res.appliedActions.targetFolder && msg.folder === 'inbox') {
+        nextFolder = res.appliedActions.targetFolder;
+      } else if (res.appliedActions.archive && msg.folder === 'inbox') {
+        nextFolder = 'archive';
+      }
+      if (res.appliedActions.markRead) nextRead = true;
+      if (res.appliedActions.markStarred) nextStarred = true;
+      if (res.appliedActions.label && !nextLabels.includes(res.appliedActions.label)) {
+        nextLabels.push(res.appliedActions.label);
+      }
+    }
+
     return {
       ...msg,
+      folder: nextFolder,
       category: res.category,
+      smartCategory: res.smartCategory,
       categoryScore: res.score,
+      importance: res.importance,
+      urgency: res.urgency,
+      needsReply: msg.hasReplied ? false : res.needsReply,
       categoryReason: res.reason,
+      scoreFactors: res.factors,
       categorySource: res.source,
+      isRead: nextRead,
+      isStarred: nextStarred,
+      labels: nextLabels.length > 0 ? nextLabels : undefined,
     };
   });
+
+  const nextRules = rules.map((r) => ({
+    ...r,
+    hitCount: hitMap.get(r.id) || 0,
+  }));
+
+  return {messages: nextMessages, rules: nextRules};
 }
 
 export function getSenderDomain(email: string): string {

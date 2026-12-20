@@ -1,22 +1,31 @@
-import React from 'react';
+import React, {useRef, useState} from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   BatteryCharging,
   Bell,
   BellRing,
+  Download,
+  Eye,
+  EyeOff,
   Laptop,
   Moon,
   Palette,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   Sun,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import {BrowserNotificationState} from '../lib/notifications';
+import {ALL_SMART_VIEWS, DEFAULT_VIEW_ORDER} from '../lib/sampleData';
 import {isEncryptionSupported} from '../lib/secureStorage';
 import {
   AccentPalette,
   AppSettings,
   NotificationScope,
+  SmartViewId,
   SwipeAction,
   ThemeMode,
 } from '../types/mail';
@@ -31,6 +40,8 @@ interface SettingsViewProps {
   onSimulateIncoming: () => void;
   onResetDemoData: () => void;
   onSecureWipe: () => void;
+  onExportBackup: (password: string) => Promise<void>;
+  onImportBackup: (fileJson: string, password: string) => Promise<void>;
 }
 
 const ACCENTS: Array<{id: AccentPalette; label: string; swatch: string}> = [
@@ -45,10 +56,15 @@ const SWIPE_OPTIONS: Array<{value: SwipeAction; label: string}> = [
   {value: 'archive', label: 'Archivieren'},
   {value: 'delete', label: 'Löschen'},
   {value: 'move_category', label: 'Relevant / Sonstiges wechseln'},
+  {value: 'snooze', label: 'Zurückstellen (Wiedervorlage)'},
   {value: 'toggle_read', label: 'Gelesen / Ungelesen'},
   {value: 'flag', label: 'Markieren'},
   {value: 'none', label: 'Deaktiviert'},
 ];
+
+const VIEW_LABEL_MAP = new Map<SmartViewId, string>(
+  ALL_SMART_VIEWS.map((v) => [v.id, v.label])
+);
 
 const ToggleRow: React.FC<{
   title: string;
@@ -88,7 +104,102 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSimulateIncoming,
   onResetDemoData,
   onSecureWipe,
+  onExportBackup,
+  onImportBackup,
 }) => {
+  const [backupPassword, setBackupPassword] = useState('');
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<{tone: 'ok' | 'err'; text: string} | null>(
+    null
+  );
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const orderedViews: SmartViewId[] = (() => {
+    const existing = settings.viewOrder && settings.viewOrder.length > 0
+      ? [...settings.viewOrder]
+      : [...DEFAULT_VIEW_ORDER];
+    for (const v of DEFAULT_VIEW_ORDER) {
+      if (!existing.includes(v)) existing.push(v);
+    }
+    return existing;
+  })();
+
+  const toggleViewVisible = (id: SmartViewId) => {
+    const isVisible = settings.visibleViews.includes(id);
+    if (isVisible && settings.visibleViews.length <= 2) return;
+    const next = isVisible
+      ? settings.visibleViews.filter((v) => v !== id)
+      : [...settings.visibleViews, id];
+    onUpdate({visibleViews: next});
+  };
+
+  const moveView = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= orderedViews.length) return;
+    const next = [...orderedViews];
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    onUpdate({viewOrder: next});
+  };
+
+  const handleExportClick = async () => {
+    if (backupPassword.length < 8) {
+      setBackupStatus({
+        tone: 'err',
+        text: 'Bitte gib ein Passwort mit mindestens 8 Zeichen ein.',
+      });
+      return;
+    }
+    setBackupBusy(true);
+    setBackupStatus(null);
+    try {
+      await onExportBackup(backupPassword);
+      setBackupStatus({
+        tone: 'ok',
+        text: 'Verschlüsseltes FokusMail-Backup heruntergeladen (AES-256-GCM).',
+      });
+      setBackupPassword('');
+    } catch (err) {
+      setBackupStatus({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'Backup fehlgeschlagen.',
+      });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (backupPassword.length < 8) {
+      setBackupStatus({
+        tone: 'err',
+        text: 'Gib zuerst das Backup-Passwort ein (mind. 8 Zeichen) und wähle dann die Datei.',
+      });
+      return;
+    }
+    setBackupBusy(true);
+    setBackupStatus(null);
+    try {
+      const raw = await file.text();
+      await onImportBackup(raw, backupPassword);
+      setBackupStatus({
+        tone: 'ok',
+        text: 'Backup erfolgreich entschlüsselt und wiederhergestellt.',
+      });
+      setBackupPassword('');
+    } catch (err) {
+      setBackupStatus({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'Wiederherstellung fehlgeschlagen.',
+      });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   const permissionText =
     notificationPermission === 'granted'
       ? 'Erlaubt'
@@ -104,7 +215,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div>
           <h1 className="text-2xl font-bold text-[var(--md-text)]">Einstellungen</h1>
           <p className="mt-1 text-sm text-[var(--md-text-muted)]">
-            Darstellung, Material You Farben, Push-Benachrichtigungen und ressourcenschonender Betrieb.
+            Darstellung, intelligente Ansichten, Datenschutz, verschlüsselte Backups und ressourcenschonender Betrieb in FokusMail.
           </p>
         </div>
 
@@ -193,10 +304,98 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
             <ToggleRow
               title="Sortiergrund in der Liste zeigen"
-              description="Zeigt dezent an, warum eine Mail in Relevant oder Sonstiges liegt."
+              description="Zeigt dezent an, warum eine Mail in einer Kategorie liegt."
               checked={settings.showCategoryReason}
               onChange={(v) => onUpdate({showCategoryReason: v})}
             />
+          </div>
+        </section>
+
+        {/* Smart Views Customization */}
+        <section className="rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 border border-[var(--md-outline)] space-y-4">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-[var(--md-primary)]" />
+            <h2 className="text-base font-semibold text-[var(--md-text)]">
+              Intelligente Ansichten anpassen
+            </h2>
+          </div>
+          <p className="text-xs text-[var(--md-text-muted)]">
+            Bestimme, welche Filter-Ansichten im Posteingang erscheinen und in welcher Reihenfolge sie angeordnet sind. Nachrichten werden dabei nie verschoben.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {orderedViews.map((viewId, index) => {
+              const visible = settings.visibleViews.includes(viewId);
+              const label = VIEW_LABEL_MAP.get(viewId) || viewId;
+              return (
+                <div
+                  key={viewId}
+                  className={`flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 border ${
+                    visible
+                      ? 'bg-[var(--md-surface-subtle)] border-[var(--md-outline)]'
+                      : 'bg-[var(--md-bg)] border-dashed border-[var(--md-outline)] opacity-70'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleViewVisible(viewId)}
+                    className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                    aria-label={`${label} ${visible ? 'ausblenden' : 'einblenden'}`}
+                  >
+                    {visible ? (
+                      <Eye className="h-4 w-4 text-[var(--md-primary)] shrink-0" />
+                    ) : (
+                      <EyeOff className="h-4 w-4 text-[var(--md-text-muted)] shrink-0" />
+                    )}
+                    <span className="text-xs font-medium text-[var(--md-text)] truncate">
+                      {label}
+                    </span>
+                  </button>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={index === 0}
+                      onClick={() => moveView(index, -1)}
+                      className="p-1.5 rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] disabled:opacity-30 cursor-pointer"
+                      aria-label="Nach oben"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={index === orderedViews.length - 1}
+                      onClick={() => moveView(index, 1)}
+                      className="p-1.5 rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] disabled:opacity-30 cursor-pointer"
+                      aria-label="Nach unten"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="pt-2 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-medium text-[var(--md-text)]">
+                Follow-up-Erinnerung (Tage)
+              </div>
+              <div className="text-xs text-[var(--md-text-muted)]">
+                Gesendete Mails ohne Antwort erscheinen nach dieser Frist unter „Follow-ups“.
+              </div>
+            </div>
+            <select
+              value={settings.followUpDays}
+              onChange={(e) => onUpdate({followUpDays: Number(e.target.value)})}
+              className="min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm font-medium text-[var(--md-text)] tabular-nums focus:outline-none"
+            >
+              {[1, 2, 3, 5, 7, 14].map((d) => (
+                <option key={d} value={d} className="bg-[var(--md-surface)]">
+                  {d} {d === 1 ? 'Tag' : 'Tage'}
+                </option>
+              ))}
+            </select>
           </div>
         </section>
 
@@ -230,10 +429,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="text-xs font-medium text-[var(--md-text-muted)] mb-2.5">
               Benachrichtigen bei
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(
                 [
-                  {id: 'relevant', label: 'Nur Relevant'},
+                  {id: 'priority_only', label: 'Nur Priorität'},
+                  {id: 'relevant', label: 'Relevant'},
                   {id: 'all', label: 'Alle Mails'},
                   {id: 'off', label: 'Aus'},
                 ] as Array<{id: NotificationScope; label: string}>
@@ -381,16 +581,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
 
-        {/* Security & Encryption */}
+        {/* Security, Privacy & Encrypted Backup */}
         <section className="rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 border border-[var(--md-outline)] space-y-4">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[var(--md-primary)]" />
             <h2 className="text-base font-semibold text-[var(--md-text)]">
-              Datenschutz & Verschlüsselung
+              Datenschutz, lokaler Assistent & Verschlüsselung
             </h2>
           </div>
 
-          <div className="space-y-1.5 text-xs leading-relaxed text-[var(--md-text-secondary)]">
+          <div className="divide-y divide-[var(--md-outline)]">
+            <ToggleRow
+              title="Externe Bilder & Tracking-Pixel blockieren"
+              description="Verhindert automatisch, dass Absender erfahren, wann und wo du eine Nachricht öffnest (Standard: aktiv)."
+              checked={settings.blockExternalImages}
+              onChange={(v) => onUpdate({blockExternalImages: v})}
+            />
+            <ToggleRow
+              title="Lokalen Assistenten aktivieren (Offline)"
+              description="Erstellt Zusammenfassungen, Aufgaben, Fristen und Antwortvorschläge rein auf deinem Gerät — ohne externe Server oder KI-Dienste."
+              checked={settings.localAssistantEnabled}
+              onChange={(v) => onUpdate({localAssistantEnabled: v})}
+            />
+          </div>
+
+          <div className="space-y-1.5 text-xs leading-relaxed text-[var(--md-text-secondary)] pt-2 border-t border-[var(--md-outline)]">
             <p>
               <strong className="text-[var(--md-text)]">Lokaler Tresor:</strong>{' '}
               {isEncryptionSupported()
@@ -401,6 +616,62 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <strong className="text-[var(--md-text)]">Übertragung & Backups:</strong>{' '}
               Unverschlüsseltes HTTP, Klartext-Ports (25/110/143) und Android-Cloud-Backups sind vollständig gesperrt. Keine Tracker, keine Analyse-Skripte, keine Datenweitergabe an Dritte.
             </p>
+          </div>
+
+          {/* Encrypted Export / Restore */}
+          <div className="pt-3 border-t border-[var(--md-outline)] space-y-3">
+            <div className="text-sm font-semibold text-[var(--md-text)]">
+              Verschlüsseltes Backup (Export / Wiederherstellen)
+            </div>
+            <p className="text-xs text-[var(--md-text-muted)]">
+              Sichert Kontoprofile, Regeln, Absender-Präferenzen und Nachrichten lokal mit PBKDF2-SHA256 (310.000 Durchläufe) und AES-256-GCM.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="password"
+                value={backupPassword}
+                onChange={(e) => setBackupPassword(e.target.value)}
+                placeholder="Backup-Passwort (mind. 8 Zeichen)"
+                autoComplete="new-password"
+                className="flex-1 min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => void handleExportClick()}
+                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-4 text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Exportieren
+              </button>
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => fileInputRef.current?.click()}
+                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-text)] px-4 text-xs font-semibold disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Importieren
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={(e) => void handleFileChange(e)}
+                className="hidden"
+              />
+            </div>
+            {backupStatus && (
+              <div
+                className={`text-xs font-medium ${
+                  backupStatus.tone === 'ok'
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                {backupStatus.text}
+              </div>
+            )}
           </div>
 
           <div className="pt-2 border-t border-[var(--md-outline)] flex justify-end">

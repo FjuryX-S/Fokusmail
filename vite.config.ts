@@ -15,8 +15,8 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
-          name: 'FokusPost',
-          short_name: 'FokusPost',
+          name: 'FokusMail',
+          short_name: 'FokusMail',
           description:
             'Moderne E-Mail-App im Material You Design mit intelligenter Sortierung in Relevant und Sonstiges, Dunkelmodus und Push-Benachrichtigungen.',
           theme_color: '#1A5F9E',

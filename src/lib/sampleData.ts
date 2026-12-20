@@ -1,10 +1,50 @@
-import {AppSettings, MailAccount, MailMessage, SortingRule} from '../types/mail';
+import {
+  AppSettings,
+  MailAccount,
+  MailMessage,
+  SenderProfile,
+  SmartViewId,
+  SortingRule,
+} from '../types/mail';
 import {classifyMessage} from './categorizer';
 
 const now = Date.now();
 const minsAgo = (m: number) => new Date(now - m * 60_000).toISOString();
 const hoursAgo = (h: number) => new Date(now - h * 3_600_000).toISOString();
 const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
+
+export const ALL_SMART_VIEWS: Array<{id: SmartViewId; label: string}> = [
+  {id: 'relevant', label: 'Relevant'},
+  {id: 'priority', label: 'Priorität'},
+  {id: 'other', label: 'Sonstiges'},
+  {id: 'all', label: 'Alles'},
+  {id: 'unread', label: 'Ungelesen'},
+  {id: 'newsletter', label: 'Newsletter'},
+  {id: 'notifications', label: 'Benachrichtigungen'},
+  {id: 'orders', label: 'Bestellungen & Rechnungen'},
+  {id: 'events', label: 'Termine'},
+  {id: 'needs_reply', label: 'Noch zu beantworten'},
+  {id: 'attachments', label: 'Mit Anhängen'},
+  {id: 'starred', label: 'Markiert'},
+  {id: 'vip', label: 'VIP-Absender'},
+  {id: 'snoozed', label: 'Zurückgestellt'},
+  {id: 'follow_ups', label: 'Follow-ups'},
+];
+
+export const DEFAULT_VIEW_ORDER: SmartViewId[] = ALL_SMART_VIEWS.map((v) => v.id);
+
+export const DEFAULT_VISIBLE_VIEWS: SmartViewId[] = [
+  'relevant',
+  'priority',
+  'other',
+  'needs_reply',
+  'orders',
+  'events',
+  'newsletter',
+  'attachments',
+  'snoozed',
+  'follow_ups',
+];
 
 export const DEFAULT_SETTINGS: AppSettings = {
   themeMode: 'system',
@@ -23,6 +63,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   quietHoursStart: '22:00',
   quietHoursEnd: '07:00',
   soundEnabled: true,
+  blockExternalImages: true,
+  localAssistantEnabled: true,
+  followUpDays: 3,
+  visibleViews: DEFAULT_VISIBLE_VIEWS,
+  viewOrder: DEFAULT_VIEW_ORDER,
 };
 
 export const INITIAL_ACCOUNTS: MailAccount[] = [
@@ -76,47 +121,133 @@ export const INITIAL_ACCOUNTS: MailAccount[] = [
   },
 ];
 
+export const INITIAL_SENDERS: SenderProfile[] = [
+  {
+    email: 'h.lindner@nordwerk-studio.de',
+    displayName: 'Hannah Lindner',
+    disposition: 'vip',
+    isVip: true,
+    isBlocked: false,
+    repliedCount: 5,
+    archivedCount: 0,
+    deletedUnreadCount: 0,
+    spamCount: 0,
+    openedCount: 12,
+    lastInteractionAt: minsAgo(14),
+  },
+  {
+    email: 'lukas.brenner@posteo.de',
+    displayName: 'Lukas Brenner',
+    disposition: 'default',
+    isVip: false,
+    isBlocked: false,
+    repliedCount: 3,
+    archivedCount: 0,
+    deletedUnreadCount: 0,
+    spamCount: 0,
+    openedCount: 6,
+    lastInteractionAt: hoursAgo(5),
+  },
+];
+
 export const INITIAL_RULES: SortingRule[] = [
   {
     id: 'rule-1',
+    name: 'Nordwerk Rechnungen',
+    enabled: true,
+    matchMode: 'all',
     matchType: 'domain',
     pattern: 'nordwerk-studio.de',
     targetCategory: 'relevant',
-    createdAt: daysAgo(12),
-    hitCount: 14,
+    conditions: [
+      {id: 'c-1', field: 'domain', operator: 'equals', value: 'nordwerk-studio.de'},
+      {id: 'c-2', field: 'subject', operator: 'contains', value: 'Rechnung'},
+    ],
+    actions: {
+      smartCategory: 'orders',
+      markStarred: true,
+      label: 'Rechnungen',
+    },
+    createdAt: daysAgo(14),
+    hitCount: 0,
   },
   {
     id: 'rule-2',
+    name: 'Nordwerk Team',
+    enabled: true,
+    matchMode: 'all',
+    matchType: 'domain',
+    pattern: 'nordwerk-studio.de',
+    targetCategory: 'relevant',
+    conditions: [
+      {id: 'c-3', field: 'domain', operator: 'equals', value: 'nordwerk-studio.de'},
+    ],
+    actions: {
+      smartCategory: 'relevant',
+    },
+    createdAt: daysAgo(12),
+    hitCount: 0,
+  },
+  {
+    id: 'rule-3',
+    name: 'Bergfreunde Deals',
+    enabled: true,
+    matchMode: 'all',
     matchType: 'domain',
     pattern: 'bergfreunde-deals.example',
     targetCategory: 'other',
+    conditions: [
+      {id: 'c-4', field: 'domain', operator: 'equals', value: 'bergfreunde-deals.example'},
+    ],
+    actions: {
+      smartCategory: 'newsletter',
+    },
     createdAt: daysAgo(9),
-    hitCount: 6,
+    hitCount: 0,
   },
 ];
 
 function seedMessage(
-  msg: Omit<MailMessage, 'category' | 'categoryScore' | 'categoryReason' | 'categorySource'>,
-  rules: SortingRule[]
+  msg: Omit<
+    MailMessage,
+    | 'category'
+    | 'smartCategory'
+    | 'categoryScore'
+    | 'importance'
+    | 'urgency'
+    | 'needsReply'
+    | 'categoryReason'
+    | 'scoreFactors'
+    | 'categorySource'
+  >,
+  rules: SortingRule[],
+  senders: SenderProfile[]
 ): MailMessage {
   const result = classifyMessage(
     {
       fromEmail: msg.fromEmail,
       fromName: msg.fromName,
+      toEmail: msg.toEmail,
       subject: msg.subject,
       body: msg.body,
       hasUnsubscribeHeader: msg.hasUnsubscribeHeader,
       isReplyThread: msg.isReplyThread,
-      attachmentsCount: msg.attachments.length,
+      attachments: msg.attachments,
     },
     rules,
-    DEFAULT_SETTINGS.sortingSensitivity
+    DEFAULT_SETTINGS.sortingSensitivity,
+    senders
   );
   return {
     ...msg,
     category: result.category,
+    smartCategory: result.smartCategory,
     categoryScore: result.score,
+    importance: result.importance,
+    urgency: result.urgency,
+    needsReply: result.needsReply,
     categoryReason: result.reason,
+    scoreFactors: result.factors,
     categorySource: result.source,
   };
 }
@@ -164,7 +295,8 @@ Hannah`,
         },
       ],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
   seedMessage(
     {
@@ -199,7 +331,8 @@ Ihr Kundenservice-Team`,
         },
       ],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
   seedMessage(
     {
@@ -226,7 +359,8 @@ Lukas`,
       isStarred: false,
       attachments: [],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
   seedMessage(
     {
@@ -250,9 +384,11 @@ Wenn Sie keinen Newsletter mehr erhalten möchten, können Sie sich jederzeit ab
       isRead: false,
       isStarred: false,
       hasUnsubscribeHeader: true,
+      hasExternalImages: true,
       attachments: [],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
   seedMessage(
     {
@@ -277,7 +413,8 @@ Jonas`,
       isStarred: false,
       attachments: [],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
   seedMessage(
     {
@@ -301,9 +438,11 @@ Folgen Sie uns auf unseren Social-Media-Kanälen oder passen Sie Ihre Themen hie
       isRead: false,
       isStarred: false,
       hasUnsubscribeHeader: true,
+      hasExternalImages: true,
       attachments: [],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
   seedMessage(
     {
@@ -328,7 +467,8 @@ Falls Sie nicht zu Hause sind, können Sie einen Wunschort oder eine Packstation
       isStarred: false,
       attachments: [],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
   seedMessage(
     {
@@ -350,9 +490,11 @@ Hier abmelden, falls Sie keine Angebote mehr erhalten möchten.`,
       isRead: true,
       isStarred: false,
       hasUnsubscribeHeader: true,
+      hasExternalImages: true,
       attachments: [],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
   seedMessage(
     {
@@ -377,7 +519,8 @@ Praxisteam Dr. Katrin Hoffmann`,
       isStarred: true,
       attachments: [],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
   seedMessage(
     {
@@ -399,9 +542,11 @@ Zum Abmelden klicken Sie bitte auf den Link in Ihren Kontoeinstellungen.`,
       isRead: true,
       isStarred: false,
       hasUnsubscribeHeader: true,
+      hasExternalImages: true,
       attachments: [],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
   seedMessage(
     {
@@ -409,22 +554,23 @@ Zum Abmelden klicken Sie bitte auf den Link in Ihren Kontoeinstellungen.`,
       accountId: 'acc-outlook',
       fromName: 'Max Weber',
       fromEmail: 'm.weber@nordwerk-studio.de',
-      toEmail: 'h.lindner@nordwerk-studio.de',
-      subject: 'Re: Status Android-Release',
-      preview: 'Hallo Hannah, die Synchronisierung läuft jetzt deutlich sparsamer im Hintergrund…',
-      body: `Hallo Hannah,
+      toEmail: 'agentur@kreativ-partner.example',
+      subject: 'Re: Freigabe Entwurf Q1-Kampagne',
+      preview: 'Hallo Team, habt ihr bereits eine Rückmeldung zu den überarbeiteten Motiven?',
+      body: `Hallo Team,
 
-die Synchronisierung läuft jetzt deutlich sparsamer im Hintergrund. Ich schicke dir morgen Vormittag noch die aktualisierten Messwerte aus dem Batterietest.
+habt ihr bereits eine Rückmeldung zu den überarbeiteten Motiven für die Q1-Kampagne? Wir würden den Termin gerne bis Ende der Woche fixieren.
 
 Beste Grüße
 Max`,
-      receivedAt: daysAgo(2),
+      receivedAt: daysAgo(4),
       folder: 'sent',
       isRead: true,
       isStarred: false,
       attachments: [],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
   seedMessage(
     {
@@ -448,7 +594,32 @@ hier schon mal meine kurze Packliste:
       isStarred: false,
       attachments: [],
     },
-    INITIAL_RULES
+    INITIAL_RULES,
+    INITIAL_SENDERS
+  ),
+  seedMessage(
+    {
+      id: 'm-13',
+      accountId: 'acc-gmx',
+      fromName: 'PayPal Sicherheitsteam',
+      fromEmail: 'alert@secure-verify-account.xyz',
+      toEmail: 'max.weber@gmx.de',
+      subject: 'Letzte Warnung: Ihr Konto wird heute gesperrt – sofort handeln',
+      preview: 'Bitte klicken Sie hier und bestätigen Sie Ihre Zugangsdaten unter http://198.51.100.24/login…',
+      body: `Sehr geehrter Kunde,
+
+Ihr Konto wurde vorübergehend eingeschränkt. Sie müssen sofort handeln und Ihr Passwort sowie Ihre Kreditkarte bestätigen.
+
+Bitte klicken Sie hier: http://198.51.100.24/verify`,
+      receivedAt: hoursAgo(3),
+      folder: 'spam',
+      isRead: false,
+      isStarred: false,
+      hasExternalImages: true,
+      attachments: [],
+    },
+    INITIAL_RULES,
+    INITIAL_SENDERS
   ),
 ];
 
@@ -461,6 +632,7 @@ export const SIMULATED_INCOMING_POOL = [
     subject: 'Dringend: Kurze Freigabe für Kundenvorschau',
     body: 'Hallo Max,\n\nder Kunde hat gerade um einen früheren Link zur Vorschau gebeten. Könntest du die aktuelle Version bis 17 Uhr freigeben?\n\nDanke & viele Grüße\nStefan',
     hasUnsubscribeHeader: false,
+    hasExternalImages: false,
   },
   {
     accountId: 'acc-gmail',
@@ -470,6 +642,7 @@ export const SIMULATED_INCOMING_POOL = [
     subject: 'Flash Sale: 30 % Rabatt auf Städtereisen im Frühling',
     body: 'Nur heute sichern: Mit unserem Gutschein sparen Sie bis zu 30 Prozent bei Buchung eines Wochenendtrips. Jetzt entdecken oder jederzeit vom Newsletter abmelden.',
     hasUnsubscribeHeader: true,
+    hasExternalImages: true,
   },
   {
     accountId: 'acc-gmx',
@@ -479,6 +652,7 @@ export const SIMULATED_INCOMING_POOL = [
     subject: 'Wichtige Info: Heizungswartung am Freitag',
     body: 'Guten Tag Herr Weber,\n\nam kommenden Freitag zwischen 08:00 und 11:00 Uhr findet die jährliche Wartung der Heizungsanlage statt. Bitte geben Sie kurz Rückmeldung, ob der Zugang möglich ist.\n\nFreundliche Grüße\nHausverwaltung Isarblick',
     hasUnsubscribeHeader: false,
+    hasExternalImages: false,
   },
   {
     accountId: 'acc-gmail',
@@ -488,5 +662,6 @@ export const SIMULATED_INCOMING_POOL = [
     subject: 'Dein Wochenrückblick: Die besten Filmstarts im Januar',
     body: 'Hallo Filmfan, hier sind unsere Empfehlungen für dich und was du diese Woche verpasst hast. Folgen Sie uns auf Social Media oder hier abmelden.',
     hasUnsubscribeHeader: true,
+    hasExternalImages: true,
   },
 ];

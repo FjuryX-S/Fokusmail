@@ -1,6 +1,6 @@
 import {Capacitor} from '@capacitor/core';
 import {LocalNotifications} from '@capacitor/local-notifications';
-import {AppSettings, MailCategory} from '../types/mail';
+import {AppSettings, MailCategory, SmartCategory} from '../types/mail';
 
 export type BrowserNotificationState = 'granted' | 'denied' | 'default' | 'unsupported';
 
@@ -20,7 +20,7 @@ async function ensureAndroidChannel(): Promise<void> {
     await LocalNotifications.createChannel({
       id: ANDROID_CHANNEL_ID,
       name: 'Wichtige E-Mails',
-      description: 'Benachrichtigungen für relevante und neue E-Mails in FokusPost',
+      description: 'Benachrichtigungen für relevante und neue E-Mails in FokusMail',
       importance: 4,
       visibility: 0, // VISIBILITY_PRIVATE: hide sensitive mail content on lock screen
       vibration: true,
@@ -95,10 +95,14 @@ export function isWithinQuietHours(settings: AppSettings, now = new Date()): boo
 
 export function shouldNotifyForCategory(
   category: MailCategory,
-  settings: AppSettings
+  settings: AppSettings,
+  smartCategory?: SmartCategory
 ): boolean {
   if (settings.notificationScope === 'off') return false;
   if (isWithinQuietHours(settings)) return false;
+  if (settings.notificationScope === 'priority_only') {
+    return smartCategory === 'priority';
+  }
   if (settings.notificationScope === 'relevant' && category !== 'relevant') {
     return false;
   }

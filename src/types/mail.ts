@@ -1,4 +1,32 @@
+/** Legacy Outlook-compatible primary inbox tab */
 export type MailCategory = 'relevant' | 'other';
+
+/** Expanded smart categories inspired by Spark Mail + Outlook */
+export type SmartCategory =
+  | 'relevant'
+  | 'priority'
+  | 'other'
+  | 'newsletter'
+  | 'notifications'
+  | 'orders'
+  | 'events';
+
+export type SmartViewId =
+  | 'all'
+  | 'unread'
+  | 'relevant'
+  | 'priority'
+  | 'other'
+  | 'newsletter'
+  | 'notifications'
+  | 'orders'
+  | 'events'
+  | 'attachments'
+  | 'needs_reply'
+  | 'starred'
+  | 'vip'
+  | 'snoozed'
+  | 'follow_ups';
 
 export type MailFolder =
   | 'inbox'
@@ -6,7 +34,9 @@ export type MailFolder =
   | 'sent'
   | 'drafts'
   | 'archive'
-  | 'trash';
+  | 'trash'
+  | 'invoices'
+  | 'spam';
 
 export type AppSection = 'mail' | 'rules' | 'accounts' | 'settings';
 
@@ -27,9 +57,16 @@ export type AccentPalette = 'ocean' | 'sage' | 'amber' | 'plum' | 'teal';
 
 export type SortingSensitivity = 'balanced' | 'strict' | 'all_relevant';
 
-export type NotificationScope = 'relevant' | 'all' | 'off';
+export type NotificationScope = 'relevant' | 'priority_only' | 'all' | 'off';
 
-export type SwipeAction = 'archive' | 'delete' | 'move_category' | 'toggle_read' | 'flag' | 'none';
+export type SwipeAction =
+  | 'archive'
+  | 'delete'
+  | 'move_category'
+  | 'toggle_read'
+  | 'flag'
+  | 'snooze'
+  | 'none';
 
 export type SyncInterval = 'push' | '15m' | '30m' | 'manual';
 
@@ -93,25 +130,123 @@ export interface MailMessage {
   body: string;
   receivedAt: string; // ISO string
   folder: MailFolder;
+  /** Primary tab (backwards compatible) */
   category: MailCategory;
+  /** Granular smart category */
+  smartCategory?: SmartCategory;
+  /** Overall signed relevance score (-100 to 100) */
   categoryScore: number;
+  /** 3-axis transparent scoring */
+  importance?: number; // 0..100
+  urgency?: number; // 0..100
+  needsReply?: boolean;
   categoryReason: string;
   categorySource: 'rule' | 'smart' | 'manual';
+  /** Optional explanation bullet list */
+  scoreFactors?: string[];
   isRead: boolean;
   isStarred: boolean;
+  isArchivedBeforeSnooze?: MailFolder;
+  snoozedUntil?: string; // ISO string
+  followUpAt?: string; // ISO string (for sent emails waiting for reply)
+  hasReplied?: boolean;
+  labels?: string[];
   hasUnsubscribeHeader?: boolean;
+  hasExternalImages?: boolean;
   isReplyThread?: boolean;
   attachments: Attachment[];
   thread?: ThreadMessage[];
 }
 
+export type RuleConditionField =
+  | 'sender'
+  | 'recipient'
+  | 'domain'
+  | 'subject'
+  | 'body'
+  | 'keyword'
+  | 'hasAttachment'
+  | 'attachmentType'
+  | 'isNewsletter'
+  | 'isVip';
+
+export type RuleConditionOperator = 'contains' | 'equals' | 'startsWith' | 'isTrue';
+
+export interface RuleCondition {
+  id: string;
+  field: RuleConditionField;
+  operator: RuleConditionOperator;
+  value: string;
+}
+
+export interface RuleActions {
+  smartCategory?: SmartCategory;
+  targetFolder?: MailFolder;
+  markRead?: boolean;
+  markStarred?: boolean;
+  archive?: boolean;
+  notify?: boolean;
+  label?: string;
+}
+
 export interface SortingRule {
   id: string;
+  /** Legacy fields kept for backwards compatibility */
   matchType: 'sender' | 'domain' | 'keyword';
   pattern: string;
   targetCategory: MailCategory;
   createdAt: string;
   hitCount: number;
+  /** Extended rule-engine fields */
+  name?: string;
+  enabled?: boolean;
+  matchMode?: 'all' | 'any';
+  conditions?: RuleCondition[];
+  actions?: RuleActions;
+}
+
+export type SenderDisposition =
+  | 'default'
+  | 'relevant'
+  | 'vip'
+  | 'newsletter'
+  | 'notifications'
+  | 'other'
+  | 'archive'
+  | 'blocked';
+
+export interface SenderProfile {
+  email: string;
+  displayName: string;
+  disposition: SenderDisposition;
+  folderOverride?: MailFolder;
+  isVip: boolean;
+  isBlocked: boolean;
+  repliedCount: number;
+  archivedCount: number;
+  deletedUnreadCount: number;
+  spamCount: number;
+  openedCount: number;
+  lastInteractionAt: string;
+}
+
+export interface LearningSuggestion {
+  id: string;
+  senderEmail: string;
+  senderName: string;
+  suggestedAction: 'always_archive' | 'always_newsletter' | 'always_relevant' | 'mark_vip' | 'block_spam';
+  reason: string;
+  createdAt: string;
+  dismissed?: boolean;
+}
+
+export interface SearchFilters {
+  sender: string;
+  recipient: string;
+  category: SmartCategory | 'all';
+  timeframe: 'all' | 'today' | '7d' | '30d';
+  hasAttachment: boolean;
+  unreadOnly: boolean;
 }
 
 export interface AppSettings {
@@ -131,6 +266,12 @@ export interface AppSettings {
   quietHoursStart: string;
   quietHoursEnd: string;
   soundEnabled: boolean;
+  /** Privacy, security & smart view settings */
+  blockExternalImages: boolean;
+  localAssistantEnabled: boolean;
+  followUpDays: number;
+  visibleViews: SmartViewId[];
+  viewOrder: SmartViewId[];
 }
 
 export interface ToastNotice {

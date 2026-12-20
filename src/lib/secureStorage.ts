@@ -198,3 +198,100 @@ export async function wipeAllSecureData(): Promise<void> {
 export function isEncryptionSupported(): boolean {
   return isWebCryptoAvailable();
 }
+
+export interface EncryptedBackupEnvelope {
+  format: 'fokusmail-backup' | 'fokuspost-backup';
+  version: 1;
+  createdAt: string;
+  kdf: 'PBKDF2-SHA256';
+  iterations: number;
+  salt: string;
+  iv: string;
+  ct: string;
+}
+
+const BACKUP_ITERATIONS = 310_000;
+
+async function deriveBackupKey(password: string, salt: Uint8Array): Promise<CryptoKey> {
+  const baseKey = await window.crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+  return window.crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: salt.buffer as ArrayBuffer,
+      iterations: BACKUP_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    baseKey,
+    {name: 'AES-GCM', length: 256},
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+export async function exportEncryptedBackup(
+  data: unknown,
+  password: string
+): Promise<EncryptedBackupEnvelope> {
+  if (!isWebCryptoAvailable()) {
+    throw new Error('Verschlüsselung wird in diesem Browser nicht unterstützt.');
+  }
+  if (password.length < 8) {
+    throw new Error('Das Backup-Passwort muss mindestens 8 Zeichen lang sein.');
+  }
+  const salt = window.crypto.getRandomValues(new Uint8Array(16));
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveBackupKey(password, salt);
+  const encoded = new TextEncoder().encode(JSON.stringify(data));
+  const ctBuf = await window.crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, encoded);
+
+  return {
+    format: 'fokusmail-backup',
+    version: 1,
+    createdAt: new Date().toISOString(),
+    kdf: 'PBKDF2-SHA256',
+    iterations: BACKUP_ITERATIONS,
+    salt: bytesToBase64(salt),
+    iv: bytesToBase64(iv),
+    ct: bytesToBase64(new Uint8Array(ctBuf)),
+  };
+}
+
+export async function importEncryptedBackup<T>(
+  rawJson: string,
+  password: string
+): Promise<T> {
+  if (!isWebCryptoAvailable()) {
+    throw new Error('Verschlüsselung wird in diesem Browser nicht unterstützt.');
+  }
+  const parsed = JSON.parse(rawJson) as Partial<EncryptedBackupEnvelope>;
+  if (
+    (parsed.format !== 'fokusmail-backup' && parsed.format !== 'fokuspost-backup') ||
+    parsed.version !== 1 ||
+    !parsed.salt ||
+    !parsed.iv ||
+    !parsed.ct
+  ) {
+    throw new Error('Ungültige FokusMail-Backup-Datei.');
+  }
+  const salt = base64ToBytes(parsed.salt);
+  const iv = base64ToBytes(parsed.iv);
+  const ct = base64ToBytes(parsed.ct);
+  const key = await deriveBackupKey(password, salt);
+
+  try {
+    const plainBuf = await window.crypto.subtle.decrypt(
+      {name: 'AES-GCM', iv: iv.buffer as ArrayBuffer},
+      key,
+      ct.buffer as ArrayBuffer
+    );
+    return JSON.parse(new TextDecoder().decode(plainBuf)) as T;
+  } catch {
+    throw new Error('Falsches Passwort oder beschädigte Backup-Datei.');
+  }
+}

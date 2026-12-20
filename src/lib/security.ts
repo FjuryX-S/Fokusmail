@@ -1,5 +1,5 @@
 /**
- * Security & input validation helpers for FokusPost.
+ * Security & input validation helpers for FokusMail.
  * Prevents header injection, insecure plaintext mail configurations,
  * and internal/loopback server targeting.
  */

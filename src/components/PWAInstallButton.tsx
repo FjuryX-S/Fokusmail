@@ -115,7 +115,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'ca
             </div>
 
             <p className="mt-3 text-xs leading-relaxed text-[var(--md-text-muted)] rounded-2xl bg-[var(--md-surface-subtle)] p-3.5">
-              FokusPost ist eine <strong className="text-[var(--md-text)]">Progressive Web App (PWA)</strong> und keine herunterladbare APK-Datei. Sie wird ohne Store direkt über den Browser auf dem Startbildschirm installiert.
+              FokusMail ist eine <strong className="text-[var(--md-text)]">Progressive Web App (PWA)</strong> und keine herunterladbare APK-Datei. Sie wird ohne Store direkt über den Browser auf dem Startbildschirm installiert.
             </p>
 
             <div className="mt-4 space-y-3 text-sm leading-relaxed text-[var(--md-text-secondary)]">

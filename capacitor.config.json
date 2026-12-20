@@ -1,6 +1,6 @@
 {
   "appId": "de.fokuspost.mail",
-  "appName": "FokusPost",
+  "appName": "FokusMail",
   "webDir": "dist",
   "server": {
     "androidScheme": "https",

@@ -2,8 +2,9 @@
 import {describe, expect, it} from 'vitest';
 import {buildSafeMailDocument} from '../htmlMailRenderer';
 
-const light = {allowExternalImages: false, isDarkMode: false};
-const render = (html: string, opts = light) => buildSafeMailDocument(html, opts);
+type RenderOpts = Parameters<typeof buildSafeMailDocument>[1];
+const light: RenderOpts = {allowExternalImages: false, isDarkMode: false};
+const render = (html: string, opts: RenderOpts = light) => buildSafeMailDocument(html, opts);
 const bodyOf = (srcDoc: string) => /<div class="fm-mail-root">([\s\S]*)<\/div>\s*<\/body>/.exec(srcDoc)?.[1] ?? '';
 
 describe('buildSafeMailDocument: Sicherheit', () => {
@@ -258,10 +259,27 @@ describe('buildSafeMailDocument: Normalisierung und Ergebnisfelder', () => {
     expect(render('<p>x</p>').hasRichLayout).toBe(false);
   });
 
-  it('begrenzt die geschätzte Höhe auf 260 bis 1400', () => {
-    expect(render('<p>kurz</p>').estimatedHeight).toBeGreaterThanOrEqual(260);
-    const huge = render('<p>' + 'wort '.repeat(5000) + '</p>' + '<br>'.repeat(500));
-    expect(huge.estimatedHeight).toBe(1400);
+  it('begrenzt die geschätzte Höhe auf 260 bis 4000', () => {
+    expect(render('<p>kurz</p>').estimatedHeight).toBe(260);
+    const huge = render('<p>' + 'wort '.repeat(20000) + '</p>' + '<br>'.repeat(500));
+    expect(huge.estimatedHeight).toBe(4000);
+  });
+
+  it('schätzt auf schmalen Bildschirmen mehr Höhe als auf breiten', () => {
+    const text = `<p>${'Ein Satz mit mehreren Wörtern. '.repeat(120)}</p>`;
+    const narrow = render(text, {...light, viewportWidth: 320}).estimatedHeight;
+    const wide = render(text, {...light, viewportWidth: 720}).estimatedHeight;
+    expect(narrow).toBeGreaterThan(wide);
+  });
+
+  it('begrenzt die übergebene Breite auf einen sinnvollen Bereich', () => {
+    const text = `<p>${'wort '.repeat(400)}</p>`;
+    expect(render(text, {...light, viewportWidth: 10}).estimatedHeight).toBe(
+      render(text, {...light, viewportWidth: 240}).estimatedHeight
+    );
+    expect(render(text, {...light, viewportWidth: 99999}).estimatedHeight).toBe(
+      render(text, {...light, viewportWidth: 1200}).estimatedHeight
+    );
   });
 
   it('Dark Mode: dunkler Hintergrund bei einfachen Mails, helles Papier bei reichem Layout', () => {
@@ -275,5 +293,82 @@ describe('buildSafeMailDocument: Normalisierung und Ergebnisfelder', () => {
     const {srcDoc} = render('<p>x</p>');
     expect(srcDoc.startsWith('<!doctype html>')).toBe(true);
     expect(srcDoc).toContain('<div class="fm-mail-root">');
+  });
+});
+
+describe('buildSafeMailDocument: mobile Skalierung', () => {
+  const root = (html: string) => {
+    const div = document.createElement('div');
+    div.innerHTML = bodyOf(render(html).srcDoc);
+    return div;
+  };
+
+  it('macht feste Tabellenbreiten (width-Attribut) flüssig und merkt sich die Maximalbreite', () => {
+    const t = root('<table width="600"><tr><td>x</td></tr></table>').querySelector('table')!;
+    expect(t.getAttribute('width')).toBeNull();
+    expect(t.style.width).toBe('100%');
+    expect(t.style.maxWidth).toBe('600px');
+  });
+
+  it('erkennt feste Breite in CSS (600px)', () => {
+    const d = root('<div style="width:600px">x</div>').querySelector('div')!;
+    expect(d.style.width).toBe('100%');
+    expect(d.style.maxWidth).toBe('600px');
+  });
+
+  it.each(['600', '600px', ' 600 '])('erkennt feste Breite im width-Attribut %j', (w) => {
+    const d = root(`<div width="${w}">x</div>`).querySelector('div')!;
+    expect(d.style.width).toBe('100%');
+    expect(d.style.maxWidth).toBe('600px');
+  });
+
+  it('behält eine kleinere vorhandene max-width', () => {
+    const d = root('<div style="width:600px;max-width:480px">x</div>').querySelector('div')!;
+    expect(d.style.maxWidth).toBe('480px');
+  });
+
+  it('verkleinert eine größere vorhandene max-width auf die feste Breite', () => {
+    const d = root('<div style="width:500px;max-width:900px">x</div>').querySelector('div')!;
+    expect(d.style.maxWidth).toBe('500px');
+  });
+
+  it('lässt kleine Container (Abstandhalter, Buttons) unverändert', () => {
+    const t = root('<table width="120"><tr><td>x</td></tr></table>').querySelector('table')!;
+    expect(t.getAttribute('width')).toBe('120');
+    expect(t.style.width).toBe('');
+  });
+
+  it('lässt Prozentbreiten unverändert', () => {
+    const t = root('<table width="80%"><tr><td>x</td></tr></table>').querySelector('table')!;
+    expect(t.getAttribute('width')).toBe('80%');
+  });
+
+  it('setzt feste min-width auf 0', () => {
+    const d = root('<div style="min-width:600px">x</div>').querySelector('div')!;
+    expect(d.style.minWidth).toBe('0px');
+  });
+
+  it('lässt min-width: 0 und Prozentwerte in Ruhe', () => {
+    const d = root('<div style="min-width:50%">x</div>').querySelector('div')!;
+    expect(d.style.minWidth).toBe('50%');
+  });
+
+  it('Zellen (td) behalten ihre Breite, damit Spalten erhalten bleiben', () => {
+    const td = root('<table><tr><td width="300">a</td><td width="300">b</td></tr></table>').querySelector('td')!;
+    expect(td.getAttribute('width')).toBe('300');
+  });
+
+  it('enthält Mobil-CSS gegen Seitwärts-Scrollen', () => {
+    const {srcDoc} = render('<p>x</p>');
+    expect(srcDoc).toContain('@media (max-width: 640px)');
+    expect(srcDoc).toContain('overflow-wrap: anywhere');
+    expect(srcDoc).toMatch(/\.fm-mail-root table[\s\S]*max-width: 100% !important/);
+    expect(srcDoc).toContain('width=device-width, initial-scale=1.0');
+  });
+
+  it('Bilder bleiben auf Containerbreite begrenzt', () => {
+    expect(render('<img src="data:image/png;base64,AAAA" width="900">').srcDoc).toMatch(
+      /img \{\s*max-width: 100% !important;\s*height: auto !important;/
+    );
   });
 });

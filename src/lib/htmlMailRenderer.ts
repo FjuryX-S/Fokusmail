@@ -99,6 +99,40 @@ function normalizeEmailHtmlForSanitize(rawHtml: string): string {
   return s.replace(/<\/?(?:html|head|body)\b[^>]*>/gi, '');
 }
 
+
+const FIXED_PX_WIDTH = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/i;
+/** Containers narrower than this (e.g. spacer columns, buttons) keep their fixed width. */
+const MIN_FLUID_CONTAINER_PX = 200;
+
+/**
+ * Converts fixed pixel widths of layout containers (tables, divs, center) into fluid ones:
+ * width: 100% + max-width: <original px>. Newsletter templates that are hard-coded to 600px
+ * then shrink to the phone width but keep their designed width on large screens.
+ * Pixel min-widths are neutralized, because they are the usual cause of sideways scrolling.
+ */
+function makeFixedWidthsFluid(container: HTMLElement): void {
+  const nodes = Array.from(container.querySelectorAll<HTMLElement>('table, div, center, section, article'));
+  for (const el of nodes) {
+    const attrW = el.getAttribute('width');
+    const styleW = el.style.getPropertyValue('width');
+    const raw = styleW || attrW || '';
+    const match = FIXED_PX_WIDTH.exec(raw);
+    if (match && Number(match[1]) >= MIN_FLUID_CONTAINER_PX) {
+      const px = Math.round(Number(match[1]));
+      el.removeAttribute('width');
+      el.style.setProperty('width', '100%');
+      const currentMax = el.style.getPropertyValue('max-width');
+      if (!currentMax || (FIXED_PX_WIDTH.exec(currentMax) && Number(FIXED_PX_WIDTH.exec(currentMax)![1]) > px)) {
+        el.style.setProperty('max-width', `${px}px`);
+      }
+    }
+    const minW = el.style.getPropertyValue('min-width');
+    if (minW && FIXED_PX_WIDTH.test(minW) && Number(FIXED_PX_WIDTH.exec(minW)![1]) > 0) {
+      el.style.setProperty('min-width', '0');
+    }
+  }
+}
+
 function escapeHtmlAttr(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -116,9 +150,11 @@ function escapeHtmlAttr(value: string): string {
  */
 export function buildSafeMailDocument(
   rawHtml: string,
-  options: {allowExternalImages: boolean; isDarkMode: boolean}
+  options: {allowExternalImages: boolean; isDarkMode: boolean; viewportWidth?: number}
 ): RenderedMailDocument {
   const {allowExternalImages, isDarkMode} = options;
+  // Width of the area the mail is displayed in (used for the height estimate); phone-sized by default
+  const viewportWidth = Math.max(240, Math.min(1200, options.viewportWidth ?? 390));
 
   const normalizedHtml = normalizeEmailHtmlForSanitize(rawHtml);
 
@@ -292,6 +328,8 @@ export function buildSafeMailDocument(
     }
   }
 
+  makeFixedWidthsFluid(container);
+
   // Detect rich marketing / invoice HTML layout (keep crisp light paper card even in dark mode)
   const tableCount = container.querySelectorAll('table').length;
   const hasExplicitColors = Boolean(
@@ -320,14 +358,16 @@ export function buildSafeMailDocument(
   const hasVisibleContent =
     visibleTextLen > 0 || visibleImgs > 0 || blockedPlaceholders > 0;
 
+  // Narrow screens wrap text onto more lines: estimate characters per line from the display width
+  const charsPerLine = Math.max(18, Math.floor((viewportWidth - 24) / 7.4));
   const estimatedRaw =
-    180 +
-    Math.ceil(visibleTextLen / 56) * 20 +
+    160 +
+    Math.ceil(visibleTextLen / charsPerLine) * 23 +
     brCount * 14 +
-    Math.min(pCount, 100) * 10 +
-    Math.min(trCount, 80) * 22 +
-    Math.min(visibleImgs, 16) * 140;
-  const estimatedHeight = Math.max(260, Math.min(1400, estimatedRaw));
+    Math.min(pCount, 150) * 10 +
+    Math.min(trCount, 120) * 22 +
+    Math.min(visibleImgs, 24) * Math.round(Math.min(160, viewportWidth * 0.4));
+  const estimatedHeight = Math.max(260, Math.min(4000, estimatedRaw));
 
   const useLightPaper = hasRichLayout || !isDarkMode;
   const canvasBg = useLightPaper ? '#ffffff' : '#151c25';
@@ -345,7 +385,7 @@ export function buildSafeMailDocument(
 <html lang="de">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(csp)}" />
 <meta name="referrer" content="no-referrer" />
 <style>
@@ -368,12 +408,53 @@ export function buildSafeMailDocument(
     max-width: 100%;
     overflow-x: auto;
   }
+  .fm-mail-root table,
+  .fm-mail-root div,
+  .fm-mail-root center,
+  .fm-mail-root section,
+  .fm-mail-root article,
+  .fm-mail-root blockquote,
+  .fm-mail-root pre {
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .fm-mail-root p,
+  .fm-mail-root td,
+  .fm-mail-root th,
+  .fm-mail-root li,
+  .fm-mail-root a,
+  .fm-mail-root span,
+  .fm-mail-root h1,
+  .fm-mail-root h2,
+  .fm-mail-root h3,
+  .fm-mail-root h4 {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
   img {
     max-width: 100% !important;
     height: auto !important;
   }
-  table {
-    max-width: 100% !important;
+  @media (max-width: 640px) {
+    html, body {
+      font-size: 15px;
+      line-height: 1.55;
+    }
+    .fm-mail-root {
+      padding: ${hasRichLayout ? '8px' : '4px 2px'};
+    }
+    .fm-mail-root table {
+      table-layout: auto;
+    }
+    .fm-mail-root td,
+    .fm-mail-root th {
+      min-width: 0 !important;
+    }
+    .fm-mail-root img[width],
+    .fm-mail-root img[style*="width"] {
+      max-width: 100% !important;
+      height: auto !important;
+    }
   }
   pre, code {
     white-space: pre-wrap;

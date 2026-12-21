@@ -166,13 +166,31 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
 
   const allowImagesNow = !blockExternalImages || imagesAllowedOnce;
 
+  // Display width (for the iframe height estimate); updated on rotation / window resize
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window === 'undefined' ? 390 : Math.min(window.innerWidth, 720)
+  );
+  useEffect(() => {
+    let frame = 0;
+    const onResize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setViewportWidth(Math.min(window.innerWidth, 720)));
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+
   const renderedHtmlDoc = useMemo(() => {
     if (!message?.bodyHtml) return null;
     return buildSafeMailDocument(message.bodyHtml, {
       allowExternalImages: allowImagesNow,
       isDarkMode,
+      viewportWidth,
     });
-  }, [message?.bodyHtml, allowImagesNow, isDarkMode]);
+  }, [message?.bodyHtml, allowImagesNow, isDarkMode, viewportWidth]);
 
   if (!message) {
     return (

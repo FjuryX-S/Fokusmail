@@ -23,6 +23,7 @@ import {
   Trash2,
   Users,
   X,
+  ChevronDown,
 } from 'lucide-react';
 import {AccountsView} from './components/AccountsView';
 import {ComposeDraft, ComposeModal} from './components/ComposeModal';
@@ -209,6 +210,7 @@ export default function App() {
   const [, startNavTransition] = useTransition();
   const [activeAccountId, setActiveAccountId] = useState<string>('all');
   const [quickFilter, setQuickFilter] = useState<'all' | 'unread' | 'starred'>('all');
+  const [viewFilterOpen, setViewFilterOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilters, setSearchFilters] = useState<SearchFilters>(EMPTY_SEARCH_FILTERS);
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
@@ -2303,6 +2305,7 @@ export default function App() {
   }, []);
 
   const switchView = useCallback((view: SmartViewId) => {
+    setViewFilterOpen(false);
     setNavView(view);
     setSelectedMailId(null);
     startNavTransition(() => {
@@ -2918,30 +2921,65 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Scrollable Smart Views */}
+                  {/* Smart Views: kompaktes Aufklapp-Menü statt horizontalem Scrollen (mobilfreundlich) */}
                   {orderedSecondaryViews.length > 0 && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 mail-scroll">
-                      {orderedSecondaryViews.map((viewId) => {
-                        const active = navView === viewId;
-                        const cnt = counts.viewCounts[viewId] || 0;
-                        return (
-                          <button
-                            key={viewId}
-                            type="button"
-                            onClick={() => switchView(viewId)}
-                            className={`px-2.5 py-1.5 rounded-full text-[11.5px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
-                              active
-                                ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-semibold'
-                                : 'bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
-                            }`}
-                          >
-                            <span>{VIEW_LABELS.get(viewId) || viewId}</span>
-                            {cnt > 0 && (
-                              <span className="tabular-nums opacity-75">{cnt}</span>
-                            )}
-                          </button>
-                        );
-                      })}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setViewFilterOpen((o) => !o)}
+                        aria-expanded={viewFilterOpen}
+                        aria-controls="smart-view-panel"
+                        className="w-full min-h-[40px] px-3 rounded-2xl bg-[var(--md-surface-subtle)] flex items-center justify-between gap-2 text-sm cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className="font-medium text-[var(--md-text-secondary)]">Filter</span>
+                          {!isFocusedTabSelected || !settings.focusedInboxEnabled ? (
+                            <span className="truncate rounded-full bg-[var(--md-primary-container)] px-2.5 py-0.5 text-xs font-semibold text-[var(--md-on-primary-container)]">
+                              {VIEW_LABELS.get(navView) || navView}
+                            </span>
+                          ) : (
+                            <span className="truncate text-xs text-[var(--md-text-muted)]">
+                              Alle Mails dieser Ansicht
+                            </span>
+                          )}
+                        </span>
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 text-[var(--md-text-muted)] transition-transform duration-150 ${
+                            viewFilterOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      {viewFilterOpen && (
+                        <div id="smart-view-panel" className="mt-2 grid grid-cols-2 gap-1.5">
+                          {orderedSecondaryViews.map((viewId) => {
+                            const active = navView === viewId;
+                            const cnt = counts.viewCounts[viewId] || 0;
+                            return (
+                              <button
+                                key={viewId}
+                                type="button"
+                                onClick={() => {
+                                  switchView(viewId);
+                                  setViewFilterOpen(false);
+                                }}
+                                aria-pressed={active}
+                                className={`min-h-[44px] px-3 py-2 rounded-2xl text-[13px] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-semibold'
+                                    : 'bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)] font-medium'
+                                }`}
+                              >
+                                <span className="leading-tight break-words min-w-0">
+                                  {VIEW_LABELS.get(viewId) || viewId}
+                                </span>
+                                {cnt > 0 && (
+                                  <span className="tabular-nums text-xs opacity-75 shrink-0">{cnt}</span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
 

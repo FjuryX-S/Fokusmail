@@ -12294,7 +12294,7 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
 	return Component;
 }
 // node_modules/lucide-react/dist/esm/icons/archive.mjs
-var __iconData$67 = {
+var __iconData$69 = {
 	name: "archive",
 	size: 24,
 	node: [
@@ -12316,10 +12316,10 @@ var __iconData$67 = {
 		}]
 	]
 };
-__iconData$67.node;
-var Archive = createLucideIcon(__iconData$67);
+__iconData$69.node;
+var Archive = createLucideIcon(__iconData$69);
 // node_modules/lucide-react/dist/esm/icons/arrow-down.mjs
-var __iconData$66 = {
+var __iconData$68 = {
 	name: "arrow-down",
 	size: 24,
 	node: [["path", {
@@ -12330,10 +12330,10 @@ var __iconData$66 = {
 		key: "1idqje"
 	}]]
 };
-__iconData$66.node;
-var ArrowDown = createLucideIcon(__iconData$66);
+__iconData$68.node;
+var ArrowDown = createLucideIcon(__iconData$68);
 // node_modules/lucide-react/dist/esm/icons/arrow-left-right.mjs
-var __iconData$65 = {
+var __iconData$67 = {
 	name: "arrow-left-right",
 	size: 24,
 	node: [
@@ -12355,10 +12355,10 @@ var __iconData$65 = {
 		}]
 	]
 };
-__iconData$65.node;
-var ArrowLeftRight = createLucideIcon(__iconData$65);
+__iconData$67.node;
+var ArrowLeftRight = createLucideIcon(__iconData$67);
 // node_modules/lucide-react/dist/esm/icons/arrow-left.mjs
-var __iconData$64 = {
+var __iconData$66 = {
 	name: "arrow-left",
 	size: 24,
 	node: [["path", {
@@ -12369,10 +12369,10 @@ var __iconData$64 = {
 		key: "x3x0zl"
 	}]]
 };
-__iconData$64.node;
-var ArrowLeft = createLucideIcon(__iconData$64);
+__iconData$66.node;
+var ArrowLeft = createLucideIcon(__iconData$66);
 // node_modules/lucide-react/dist/esm/icons/arrow-up.mjs
-var __iconData$63 = {
+var __iconData$65 = {
 	name: "arrow-up",
 	size: 24,
 	node: [["path", {
@@ -12383,10 +12383,10 @@ var __iconData$63 = {
 		key: "x0mq9r"
 	}]]
 };
-__iconData$63.node;
-var ArrowUp = createLucideIcon(__iconData$63);
+__iconData$65.node;
+var ArrowUp = createLucideIcon(__iconData$65);
 // node_modules/lucide-react/dist/esm/icons/battery-charging.mjs
-var __iconData$62 = {
+var __iconData$64 = {
 	name: "battery-charging",
 	size: 24,
 	node: [
@@ -12408,10 +12408,10 @@ var __iconData$62 = {
 		}]
 	]
 };
-__iconData$62.node;
-var BatteryCharging = createLucideIcon(__iconData$62);
+__iconData$64.node;
+var BatteryCharging = createLucideIcon(__iconData$64);
 // node_modules/lucide-react/dist/esm/icons/bell-ring.mjs
-var __iconData$61 = {
+var __iconData$63 = {
 	name: "bell-ring",
 	size: 24,
 	node: [
@@ -12433,10 +12433,10 @@ var __iconData$61 = {
 		}]
 	]
 };
-__iconData$61.node;
-var BellRing = createLucideIcon(__iconData$61);
+__iconData$63.node;
+var BellRing = createLucideIcon(__iconData$63);
 // node_modules/lucide-react/dist/esm/icons/bell.mjs
-var __iconData$60 = {
+var __iconData$62 = {
 	name: "bell",
 	size: 24,
 	node: [["path", {
@@ -12447,10 +12447,10 @@ var __iconData$60 = {
 		key: "11g9vi"
 	}]]
 };
-__iconData$60.node;
-var Bell = createLucideIcon(__iconData$60);
+__iconData$62.node;
+var Bell = createLucideIcon(__iconData$62);
 // node_modules/lucide-react/dist/esm/icons/check-check.mjs
-var __iconData$59 = {
+var __iconData$61 = {
 	name: "check-check",
 	size: 24,
 	node: [["path", {
@@ -12461,10 +12461,10 @@ var __iconData$59 = {
 		key: "ke71qq"
 	}]]
 };
-__iconData$59.node;
-var CheckCheck = createLucideIcon(__iconData$59);
+__iconData$61.node;
+var CheckCheck = createLucideIcon(__iconData$61);
 // node_modules/lucide-react/dist/esm/icons/check.mjs
-var __iconData$58 = {
+var __iconData$60 = {
 	name: "check",
 	size: 24,
 	node: [["path", {
@@ -12472,10 +12472,10 @@ var __iconData$58 = {
 		key: "1gmf2c"
 	}]]
 };
-__iconData$58.node;
-var Check = createLucideIcon(__iconData$58);
+__iconData$60.node;
+var Check = createLucideIcon(__iconData$60);
 // node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
-var __iconData$57 = {
+var __iconData$59 = {
 	name: "chevron-down",
 	size: 24,
 	node: [["path", {
@@ -12483,10 +12483,10 @@ var __iconData$57 = {
 		key: "qrunsl"
 	}]]
 };
-__iconData$57.node;
-var ChevronDown = createLucideIcon(__iconData$57);
+__iconData$59.node;
+var ChevronDown = createLucideIcon(__iconData$59);
 // node_modules/lucide-react/dist/esm/icons/chevron-up.mjs
-var __iconData$56 = {
+var __iconData$58 = {
 	name: "chevron-up",
 	size: 24,
 	node: [["path", {
@@ -12494,10 +12494,10 @@ var __iconData$56 = {
 		key: "153udz"
 	}]]
 };
-__iconData$56.node;
-var ChevronUp = createLucideIcon(__iconData$56);
+__iconData$58.node;
+var ChevronUp = createLucideIcon(__iconData$58);
 // node_modules/lucide-react/dist/esm/icons/circle-check.mjs
-var __iconData$55 = {
+var __iconData$57 = {
 	name: "circle-check",
 	size: 24,
 	node: [["circle", {
@@ -12511,10 +12511,10 @@ var __iconData$55 = {
 	}]],
 	aliases: ["check-circle-2"]
 };
-__iconData$55.node;
-var CircleCheck = createLucideIcon(__iconData$55);
+__iconData$57.node;
+var CircleCheck = createLucideIcon(__iconData$57);
 // node_modules/lucide-react/dist/esm/icons/circle-exclamation-point.mjs
-var __iconData$54 = {
+var __iconData$56 = {
 	name: "circle-exclamation-point",
 	size: 24,
 	node: [
@@ -12541,10 +12541,10 @@ var __iconData$54 = {
 	],
 	aliases: ["alert-circle", "circle-alert"]
 };
-__iconData$54.node;
-var CircleExclamationPoint = createLucideIcon(__iconData$54);
+__iconData$56.node;
+var CircleExclamationPoint = createLucideIcon(__iconData$56);
 // node_modules/lucide-react/dist/esm/icons/clock.mjs
-var __iconData$53 = {
+var __iconData$55 = {
 	name: "clock",
 	size: 24,
 	node: [["circle", {
@@ -12557,10 +12557,10 @@ var __iconData$53 = {
 		key: "mmk7yg"
 	}]]
 };
-__iconData$53.node;
-var Clock = createLucideIcon(__iconData$53);
+__iconData$55.node;
+var Clock = createLucideIcon(__iconData$55);
 // node_modules/lucide-react/dist/esm/icons/copy.mjs
-var __iconData$52 = {
+var __iconData$54 = {
 	name: "copy",
 	size: 24,
 	node: [["rect", {
@@ -12576,10 +12576,10 @@ var __iconData$52 = {
 		key: "zix9uf"
 	}]]
 };
-__iconData$52.node;
-var Copy = createLucideIcon(__iconData$52);
+__iconData$54.node;
+var Copy = createLucideIcon(__iconData$54);
 // node_modules/lucide-react/dist/esm/icons/download.mjs
-var __iconData$51 = {
+var __iconData$53 = {
 	name: "download",
 	size: 24,
 	node: [
@@ -12597,10 +12597,10 @@ var __iconData$51 = {
 		}]
 	]
 };
-__iconData$51.node;
-var Download = createLucideIcon(__iconData$51);
+__iconData$53.node;
+var Download = createLucideIcon(__iconData$53);
 // node_modules/lucide-react/dist/esm/icons/ellipsis-vertical.mjs
-var __iconData$50 = {
+var __iconData$52 = {
 	name: "ellipsis-vertical",
 	size: 24,
 	node: [
@@ -12625,10 +12625,10 @@ var __iconData$50 = {
 	],
 	aliases: ["more-vertical"]
 };
-__iconData$50.node;
-var EllipsisVertical = createLucideIcon(__iconData$50);
+__iconData$52.node;
+var EllipsisVertical = createLucideIcon(__iconData$52);
 // node_modules/lucide-react/dist/esm/icons/external-link.mjs
-var __iconData$49 = {
+var __iconData$51 = {
 	name: "external-link",
 	size: 24,
 	node: [
@@ -12646,10 +12646,10 @@ var __iconData$49 = {
 		}]
 	]
 };
-__iconData$49.node;
-var ExternalLink = createLucideIcon(__iconData$49);
+__iconData$51.node;
+var ExternalLink = createLucideIcon(__iconData$51);
 // node_modules/lucide-react/dist/esm/icons/eye-off.mjs
-var __iconData$48 = {
+var __iconData$50 = {
 	name: "eye-off",
 	size: 24,
 	node: [
@@ -12671,10 +12671,10 @@ var __iconData$48 = {
 		}]
 	]
 };
-__iconData$48.node;
-var EyeOff = createLucideIcon(__iconData$48);
+__iconData$50.node;
+var EyeOff = createLucideIcon(__iconData$50);
 // node_modules/lucide-react/dist/esm/icons/eye.mjs
-var __iconData$47 = {
+var __iconData$49 = {
 	name: "eye",
 	size: 24,
 	node: [["path", {
@@ -12687,10 +12687,10 @@ var __iconData$47 = {
 		key: "1v7zrd"
 	}]]
 };
-__iconData$47.node;
-var Eye = createLucideIcon(__iconData$47);
+__iconData$49.node;
+var Eye = createLucideIcon(__iconData$49);
 // node_modules/lucide-react/dist/esm/icons/file-pen.mjs
-var __iconData$46 = {
+var __iconData$48 = {
 	name: "file-pen",
 	size: 24,
 	node: [
@@ -12709,10 +12709,10 @@ var __iconData$46 = {
 	],
 	aliases: ["file-edit"]
 };
-__iconData$46.node;
-var FilePen = createLucideIcon(__iconData$46);
+__iconData$48.node;
+var FilePen = createLucideIcon(__iconData$48);
 // node_modules/lucide-react/dist/esm/icons/file-text.mjs
-var __iconData$45 = {
+var __iconData$47 = {
 	name: "file-text",
 	size: 24,
 	node: [
@@ -12738,10 +12738,10 @@ var __iconData$45 = {
 		}]
 	]
 };
-__iconData$45.node;
-var FileText = createLucideIcon(__iconData$45);
+__iconData$47.node;
+var FileText = createLucideIcon(__iconData$47);
 // node_modules/lucide-react/dist/esm/icons/folder-open.mjs
-var __iconData$44 = {
+var __iconData$46 = {
 	name: "folder-open",
 	size: 24,
 	node: [["path", {
@@ -12749,10 +12749,31 @@ var __iconData$44 = {
 		key: "usdka0"
 	}]]
 };
-__iconData$44.node;
-var FolderOpen = createLucideIcon(__iconData$44);
+__iconData$46.node;
+var FolderOpen = createLucideIcon(__iconData$46);
+// node_modules/lucide-react/dist/esm/icons/folder-plus.mjs
+var __iconData$45 = {
+	name: "folder-plus",
+	size: 24,
+	node: [
+		["path", {
+			d: "M12 10v6",
+			key: "1bos4e"
+		}],
+		["path", {
+			d: "M9 13h6",
+			key: "1uhe8q"
+		}],
+		["path", {
+			d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
+			key: "1kt360"
+		}]
+	]
+};
+__iconData$45.node;
+var FolderPlus = createLucideIcon(__iconData$45);
 // node_modules/lucide-react/dist/esm/icons/folder.mjs
-var __iconData$43 = {
+var __iconData$44 = {
 	name: "folder",
 	size: 24,
 	node: [["path", {
@@ -12760,10 +12781,10 @@ var __iconData$43 = {
 		key: "1kt360"
 	}]]
 };
-__iconData$43.node;
-var Folder = createLucideIcon(__iconData$43);
+__iconData$44.node;
+var Folder = createLucideIcon(__iconData$44);
 // node_modules/lucide-react/dist/esm/icons/forward.mjs
-var __iconData$42 = {
+var __iconData$43 = {
 	name: "forward",
 	size: 24,
 	node: [["path", {
@@ -12774,10 +12795,10 @@ var __iconData$42 = {
 		key: "jmiej9"
 	}]]
 };
-__iconData$42.node;
-var Forward = createLucideIcon(__iconData$42);
+__iconData$43.node;
+var Forward = createLucideIcon(__iconData$43);
 // node_modules/lucide-react/dist/esm/icons/funnel.mjs
-var __iconData$41 = {
+var __iconData$42 = {
 	name: "funnel",
 	size: 24,
 	node: [["path", {
@@ -12786,10 +12807,10 @@ var __iconData$41 = {
 	}]],
 	aliases: ["filter"]
 };
-__iconData$41.node;
-var Funnel = createLucideIcon(__iconData$41);
+__iconData$42.node;
+var Funnel = createLucideIcon(__iconData$42);
 // node_modules/lucide-react/dist/esm/icons/inbox.mjs
-var __iconData$40 = {
+var __iconData$41 = {
 	name: "inbox",
 	size: 24,
 	node: [["polyline", {
@@ -12800,10 +12821,10 @@ var __iconData$40 = {
 		key: "1gpv7n"
 	}]]
 };
-__iconData$40.node;
-var Inbox = createLucideIcon(__iconData$40);
+__iconData$41.node;
+var Inbox = createLucideIcon(__iconData$41);
 // node_modules/lucide-react/dist/esm/icons/key-round.mjs
-var __iconData$39 = {
+var __iconData$40 = {
 	name: "key-round",
 	size: 24,
 	node: [["path", {
@@ -12817,10 +12838,10 @@ var __iconData$39 = {
 		key: "w0ekpg"
 	}]]
 };
-__iconData$39.node;
-var KeyRound = createLucideIcon(__iconData$39);
+__iconData$40.node;
+var KeyRound = createLucideIcon(__iconData$40);
 // node_modules/lucide-react/dist/esm/icons/laptop.mjs
-var __iconData$38 = {
+var __iconData$39 = {
 	name: "laptop",
 	size: 24,
 	node: [["path", {
@@ -12831,10 +12852,10 @@ var __iconData$38 = {
 		key: "14rxg9"
 	}]]
 };
-__iconData$38.node;
-var Laptop = createLucideIcon(__iconData$38);
+__iconData$39.node;
+var Laptop = createLucideIcon(__iconData$39);
 // node_modules/lucide-react/dist/esm/icons/link-horizontal.mjs
-var __iconData$37 = {
+var __iconData$38 = {
 	name: "link-horizontal",
 	size: 24,
 	node: [
@@ -12856,10 +12877,10 @@ var __iconData$37 = {
 	],
 	aliases: ["link-2"]
 };
-__iconData$37.node;
-var LinkHorizontal = createLucideIcon(__iconData$37);
+__iconData$38.node;
+var LinkHorizontal = createLucideIcon(__iconData$38);
 // node_modules/lucide-react/dist/esm/icons/loader-circle.mjs
-var __iconData$36 = {
+var __iconData$37 = {
 	name: "loader-circle",
 	size: 24,
 	node: [["path", {
@@ -12868,10 +12889,10 @@ var __iconData$36 = {
 	}]],
 	aliases: ["loader-2"]
 };
-__iconData$36.node;
-var LoaderCircle = createLucideIcon(__iconData$36);
+__iconData$37.node;
+var LoaderCircle = createLucideIcon(__iconData$37);
 // node_modules/lucide-react/dist/esm/icons/lock.mjs
-var __iconData$35 = {
+var __iconData$36 = {
 	name: "lock",
 	size: 24,
 	node: [["rect", {
@@ -12887,10 +12908,10 @@ var __iconData$35 = {
 		key: "fwvmzm"
 	}]]
 };
-__iconData$35.node;
-var Lock = createLucideIcon(__iconData$35);
+__iconData$36.node;
+var Lock = createLucideIcon(__iconData$36);
 // node_modules/lucide-react/dist/esm/icons/mail-check.mjs
-var __iconData$34 = {
+var __iconData$35 = {
 	name: "mail-check",
 	size: 24,
 	node: [
@@ -12908,10 +12929,10 @@ var __iconData$34 = {
 		}]
 	]
 };
-__iconData$34.node;
-var MailCheck = createLucideIcon(__iconData$34);
+__iconData$35.node;
+var MailCheck = createLucideIcon(__iconData$35);
 // node_modules/lucide-react/dist/esm/icons/mail-open.mjs
-var __iconData$33 = {
+var __iconData$34 = {
 	name: "mail-open",
 	size: 24,
 	node: [["path", {
@@ -12922,10 +12943,10 @@ var __iconData$33 = {
 		key: "1qfld7"
 	}]]
 };
-__iconData$33.node;
-var MailOpen = createLucideIcon(__iconData$33);
+__iconData$34.node;
+var MailOpen = createLucideIcon(__iconData$34);
 // node_modules/lucide-react/dist/esm/icons/mail.mjs
-var __iconData$32 = {
+var __iconData$33 = {
 	name: "mail",
 	size: 24,
 	node: [["path", {
@@ -12940,10 +12961,10 @@ var __iconData$32 = {
 		key: "izxlao"
 	}]]
 };
-__iconData$32.node;
-var Mail = createLucideIcon(__iconData$32);
+__iconData$33.node;
+var Mail = createLucideIcon(__iconData$33);
 // node_modules/lucide-react/dist/esm/icons/maximize-2.mjs
-var __iconData$31 = {
+var __iconData$32 = {
 	name: "maximize-2",
 	size: 24,
 	node: [
@@ -12965,10 +12986,10 @@ var __iconData$31 = {
 		}]
 	]
 };
-__iconData$31.node;
-var Maximize2 = createLucideIcon(__iconData$31);
+__iconData$32.node;
+var Maximize2 = createLucideIcon(__iconData$32);
 // node_modules/lucide-react/dist/esm/icons/menu.mjs
-var __iconData$30 = {
+var __iconData$31 = {
 	name: "menu",
 	size: 24,
 	node: [
@@ -12986,10 +13007,10 @@ var __iconData$30 = {
 		}]
 	]
 };
-__iconData$30.node;
-var Menu = createLucideIcon(__iconData$30);
+__iconData$31.node;
+var Menu = createLucideIcon(__iconData$31);
 // node_modules/lucide-react/dist/esm/icons/moon.mjs
-var __iconData$29 = {
+var __iconData$30 = {
 	name: "moon",
 	size: 24,
 	node: [["path", {
@@ -12997,10 +13018,10 @@ var __iconData$29 = {
 		key: "kfwtm"
 	}]]
 };
-__iconData$29.node;
-var Moon = createLucideIcon(__iconData$29);
+__iconData$30.node;
+var Moon = createLucideIcon(__iconData$30);
 // node_modules/lucide-react/dist/esm/icons/palette.mjs
-var __iconData$28 = {
+var __iconData$29 = {
 	name: "palette",
 	size: 24,
 	node: [
@@ -13038,10 +13059,10 @@ var __iconData$28 = {
 		}]
 	]
 };
-__iconData$28.node;
-var Palette = createLucideIcon(__iconData$28);
+__iconData$29.node;
+var Palette = createLucideIcon(__iconData$29);
 // node_modules/lucide-react/dist/esm/icons/paperclip.mjs
-var __iconData$27 = {
+var __iconData$28 = {
 	name: "paperclip",
 	size: 24,
 	node: [["path", {
@@ -13049,10 +13070,10 @@ var __iconData$27 = {
 		key: "1miecu"
 	}]]
 };
-__iconData$27.node;
-var Paperclip = createLucideIcon(__iconData$27);
+__iconData$28.node;
+var Paperclip = createLucideIcon(__iconData$28);
 // node_modules/lucide-react/dist/esm/icons/play.mjs
-var __iconData$26 = {
+var __iconData$27 = {
 	name: "play",
 	size: 24,
 	node: [["path", {
@@ -13060,10 +13081,10 @@ var __iconData$26 = {
 		key: "10ikf1"
 	}]]
 };
-__iconData$26.node;
-var Play = createLucideIcon(__iconData$26);
+__iconData$27.node;
+var Play = createLucideIcon(__iconData$27);
 // node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData$25 = {
+var __iconData$26 = {
 	name: "plus",
 	size: 24,
 	node: [["path", {
@@ -13074,10 +13095,10 @@ var __iconData$25 = {
 		key: "s699le"
 	}]]
 };
-__iconData$25.node;
-var Plus = createLucideIcon(__iconData$25);
+__iconData$26.node;
+var Plus = createLucideIcon(__iconData$26);
 // node_modules/lucide-react/dist/esm/icons/receipt.mjs
-var __iconData$24 = {
+var __iconData$25 = {
 	name: "receipt",
 	size: 24,
 	node: [
@@ -13095,10 +13116,10 @@ var __iconData$24 = {
 		}]
 	]
 };
-__iconData$24.node;
-var Receipt = createLucideIcon(__iconData$24);
+__iconData$25.node;
+var Receipt = createLucideIcon(__iconData$25);
 // node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-var __iconData$23 = {
+var __iconData$24 = {
 	name: "refresh-cw",
 	size: 24,
 	node: [
@@ -13120,10 +13141,10 @@ var __iconData$23 = {
 		}]
 	]
 };
-__iconData$23.node;
-var RefreshCw = createLucideIcon(__iconData$23);
+__iconData$24.node;
+var RefreshCw = createLucideIcon(__iconData$24);
 // node_modules/lucide-react/dist/esm/icons/reply.mjs
-var __iconData$22 = {
+var __iconData$23 = {
 	name: "reply",
 	size: 24,
 	node: [["path", {
@@ -13134,10 +13155,10 @@ var __iconData$22 = {
 		key: "nvlc11"
 	}]]
 };
-__iconData$22.node;
-var Reply = createLucideIcon(__iconData$22);
+__iconData$23.node;
+var Reply = createLucideIcon(__iconData$23);
 // node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
-var __iconData$21 = {
+var __iconData$22 = {
 	name: "rotate-ccw",
 	size: 24,
 	node: [["path", {
@@ -13148,10 +13169,10 @@ var __iconData$21 = {
 		key: "1xhq8a"
 	}]]
 };
-__iconData$21.node;
-var RotateCcw = createLucideIcon(__iconData$21);
+__iconData$22.node;
+var RotateCcw = createLucideIcon(__iconData$22);
 // node_modules/lucide-react/dist/esm/icons/save.mjs
-var __iconData$20 = {
+var __iconData$21 = {
 	name: "save",
 	size: 24,
 	node: [
@@ -13169,10 +13190,10 @@ var __iconData$20 = {
 		}]
 	]
 };
-__iconData$20.node;
-var Save = createLucideIcon(__iconData$20);
+__iconData$21.node;
+var Save = createLucideIcon(__iconData$21);
 // node_modules/lucide-react/dist/esm/icons/search.mjs
-var __iconData$19 = {
+var __iconData$20 = {
 	name: "search",
 	size: 24,
 	node: [["path", {
@@ -13185,10 +13206,10 @@ var __iconData$19 = {
 		key: "4ej97u"
 	}]]
 };
-__iconData$19.node;
-var Search = createLucideIcon(__iconData$19);
+__iconData$20.node;
+var Search = createLucideIcon(__iconData$20);
 // node_modules/lucide-react/dist/esm/icons/send.mjs
-var __iconData$18 = {
+var __iconData$19 = {
 	name: "send",
 	size: 24,
 	node: [["path", {
@@ -13199,10 +13220,10 @@ var __iconData$18 = {
 		key: "zlf921"
 	}]]
 };
-__iconData$18.node;
-var Send = createLucideIcon(__iconData$18);
+__iconData$19.node;
+var Send = createLucideIcon(__iconData$19);
 // node_modules/lucide-react/dist/esm/icons/settings.mjs
-var __iconData$17 = {
+var __iconData$18 = {
 	name: "settings",
 	size: 24,
 	node: [["path", {
@@ -13215,10 +13236,10 @@ var __iconData$17 = {
 		key: "1v7zrd"
 	}]]
 };
-__iconData$17.node;
-var Settings = createLucideIcon(__iconData$17);
+__iconData$18.node;
+var Settings = createLucideIcon(__iconData$18);
 // node_modules/lucide-react/dist/esm/icons/share.mjs
-var __iconData$16 = {
+var __iconData$17 = {
 	name: "share",
 	size: 24,
 	node: [
@@ -13236,10 +13257,10 @@ var __iconData$16 = {
 		}]
 	]
 };
-__iconData$16.node;
-var Share = createLucideIcon(__iconData$16);
+__iconData$17.node;
+var Share = createLucideIcon(__iconData$17);
 // node_modules/lucide-react/dist/esm/icons/shield-check.mjs
-var __iconData$15 = {
+var __iconData$16 = {
 	name: "shield-check",
 	size: 24,
 	node: [["path", {
@@ -13250,10 +13271,10 @@ var __iconData$15 = {
 		key: "dzmm74"
 	}]]
 };
-__iconData$15.node;
-var ShieldCheck = createLucideIcon(__iconData$15);
+__iconData$16.node;
+var ShieldCheck = createLucideIcon(__iconData$16);
 // node_modules/lucide-react/dist/esm/icons/shield-exclamation-point.mjs
-var __iconData$14 = {
+var __iconData$15 = {
 	name: "shield-exclamation-point",
 	size: 24,
 	node: [
@@ -13272,10 +13293,10 @@ var __iconData$14 = {
 	],
 	aliases: ["shield-alert"]
 };
-__iconData$14.node;
-var ShieldExclamationPoint = createLucideIcon(__iconData$14);
+__iconData$15.node;
+var ShieldExclamationPoint = createLucideIcon(__iconData$15);
 // node_modules/lucide-react/dist/esm/icons/sliders-horizontal.mjs
-var __iconData$13 = {
+var __iconData$14 = {
 	name: "sliders-horizontal",
 	size: 24,
 	node: [
@@ -13317,10 +13338,10 @@ var __iconData$13 = {
 		}]
 	]
 };
-__iconData$13.node;
-var SlidersHorizontal = createLucideIcon(__iconData$13);
+__iconData$14.node;
+var SlidersHorizontal = createLucideIcon(__iconData$14);
 // node_modules/lucide-react/dist/esm/icons/smartphone.mjs
-var __iconData$12 = {
+var __iconData$13 = {
 	name: "smartphone",
 	size: 24,
 	node: [["rect", {
@@ -13336,10 +13357,10 @@ var __iconData$12 = {
 		key: "mhygvu"
 	}]]
 };
-__iconData$12.node;
-var Smartphone = createLucideIcon(__iconData$12);
+__iconData$13.node;
+var Smartphone = createLucideIcon(__iconData$13);
 // node_modules/lucide-react/dist/esm/icons/sparkles.mjs
-var __iconData$11 = {
+var __iconData$12 = {
 	name: "sparkles",
 	size: 24,
 	node: [
@@ -13364,10 +13385,10 @@ var __iconData$11 = {
 	],
 	aliases: ["stars"]
 };
-__iconData$11.node;
-var Sparkles = createLucideIcon(__iconData$11);
+__iconData$12.node;
+var Sparkles = createLucideIcon(__iconData$12);
 // node_modules/lucide-react/dist/esm/icons/square-pen.mjs
-var __iconData$10 = {
+var __iconData$11 = {
 	name: "square-pen",
 	size: 24,
 	node: [["path", {
@@ -13383,10 +13404,10 @@ var __iconData$10 = {
 		"pen-square"
 	]
 };
-__iconData$10.node;
-var SquarePen = createLucideIcon(__iconData$10);
+__iconData$11.node;
+var SquarePen = createLucideIcon(__iconData$11);
 // node_modules/lucide-react/dist/esm/icons/star.mjs
-var __iconData$9 = {
+var __iconData$10 = {
 	name: "star",
 	size: 24,
 	node: [["path", {
@@ -13394,10 +13415,10 @@ var __iconData$9 = {
 		key: "1ijqcx"
 	}]]
 };
-__iconData$9.node;
-var Star = createLucideIcon(__iconData$9);
+__iconData$10.node;
+var Star = createLucideIcon(__iconData$10);
 // node_modules/lucide-react/dist/esm/icons/sun.mjs
-var __iconData$8 = {
+var __iconData$9 = {
 	name: "sun",
 	size: 24,
 	node: [
@@ -13441,8 +13462,25 @@ var __iconData$8 = {
 		}]
 	]
 };
+__iconData$9.node;
+var Sun = createLucideIcon(__iconData$9);
+// node_modules/lucide-react/dist/esm/icons/tag.mjs
+var __iconData$8 = {
+	name: "tag",
+	size: 24,
+	node: [["path", {
+		d: "M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z",
+		key: "vktsd0"
+	}], ["circle", {
+		cx: "7.5",
+		cy: "7.5",
+		r: ".5",
+		fill: "currentColor",
+		key: "kqv944"
+	}]]
+};
 __iconData$8.node;
-var Sun = createLucideIcon(__iconData$8);
+var Tag = createLucideIcon(__iconData$8);
 // node_modules/lucide-react/dist/esm/icons/trash.mjs
 var __iconData$7 = {
 	name: "trash",
@@ -14350,6 +14388,8 @@ function parseRawFetchedMessage(item) {
 		bodyHtml: html,
 		receivedAt,
 		isRead: Boolean(item.isRead),
+		...item.isStarred ? { isStarred: true } : {},
+		...Array.isArray(item.keywords) && item.keywords.length > 0 ? { keywords: item.keywords } : {},
 		hasUnsubscribeHeader,
 		hasExternalImages
 	};
@@ -14936,6 +14976,83 @@ async function applyServerActions(req) {
 			status: "offline_no_server",
 			message: "Änderung nicht übertragen.",
 			results: []
+		};
+	} finally {
+		window.clearTimeout(timeout);
+	}
+}
+/**
+* Creates and subscribes a folder (e.g. "Sonstiges") on the IMAP server.
+* Treats an already existing folder gracefully as success.
+*/
+async function createMailbox(req) {
+	if (Capacitor.isNativePlatform()) try {
+		const res = await FokusMailNative.createFolder({
+			host: req.imapHost,
+			port: req.imapPort,
+			username: req.username,
+			password: req.password,
+			mailbox: req.mailbox
+		});
+		if (res.ok) return {
+			ok: true,
+			status: "ok",
+			alreadyExists: Boolean(res.alreadyExists),
+			message: res.message || "Ordner angelegt."
+		};
+		return {
+			ok: false,
+			status: mapNativeStatus(res.code),
+			message: res.message || "Ordner konnte nicht angelegt werden."
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "server_error",
+			message: "Ordner konnte nicht angelegt werden."
+		};
+	}
+	const controller = new AbortController();
+	const timeout = window.setTimeout(() => controller.abort(), 22e3);
+	try {
+		const res = await fetch("/api/imap/create-folder", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-Requested-With": "FokusMail"
+			},
+			body: JSON.stringify({
+				imapHost: req.imapHost,
+				imapPort: req.imapPort,
+				username: req.username,
+				password: req.password,
+				mailbox: req.mailbox
+			}),
+			signal: controller.signal,
+			cache: "no-store"
+		});
+		if (!(res.headers.get("content-type") || "").includes("application/json")) return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Kein Mail-Sync-Server erreichbar."
+		};
+		const data = await res.json();
+		if (res.ok && data.ok) return {
+			ok: true,
+			status: "ok",
+			alreadyExists: Boolean(data.alreadyExists),
+			message: data.message || "Ordner angelegt."
+		};
+		return {
+			ok: false,
+			status: res.status === 401 ? "auth_failed" : "server_error",
+			message: data.message || "Ordner konnte nicht angelegt werden."
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Ordner konnte nicht angelegt werden."
 		};
 	} finally {
 		window.clearTimeout(timeout);
@@ -15957,6 +16074,312 @@ var MailboxSettings = ({ account, onSave, onChangeSyncDepth }) => {
 		})]
 	});
 };
+// src/lib/serverSorting.ts
+var FOKUSMAIL_RELEVANT_KEYWORD = "$fokusmail_relevant";
+var FOKUSMAIL_OTHER_KEYWORD = "$fokusmail_other";
+var THUNDERBIRD_RELEVANT_KEYWORD = "$label1";
+var THUNDERBIRD_OTHER_KEYWORD = "$label5";
+var DEFAULT_OTHER_FOLDER_PATH = "Sonstiges";
+var DEFAULT_SERVER_SORTING = {
+	keywordMode: "fokusmail",
+	moveOtherToFolder: false,
+	otherFolderPath: DEFAULT_OTHER_FOLDER_PATH
+};
+/** Returns normalized server-sorting settings for an account. */
+function getEffectiveServerSorting(settings) {
+	return {
+		keywordMode: settings?.keywordMode ?? DEFAULT_SERVER_SORTING.keywordMode,
+		moveOtherToFolder: Boolean(settings?.moveOtherToFolder),
+		otherFolderPath: normalizeOtherFolderPath(settings?.otherFolderPath ?? "Sonstiges")
+	};
+}
+/** Normalizes a user-provided folder path for "Sonstiges" (e.g. "Sonstiges" or "INBOX/Sonstiges"). */
+function normalizeOtherFolderPath(raw) {
+	const clean = raw.replace(/[\r\n\0\x01-\x1f\x7f]/g, "").trim().replace(/^[/\\]+|[/\\]+$/g, "");
+	if (!clean || clean.length > 120) return DEFAULT_OTHER_FOLDER_PATH;
+	return clean;
+}
+/**
+* Resolves a stored Relevant/Other classification from IMAP keywords returned by
+* the server. Always respects FokusMail keywords and also reads Thunderbird
+* `$label1` / `$label5` tags when `mode === 'thunderbird'`.
+*/
+function detectCategoryFromKeywords(keywords, mode = "fokusmail") {
+	if (!keywords || keywords.length === 0 || mode === "off") return null;
+	const lower = new Set(keywords.map((k) => k.toLowerCase()));
+	if (lower.has("$fokusmail_relevant")) return "relevant";
+	if (lower.has("$fokusmail_other")) return "other";
+	if (mode === "thunderbird") {
+		if (lower.has("$label1")) return "relevant";
+		if (lower.has("$label5")) return "other";
+	}
+	return null;
+}
+/**
+* Builds the minimal add/remove IMAP keyword patch for a Relevant/Other choice.
+* Never removes unrelated Thunderbird tags (`$label2`..`$label4`, `$Forwarded`, etc.).
+*/
+function buildCategoryKeywordPatch(category, settings) {
+	const mode = settings?.keywordMode ?? "off";
+	if (mode === "off") return null;
+	if (mode === "thunderbird") return category === "relevant" ? {
+		addKeywords: [THUNDERBIRD_RELEVANT_KEYWORD],
+		removeKeywords: [THUNDERBIRD_OTHER_KEYWORD]
+	} : {
+		addKeywords: [THUNDERBIRD_OTHER_KEYWORD],
+		removeKeywords: [THUNDERBIRD_RELEVANT_KEYWORD]
+	};
+	return category === "relevant" ? {
+		addKeywords: [FOKUSMAIL_RELEVANT_KEYWORD],
+		removeKeywords: [FOKUSMAIL_OTHER_KEYWORD]
+	} : {
+		addKeywords: [FOKUSMAIL_OTHER_KEYWORD],
+		removeKeywords: [FOKUSMAIL_RELEVANT_KEYWORD]
+	};
+}
+/** Returns true when `mailboxPath` is the account's configured "Sonstiges" server folder. */
+function matchesOtherFolder(mailboxPath, settings) {
+	if (!settings?.moveOtherToFolder) return false;
+	const target = normalizeOtherFolderPath(settings.otherFolderPath).toLowerCase();
+	const normalized = mailboxPath.trim().toLowerCase();
+	if (!normalized || isInboxPath(normalized)) return false;
+	return normalized === target;
+}
+/**
+* Resolves the physical server mailbox path for an inbox message when optional
+* "Sonstiges" folder sorting is enabled. Returns null when no move should happen.
+*/
+function resolveCategoryServerDestination(category, folder, account) {
+	if (folder !== "inbox" || !account.serverSorting?.moveOtherToFolder) return null;
+	if (category === "relevant") return "INBOX";
+	const configured = normalizeOtherFolderPath(account.serverSorting.otherFolderPath);
+	const existing = (account.mailboxes ?? []).find((m) => m.path.toLowerCase() === configured.toLowerCase());
+	return existing ? existing.path : configured;
+}
+// src/components/AccountServerSortingSettings.tsx
+var KEYWORD_MODE_OPTIONS = [
+	{
+		id: "fokusmail",
+		label: "FokusMail",
+		hint: "Speichert $fokusmail_relevant / $fokusmail_other am Server. Mails bleiben in Thunderbird normal im Posteingang."
+	},
+	{
+		id: "thunderbird",
+		label: "Thunderbird",
+		hint: "Nutzt Thunderbird-Tags ($label1 „Wichtig“ / $label5 „Später“). In Thunderbird direkt als farbige Schlagwörter sichtbar."
+	},
+	{
+		id: "off",
+		label: "Aus",
+		hint: "Sortierung wird nur lokal auf diesem Gerät gespeichert."
+	}
+];
+var AccountServerSortingSettings = ({ account, onUpdateAccount, onSaveMailboxes }) => {
+	const [open, setOpen] = import_react.useState(false);
+	const [busy, setBusy] = import_react.useState(false);
+	const [error, setError] = import_react.useState("");
+	const [statusMsg, setStatusMsg] = import_react.useState("");
+	const sorting = getEffectiveServerSorting(account.serverSorting);
+	const [folderInput, setFolderInput] = import_react.useState(sorting.otherFolderPath);
+	const updateSorting = (patch) => {
+		setError("");
+		setStatusMsg("");
+		onUpdateAccount({ serverSorting: {
+			...sorting,
+			...patch
+		} });
+	};
+	const handleCreateAndEnableFolder = async () => {
+		setError("");
+		setStatusMsg("");
+		const targetPath = normalizeOtherFolderPath(folderInput);
+		setFolderInput(targetPath);
+		setBusy(true);
+		try {
+			const creds = await loadAccountCredentials(account.id);
+			if (!creds) {
+				setError("Keine Zugangsdaten gespeichert. Bitte melde dich zuerst über „Anmelden“ an.");
+				return;
+			}
+			const createRes = await createMailbox({
+				imapHost: account.imapHost,
+				imapPort: account.imapPort,
+				username: creds.username,
+				password: creds.password,
+				mailbox: targetPath
+			});
+			if (!createRes.ok) {
+				setError(createRes.message);
+				return;
+			}
+			const listRes = await listMailboxes({
+				imapHost: account.imapHost,
+				imapPort: account.imapPort,
+				username: creds.username,
+				password: creds.password
+			});
+			const baseBoxes = listRes.ok ? buildMailboxSettings(listRes.mailboxes, account.mailboxes, { autoEnableSubfolders: true }) : [...account.mailboxes ?? []];
+			const nextBoxes = baseBoxes.some((b) => b.path.toLowerCase() === targetPath.toLowerCase()) ? baseBoxes.map((b) => b.path.toLowerCase() === targetPath.toLowerCase() ? {
+				...b,
+				enabled: true,
+				target: "inbox"
+			} : b) : [...baseBoxes, {
+				path: targetPath,
+				name: targetPath,
+				role: "other",
+				target: "inbox",
+				enabled: true
+			}];
+			onUpdateAccount({ serverSorting: {
+				...sorting,
+				moveOtherToFolder: true,
+				otherFolderPath: targetPath
+			} });
+			onSaveMailboxes(nextBoxes);
+			setStatusMsg(createRes.alreadyExists ? `Ordner „${targetPath}“ war bereits vorhanden, wurde abonniert und aktiviert.` : `Ordner „${targetPath}“ wurde auf dem Server angelegt, abonniert und aktiviert.`);
+		} finally {
+			setBusy(false);
+		}
+	};
+	const badgeText = sorting.keywordMode === "thunderbird" ? "Thunderbird-Tags" : sorting.keywordMode === "fokusmail" ? "IMAP-Keywords" : "Nur lokal";
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "border-t border-[var(--md-outline)]",
+		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+			type: "button",
+			onClick: () => setOpen((o) => !o),
+			"aria-expanded": open,
+			className: "w-full min-h-[48px] px-5 flex items-center justify-between gap-3 text-left cursor-pointer",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+				className: "text-sm font-medium text-[var(--md-text)] flex items-center gap-2 min-w-0",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "truncate",
+					children: "Server-Sortierung (Relevant & Sonstiges)"
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+					className: "shrink-0 text-[11px] font-normal text-[var(--md-text-muted)]",
+					children: [badgeText, sorting.moveOtherToFolder ? ` + Ordner` : ""]
+				})]
+			}), /* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: `h-4 w-4 shrink-0 text-[var(--md-text-muted)] transition-transform duration-150 ${open ? "rotate-180" : ""}` })]
+		}), open && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "px-5 pb-5 space-y-4",
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+					className: "text-xs leading-relaxed text-[var(--md-text-muted)]",
+					children: [
+						"Speichert deine Einteilung in ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "Relevant" }),
+						" und ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "Sonstiges" }),
+						" direkt auf dem Mailserver (z. B. Posteo), damit sie auf Android, Linux und anderen Geräten erhalten bleibt – vollständig kompatibel mit ",
+						/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "Thunderbird" }),
+						"."
+					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "space-y-1.5",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center gap-1.5 text-xs font-semibold text-[var(--md-text)]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Tag, { className: "h-3.5 w-3.5 text-[var(--md-primary)]" }), "Server-Markierung (IMAP-Keywords)"]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "inline-flex flex-wrap rounded-full bg-[var(--md-surface-subtle)] p-1 gap-1",
+							children: KEYWORD_MODE_OPTIONS.map((opt) => {
+								const active = sorting.keywordMode === opt.id;
+								return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => updateSorting({ keywordMode: opt.id }),
+									className: `min-h-[32px] rounded-full px-3 text-xs font-medium transition-colors cursor-pointer ${active ? "bg-[var(--md-primary)] text-[var(--md-on-primary)]" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+									children: opt.label
+								}, opt.id);
+							})
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "text-[11px] text-[var(--md-text-muted)]",
+							children: KEYWORD_MODE_OPTIONS.find((o) => o.id === sorting.keywordMode)?.hint
+						})
+					]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4 border border-[var(--md-outline)] space-y-3",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-start justify-between gap-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-1.5 text-xs font-semibold text-[var(--md-text)]",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(FolderPlus, { className: "h-3.5 w-3.5 text-[var(--md-primary)]" }), "„Sonstiges“ zusätzlich in Server-Ordner verschieben"]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+								className: "mt-0.5 text-[11px] text-[var(--md-text-muted)]",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "Relevant" }),
+									" bleibt im Posteingang; nur ",
+									/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: "Sonstiges" }),
+									" wird physisch in einen eigenen Ordner abgelegt – ideal für einen aufgeräumten Posteingang in Thunderbird."
+								]
+							})] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								role: "switch",
+								"aria-checked": sorting.moveOtherToFolder,
+								"aria-label": "Sonstiges in Server-Ordner verschieben",
+								onClick: () => updateSorting({
+									moveOtherToFolder: !sorting.moveOtherToFolder,
+									otherFolderPath: normalizeOtherFolderPath(folderInput)
+								}),
+								className: `relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${sorting.moveOtherToFolder ? "bg-[var(--md-primary)]" : "bg-[var(--md-surface-container-high)]"}`,
+								children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${sorting.moveOtherToFolder ? "translate-x-6" : "translate-x-1"}` })
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "space-y-2 pt-2 border-t border-[var(--md-outline)]",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+									className: "block text-[11px] font-medium text-[var(--md-text-muted)]",
+									children: ["Ordnername auf dem Server", /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+										type: "text",
+										value: folderInput,
+										onChange: (e) => setFolderInput(e.target.value),
+										onBlur: () => {
+											const clean = normalizeOtherFolderPath(folderInput);
+											setFolderInput(clean);
+											if (clean !== sorting.otherFolderPath) updateSorting({ otherFolderPath: clean });
+										},
+										placeholder: "Sonstiges",
+										className: "mt-1 w-full min-h-[38px] rounded-xl bg-[var(--md-surface)] px-3 text-xs text-[var(--md-text)] focus:outline-none"
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
+									className: "text-[11px] text-[var(--md-text-muted)]",
+									children: [
+										"Tipp für Posteo/Dovecot: z. B. ",
+										/* @__PURE__ */ import_jsx_runtime.jsx("code", { children: "Sonstiges" }),
+										" oder ",
+										/* @__PURE__ */ import_jsx_runtime.jsx("code", { children: "INBOX/Sonstiges" }),
+										"."
+									]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: () => void handleCreateAndEnableFolder(),
+									disabled: busy,
+									className: "min-h-[38px] inline-flex items-center gap-2 rounded-full bg-[var(--md-primary-container)] px-4 text-xs font-semibold text-[var(--md-on-primary-container)] hover:opacity-90 disabled:opacity-60 cursor-pointer",
+									children: [busy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(FolderPlus, { className: "h-3.5 w-3.5" }), "Ordner jetzt auf Server anlegen & aktivieren"]
+								})
+							]
+						}),
+						statusMsg && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-start gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "h-4 w-4 shrink-0 mt-px" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: statusMsg })]
+						}),
+						error && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							role: "alert",
+							className: "flex items-start gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-800 dark:text-rose-200",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleExclamationPoint, { className: "h-4 w-4 shrink-0 mt-px" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: error })]
+						})
+					]
+				})
+			]
+		})]
+	});
+};
 // src/lib/mailFeatures.ts
 var UNDO_SEND_DELAY_OPTIONS = [
 	0,
@@ -16744,6 +17167,11 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount, 
 										account: acc,
 										onSave: (mailboxes) => onSaveMailboxes(acc.id, mailboxes),
 										onChangeSyncDepth: (syncDepth) => onUpdateAccount(acc.id, { syncDepth })
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx(AccountServerSortingSettings, {
+										account: acc,
+										onUpdateAccount: (patch) => onUpdateAccount(acc.id, patch),
+										onSaveMailboxes: (mailboxes) => onSaveMailboxes(acc.id, mailboxes)
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx(AccountSignatureSettings, {
 										account: acc,
@@ -19019,6 +19447,35 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 	});
 });
 MailRow.displayName = "MailRow";
+// src/lib/desktop.ts
+function getDesktopBridge() {
+	if (typeof window === "undefined") return null;
+	const bridge = window.fokusMailDesktop;
+	if (!bridge || bridge.isDesktop !== true) return null;
+	return bridge;
+}
+function isDesktopApp() {
+	return getDesktopBridge() !== null;
+}
+async function dispatchDesktopNotification(title, body) {
+	const bridge = getDesktopBridge();
+	if (!bridge) return false;
+	try {
+		return await bridge.notify(title, body);
+	} catch {
+		return false;
+	}
+}
+async function setDesktopBadgeCount(count) {
+	const bridge = getDesktopBridge();
+	if (!bridge) return false;
+	const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(9999, Math.floor(count))) : 0;
+	try {
+		return await bridge.setBadgeCount(safeCount);
+	} catch {
+		return false;
+	}
+}
 // src/lib/serverSync.ts
 var EMPTY_SYNC_STATE = {
 	baseline: {},
@@ -19109,11 +19566,13 @@ function planServerSync(messages, accounts, state, resolveDest) {
 				uid: loc.uid,
 				folder: msg.folder,
 				isRead: msg.isRead,
-				isStarred: msg.isStarred
+				isStarred: msg.isStarred,
+				category: msg.category
 			};
 			continue;
 		}
 		let entry = { ...prev };
+		const kwPatch = msg.folder === "inbox" && entry.category !== void 0 && msg.category !== entry.category ? buildCategoryKeywordPatch(msg.category, loc.account.serverSorting) : null;
 		if (entry.uid !== null) {
 			const flags = {
 				op: "flags",
@@ -19128,19 +19587,30 @@ function planServerSync(messages, accounts, state, resolveDest) {
 				flags.flagged = msg.isStarred;
 				flagsChanged = true;
 			}
+			if (kwPatch) {
+				flags.addKeywords = kwPatch.addKeywords;
+				flags.removeKeywords = kwPatch.removeKeywords;
+				flagsChanged = true;
+			}
 			if (flagsChanged) push(entry, {
 				msgId: msg.id,
 				kind: "flags",
 				action: flags,
 				sent: {
 					isRead: flags.op === "flags" ? flags.seen : void 0,
-					isStarred: flags.op === "flags" ? flags.flagged : void 0
+					isStarred: flags.op === "flags" ? flags.flagged : void 0,
+					...kwPatch ? { category: msg.category } : {}
 				}
 			});
+			else if (entry.category === void 0) entry = {
+				...entry,
+				category: msg.category
+			};
 		} else entry = {
 			...entry,
 			isRead: msg.isRead,
-			isStarred: msg.isStarred
+			isStarred: msg.isStarred,
+			category: msg.category
 		};
 		if (msg.folder !== entry.folder) {
 			const dest = resolveDest(loc.account, msg.folder);
@@ -19159,6 +19629,22 @@ function planServerSync(messages, accounts, state, resolveDest) {
 				sent: {
 					folder: msg.folder,
 					dest
+				}
+			});
+		} else if (msg.folder === "inbox" && entry.uid !== null) {
+			const catDest = resolveCategoryServerDestination(msg.category, msg.folder, loc.account);
+			if (catDest && !samePath(catDest, entry.path)) push(entry, {
+				msgId: msg.id,
+				kind: "move",
+				action: {
+					op: "move",
+					uid: entry.uid,
+					dest: catDest
+				},
+				sent: {
+					folder: "inbox",
+					dest: catDest,
+					category: msg.category
 				}
 			});
 		}
@@ -19212,6 +19698,7 @@ function applyBatchResults(state, batch, results, accounts, existingIds) {
 				...entry,
 				isRead: item.sent.isRead ?? entry.isRead,
 				isStarred: item.sent.isStarred ?? entry.isStarred,
+				...item.sent.category !== void 0 ? { category: item.sent.category } : {},
 				uid: gone ? null : entry.uid
 			};
 			return;
@@ -19237,7 +19724,8 @@ function applyBatchResults(state, batch, results, accounts, existingIds) {
 				...entry,
 				path: dest,
 				uid: res.newUid,
-				folder
+				folder,
+				...item.sent.category !== void 0 ? { category: item.sent.category } : {}
 			};
 			rekeyed[item.msgId] = newId;
 			existingIds.add(newId);
@@ -19250,7 +19738,8 @@ function applyBatchResults(state, batch, results, accounts, existingIds) {
 			...entry,
 			path: dest,
 			uid: null,
-			folder
+			folder,
+			...item.sent.category !== void 0 ? { category: item.sent.category } : {}
 		};
 	});
 	return {
@@ -19284,7 +19773,8 @@ function registerBaselines(messages, accounts, state) {
 			uid: loc.uid,
 			folder: msg.folder,
 			isRead: msg.isRead,
-			isStarred: msg.isStarred
+			isStarred: msg.isStarred,
+			category: msg.category
 		};
 	}
 	return next ? {
@@ -25764,7 +26254,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-BbPNm49Z.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-Bza43bKI.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokusmail_mail";
 var channelInitialized = false;
@@ -25790,6 +26280,7 @@ async function ensureAndroidChannel() {
 }
 function getNotificationPermission() {
 	if (Capacitor.isNativePlatform()) return "default";
+	if (isDesktopApp()) return "granted";
 	if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
 	return Notification.permission;
 }
@@ -25809,6 +26300,7 @@ async function requestNotificationPermission() {
 	} catch {
 		return "denied";
 	}
+	if (isDesktopApp()) return "granted";
 	if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
 	try {
 		return await Notification.requestPermission();
@@ -25912,6 +26404,7 @@ async function dispatchPushNotification(title, body, tag = "fokusmail-mail") {
 	} catch {
 		return false;
 	}
+	if (isDesktopApp()) return dispatchDesktopNotification(title, body);
 	if (getNotificationPermission() !== "granted") return false;
 	const options = {
 		body,
@@ -26232,7 +26725,10 @@ function App() {
 		if (typeof navigator !== "undefined" && navigator.onLine === false) return;
 		serverFlushRunningRef.current = true;
 		try {
-			const accs = accountsRef.current;
+			const accs = accountsRef.current.map((a) => ({
+				...a,
+				serverSorting: a.serverSorting ?? DEFAULT_SERVER_SORTING
+			}));
 			const needListing = /* @__PURE__ */ new Set();
 			const resolve = (acc, folder) => {
 				if (folder === "inbox") return "INBOX";
@@ -26567,6 +27063,9 @@ function App() {
 		senderMap,
 		pendingFollowUpIds
 	]);
+	import_react.useEffect(() => {
+		setDesktopBadgeCount(counts.inboxUnread);
+	}, [counts.inboxUnread]);
 	const orderedSecondaryViews = import_react.useMemo(() => {
 		const merged = [...settings.viewOrder && settings.viewOrder.length > 0 ? settings.viewOrder : DEFAULT_VIEW_ORDER];
 		for (const v of DEFAULT_VIEW_ORDER) if (!merged.includes(v)) merged.push(v);
@@ -27554,11 +28053,17 @@ function App() {
 									body: parsed.body,
 									hasUnsubscribeHeader: parsed.hasUnsubscribeHeader
 								}, rules, settings.sortingSensitivity, senderProfiles);
-								let initialFolder = mailbox.target;
-								if (mailbox.target === "inbox") {
+								const effectiveSorting = getEffectiveServerSorting(acc.serverSorting);
+								const fromOtherServerFolder = matchesOtherFolder(mailbox.path, effectiveSorting);
+								const serverCategory = detectCategoryFromKeywords(parsed.keywords, effectiveSorting.keywordMode);
+								let initialFolder = fromOtherServerFolder ? "inbox" : mailbox.target;
+								if (!fromOtherServerFolder && mailbox.target === "inbox") {
 									if (classification.appliedActions?.targetFolder) initialFolder = classification.appliedActions.targetFolder;
 									else if (classification.appliedActions?.archive) initialFolder = "archive";
 								}
+								const resolvedCategory = fromOtherServerFolder ? "other" : serverCategory ?? classification.category;
+								const resolvedSource = fromOtherServerFolder || serverCategory !== null ? "manual" : classification.source;
+								const resolvedReason = fromOtherServerFolder ? `Server-Ordner „${mailbox.name}“` : serverCategory !== null ? effectiveSorting.keywordMode === "thunderbird" ? "Vom Server übernommen (Thunderbird-Tag)" : "Vom Server übernommen (IMAP-Keyword)" : classification.reason;
 								nextMessage = {
 									id: msgId,
 									accountId: acc.id,
@@ -27572,18 +28077,19 @@ function App() {
 									hasHtmlBody: Boolean(parsed.bodyHtml),
 									receivedAt: parsed.receivedAt,
 									folder: initialFolder,
-									category: classification.category,
-									smartCategory: classification.smartCategory,
+									category: resolvedCategory,
+									smartCategory: resolvedCategory === "other" && classification.category === "relevant" ? "other" : classification.smartCategory,
 									categoryScore: classification.score,
 									importance: classification.importance,
 									urgency: classification.urgency,
 									needsReply: classification.needsReply,
-									categoryReason: classification.reason,
+									categoryReason: resolvedReason,
 									scoreFactors: classification.factors,
-									categorySource: classification.source,
+									categorySource: resolvedSource,
 									isRead: parsed.isRead || Boolean(classification.appliedActions?.markRead) || mailbox.target === "trash" || mailbox.target === "spam",
-									isStarred: Boolean(classification.appliedActions?.markStarred),
+									isStarred: Boolean(parsed.isStarred) || Boolean(classification.appliedActions?.markStarred),
 									labels: classification.appliedActions?.label ? [classification.appliedActions.label] : void 0,
+									...parsed.keywords && parsed.keywords.length > 0 ? { serverKeywords: parsed.keywords } : {},
 									hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
 									hasExternalImages: parsed.hasExternalImages,
 									attachments: []

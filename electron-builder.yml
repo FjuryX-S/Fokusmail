@@ -1,0 +1,53 @@
+appId: de.fokusmail.mail
+productName: FokusMail
+copyright: Copyright © 2026 FokusMail
+extraMetadata:
+  main: electron/main.cjs
+directories:
+  output: release
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - electron/**/*
+  - public/pwa-192x192.png
+  - public/pwa-512x512.png
+  - package.json
+asar: true
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  icon: public/pwa-512x512.png
+  category: Network;Email;
+  executableName: fokusmail
+  maintainer: FokusMail <noreply@fokusmail.local>
+  synopsis: Moderne E-Mail-App im Material You Design
+  description: >-
+    FokusMail ist eine datenschutzfreundliche E-Mail-App mit intelligenter
+    Sortierung in Relevant und Sonstiges, Unterordner-Unterstützung,
+    Signaturen, Abwesenheitsnotiz, Dunkelmodus und Desktop-Benachrichtigungen.
+  desktop:
+    entry:
+      Name: FokusMail
+      Comment: Moderne E-Mail-App mit intelligenter Sortierung
+      Categories: Network;Email;Office;
+      StartupWMClass: fokusmail
+      MimeType: x-scheme-handler/mailto;
+deb:
+  artifactName: FokusMail-${version}-${arch}.deb
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+appImage:
+  artifactName: FokusMail-${version}-${arch}.AppImage

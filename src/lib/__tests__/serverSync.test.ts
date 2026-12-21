@@ -245,3 +245,130 @@ describe('applyBatchResults', () => {
     expect(out.state.deleteIntents).toEqual(['imap-acc1-1']);
   });
 });
+
+describe('serverSorting sync', () => {
+  it('stores category in registerBaselines', () => {
+    const accs = [account()];
+    const s = registerBaselines([msg('imap-acc1-1', {category: 'relevant'})], accs, EMPTY_SYNC_STATE);
+    expect(s.baseline['imap-acc1-1'].category).toBe('relevant');
+  });
+
+  it('queues FokusMail keyword patch on category change', () => {
+    const accs = [
+      account({
+        serverSorting: {
+          keywordMode: 'fokusmail',
+          moveOtherToFolder: false,
+          otherFolderPath: 'Sonstiges',
+        },
+      }),
+    ];
+    const s0 = registerBaselines([msg('imap-acc1-1', {category: 'relevant'})], accs, EMPTY_SYNC_STATE);
+    const plan = planServerSync([msg('imap-acc1-1', {category: 'other'})], accs, s0, resolver);
+    expect(plan.batches).toHaveLength(1);
+    expect(plan.batches[0].items[0]).toMatchObject({
+      kind: 'flags',
+      action: {
+        op: 'flags',
+        uid: '1',
+        addKeywords: ['$fokusmail_other'],
+        removeKeywords: ['$fokusmail_relevant'],
+      },
+      sent: {category: 'other'},
+    });
+    const out = applyBatchResults(plan.state, plan.batches[0], [{uid: '1', ok: true}], accs, new Set());
+    expect(out.state.baseline['imap-acc1-1'].category).toBe('other');
+  });
+
+  it('queues Thunderbird label patch when thunderbird mode is enabled', () => {
+    const accs = [
+      account({
+        serverSorting: {
+          keywordMode: 'thunderbird',
+          moveOtherToFolder: false,
+          otherFolderPath: 'Sonstiges',
+        },
+      }),
+    ];
+    const s0 = registerBaselines([msg('imap-acc1-1', {category: 'other'})], accs, EMPTY_SYNC_STATE);
+    const plan = planServerSync([msg('imap-acc1-1', {category: 'relevant'})], accs, s0, resolver);
+    expect(plan.batches[0].items[0].action).toEqual({
+      op: 'flags',
+      uid: '1',
+      addKeywords: ['$label1'],
+      removeKeywords: ['$label5'],
+    });
+  });
+
+  it('emits no keyword patch when keywordMode is off', () => {
+    const accs = [
+      account({
+        serverSorting: {
+          keywordMode: 'off',
+          moveOtherToFolder: false,
+          otherFolderPath: 'Sonstiges',
+        },
+      }),
+    ];
+    const s0 = registerBaselines([msg('imap-acc1-1', {category: 'relevant'})], accs, EMPTY_SYNC_STATE);
+    const plan = planServerSync([msg('imap-acc1-1', {category: 'other'})], accs, s0, resolver);
+    expect(plan.batches).toEqual([]);
+  });
+
+  it('moves inbox messages between INBOX and Sonstiges when moveOtherToFolder is enabled', () => {
+    const otherBox: SyncMailbox = {
+      path: 'Sonstiges',
+      name: 'Sonstiges',
+      role: 'other',
+      target: 'inbox',
+      enabled: true,
+    };
+    const accs = [
+      account({
+        mailboxes: [...mailboxes, otherBox],
+        serverSorting: {
+          keywordMode: 'fokusmail',
+          moveOtherToFolder: true,
+          otherFolderPath: 'Sonstiges',
+        },
+      }),
+    ];
+
+    const s0 = registerBaselines([msg('imap-acc1-1', {folder: 'inbox', category: 'relevant'})], accs, EMPTY_SYNC_STATE);
+    const toOther = planServerSync([msg('imap-acc1-1', {folder: 'inbox', category: 'other'})], accs, s0, resolver);
+    expect(toOther.batches[0].items.map((i) => i.kind)).toEqual(['flags', 'move']);
+    expect(toOther.batches[0].items[1]).toMatchObject({
+      kind: 'move',
+      action: {op: 'move', uid: '1', dest: 'Sonstiges'},
+      sent: {folder: 'inbox', dest: 'Sonstiges', category: 'other'},
+    });
+
+    const otherId = messageIdFor('acc1', 'Sonstiges', '10');
+    const s1 = registerBaselines([msg(otherId, {folder: 'inbox', category: 'other'})], accs, EMPTY_SYNC_STATE);
+    const backToInbox = planServerSync([msg(otherId, {folder: 'inbox', category: 'relevant'})], accs, s1, resolver);
+    expect(backToInbox.batches[0].path).toBe('Sonstiges');
+    expect(backToInbox.batches[0].items[1]).toMatchObject({
+      kind: 'move',
+      action: {op: 'move', uid: '10', dest: 'INBOX'},
+      sent: {folder: 'inbox', dest: 'INBOX', category: 'relevant'},
+    });
+  });
+
+  it('does not crash when moving with category if baseline entry has unknown category', () => {
+    const accs = [
+      account({
+        serverSorting: {
+          keywordMode: 'fokusmail',
+          moveOtherToFolder: false,
+          otherFolderPath: 'Sonstiges',
+        },
+      }),
+    ];
+    const s0 = registerBaselines([msg('imap-acc1-1', {category: 'relevant'})], accs, EMPTY_SYNC_STATE);
+    delete s0.baseline['imap-acc1-1'].category;
+    const plan = planServerSync([msg('imap-acc1-1', {category: 'other'})], accs, s0, resolver);
+    expect(plan.batches).toEqual([]);
+    expect(plan.state.baseline['imap-acc1-1'].category).toBe('other');
+  });
+});
+

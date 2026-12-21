@@ -33,6 +33,7 @@ import {
 } from '../lib/security';
 import {MailAccount, ProviderId, SyncInterval, SyncMailbox} from '../types/mail';
 import {MailboxSettings} from './MailboxSettings';
+import {AccountServerSortingSettings} from './AccountServerSortingSettings';
 import {AccountSignatureSettings} from './AccountSignatureSettings';
 
 type AuthMode = 'password' | 'oauth' | 'local';
@@ -611,6 +612,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 account={acc}
                 onSave={(mailboxes) => onSaveMailboxes(acc.id, mailboxes)}
                 onChangeSyncDepth={(syncDepth) => onUpdateAccount(acc.id, {syncDepth})}
+              />
+              <AccountServerSortingSettings
+                account={acc}
+                onUpdateAccount={(patch) => onUpdateAccount(acc.id, patch)}
+                onSaveMailboxes={(mailboxes) => onSaveMailboxes(acc.id, mailboxes)}
               />
               <AccountSignatureSettings
                 account={acc}

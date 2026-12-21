@@ -7,6 +7,8 @@ const CREDS_VAULT_KEY = 'creds_v1';
 interface FokusMailNativeRawItem {
   uid: string;
   isRead: boolean;
+  isStarred?: boolean;
+  keywords?: string[];
   rawHeaders: string;
   rawBody: string;
 }
@@ -49,6 +51,13 @@ interface FokusMailNativeAPI {
     username: string;
     password: string;
   }): Promise<FokusMailNativeResult>;
+  createFolder(options: {
+    host: string;
+    port: number;
+    username: string;
+    password: string;
+    mailbox: string;
+  }): Promise<FokusMailNativeResult & {alreadyExists?: boolean}>;
   applyActions(options: {
     host: string;
     port: number;
@@ -178,6 +187,8 @@ export interface ParsedIncomingMail {
   bodyHtml?: string;
   receivedAt: string;
   isRead: boolean;
+  isStarred?: boolean;
+  keywords?: string[];
   hasUnsubscribeHeader: boolean;
   hasExternalImages: boolean;
 }
@@ -600,6 +611,8 @@ function parseRawFetchedMessage(item: FokusMailNativeRawItem): ParsedIncomingMai
     bodyHtml: html,
     receivedAt,
     isRead: Boolean(item.isRead),
+    ...(item.isStarred ? {isStarred: true} : {}),
+    ...(Array.isArray(item.keywords) && item.keywords.length > 0 ? {keywords: item.keywords} : {}),
     hasUnsubscribeHeader,
     hasExternalImages,
   };
@@ -1353,6 +1366,93 @@ export async function applyServerActions(
     return {ok: false, status: 'server_error', message: data.message || 'Änderung nicht übertragen.', results: []};
   } catch {
     return {ok: false, status: 'offline_no_server', message: 'Änderung nicht übertragen.', results: []};
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+export interface CreateMailboxResponse {
+  ok: boolean;
+  status: 'ok' | 'auth_failed' | 'server_error' | 'offline_no_server';
+  alreadyExists?: boolean;
+  message: string;
+}
+
+/**
+ * Creates and subscribes a folder (e.g. "Sonstiges") on the IMAP server.
+ * Treats an already existing folder gracefully as success.
+ */
+export async function createMailbox(
+  req: ImapVerifyRequest & {mailbox: string}
+): Promise<CreateMailboxResponse> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const res = await FokusMailNative.createFolder({
+        host: req.imapHost,
+        port: req.imapPort,
+        username: req.username,
+        password: req.password,
+        mailbox: req.mailbox,
+      });
+      if (res.ok) {
+        return {
+          ok: true,
+          status: 'ok',
+          alreadyExists: Boolean(res.alreadyExists),
+          message: res.message || 'Ordner angelegt.',
+        };
+      }
+      return {
+        ok: false,
+        status: mapNativeStatus(res.code),
+        message: res.message || 'Ordner konnte nicht angelegt werden.',
+      };
+    } catch {
+      return {ok: false, status: 'server_error', message: 'Ordner konnte nicht angelegt werden.'};
+    }
+  }
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 22_000);
+  try {
+    const res = await fetch('/api/imap/create-folder', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Requested-With': 'FokusMail'},
+      body: JSON.stringify({
+        imapHost: req.imapHost,
+        imapPort: req.imapPort,
+        username: req.username,
+        password: req.password,
+        mailbox: req.mailbox,
+      }),
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {ok: false, status: 'offline_no_server', message: 'Kein Mail-Sync-Server erreichbar.'};
+    }
+    const data = (await res.json()) as {
+      ok?: boolean;
+      code?: string;
+      alreadyExists?: boolean;
+      message?: string;
+    };
+    if (res.ok && data.ok) {
+      return {
+        ok: true,
+        status: 'ok',
+        alreadyExists: Boolean(data.alreadyExists),
+        message: data.message || 'Ordner angelegt.',
+      };
+    }
+    return {
+      ok: false,
+      status: res.status === 401 ? 'auth_failed' : 'server_error',
+      message: data.message || 'Ordner konnte nicht angelegt werden.',
+    };
+  } catch {
+    return {ok: false, status: 'offline_no_server', message: 'Ordner konnte nicht angelegt werden.'};
   } finally {
     window.clearTimeout(timeout);
   }

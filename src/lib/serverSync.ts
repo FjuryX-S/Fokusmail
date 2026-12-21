@@ -8,9 +8,13 @@
  * failed transfers are simply retried with the next run.
  */
 
-import type {MailAccount, MailFolder, MailMessage, SyncMailbox} from '../types/mail';
+import type {MailAccount, MailCategory, MailFolder, MailMessage, SyncMailbox} from '../types/mail';
 import type {ServerAction, ServerActionResult} from './imapActions';
 import {isInboxPath, mailboxKey, messageIdFor} from './mailboxes';
+import {
+  buildCategoryKeywordPatch,
+  resolveCategoryServerDestination,
+} from './serverSorting';
 
 export interface BaselineEntry {
   accountId: string;
@@ -21,6 +25,8 @@ export interface BaselineEntry {
   folder: MailFolder;
   isRead: boolean;
   isStarred: boolean;
+  /** Last Relevant/Other category known to be synced via IMAP keywords. */
+  category?: MailCategory;
 }
 
 export interface SyncState {
@@ -88,7 +94,13 @@ export interface PlannedItem {
   kind: 'flags' | 'move' | 'delete';
   action: ServerAction;
   /** Values that will be on the server once this action succeeded. */
-  sent: {isRead?: boolean; isStarred?: boolean; folder?: MailFolder; dest?: string};
+  sent: {
+    isRead?: boolean;
+    isStarred?: boolean;
+    category?: MailCategory;
+    folder?: MailFolder;
+    dest?: string;
+  };
 }
 
 export interface PlannedBatch {
@@ -144,11 +156,19 @@ export function planServerSync(
         folder: msg.folder,
         isRead: msg.isRead,
         isStarred: msg.isStarred,
+        category: msg.category,
       };
       continue;
     }
 
     let entry = {...prev};
+    const kwPatch =
+      msg.folder === 'inbox' &&
+      entry.category !== undefined &&
+      msg.category !== entry.category
+        ? buildCategoryKeywordPatch(msg.category, loc.account.serverSorting)
+        : null;
+
     if (entry.uid !== null) {
       const flags: ServerAction = {op: 'flags', uid: entry.uid};
       let flagsChanged = false;
@@ -160,6 +180,11 @@ export function planServerSync(
         flags.flagged = msg.isStarred;
         flagsChanged = true;
       }
+      if (kwPatch) {
+        flags.addKeywords = kwPatch.addKeywords;
+        flags.removeKeywords = kwPatch.removeKeywords;
+        flagsChanged = true;
+      }
       if (flagsChanged) {
         push(entry, {
           msgId: msg.id,
@@ -168,12 +193,15 @@ export function planServerSync(
           sent: {
             isRead: flags.op === 'flags' ? flags.seen : undefined,
             isStarred: flags.op === 'flags' ? flags.flagged : undefined,
+            ...(kwPatch ? {category: msg.category} : {}),
           },
         });
+      } else if (entry.category === undefined) {
+        entry = {...entry, category: msg.category};
       }
     } else {
       // Location unknown: nothing can be sent, just follow local state.
-      entry = {...entry, isRead: msg.isRead, isStarred: msg.isStarred};
+      entry = {...entry, isRead: msg.isRead, isStarred: msg.isStarred, category: msg.category};
     }
 
     if (msg.folder !== entry.folder) {
@@ -188,6 +216,16 @@ export function planServerSync(
           kind: 'move',
           action: {op: 'move', uid: entry.uid, dest},
           sent: {folder: msg.folder, dest},
+        });
+      }
+    } else if (msg.folder === 'inbox' && entry.uid !== null) {
+      const catDest = resolveCategoryServerDestination(msg.category, msg.folder, loc.account);
+      if (catDest && !samePath(catDest, entry.path)) {
+        push(entry, {
+          msgId: msg.id,
+          kind: 'move',
+          action: {op: 'move', uid: entry.uid, dest: catDest},
+          sent: {folder: 'inbox', dest: catDest, category: msg.category},
         });
       }
     }
@@ -247,6 +285,7 @@ export function applyBatchResults(
         ...entry,
         isRead: item.sent.isRead ?? entry.isRead,
         isStarred: item.sent.isStarred ?? entry.isStarred,
+        ...(item.sent.category !== undefined ? {category: item.sent.category} : {}),
         uid: gone ? null : entry.uid,
       };
       return;
@@ -265,7 +304,13 @@ export function applyBatchResults(
         removeIds.push(item.msgId);
         return;
       }
-      baseline[newId] = {...entry, path: dest, uid: res.newUid, folder};
+      baseline[newId] = {
+        ...entry,
+        path: dest,
+        uid: res.newUid,
+        folder,
+        ...(item.sent.category !== undefined ? {category: item.sent.category} : {}),
+      };
       rekeyed[item.msgId] = newId;
       existingIds.add(newId);
       return;
@@ -276,7 +321,13 @@ export function applyBatchResults(
       delete baseline[item.msgId];
       removeIds.push(item.msgId);
     } else {
-      baseline[item.msgId] = {...entry, path: dest, uid: null, folder};
+      baseline[item.msgId] = {
+        ...entry,
+        path: dest,
+        uid: null,
+        folder,
+        ...(item.sent.category !== undefined ? {category: item.sent.category} : {}),
+      };
     }
   });
 
@@ -308,6 +359,7 @@ export function registerBaselines(
       folder: msg.folder,
       isRead: msg.isRead,
       isStarred: msg.isStarred,
+      category: msg.category,
     };
   }
   return next ? {...state, baseline: next} : state;

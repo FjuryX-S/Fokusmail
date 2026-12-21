@@ -98,6 +98,31 @@ public class FokusMailNativePlugin extends Plugin {
         Pattern.CASE_INSENSITIVE
     );
     private static final Pattern UID_ATTR_PATTERN = Pattern.compile("\\bUID\\s+(\\d+)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FLAGS_ATTR_PATTERN = Pattern.compile("\\bFLAGS\\s*\\(([^)]*)\\)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SAFE_KEYWORD_PATTERN = Pattern.compile("^\\$?[A-Za-z0-9._-]{1,64}$");
+
+    private static String joinSafeKeywords(org.json.JSONArray arr) {
+        if (arr == null || arr.length() == 0) return "";
+        StringBuilder sb = new StringBuilder();
+        int count = 0;
+        for (int i = 0; i < arr.length() && count < 12; i++) {
+            String raw = arr.optString(i, "").trim();
+            if (!SAFE_KEYWORD_PATTERN.matcher(raw).matches()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(raw);
+            count++;
+        }
+        return sb.toString();
+    }
+
+    private static boolean isSystemImapFlag(String lower) {
+        return lower.equals("\\seen")
+            || lower.equals("\\answered")
+            || lower.equals("\\flagged")
+            || lower.equals("\\deleted")
+            || lower.equals("\\draft")
+            || lower.equals("\\recent");
+    }
 
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
@@ -483,6 +508,88 @@ public class FokusMailNativePlugin extends Plugin {
     }
 
     /**
+     * Creates and subscribes an IMAP mailbox directly over TLS 1.2+.
+     * Treats ALREADYEXISTS gracefully as success.
+     */
+    @PluginMethod
+    public void createFolder(final PluginCall call) {
+        final String host = trimLower(call.getString("host", ""));
+        final int port = call.getInt("port", 993);
+        final String username = safeTrim(call.getString("username", ""));
+        final String password = call.getString("password", "");
+        final String mailbox = safeTrim(call.getString("mailbox", ""));
+
+        if (!isValidPublicHostname(host)) {
+            resolveError(call, "INVALID_HOST", "Ungültiger oder blockierter IMAP-Server-Hostname.");
+            return;
+        }
+        if (port != 993) {
+            resolveError(call, "INVALID_PORT", "Es wird nur IMAP SSL/TLS über Port 993 unterstützt.");
+            return;
+        }
+        if (!isValidCredential(username, 254) || !isValidCredential(password, 256)) {
+            resolveError(call, "INVALID_CREDENTIALS", "Ungültige Anmeldedaten.");
+            return;
+        }
+        if (mailbox.isEmpty() || mailbox.length() > 255 || CONTROL_CHARS.matcher(mailbox).find() || mailbox.equalsIgnoreCase("INBOX")) {
+            resolveError(call, "INVALID_MAILBOX", "Bitte gib einen gültigen Ordnernamen ein (z. B. Sonstiges).");
+            return;
+        }
+
+        executor.execute(() -> {
+            SSLSocket socket = null;
+            try {
+                InetAddress targetIp = resolvePublicIp(host);
+                socket = createVerifiedTlsSocket(targetIp, host, port);
+                BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
+                OutputStream out = socket.getOutputStream();
+
+                if (readLineCrlf(in) == null) {
+                    resolveError(call, "CONNECT_FAILED", "Keine Antwort vom IMAP-Server.");
+                    return;
+                }
+                sendCommand(out, "A1 LOGIN " + escapeImapQuoted(username) + " " + escapeImapQuoted(password));
+                if (!readImapUntilTag(in, "A1")) {
+                    resolveError(call, "AUTH_FAILED", "Anmeldung abgelehnt. Bitte prüfe deine gespeicherten Zugangsdaten.");
+                    return;
+                }
+                sendCommand(out, "A2 CREATE " + escapeImapQuoted(mailbox));
+                ImapCommandResult createRes = readImapUntilTagKeepTagged(in, "A2");
+                boolean alreadyExists = false;
+                if (!createRes.ok) {
+                    String joined = String.join(" ", createRes.untaggedLines).toLowerCase(Locale.ROOT);
+                    if (joined.contains("alreadyexists") || joined.contains("already exists")) {
+                        alreadyExists = true;
+                    } else {
+                        resolveError(call, "CONNECT_FAILED", "Der Ordner konnte auf dem Server nicht angelegt werden.");
+                        return;
+                    }
+                }
+                sendCommand(out, "A3 SUBSCRIBE " + escapeImapQuoted(mailbox));
+                readImapUntilTag(in, "A3");
+                sendCommand(out, "A99 LOGOUT");
+
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("code", "OK");
+                ret.put("alreadyExists", alreadyExists);
+                ret.put("message", alreadyExists ? "Ordner existiert bereits und wurde abonniert." : "Ordner wurde auf dem Server angelegt und abonniert.");
+                call.resolve(ret);
+            } catch (BlockedHostException e) {
+                resolveError(call, "BLOCKED_IP", e.getMessage());
+            } catch (SSLHandshakeException | SSLPeerUnverifiedException e) {
+                resolveError(call, "CONNECT_FAILED", "TLS-Zertifikat des IMAP-Servers ist ungültig oder nicht vertrauenswürdig.");
+            } catch (IOException e) {
+                resolveError(call, "CONNECT_FAILED", "Anlegen fehlgeschlagen. Prüfe Internetverbindung und Serverdaten.");
+            } catch (Exception e) {
+                resolveError(call, "CONNECT_FAILED", "Fehler beim Anlegen des Ordners.");
+            } finally {
+                closeQuietly(socket);
+            }
+        });
+    }
+
+    /**
      * Writes local changes back to the IMAP server: read/unread, star, move and delete.
      * Expects {mailbox, actions: [{op: flags|move|delete, uid, seen?, flagged?, dest?}]}.
      */
@@ -518,7 +625,7 @@ public class FokusMailNativePlugin extends Plugin {
         }
 
         // Validate everything before opening a connection.
-        final List<String[]> parsed = new ArrayList<>(); // {op, uid, seen, flagged, dest}
+        final List<String[]> parsed = new ArrayList<>(); // {op, uid, seen, flagged, dest, addKw, removeKw}
         try {
             for (int i = 0; i < actions.length(); i++) {
                 JSONObject a = actions.getJSONObject(i);
@@ -528,8 +635,12 @@ public class FokusMailNativePlugin extends Plugin {
                 String seen = a.has("seen") ? String.valueOf(a.getBoolean("seen")) : "";
                 String flagged = a.has("flagged") ? String.valueOf(a.getBoolean("flagged")) : "";
                 String dest = a.optString("dest", "");
+                String addKw = joinSafeKeywords(a.optJSONArray("addKeywords"));
+                String removeKw = joinSafeKeywords(a.optJSONArray("removeKeywords"));
                 if (op.equals("flags")) {
-                    if (seen.isEmpty() && flagged.isEmpty()) throw new IllegalArgumentException("flags");
+                    if (seen.isEmpty() && flagged.isEmpty() && addKw.isEmpty() && removeKw.isEmpty()) {
+                        throw new IllegalArgumentException("flags");
+                    }
                 } else if (op.equals("move")) {
                     if (dest.isEmpty() || dest.length() > 255 || CONTROL_CHARS.matcher(dest).find()) {
                         throw new IllegalArgumentException("dest");
@@ -537,7 +648,7 @@ public class FokusMailNativePlugin extends Plugin {
                 } else if (!op.equals("delete")) {
                     throw new IllegalArgumentException("op");
                 }
-                parsed.add(new String[] {op, uid, seen, flagged, dest});
+                parsed.add(new String[] {op, uid, seen, flagged, dest, addKw, removeKw});
             }
         } catch (Exception e) {
             resolveError(call, "INVALID_ACTIONS", "Ungültige Aktionen.");
@@ -593,6 +704,12 @@ public class FokusMailNativePlugin extends Plugin {
                         }
                         if (!a[3].isEmpty()) {
                             cmds.add("UID STORE " + uid + (a[3].equals("true") ? " +" : " -") + "FLAGS.SILENT (\\Flagged)");
+                        }
+                        if (!a[5].isEmpty()) {
+                            cmds.add("UID STORE " + uid + " +FLAGS.SILENT (" + a[5] + ")");
+                        }
+                        if (!a[6].isEmpty()) {
+                            cmds.add("UID STORE " + uid + " -FLAGS.SILENT (" + a[6] + ")");
                         }
                     } else if (op.equals("move")) {
                         if (hasMove) {
@@ -1215,6 +1332,8 @@ public class FokusMailNativePlugin extends Plugin {
         StringBuilder headers = new StringBuilder();
         StringBuilder body = new StringBuilder();
         boolean isRead = false;
+        boolean isStarred = false;
+        List<String> keywords = new ArrayList<>();
         boolean pendingHeader = false;
         boolean pendingBody = false;
 
@@ -1225,6 +1344,12 @@ public class FokusMailNativePlugin extends Plugin {
                     JSObject obj = new JSObject();
                     obj.put("uid", curUid);
                     obj.put("isRead", isRead);
+                    obj.put("isStarred", isStarred);
+                    if (!keywords.isEmpty()) {
+                        JSArray kwArr = new JSArray();
+                        for (String kw : keywords) kwArr.put(kw);
+                        obj.put("keywords", kwArr);
+                    }
                     obj.put("rawHeaders", headers.toString());
                     obj.put("rawBody", body.toString());
                     results.put(obj);
@@ -1238,6 +1363,12 @@ public class FokusMailNativePlugin extends Plugin {
                     JSObject obj = new JSObject();
                     obj.put("uid", curUid);
                     obj.put("isRead", isRead);
+                    obj.put("isStarred", isStarred);
+                    if (!keywords.isEmpty()) {
+                        JSArray kwArr = new JSArray();
+                        for (String kw : keywords) kwArr.put(kw);
+                        obj.put("keywords", kwArr);
+                    }
                     obj.put("rawHeaders", headers.toString());
                     obj.put("rawBody", body.toString());
                     results.put(obj);
@@ -1250,6 +1381,12 @@ public class FokusMailNativePlugin extends Plugin {
                     JSObject obj = new JSObject();
                     obj.put("uid", curUid);
                     obj.put("isRead", isRead);
+                    obj.put("isStarred", isStarred);
+                    if (!keywords.isEmpty()) {
+                        JSArray kwArr = new JSArray();
+                        for (String kw : keywords) kwArr.put(kw);
+                        obj.put("keywords", kwArr);
+                    }
                     obj.put("rawHeaders", headers.toString());
                     obj.put("rawBody", body.toString());
                     results.put(obj);
@@ -1259,6 +1396,8 @@ public class FokusMailNativePlugin extends Plugin {
                 headers.setLength(0);
                 body.setLength(0);
                 isRead = false;
+                isStarred = false;
+                keywords.clear();
                 pendingHeader = false;
                 pendingBody = false;
             }
@@ -1268,8 +1407,21 @@ public class FokusMailNativePlugin extends Plugin {
                 if (uidMatch.find()) {
                     curUid = uidMatch.group(1);
                 }
-                if (upper.contains("FLAGS (") && upper.contains("\\SEEN")) {
-                    isRead = true;
+                Matcher flagsMatch = FLAGS_ATTR_PATTERN.matcher(line);
+                if (flagsMatch.find()) {
+                    String inner = flagsMatch.group(1).trim();
+                    if (!inner.isEmpty()) {
+                        for (String token : inner.split("\\s+")) {
+                            String lower = token.toLowerCase(Locale.ROOT);
+                            if (lower.equals("\\seen")) {
+                                isRead = true;
+                            } else if (lower.equals("\\flagged")) {
+                                isStarred = true;
+                            } else if (!isSystemImapFlag(lower) && !token.startsWith("\\") && SAFE_KEYWORD_PATTERN.matcher(token).matches()) {
+                                if (!keywords.contains(token)) keywords.add(token);
+                            }
+                        }
+                    }
                 }
             }
 

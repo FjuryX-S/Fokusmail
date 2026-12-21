@@ -8,6 +8,7 @@ import {
   parseCopyUid,
   quoteImap,
   sanitizeActions,
+  sanitizeKeywordList,
 } from '../imapActions';
 
 describe('sanitizeActions', () => {
@@ -119,5 +120,58 @@ describe('parseCopyUid / looksLikeNotFound', () => {
     expect(looksLikeNotFound('B3 NO [NONEXISTENT] Unknown Mailbox')).toBe(true);
     expect(looksLikeNotFound('B3 NO No such message')).toBe(true);
     expect(looksLikeNotFound('B3 NO Server busy')).toBe(false);
+  });
+});
+
+describe('IMAP keyword actions', () => {
+  const full = {move: true, uidplus: true};
+
+  it('sanitizes keyword arrays strictly', () => {
+    expect(
+      sanitizeKeywordList(['$fokusmail_other', '$FOKUSMAIL_OTHER', '$label1', 'bad kw', 'a\r\nb', 'a"b', '\\Seen'])
+    ).toEqual(['$fokusmail_other', '$label1']);
+    expect(sanitizeKeywordList(null)).toEqual([]);
+  });
+
+  it('accepts flags actions that only update keywords and drops unsafe tokens', () => {
+    const out = sanitizeActions([
+      {
+        op: 'flags',
+        uid: '21',
+        addKeywords: ['$fokusmail_other', 'bad kw', 'a\r\nb'],
+        removeKeywords: ['$fokusmail_relevant', '"quoted"'],
+      },
+    ]);
+    expect(out).toEqual([
+      {
+        op: 'flags',
+        uid: '21',
+        addKeywords: ['$fokusmail_other'],
+        removeKeywords: ['$fokusmail_relevant'],
+      },
+    ]);
+  });
+
+  it('rejects flags actions whose keywords are all unsafe', () => {
+    expect(
+      sanitizeActions([{op: 'flags', uid: '22', addKeywords: ['bad kw', '\\Seen', 'x\r\ny']}])
+    ).toBeNull();
+  });
+
+  it('builds UID STORE keyword commands safely', () => {
+    expect(
+      buildActionCommands(
+        {
+          op: 'flags',
+          uid: '23',
+          addKeywords: ['$label1', 'bad kw'],
+          removeKeywords: ['$label5'],
+        },
+        full
+      )
+    ).toEqual([
+      'UID STORE 23 +FLAGS.SILENT ($label1)',
+      'UID STORE 23 -FLAGS.SILENT ($label5)',
+    ]);
   });
 });

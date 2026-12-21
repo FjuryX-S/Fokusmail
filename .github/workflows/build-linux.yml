@@ -1,0 +1,85 @@
+name: Linux Desktop bauen
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    name: FokusMail Linux (.AppImage & .deb)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v7
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Bun einrichten
+        uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: latest
+
+      - name: System-Pakete für Linux-Packaging installieren
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsecret-1-0 fuse3 desktop-file-utils
+
+      - name: Abhängigkeiten installieren
+        shell: bash
+        run: |
+          echo "Node: $(node -v) | npm: $(npm -v) | Bun: $(bun -v)"
+          if [ -f bun.lock ] || [ -f bun.lockb ]; then
+            bun install --frozen-lockfile || bun install || npm install --no-audit --no-fund --legacy-peer-deps
+          elif [ -f package-lock.json ]; then
+            npm ci || npm install --no-audit --no-fund --legacy-peer-deps
+          else
+            npm install --no-audit --no-fund --legacy-peer-deps
+          fi
+
+      - name: Frontend und lokales Server-Backend bauen
+        run: npm run desktop:build
+
+      - name: Electron & electron-builder temporär installieren
+        shell: bash
+        run: |
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps electron@^45 electron-builder@^26
+
+      - name: AppImage und Debian-Paket (.deb) bauen
+        shell: bash
+        env:
+          APP_VERSION: 1.0.${{ github.run_number }}
+        run: |
+          ELECTRON_VERSION="$(node -p "require('./node_modules/electron/package.json').version")"
+          echo "Baue FokusMail ${APP_VERSION} mit Electron ${ELECTRON_VERSION}"
+          npx --no-install electron-builder --linux AppImage deb \
+            --x64 \
+            --config electron-builder.yml \
+            --publish never \
+            -c.electronVersion="${ELECTRON_VERSION}" \
+            -c.extraMetadata.version="${APP_VERSION}"
+
+      - name: Artefakte prüfen
+        shell: bash
+        run: |
+          ls -lh release/
+          test -n "$(find release -maxdepth 1 -name '*.AppImage' -print -quit)"
+          test -n "$(find release -maxdepth 1 -name '*.deb' -print -quit)"
+
+      - name: FokusMail Linux (.AppImage & .deb) bereitstellen
+        uses: actions/upload-artifact@v7
+        with:
+          name: FokusMail-Linux-x64
+          path: |
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error
+          retention-days: 30

@@ -1,6 +1,7 @@
 import {Capacitor} from '@capacitor/core';
 import {LocalNotifications} from '@capacitor/local-notifications';
 import {AppSettings, MailCategory, MailMessage, SmartCategory} from '../types/mail';
+import {dispatchDesktopNotification, isDesktopApp} from './desktop';
 import {messageIdPrefix} from './mailboxes';
 
 export type BrowserNotificationState = 'granted' | 'denied' | 'default' | 'unsupported';
@@ -36,6 +37,9 @@ export function getNotificationPermission(): BrowserNotificationState {
   if (Capacitor.isNativePlatform()) {
     return 'default';
   }
+  if (isDesktopApp()) {
+    return 'granted';
+  }
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'unsupported';
   }
@@ -65,6 +69,9 @@ export async function requestNotificationPermission(): Promise<BrowserNotificati
     } catch {
       return 'denied';
     }
+  }
+  if (isDesktopApp()) {
+    return 'granted';
   }
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'unsupported';
@@ -227,6 +234,11 @@ export async function dispatchPushNotification(
     } catch {
       return false;
     }
+  }
+
+  // Native Electron Linux desktop path
+  if (isDesktopApp()) {
+    return dispatchDesktopNotification(title, body);
   }
 
   // Web / PWA path

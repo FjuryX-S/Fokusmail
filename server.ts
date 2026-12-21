@@ -9,8 +9,10 @@ import {parseImapListLine, type ListedFolder} from './src/lib/imapList.ts';
 import {sanitizeActions, isValidMailboxPath, parseCapabilities, buildActionCommands, parseCopyUid, looksLikeNotFound, type ServerAction, type ServerActionResult} from './src/lib/imapActions.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT) || 3000;
+const DEFAULT_PORT = Number(process.env.PORT) || 3000;
+const DEFAULT_HOST = process.env.HOST || '0.0.0.0';
 const IS_PROD = process.env.NODE_ENV === 'production';
+let activeDesktopToken = process.env.FOKUSMAIL_DESKTOP_TOKEN || '';
 
 const HOSTNAME_REGEX =
   /^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
@@ -121,7 +123,18 @@ function escapeImapQuoted(value: string): string {
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
+function isDesktopAuthorized(req: Request): boolean {
+  if (!activeDesktopToken) return true;
+  const provided = req.headers['x-fokusmail-desktop-token'];
+  if (typeof provided !== 'string') return false;
+  const expectedBuf = Buffer.from(activeDesktopToken, 'utf8');
+  const providedBuf = Buffer.from(provided, 'utf8');
+  if (expectedBuf.length !== providedBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, providedBuf);
+}
+
 function isSameOrigin(req: Request): boolean {
+  if (!isDesktopAuthorized(req)) return false;
   const origin = req.headers.origin;
   if (!origin) {
     // Require custom header when Origin is absent
@@ -151,8 +164,44 @@ interface ImapCheckOutcome {
 export interface RawFetchedMail {
   uid: string;
   isRead: boolean;
+  isStarred?: boolean;
+  keywords?: string[];
   rawHeaders: string;
   rawBody: string;
+}
+
+const SYSTEM_IMAP_FLAGS = new Set([
+  '\\seen',
+  '\\answered',
+  '\\flagged',
+  '\\deleted',
+  '\\draft',
+  '\\recent',
+]);
+const SAFE_IMAP_KEYWORD = /^\$?[A-Za-z0-9._-]{1,64}$/;
+
+function parseFetchFlags(line: string): {isRead: boolean; isStarred: boolean; keywords: string[]} {
+  const match = /\bFLAGS\s*\(([^)]*)\)/i.exec(line);
+  if (!match) return {isRead: false, isStarred: false, keywords: []};
+  let isRead = false;
+  let isStarred = false;
+  const keywords: string[] = [];
+  const seen = new Set<string>();
+  for (const token of match[1].trim().split(/\s+/).filter(Boolean)) {
+    const lower = token.toLowerCase();
+    if (lower === '\\seen') isRead = true;
+    else if (lower === '\\flagged') isStarred = true;
+    else if (
+      !SYSTEM_IMAP_FLAGS.has(lower) &&
+      !token.startsWith('\\') &&
+      SAFE_IMAP_KEYWORD.test(token) &&
+      !seen.has(lower)
+    ) {
+      seen.add(lower);
+      keywords.push(token);
+    }
+  }
+  return {isRead, isStarred, keywords};
 }
 
 interface ImapFetchOutcome {
@@ -253,6 +302,8 @@ async function fetchImapOverTls(
     let inItem = false;
     let curUid = '';
     let curIsRead = false;
+    let curIsStarred = false;
+    let curKeywords: string[] = [];
     let curHeaders = '';
     let curBody = '';
     let waitingLiteralBytes = 0;
@@ -264,6 +315,8 @@ async function fetchImapOverTls(
         items.push({
           uid: curUid,
           isRead: curIsRead,
+          isStarred: curIsStarred,
+          ...(curKeywords.length > 0 ? {keywords: curKeywords} : {}),
           rawHeaders: curHeaders,
           rawBody: curBody,
         });
@@ -271,6 +324,8 @@ async function fetchImapOverTls(
       inItem = false;
       curUid = '';
       curIsRead = false;
+      curIsStarred = false;
+      curKeywords = [];
       curHeaders = '';
       curBody = '';
       pendingTarget = 'discard';
@@ -403,8 +458,11 @@ async function fetchImapOverTls(
           if (inItem) {
             const uidMatch = /\bUID\s+(\d+)\b/i.exec(line);
             if (uidMatch) curUid = uidMatch[1];
-            if (upper.includes('FLAGS (') && upper.includes('\\SEEN')) {
-              curIsRead = true;
+            if (/\bFLAGS\s*\(/i.test(line)) {
+              const parsedFlags = parseFetchFlags(line);
+              if (parsedFlags.isRead) curIsRead = true;
+              if (parsedFlags.isStarred) curIsStarred = true;
+              if (parsedFlags.keywords.length > 0) curKeywords = parsedFlags.keywords;
             }
           }
         }
@@ -649,6 +707,125 @@ async function listImapFoldersOverTls(
         message: 'Der IMAP-Server hat die Verbindung unerwartet beendet.',
         folders: [],
       });
+    });
+  });
+}
+
+interface ImapCreateFolderOutcome {
+  ok: boolean;
+  code: 'OK' | 'AUTH_FAILED' | 'CONNECT_FAILED';
+  message: string;
+  alreadyExists?: boolean;
+}
+
+/**
+ * Creates and subscribes an IMAP mailbox over pinned-IP TLSv1.2+.
+ * Treats ALREADYEXISTS gracefully as success so the button is idempotent.
+ */
+async function createImapFolderOverTls(
+  resolvedIp: string,
+  servername: string,
+  port: number,
+  username: string,
+  password: string,
+  mailbox: string
+): Promise<ImapCreateFolderOutcome> {
+  return new Promise<ImapCreateFolderOutcome>((resolve) => {
+    let settled = false;
+    let buffer = '';
+    let stage: 'greeting' | 'login' | 'create' | 'subscribe' = 'greeting';
+    let alreadyExists = false;
+
+    const finish = (outcome: ImapCreateFolderOutcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        if (!socket.destroyed) {
+          socket.write('A99 LOGOUT\r\n');
+          socket.end();
+        }
+      } catch {
+        // ignore close errors
+      }
+      setTimeout(() => {
+        if (!socket.destroyed) socket.destroy();
+      }, 150);
+      resolve(outcome);
+    };
+
+    const socket = tls.connect({
+      host: resolvedIp,
+      port,
+      servername,
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+    });
+
+    const timer = setTimeout(() => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim Anlegen des Ordners.'});
+    }, 20_000);
+
+    socket.on('data', (chunk: Buffer) => {
+      if (settled) return;
+      buffer += chunk.toString('utf8');
+      if (buffer.length > 256_000) {
+        finish({ok: false, code: 'CONNECT_FAILED', message: 'Unerwartete Antwortgröße des IMAP-Servers.'});
+        return;
+      }
+      let idx: number;
+      while ((idx = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, idx).replace(/\r$/, '');
+        buffer = buffer.slice(idx + 1);
+
+        if (stage === 'greeting') {
+          if (/^\*\s+(OK|PREAUTH)\b/i.test(line)) {
+            stage = 'login';
+            socket.write(`A1 LOGIN ${escapeImapQuoted(username)} ${escapeImapQuoted(password)}\r\n`);
+          } else if (/^\*\s+BYE\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Der IMAP-Server hat die Verbindung abgelehnt.'});
+            return;
+          }
+        } else if (stage === 'login') {
+          if (/^A1\s+OK\b/i.test(line)) {
+            stage = 'create';
+            socket.write(`A2 CREATE ${escapeImapQuoted(mailbox)}\r\n`);
+          } else if (/^A1\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'AUTH_FAILED', message: 'Anmeldung abgelehnt. Bitte prüfe deine gespeicherten Zugangsdaten.'});
+            return;
+          }
+        } else if (stage === 'create') {
+          if (/^A2\s+OK\b/i.test(line)) {
+            stage = 'subscribe';
+            socket.write(`A3 SUBSCRIBE ${escapeImapQuoted(mailbox)}\r\n`);
+          } else if (/^A2\s+NO\b/i.test(line) && /ALREADYEXISTS|already exists/i.test(line)) {
+            alreadyExists = true;
+            stage = 'subscribe';
+            socket.write(`A3 SUBSCRIBE ${escapeImapQuoted(mailbox)}\r\n`);
+          } else if (/^A2\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Der Ordner konnte auf dem Server nicht angelegt werden.'});
+            return;
+          }
+        } else if (stage === 'subscribe') {
+          if (/^A3\s+(OK|NO|BAD)\b/i.test(line)) {
+            finish({
+              ok: true,
+              code: 'OK',
+              alreadyExists,
+              message: alreadyExists ? 'Ordner existiert bereits und wurde abonniert.' : 'Ordner wurde auf dem Server angelegt und abonniert.',
+            });
+            return;
+          }
+        }
+      }
+    });
+
+    socket.on('error', () => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Verbindung zum IMAP-Server fehlgeschlagen.'});
+    });
+
+    socket.on('end', () => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Der IMAP-Server hat die Verbindung unerwartet beendet.'});
     });
   });
 }
@@ -1435,7 +1612,22 @@ async function resolvePublicMailHost(
   }
 }
 
-async function createApp() {
+export interface StartServerOptions {
+  port?: number;
+  host?: string;
+  distDir?: string;
+  desktopToken?: string;
+}
+
+export interface StartedServer {
+  app: express.Express;
+  server: import('node:http').Server;
+  port: number;
+  host: string;
+  close: () => Promise<void>;
+}
+
+async function createApp(options?: StartServerOptions) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -1785,6 +1977,67 @@ async function createApp() {
     res.status(httpStatus).json({ok: false, code: result.code, message: result.message, folders: []});
   });
 
+  app.post('/api/imap/create-folder', async (req: Request, res: Response) => {
+    if (!isSameOrigin(req)) {
+      res.status(403).json({ok: false, code: 'FORBIDDEN', message: 'Ungültige Anfragequelle.'});
+      return;
+    }
+
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (isRateLimited(clientIp, 'fetch', FETCH_RATE_MAX_REQUESTS)) {
+      res.status(429).json({
+        ok: false,
+        code: 'RATE_LIMIT',
+        message: 'Zu viele Anfragen. Bitte warte eine Minute.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const imapHost = typeof body.imapHost === 'string' ? body.imapHost.trim().toLowerCase() : '';
+    const imapPort = Number(body.imapPort);
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const mailbox = typeof body.mailbox === 'string' ? body.mailbox.trim() : '';
+
+    if (!imapHost || isBlockedHostname(imapHost) || CONTROL_CHAR_REGEX.test(imapHost)) {
+      res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger oder blockierter IMAP-Server-Hostname.'});
+      return;
+    }
+    if (!Number.isInteger(imapPort) || !ALLOWED_IMAP_TLS_PORTS.has(imapPort)) {
+      res.status(400).json({ok: false, code: 'INVALID_PORT', message: 'Es wird nur IMAP SSL/TLS über Port 993 unterstützt.'});
+      return;
+    }
+    if (!username || username.length > 254 || CONTROL_CHAR_REGEX.test(username) || !password || password.length > 256 || CONTROL_CHAR_REGEX.test(password)) {
+      res.status(400).json({ok: false, code: 'INVALID_CREDENTIALS', message: 'Ungültige IMAP-Anmeldedaten.'});
+      return;
+    }
+    if (!isValidMailboxPath(mailbox) || mailbox.toUpperCase() === 'INBOX') {
+      res.status(400).json({ok: false, code: 'INVALID_MAILBOX', message: 'Bitte gib einen gültigen Ordnernamen ein (z. B. Sonstiges).'});
+      return;
+    }
+
+    const dnsResult = await resolvePublicMailHost(imapHost);
+    if (!dnsResult.ok) {
+      res.status(400).json({ok: false, code: dnsResult.code, message: dnsResult.message});
+      return;
+    }
+
+    const result = await createImapFolderOverTls(dnsResult.ip, imapHost, imapPort, username, password, mailbox);
+    if (result.ok) {
+      res.status(200).json({
+        ok: true,
+        code: 'OK',
+        alreadyExists: Boolean(result.alreadyExists),
+        message: result.message,
+      });
+      return;
+    }
+
+    const httpStatus = result.code === 'AUTH_FAILED' ? 401 : 502;
+    res.status(httpStatus).json({ok: false, code: result.code, message: result.message});
+  });
+
   app.post('/api/imap/actions', async (req: Request, res: Response) => {
     if (!isSameOrigin(req)) {
       res.status(403).json({ok: false, code: 'FORBIDDEN', message: 'Ungültige Anfragequelle.'});
@@ -1937,7 +2190,8 @@ async function createApp() {
     res.status(httpStatus).json({ok: false, code: result.code, message: result.message});
   });
 
-  if (!IS_PROD) {
+  const isProdMode = Boolean(options?.distDir || process.env.FOKUSMAIL_DIST_DIR || IS_PROD);
+  if (!isProdMode) {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
       server: {middlewareMode: true},
@@ -1945,16 +2199,57 @@ async function createApp() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
+    const distDir = path.resolve(
+      options?.distDir || process.env.FOKUSMAIL_DIST_DIR || path.join(__dirname, 'dist')
+    );
     app.use(express.static(distDir));
     app.get('/{*splat}', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`FokusMail server running on http://localhost:${PORT}`);
-  });
+  return app;
 }
 
-void createApp();
+export async function startServer(options?: StartServerOptions): Promise<StartedServer> {
+  if (typeof options?.desktopToken === 'string') {
+    activeDesktopToken = options.desktopToken;
+  }
+  const host = options?.host || DEFAULT_HOST;
+  const port = options?.port !== undefined ? options.port : DEFAULT_PORT;
+  const app = await createApp(options);
+
+  const server = await new Promise<import('node:http').Server>((resolve, reject) => {
+    const s = app.listen(port, host, () => resolve(s));
+    s.once('error', reject);
+  });
+
+  const addr = server.address();
+  const actualPort = typeof addr === 'object' && addr ? addr.port : port;
+  console.log(`FokusMail server running on http://${host === '0.0.0.0' ? 'localhost' : host}:${actualPort}`);
+
+  return {
+    app,
+    server,
+    port: actualPort,
+    host,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      }),
+  };
+}
+
+const isDirectRun = (() => {
+  try {
+    const entry = process.argv[1];
+    if (!entry) return false;
+    return path.resolve(entry) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+})();
+
+if (isDirectRun) {
+  void startServer();
+}

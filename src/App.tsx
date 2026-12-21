@@ -48,6 +48,7 @@ import {
   shouldStopMailboxSync,
 } from './lib/mailboxes';
 import {applyServerActions, listMailboxes as listServerMailboxes} from './lib/imapClient';
+import {setDesktopBadgeCount} from './lib/desktop';
 import {
   EMPTY_SYNC_STATE,
   addDeleteIntent,
@@ -57,6 +58,12 @@ import {
   registerBaselines,
   type SyncState,
 } from './lib/serverSync';
+import {
+  DEFAULT_SERVER_SORTING,
+  detectCategoryFromKeywords,
+  getEffectiveServerSorting,
+  matchesOtherFolder,
+} from './lib/serverSorting';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {PermissionsModal} from './components/PermissionsModal';
 import {PWAInstallButton} from './components/PWAInstallButton';
@@ -424,7 +431,10 @@ export default function App() {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     serverFlushRunningRef.current = true;
     try {
-      const accs = accountsRef.current;
+      const accs = accountsRef.current.map((a) => ({
+        ...a,
+        serverSorting: a.serverSorting ?? DEFAULT_SERVER_SORTING,
+      }));
       const needListing = new Set<string>();
       const resolve = (acc: MailAccount, folder: MailFolder): string | null | undefined => {
         if (folder === 'inbox') return 'INBOX';
@@ -827,6 +837,10 @@ export default function App() {
       viewCounts,
     };
   }, [messages, activeAccountId, senderMap, pendingFollowUpIds]);
+
+  useEffect(() => {
+    void setDesktopBadgeCount(counts.inboxUnread);
+  }, [counts.inboxUnread]);
 
   const orderedSecondaryViews = useMemo(() => {
     const order =
@@ -2125,15 +2139,37 @@ export default function App() {
                   senderProfiles
                 );
 
+                const effectiveSorting = getEffectiveServerSorting(acc.serverSorting);
+                const fromOtherServerFolder = matchesOtherFolder(mailbox.path, effectiveSorting);
+                const serverCategory = detectCategoryFromKeywords(
+                  parsed.keywords,
+                  effectiveSorting.keywordMode
+                );
+
                 // Rules may only move mail that arrives in the inbox; other folders keep their place
-                let initialFolder: MailFolder = mailbox.target;
-                if (mailbox.target === 'inbox') {
+                let initialFolder: MailFolder = fromOtherServerFolder ? 'inbox' : mailbox.target;
+                if (!fromOtherServerFolder && mailbox.target === 'inbox') {
                   if (classification.appliedActions?.targetFolder) {
                     initialFolder = classification.appliedActions.targetFolder;
                   } else if (classification.appliedActions?.archive) {
                     initialFolder = 'archive';
                   }
                 }
+
+                const resolvedCategory = fromOtherServerFolder
+                  ? 'other'
+                  : (serverCategory ?? classification.category);
+                const resolvedSource =
+                  fromOtherServerFolder || serverCategory !== null
+                    ? 'manual'
+                    : classification.source;
+                const resolvedReason = fromOtherServerFolder
+                  ? `Server-Ordner „${mailbox.name}“`
+                  : serverCategory !== null
+                    ? effectiveSorting.keywordMode === 'thunderbird'
+                      ? 'Vom Server übernommen (Thunderbird-Tag)'
+                      : 'Vom Server übernommen (IMAP-Keyword)'
+                    : classification.reason;
 
                 nextMessage = {
                   id: msgId,
@@ -2148,24 +2184,31 @@ export default function App() {
                   hasHtmlBody: Boolean(parsed.bodyHtml),
                   receivedAt: parsed.receivedAt,
                   folder: initialFolder,
-                  category: classification.category,
-                  smartCategory: classification.smartCategory,
+                  category: resolvedCategory,
+                  smartCategory:
+                    resolvedCategory === 'other' && classification.category === 'relevant'
+                      ? 'other'
+                      : classification.smartCategory,
                   categoryScore: classification.score,
                   importance: classification.importance,
                   urgency: classification.urgency,
                   needsReply: classification.needsReply,
-                  categoryReason: classification.reason,
+                  categoryReason: resolvedReason,
                   scoreFactors: classification.factors,
-                  categorySource: classification.source,
+                  categorySource: resolvedSource,
                   isRead:
                     parsed.isRead ||
                     Boolean(classification.appliedActions?.markRead) ||
                     mailbox.target === 'trash' ||
                     mailbox.target === 'spam',
-                  isStarred: Boolean(classification.appliedActions?.markStarred),
+                  isStarred:
+                    Boolean(parsed.isStarred) || Boolean(classification.appliedActions?.markStarred),
                   labels: classification.appliedActions?.label
                     ? [classification.appliedActions.label]
                     : undefined,
+                  ...(parsed.keywords && parsed.keywords.length > 0
+                    ? {serverKeywords: parsed.keywords}
+                    : {}),
                   hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
                   hasExternalImages: parsed.hasExternalImages,
                   attachments: [],

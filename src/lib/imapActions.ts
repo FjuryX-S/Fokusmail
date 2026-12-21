@@ -5,8 +5,35 @@
  * The native Android plugin implements the same command sequence in Java.
  */
 
+export const SAFE_IMAP_KEYWORD_REGEX = /^\$?[A-Za-z0-9._-]{1,64}$/;
+
+/** Sanitizes an untrusted array of IMAP keywords, keeping only safe RFC 3501 atom tokens. */
+export function sanitizeKeywordList(raw: unknown, maxCount = 12): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!SAFE_IMAP_KEYWORD_REGEX.test(trimmed)) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+    if (out.length >= maxCount) break;
+  }
+  return out;
+}
+
 export type ServerAction =
-  | {op: 'flags'; uid: string; seen?: boolean; flagged?: boolean}
+  | {
+      op: 'flags';
+      uid: string;
+      seen?: boolean;
+      flagged?: boolean;
+      addKeywords?: string[];
+      removeKeywords?: string[];
+    }
   | {op: 'move'; uid: string; dest: string}
   | {op: 'delete'; uid: string};
 
@@ -44,8 +71,24 @@ export function sanitizeActions(raw: unknown): ServerAction[] | null {
     if (a.op === 'flags') {
       const seen = typeof a.seen === 'boolean' ? a.seen : undefined;
       const flagged = typeof a.flagged === 'boolean' ? a.flagged : undefined;
-      if (seen === undefined && flagged === undefined) return null;
-      out.push({op: 'flags', uid: a.uid, seen, flagged});
+      const addKeywords = sanitizeKeywordList(a.addKeywords);
+      const removeKeywords = sanitizeKeywordList(a.removeKeywords);
+      if (
+        seen === undefined &&
+        flagged === undefined &&
+        addKeywords.length === 0 &&
+        removeKeywords.length === 0
+      ) {
+        return null;
+      }
+      out.push({
+        op: 'flags',
+        uid: a.uid,
+        ...(seen !== undefined ? {seen} : {}),
+        ...(flagged !== undefined ? {flagged} : {}),
+        ...(addKeywords.length > 0 ? {addKeywords} : {}),
+        ...(removeKeywords.length > 0 ? {removeKeywords} : {}),
+      });
     } else if (a.op === 'move') {
       if (!isValidMailboxPath(a.dest)) return null;
       out.push({op: 'move', uid: a.uid, dest: a.dest});
@@ -85,6 +128,14 @@ export function buildActionCommands(action: ServerAction, caps: ImapCaps): strin
       }
       if (action.flagged !== undefined) {
         cmds.push(`UID STORE ${action.uid} ${action.flagged ? '+' : '-'}FLAGS.SILENT (\\Flagged)`);
+      }
+      const addKw = sanitizeKeywordList(action.addKeywords);
+      if (addKw.length > 0) {
+        cmds.push(`UID STORE ${action.uid} +FLAGS.SILENT (${addKw.join(' ')})`);
+      }
+      const removeKw = sanitizeKeywordList(action.removeKeywords);
+      if (removeKw.length > 0) {
+        cmds.push(`UID STORE ${action.uid} -FLAGS.SILENT (${removeKw.join(' ')})`);
       }
       return cmds;
     }

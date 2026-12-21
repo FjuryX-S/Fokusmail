@@ -24,6 +24,8 @@ export default defineConfig({
         'src/lib/providers.ts',
         'src/lib/secureStorage.ts',
         'src/lib/mailFeatures.ts',
+        'src/lib/desktop.ts',
+        'src/lib/serverSorting.ts',
       ],
       reporter: ['text', 'html'],
     },

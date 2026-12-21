@@ -101,6 +101,18 @@ export interface SyncMailbox {
   delimiter?: string;
 }
 
+/** How Relevant / Other sorting is persisted on the IMAP server. */
+export type ServerSortingKeywordMode = 'off' | 'fokusmail' | 'thunderbird';
+
+export interface ServerSortingSettings {
+  /** Store Relevant/Other as IMAP keywords (works on Posteo & Thunderbird). */
+  keywordMode: ServerSortingKeywordMode;
+  /** Also move "Sonstiges" inbox mails into a dedicated IMAP folder. */
+  moveOtherToFolder: boolean;
+  /** Server folder path used for "Sonstiges" (e.g. "Sonstiges" or "INBOX/Sonstiges"). */
+  otherFolderPath: string;
+}
+
 /** Controls how deeply folders are fetched during automatic sync. */
 export type MailboxSyncDepth = 'compact' | 'smart' | 'full';
 
@@ -163,6 +175,8 @@ export interface MailAccount {
   syncDepth?: MailboxSyncDepth;
   /** Per-mailbox progress & remaining server count metadata for on-demand loading. */
   mailboxSyncMeta?: Record<string, MailboxSyncMeta>;
+  /** Server-side persistence settings for Relevant / Other sorting. */
+  serverSorting?: ServerSortingSettings;
 }
 
 export interface Attachment {
@@ -220,6 +234,8 @@ export interface MailMessage {
   followUpAt?: string; // ISO string (for sent emails waiting for reply)
   hasReplied?: boolean;
   labels?: string[];
+  /** Custom IMAP keywords fetched from the server (e.g. $fokusmail_other, $label1). */
+  serverKeywords?: string[];
   hasUnsubscribeHeader?: boolean;
   hasExternalImages?: boolean;
   isReplyThread?: boolean;

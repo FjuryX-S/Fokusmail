@@ -70,6 +70,9 @@ export type SwipeAction =
 
 export type SyncInterval = 'push' | '15m' | '30m' | 'manual';
 
+export type MailListDensity = 'compact' | 'balanced' | 'comfortable';
+export type MailPreviewLines = 0 | 1 | 2;
+
 export interface ProviderProfile {
   id: ProviderId;
   name: string;
@@ -339,6 +342,10 @@ export interface AppSettings {
   accent: AccentPalette;
   powerSaver: boolean;
   compactDensity: boolean;
+  /** Flexible mail list density mode (compact, balanced, comfortable). */
+  listDensity?: MailListDensity;
+  /** Number of preview lines rendered in each mail list row (0, 1 or 2). */
+  previewLines?: MailPreviewLines;
   showAvatars: boolean;
   showCategoryReason: boolean;
   sortingSensitivity: SortingSensitivity;

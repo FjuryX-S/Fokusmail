@@ -19,6 +19,7 @@ import {
   messageIdFor,
   messageIdPrefix,
   orderMailboxesForSync,
+  resolvePullRefreshTarget,
   shouldStopMailboxSync,
   sortMailboxesHierarchically,
   type ListedMailbox,
@@ -611,5 +612,62 @@ describe('buildMailboxSettings mit autoEnableSubfolders', () => {
     expect(byPath.get('Spam')?.enabled).toBe(false);
     // Nutzerentscheidung bleibt erhalten
     expect(byPath.get('Projekte')?.enabled).toBe(false);
+  });
+});
+
+describe('resolvePullRefreshTarget', () => {
+  it('aktualisiert bei geöffnetem Unterordner nur diesen Ordner und dieses Konto', () => {
+    expect(
+      resolvePullRefreshTarget({
+        activeAccountId: 'acc1',
+        activeFolder: 'archive',
+        activeMailbox: {accountId: 'acc1', path: 'Arbeit/Kunden', name: 'Kunden'},
+        folderLabel: 'Kunden',
+      })
+    ).toEqual({
+      accountId: 'acc1',
+      mailboxPath: 'Arbeit/Kunden',
+      folderOnly: 'archive',
+      label: 'Kunden',
+    });
+  });
+
+  it('aktualisiert bei logischem Ordner nur diesen Ordner', () => {
+    expect(
+      resolvePullRefreshTarget({
+        activeAccountId: 'all',
+        activeFolder: 'sent',
+        folderLabel: 'Gesendet',
+      })
+    ).toEqual({
+      accountId: undefined,
+      folderOnly: 'sent',
+      label: 'Gesendet',
+    });
+  });
+
+  it('fällt bei virtuellen Ansichten (Markiert, Rechnungen) auf den Posteingang zurück', () => {
+    expect(
+      resolvePullRefreshTarget({
+        activeAccountId: 'acc2',
+        activeFolder: 'starred',
+        folderLabel: 'Markiert',
+      })
+    ).toEqual({
+      accountId: 'acc2',
+      folderOnly: 'inbox',
+      label: 'Posteingang',
+    });
+    expect(
+      resolvePullRefreshTarget({
+        activeAccountId: 'all',
+        activeFolder: 'invoices',
+        folderLabel: 'Rechnungen',
+      })
+    ).toEqual({
+      accountId: undefined,
+      folderOnly: 'inbox',
+      label: 'Posteingang',
+    });
   });
 });

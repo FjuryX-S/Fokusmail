@@ -51,6 +51,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   accent: 'ocean',
   powerSaver: false,
   compactDensity: false,
+  listDensity: 'balanced',
+  previewLines: 1,
   showAvatars: true,
   showCategoryReason: true,
   sortingSensitivity: 'balanced',

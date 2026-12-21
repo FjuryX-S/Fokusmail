@@ -122,6 +122,7 @@
     --leading-tight: 1.25;
     --leading-snug: 1.375;
     --leading-relaxed: 1.625;
+    --radius-lg: .5rem;
     --radius-xl: .75rem;
     --radius-2xl: 1rem;
     --radius-3xl: 1.5rem;
@@ -454,6 +455,10 @@
     top: 50%;
   }
 
+  .top-8 {
+    top: calc(var(--spacing) * 8);
+  }
+
   .top-10 {
     top: calc(var(--spacing) * 10);
   }
@@ -714,6 +719,10 @@
 
   .mt-px {
     margin-top: 1px;
+  }
+
+  .-mr-1 {
+    margin-right: calc(var(--spacing) * -1);
   }
 
   .-mr-1\.5 {
@@ -1166,6 +1175,10 @@
     flex-basis: calc(var(--spacing) * 40);
   }
 
+  .origin-center {
+    transform-origin: center;
+  }
+
   .-translate-x-1\/2 {
     --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
     translate: var(--tw-translate-x) var(--tw-translate-y);
@@ -1189,6 +1202,10 @@
   .-translate-y-1\/2 {
     --tw-translate-y: calc(calc(1 / 2 * 100%) * -1);
     translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+
+  .scale-\[0\.88\] {
+    scale: .88;
   }
 
   .rotate-180 {
@@ -1421,6 +1438,10 @@
 
   .rounded-full {
     border-radius: 2147483647px;
+  }
+
+  .rounded-lg {
+    border-radius: var(--radius-lg);
   }
 
   .rounded-xl {
@@ -1999,8 +2020,20 @@
     font-size: 11px;
   }
 
+  .text-\[12\.5px\] {
+    font-size: 12.5px;
+  }
+
+  .text-\[12px\] {
+    font-size: 12px;
+  }
+
   .text-\[13px\] {
     font-size: 13px;
+  }
+
+  .text-\[14px\] {
+    font-size: 14px;
   }
 
   .text-\[15px\] {
@@ -2113,8 +2146,14 @@
     color: var(--md-on-primary-container);
   }
 
-  .text-\[var\(--md-primary\)\] {
+  .text-\[var\(--md-primary\)\], .text-\[var\(--md-primary\)\]\/90 {
     color: var(--md-primary);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .text-\[var\(--md-primary\)\]\/90 {
+      color: color-mix(in oklab, var(--md-primary) 90%, transparent);
+    }
   }
 
   .text-\[var\(--md-text\)\] {
@@ -2264,6 +2303,11 @@
 
   .shadow-xl {
     --tw-shadow: 0 20px 25px -5px var(--tw-shadow-color, #0000001a), 0 8px 10px -6px var(--tw-shadow-color, #0000001a);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+
+  .shadow-xs {
+    --tw-shadow: 0 1px 2px 0 var(--tw-shadow-color, #0000000d);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
 

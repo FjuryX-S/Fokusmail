@@ -22,6 +22,13 @@ import {
   Upload,
 } from 'lucide-react';
 import {DEFAULT_MAIL_TEMPLATES, UNDO_SEND_DELAY_OPTIONS} from '../lib/mailFeatures';
+import {
+  DENSITY_OPTIONS,
+  PREVIEW_LINE_OPTIONS,
+  buildDensitySettingsPatch,
+  resolveListDensity,
+  resolvePreviewLines,
+} from '../lib/mailListView';
 import {BrowserNotificationState} from '../lib/notifications';
 import {SystemPermissionsStatus} from '../lib/permissions';
 import {ALL_SMART_VIEWS, DEFAULT_VIEW_ORDER} from '../lib/sampleData';
@@ -331,13 +338,65 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
+          <div className="pt-2 border-t border-[var(--md-outline)] space-y-3">
+            <div>
+              <p className="text-sm font-medium text-[var(--md-text)]">Listenansicht</p>
+              <p className="text-xs text-[var(--md-text-muted)] mt-0.5">
+                {DENSITY_OPTIONS.find((o) => o.id === resolveListDensity(settings))?.description}
+              </p>
+              <div className="mt-2.5 grid grid-cols-3 gap-2">
+                {DENSITY_OPTIONS.map((opt) => {
+                  const active = resolveListDensity(settings) === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onUpdate(buildDensitySettingsPatch(opt.id))}
+                      className={`min-h-[40px] rounded-2xl px-2 text-xs font-semibold transition cursor-pointer ${
+                        active
+                          ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+                          : 'bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-[var(--md-text)]">Vorschauzeilen</p>
+                <p className="text-xs text-[var(--md-text-muted)]">
+                  Wieviel Nachrichtentext direkt in der Liste erscheint.
+                </p>
+              </div>
+              <div className="flex items-center gap-1 rounded-full bg-[var(--md-surface-subtle)] p-0.5 shrink-0">
+                {PREVIEW_LINE_OPTIONS.map((opt) => {
+                  const active = resolvePreviewLines(settings) === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onUpdate({previewLines: opt.value})}
+                      className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[var(--md-surface)] text-[var(--md-primary)] shadow-xs'
+                          : 'text-[var(--md-text-muted)] hover:text-[var(--md-text)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
           <div className="pt-2 border-t border-[var(--md-outline)] divide-y divide-[var(--md-outline)]">
-            <ToggleRow
-              title="Kompakte Listenansicht"
-              description="Zeigt mehr E-Mails pro Bildschirm ohne Vorschauzeile."
-              checked={settings.compactDensity}
-              onChange={(v) => onUpdate({compactDensity: v})}
-            />
             <ToggleRow
               title="Kontakt-Avatare anzeigen"
               description="Rundes Initialen-Symbol links neben jeder Nachricht."

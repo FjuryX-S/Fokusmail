@@ -12294,7 +12294,7 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
 	return Component;
 }
 // node_modules/lucide-react/dist/esm/icons/archive.mjs
-var __iconData$69 = {
+var __iconData$70 = {
 	name: "archive",
 	size: 24,
 	node: [
@@ -12316,10 +12316,10 @@ var __iconData$69 = {
 		}]
 	]
 };
-__iconData$69.node;
-var Archive = createLucideIcon(__iconData$69);
+__iconData$70.node;
+var Archive = createLucideIcon(__iconData$70);
 // node_modules/lucide-react/dist/esm/icons/arrow-down.mjs
-var __iconData$68 = {
+var __iconData$69 = {
 	name: "arrow-down",
 	size: 24,
 	node: [["path", {
@@ -12330,10 +12330,10 @@ var __iconData$68 = {
 		key: "1idqje"
 	}]]
 };
-__iconData$68.node;
-var ArrowDown = createLucideIcon(__iconData$68);
+__iconData$69.node;
+var ArrowDown = createLucideIcon(__iconData$69);
 // node_modules/lucide-react/dist/esm/icons/arrow-left-right.mjs
-var __iconData$67 = {
+var __iconData$68 = {
 	name: "arrow-left-right",
 	size: 24,
 	node: [
@@ -12355,10 +12355,10 @@ var __iconData$67 = {
 		}]
 	]
 };
-__iconData$67.node;
-var ArrowLeftRight = createLucideIcon(__iconData$67);
+__iconData$68.node;
+var ArrowLeftRight = createLucideIcon(__iconData$68);
 // node_modules/lucide-react/dist/esm/icons/arrow-left.mjs
-var __iconData$66 = {
+var __iconData$67 = {
 	name: "arrow-left",
 	size: 24,
 	node: [["path", {
@@ -12369,10 +12369,10 @@ var __iconData$66 = {
 		key: "x3x0zl"
 	}]]
 };
-__iconData$66.node;
-var ArrowLeft = createLucideIcon(__iconData$66);
+__iconData$67.node;
+var ArrowLeft = createLucideIcon(__iconData$67);
 // node_modules/lucide-react/dist/esm/icons/arrow-up.mjs
-var __iconData$65 = {
+var __iconData$66 = {
 	name: "arrow-up",
 	size: 24,
 	node: [["path", {
@@ -12383,10 +12383,10 @@ var __iconData$65 = {
 		key: "x0mq9r"
 	}]]
 };
-__iconData$65.node;
-var ArrowUp = createLucideIcon(__iconData$65);
+__iconData$66.node;
+var ArrowUp = createLucideIcon(__iconData$66);
 // node_modules/lucide-react/dist/esm/icons/battery-charging.mjs
-var __iconData$64 = {
+var __iconData$65 = {
 	name: "battery-charging",
 	size: 24,
 	node: [
@@ -12408,10 +12408,10 @@ var __iconData$64 = {
 		}]
 	]
 };
-__iconData$64.node;
-var BatteryCharging = createLucideIcon(__iconData$64);
+__iconData$65.node;
+var BatteryCharging = createLucideIcon(__iconData$65);
 // node_modules/lucide-react/dist/esm/icons/bell-ring.mjs
-var __iconData$63 = {
+var __iconData$64 = {
 	name: "bell-ring",
 	size: 24,
 	node: [
@@ -12433,10 +12433,10 @@ var __iconData$63 = {
 		}]
 	]
 };
-__iconData$63.node;
-var BellRing = createLucideIcon(__iconData$63);
+__iconData$64.node;
+var BellRing = createLucideIcon(__iconData$64);
 // node_modules/lucide-react/dist/esm/icons/bell.mjs
-var __iconData$62 = {
+var __iconData$63 = {
 	name: "bell",
 	size: 24,
 	node: [["path", {
@@ -12447,10 +12447,10 @@ var __iconData$62 = {
 		key: "11g9vi"
 	}]]
 };
-__iconData$62.node;
-var Bell = createLucideIcon(__iconData$62);
+__iconData$63.node;
+var Bell = createLucideIcon(__iconData$63);
 // node_modules/lucide-react/dist/esm/icons/check-check.mjs
-var __iconData$61 = {
+var __iconData$62 = {
 	name: "check-check",
 	size: 24,
 	node: [["path", {
@@ -12461,10 +12461,10 @@ var __iconData$61 = {
 		key: "ke71qq"
 	}]]
 };
-__iconData$61.node;
-var CheckCheck = createLucideIcon(__iconData$61);
+__iconData$62.node;
+var CheckCheck = createLucideIcon(__iconData$62);
 // node_modules/lucide-react/dist/esm/icons/check.mjs
-var __iconData$60 = {
+var __iconData$61 = {
 	name: "check",
 	size: 24,
 	node: [["path", {
@@ -12472,10 +12472,10 @@ var __iconData$60 = {
 		key: "1gmf2c"
 	}]]
 };
-__iconData$60.node;
-var Check = createLucideIcon(__iconData$60);
+__iconData$61.node;
+var Check = createLucideIcon(__iconData$61);
 // node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
-var __iconData$59 = {
+var __iconData$60 = {
 	name: "chevron-down",
 	size: 24,
 	node: [["path", {
@@ -12483,10 +12483,10 @@ var __iconData$59 = {
 		key: "qrunsl"
 	}]]
 };
-__iconData$59.node;
-var ChevronDown = createLucideIcon(__iconData$59);
+__iconData$60.node;
+var ChevronDown = createLucideIcon(__iconData$60);
 // node_modules/lucide-react/dist/esm/icons/chevron-up.mjs
-var __iconData$58 = {
+var __iconData$59 = {
 	name: "chevron-up",
 	size: 24,
 	node: [["path", {
@@ -12494,10 +12494,10 @@ var __iconData$58 = {
 		key: "153udz"
 	}]]
 };
-__iconData$58.node;
-var ChevronUp = createLucideIcon(__iconData$58);
+__iconData$59.node;
+var ChevronUp = createLucideIcon(__iconData$59);
 // node_modules/lucide-react/dist/esm/icons/circle-check.mjs
-var __iconData$57 = {
+var __iconData$58 = {
 	name: "circle-check",
 	size: 24,
 	node: [["circle", {
@@ -12511,10 +12511,10 @@ var __iconData$57 = {
 	}]],
 	aliases: ["check-circle-2"]
 };
-__iconData$57.node;
-var CircleCheck = createLucideIcon(__iconData$57);
+__iconData$58.node;
+var CircleCheck = createLucideIcon(__iconData$58);
 // node_modules/lucide-react/dist/esm/icons/circle-exclamation-point.mjs
-var __iconData$56 = {
+var __iconData$57 = {
 	name: "circle-exclamation-point",
 	size: 24,
 	node: [
@@ -12541,10 +12541,10 @@ var __iconData$56 = {
 	],
 	aliases: ["alert-circle", "circle-alert"]
 };
-__iconData$56.node;
-var CircleExclamationPoint = createLucideIcon(__iconData$56);
+__iconData$57.node;
+var CircleExclamationPoint = createLucideIcon(__iconData$57);
 // node_modules/lucide-react/dist/esm/icons/clock.mjs
-var __iconData$55 = {
+var __iconData$56 = {
 	name: "clock",
 	size: 24,
 	node: [["circle", {
@@ -12557,10 +12557,10 @@ var __iconData$55 = {
 		key: "mmk7yg"
 	}]]
 };
-__iconData$55.node;
-var Clock = createLucideIcon(__iconData$55);
+__iconData$56.node;
+var Clock = createLucideIcon(__iconData$56);
 // node_modules/lucide-react/dist/esm/icons/copy.mjs
-var __iconData$54 = {
+var __iconData$55 = {
 	name: "copy",
 	size: 24,
 	node: [["rect", {
@@ -12576,10 +12576,10 @@ var __iconData$54 = {
 		key: "zix9uf"
 	}]]
 };
-__iconData$54.node;
-var Copy = createLucideIcon(__iconData$54);
+__iconData$55.node;
+var Copy = createLucideIcon(__iconData$55);
 // node_modules/lucide-react/dist/esm/icons/download.mjs
-var __iconData$53 = {
+var __iconData$54 = {
 	name: "download",
 	size: 24,
 	node: [
@@ -12597,10 +12597,10 @@ var __iconData$53 = {
 		}]
 	]
 };
-__iconData$53.node;
-var Download = createLucideIcon(__iconData$53);
+__iconData$54.node;
+var Download = createLucideIcon(__iconData$54);
 // node_modules/lucide-react/dist/esm/icons/ellipsis-vertical.mjs
-var __iconData$52 = {
+var __iconData$53 = {
 	name: "ellipsis-vertical",
 	size: 24,
 	node: [
@@ -12625,10 +12625,10 @@ var __iconData$52 = {
 	],
 	aliases: ["more-vertical"]
 };
-__iconData$52.node;
-var EllipsisVertical = createLucideIcon(__iconData$52);
+__iconData$53.node;
+var EllipsisVertical = createLucideIcon(__iconData$53);
 // node_modules/lucide-react/dist/esm/icons/external-link.mjs
-var __iconData$51 = {
+var __iconData$52 = {
 	name: "external-link",
 	size: 24,
 	node: [
@@ -12646,10 +12646,10 @@ var __iconData$51 = {
 		}]
 	]
 };
-__iconData$51.node;
-var ExternalLink = createLucideIcon(__iconData$51);
+__iconData$52.node;
+var ExternalLink = createLucideIcon(__iconData$52);
 // node_modules/lucide-react/dist/esm/icons/eye-off.mjs
-var __iconData$50 = {
+var __iconData$51 = {
 	name: "eye-off",
 	size: 24,
 	node: [
@@ -12671,10 +12671,10 @@ var __iconData$50 = {
 		}]
 	]
 };
-__iconData$50.node;
-var EyeOff = createLucideIcon(__iconData$50);
+__iconData$51.node;
+var EyeOff = createLucideIcon(__iconData$51);
 // node_modules/lucide-react/dist/esm/icons/eye.mjs
-var __iconData$49 = {
+var __iconData$50 = {
 	name: "eye",
 	size: 24,
 	node: [["path", {
@@ -12687,10 +12687,10 @@ var __iconData$49 = {
 		key: "1v7zrd"
 	}]]
 };
-__iconData$49.node;
-var Eye = createLucideIcon(__iconData$49);
+__iconData$50.node;
+var Eye = createLucideIcon(__iconData$50);
 // node_modules/lucide-react/dist/esm/icons/file-pen.mjs
-var __iconData$48 = {
+var __iconData$49 = {
 	name: "file-pen",
 	size: 24,
 	node: [
@@ -12709,10 +12709,10 @@ var __iconData$48 = {
 	],
 	aliases: ["file-edit"]
 };
-__iconData$48.node;
-var FilePen = createLucideIcon(__iconData$48);
+__iconData$49.node;
+var FilePen = createLucideIcon(__iconData$49);
 // node_modules/lucide-react/dist/esm/icons/file-text.mjs
-var __iconData$47 = {
+var __iconData$48 = {
 	name: "file-text",
 	size: 24,
 	node: [
@@ -12738,10 +12738,10 @@ var __iconData$47 = {
 		}]
 	]
 };
-__iconData$47.node;
-var FileText = createLucideIcon(__iconData$47);
+__iconData$48.node;
+var FileText = createLucideIcon(__iconData$48);
 // node_modules/lucide-react/dist/esm/icons/folder-open.mjs
-var __iconData$46 = {
+var __iconData$47 = {
 	name: "folder-open",
 	size: 24,
 	node: [["path", {
@@ -12749,10 +12749,10 @@ var __iconData$46 = {
 		key: "usdka0"
 	}]]
 };
-__iconData$46.node;
-var FolderOpen = createLucideIcon(__iconData$46);
+__iconData$47.node;
+var FolderOpen = createLucideIcon(__iconData$47);
 // node_modules/lucide-react/dist/esm/icons/folder-plus.mjs
-var __iconData$45 = {
+var __iconData$46 = {
 	name: "folder-plus",
 	size: 24,
 	node: [
@@ -12770,10 +12770,10 @@ var __iconData$45 = {
 		}]
 	]
 };
-__iconData$45.node;
-var FolderPlus = createLucideIcon(__iconData$45);
+__iconData$46.node;
+var FolderPlus = createLucideIcon(__iconData$46);
 // node_modules/lucide-react/dist/esm/icons/folder.mjs
-var __iconData$44 = {
+var __iconData$45 = {
 	name: "folder",
 	size: 24,
 	node: [["path", {
@@ -12781,10 +12781,10 @@ var __iconData$44 = {
 		key: "1kt360"
 	}]]
 };
-__iconData$44.node;
-var Folder = createLucideIcon(__iconData$44);
+__iconData$45.node;
+var Folder = createLucideIcon(__iconData$45);
 // node_modules/lucide-react/dist/esm/icons/forward.mjs
-var __iconData$43 = {
+var __iconData$44 = {
 	name: "forward",
 	size: 24,
 	node: [["path", {
@@ -12795,10 +12795,10 @@ var __iconData$43 = {
 		key: "jmiej9"
 	}]]
 };
-__iconData$43.node;
-var Forward = createLucideIcon(__iconData$43);
+__iconData$44.node;
+var Forward = createLucideIcon(__iconData$44);
 // node_modules/lucide-react/dist/esm/icons/funnel.mjs
-var __iconData$42 = {
+var __iconData$43 = {
 	name: "funnel",
 	size: 24,
 	node: [["path", {
@@ -12807,10 +12807,10 @@ var __iconData$42 = {
 	}]],
 	aliases: ["filter"]
 };
-__iconData$42.node;
-var Funnel = createLucideIcon(__iconData$42);
+__iconData$43.node;
+var Funnel = createLucideIcon(__iconData$43);
 // node_modules/lucide-react/dist/esm/icons/inbox.mjs
-var __iconData$41 = {
+var __iconData$42 = {
 	name: "inbox",
 	size: 24,
 	node: [["polyline", {
@@ -12821,10 +12821,10 @@ var __iconData$41 = {
 		key: "1gpv7n"
 	}]]
 };
-__iconData$41.node;
-var Inbox = createLucideIcon(__iconData$41);
+__iconData$42.node;
+var Inbox = createLucideIcon(__iconData$42);
 // node_modules/lucide-react/dist/esm/icons/key-round.mjs
-var __iconData$40 = {
+var __iconData$41 = {
 	name: "key-round",
 	size: 24,
 	node: [["path", {
@@ -12838,10 +12838,10 @@ var __iconData$40 = {
 		key: "w0ekpg"
 	}]]
 };
-__iconData$40.node;
-var KeyRound = createLucideIcon(__iconData$40);
+__iconData$41.node;
+var KeyRound = createLucideIcon(__iconData$41);
 // node_modules/lucide-react/dist/esm/icons/laptop.mjs
-var __iconData$39 = {
+var __iconData$40 = {
 	name: "laptop",
 	size: 24,
 	node: [["path", {
@@ -12852,8 +12852,49 @@ var __iconData$39 = {
 		key: "14rxg9"
 	}]]
 };
+__iconData$40.node;
+var Laptop = createLucideIcon(__iconData$40);
+// node_modules/lucide-react/dist/esm/icons/layout-list.mjs
+var __iconData$39 = {
+	name: "layout-list",
+	size: 24,
+	node: [
+		["rect", {
+			width: "7",
+			height: "7",
+			x: "3",
+			y: "3",
+			rx: "1",
+			key: "1g98yp"
+		}],
+		["rect", {
+			width: "7",
+			height: "7",
+			x: "3",
+			y: "14",
+			rx: "1",
+			key: "1bb6yr"
+		}],
+		["path", {
+			d: "M14 4h7",
+			key: "3xa0d5"
+		}],
+		["path", {
+			d: "M14 9h7",
+			key: "1icrd9"
+		}],
+		["path", {
+			d: "M14 15h7",
+			key: "1mj8o2"
+		}],
+		["path", {
+			d: "M14 20h7",
+			key: "11slyb"
+		}]
+	]
+};
 __iconData$39.node;
-var Laptop = createLucideIcon(__iconData$39);
+var LayoutList = createLucideIcon(__iconData$39);
 // node_modules/lucide-react/dist/esm/icons/link-horizontal.mjs
 var __iconData$38 = {
 	name: "link-horizontal",
@@ -15578,6 +15619,29 @@ function getSyncMailboxes(mailboxes) {
 	if (!mailboxes || mailboxes.length === 0) return [defaultInboxMailbox()];
 	const active = mailboxes.filter((m) => m.enabled);
 	return active.length > 0 ? active : [defaultInboxMailbox()];
+}
+/**
+* Resolves which account/folder pull-to-refresh should reload so pulling down only
+* refreshes the currently viewed folder (or Posteingang for smart/virtual inbox views)
+* instead of every IMAP folder.
+*/
+function resolvePullRefreshTarget(params) {
+	if (params.activeMailbox) {
+		const label = params.activeMailbox.name?.trim() || params.folderLabel?.trim() || params.activeMailbox.path;
+		return {
+			accountId: params.activeMailbox.accountId,
+			mailboxPath: params.activeMailbox.path,
+			folderOnly: params.activeFolder,
+			label
+		};
+	}
+	const effectiveFolder = params.activeFolder === "starred" || params.activeFolder === "invoices" ? "inbox" : params.activeFolder;
+	const label = effectiveFolder === "inbox" ? "Posteingang" : params.folderLabel?.trim() || "Ordner";
+	return {
+		accountId: params.activeAccountId !== "all" ? params.activeAccountId : void 0,
+		folderOnly: effectiveFolder,
+		label
+	};
 }
 var SYNC_BUDGETS = {
 	compact: {
@@ -19110,7 +19174,7 @@ function getSwipeMeta(action, category) {
 		default: return null;
 	}
 }
-var MailRow = import_react.memo(({ message, account, isSelected, isChecked, selectionMode, showAvatar, showCategoryReason, compact, isVip, swipeRight, swipeLeft, onSelect, onToggleCheck, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory, onSnooze, onSetSenderDisposition }) => {
+var MailRow = import_react.memo(({ message, account, isSelected, isChecked, selectionMode, showAvatar, showCategoryReason, compact, density, previewLines, isVip, swipeRight, swipeLeft, onSelect, onToggleCheck, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory, onSnooze, onSetSenderDisposition }) => {
 	const [swipeDir, setSwipeDir] = import_react.useState("none");
 	const [menuOpen, setMenuOpen] = import_react.useState(false);
 	useBackLayer(menuOpen, () => setMenuOpen(false));
@@ -19179,6 +19243,10 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 	const rightMeta = getSwipeMeta(swipeRight, message.category);
 	const leftMeta = getSwipeMeta(swipeLeft, message.category);
 	const activeMeta = swipeDir === "right" ? rightMeta : swipeDir === "left" ? leftMeta : null;
+	const effectiveDensity = density ?? (compact ? "compact" : "balanced");
+	const isCompactMode = effectiveDensity === "compact";
+	const isComfortableMode = effectiveDensity === "comfortable";
+	const effectivePreviewLines = previewLines !== void 0 ? previewLines : isCompactMode ? 0 : isComfortableMode ? 2 : 1;
 	const smartLabel = message.smartCategory ? SMART_CATEGORY_LABELS[message.smartCategory] : message.category === "relevant" ? "Relevant" : "Sonstiges";
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "mail-row-item relative border-b border-[var(--md-outline)] last:border-b-0",
@@ -19215,7 +19283,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 				onTouchMove: handleTouchMove,
 				onTouchEnd: handleTouchEnd,
 				onTouchCancel: handleTouchEnd,
-				className: `group relative flex items-start gap-3 px-4 ${compact ? "py-2.5" : "py-3.5"} cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] transition-colors ${isChecked || isSelected ? "bg-[var(--md-selected-row)]" : "bg-[var(--md-surface)] hover:bg-[var(--md-surface-subtle)]"}`,
+				className: `group relative flex ${isCompactMode && effectivePreviewLines === 0 ? "items-center gap-2.5 px-3 py-1.5" : isCompactMode ? "items-start gap-2.5 px-3 py-2" : isComfortableMode ? "items-start gap-3 px-4 py-3.5" : "items-start gap-2.5 px-3.5 py-2"} cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] transition-colors ${isChecked || isSelected ? "bg-[var(--md-selected-row)]" : "bg-[var(--md-surface)] hover:bg-[var(--md-surface-subtle)]"}`,
 				children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 					type: "button",
 					onClick: (e) => {
@@ -19223,27 +19291,151 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 						onToggleCheck(message.id);
 					},
 					"aria-label": isChecked ? "Auswahl aufheben" : "Nachricht auswählen",
-					className: "relative pt-0.5 shrink-0 cursor-pointer rounded-full focus-visible:outline-2",
+					className: `relative shrink-0 cursor-pointer rounded-full focus-visible:outline-2 ${isCompactMode && effectivePreviewLines === 0 ? "" : "pt-0.5"}`,
 					children: isChecked ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-						className: `${compact ? "h-8 w-8" : "h-10 w-10"} rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] flex items-center justify-center`,
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-4 w-4" })
+						className: `${isCompactMode ? "h-7 w-7" : isComfortableMode ? "h-10 w-10" : "h-8 w-8"} rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] flex items-center justify-center`,
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-3.5 w-3.5" })
 					}) : showAvatar ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "relative",
+						className: `relative ${isCompactMode ? "scale-[0.88] origin-center" : ""}`,
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
 							name: message.fromName,
-							size: compact ? "sm" : "md"
+							size: isComfortableMode ? "md" : "sm"
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 							className: "hidden lg:group-hover:flex absolute inset-0 rounded-full bg-black/40 text-white items-center justify-center",
 							children: /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-4 w-4" })
 						})]
-					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", { className: `h-6 w-6 mt-1 rounded-full border-2 flex items-center justify-center ${selectionMode ? "border-[var(--md-primary)]" : "border-[var(--md-outline-strong)]"}` })
-				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", { className: `${isCompactMode ? "h-5 w-5" : "h-6 w-6 mt-0.5"} rounded-full border-2 flex items-center justify-center ${selectionMode ? "border-[var(--md-primary)]" : "border-[var(--md-outline-strong)]"}` })
+				}), isCompactMode ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "min-w-0 flex-1",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center justify-between gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "min-w-0 flex items-center gap-1.5 flex-1",
+								children: [
+									!message.isRead && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										"aria-label": "Ungelesen",
+										className: "shrink-0 h-1.5 w-1.5 rounded-full bg-[var(--md-unread-bar)]"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: `truncate text-[13px] leading-tight ${message.isRead ? "font-normal text-[var(--md-text-secondary)]" : "font-semibold text-[var(--md-text)]"}`,
+										children: message.folder === "sent" ? `An: ${message.toEmail}` : message.fromName
+									}),
+									isVip && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "shrink-0 text-[10px] font-semibold text-amber-700 dark:text-amber-400",
+										children: "VIP"
+									}),
+									account && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+										className: "hidden sm:inline truncate text-[10.5px] text-[var(--md-text-muted)]",
+										children: ["· ", account.displayName]
+									})
+								]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-1 shrink-0",
+								children: [
+									phishing.level !== "safe" && /* @__PURE__ */ import_jsx_runtime.jsx(ShieldExclamationPoint, {
+										className: `h-3 w-3 ${phishing.level === "danger" ? "text-rose-600" : "text-amber-600"}`,
+										"aria-label": "Sicherheitshinweis"
+									}),
+									message.attachments.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx(Paperclip, {
+										className: "h-3 w-3 text-[var(--md-text-muted)]",
+										"aria-label": `${message.attachments.length} Anhang`
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: `text-[11px] tabular-nums ${message.isRead ? "text-[var(--md-text-muted)]" : "font-semibold text-[var(--md-primary)]"}`,
+										children: formatMailTime(message.receivedAt)
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: (e) => {
+											e.stopPropagation();
+											onToggleStar(message.id);
+										},
+										"aria-label": message.isStarred ? "Markierung entfernen" : "Markieren",
+										className: "h-6 w-6 flex items-center justify-center rounded-full hover:bg-[var(--md-surface-container-high)] cursor-pointer",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(Star, { className: `h-3.5 w-3.5 transition-colors ${message.isStarred ? "fill-amber-500 text-amber-500" : "text-[var(--md-text-muted)]"}` })
+									})
+								]
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mt-0.5 flex items-center justify-between gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "min-w-0 flex items-center gap-1.5 flex-1",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: `truncate text-[12.5px] leading-tight ${message.isRead ? "font-normal text-[var(--md-text-secondary)]" : "font-medium text-[var(--md-text)]"}`,
+										children: message.subject
+									}),
+									showCategoryReason && message.folder === "inbox" && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+										className: "hidden sm:inline shrink-0 text-[10.5px] font-medium text-[var(--md-primary)]/90",
+										children: ["· ", smartLabel]
+									}),
+									message.needsReply && message.folder === "inbox" && !message.hasReplied && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "shrink-0 text-[10.5px] font-medium text-[var(--md-text-secondary)]",
+										children: "· Offen"
+									})
+								]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-0.5 shrink-0",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "hidden lg:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: (e) => {
+												e.stopPropagation();
+												onToggleRead(message.id);
+											},
+											title: message.isRead ? "Als ungelesen markieren" : "Als gelesen markieren",
+											className: "h-6 w-6 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
+											children: message.isRead ? /* @__PURE__ */ import_jsx_runtime.jsx(MailOpen, { className: "h-3 w-3" }) : /* @__PURE__ */ import_jsx_runtime.jsx(MailCheck, { className: "h-3 w-3" })
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: (e) => {
+												e.stopPropagation();
+												onArchive(message.id);
+											},
+											title: "Archivieren",
+											className: "h-6 w-6 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(Archive, { className: "h-3 w-3" })
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: (e) => {
+												e.stopPropagation();
+												onDelete(message.id);
+											},
+											title: "Löschen",
+											className: "h-6 w-6 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 cursor-pointer",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-3 w-3" })
+										})
+									]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: (e) => {
+										e.stopPropagation();
+										setMenuOpen((v) => !v);
+									},
+									"aria-label": "Absender-Optionen",
+									className: "h-6 w-6 -mr-1 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] cursor-pointer",
+									children: /* @__PURE__ */ import_jsx_runtime.jsx(EllipsisVertical, { className: "h-3.5 w-3.5" })
+								})]
+							})]
+						}),
+						effectivePreviewLines > 0 && message.preview && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: `mt-0.5 text-[11.5px] leading-snug text-[var(--md-text-muted)] ${effectivePreviewLines === 2 ? "line-clamp-2" : "line-clamp-1"}`,
+							children: message.preview
+						})
+					]
+				}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "min-w-0 flex-1",
 					children: [
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "flex items-baseline justify-between gap-2",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-								className: `truncate text-[15px] leading-snug ${message.isRead ? "font-normal text-[var(--md-text-secondary)]" : "font-semibold text-[var(--md-text)]"}`,
+								className: `truncate leading-snug ${isComfortableMode ? "text-[15px]" : "text-[14px]"} ${message.isRead ? "font-normal text-[var(--md-text-secondary)]" : "font-semibold text-[var(--md-text)]"}`,
 								children: [
 									!message.isRead && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 										"aria-label": "Ungelesen",
@@ -19256,14 +19448,14 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 									})
 								]
 							}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-								className: `shrink-0 text-xs tabular-nums ${message.isRead ? "text-[var(--md-text-muted)]" : "font-semibold text-[var(--md-primary)]"}`,
+								className: `shrink-0 tabular-nums ${isComfortableMode ? "text-xs" : "text-[11.5px]"} ${message.isRead ? "text-[var(--md-text-muted)]" : "font-semibold text-[var(--md-primary)]"}`,
 								children: formatMailTime(message.receivedAt)
 							})]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "mt-0.5 flex items-center justify-between gap-2",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
-								className: `truncate text-sm leading-snug ${message.isRead ? "font-normal text-[var(--md-text-secondary)]" : "font-semibold text-[var(--md-text)]"}`,
+								className: `truncate leading-snug ${isComfortableMode ? "text-sm" : "text-[13px]"} ${message.isRead ? "font-normal text-[var(--md-text-secondary)]" : "font-semibold text-[var(--md-text)]"}`,
 								children: message.subject
 							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 								className: "flex items-center gap-1 shrink-0",
@@ -19276,14 +19468,14 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 								})]
 							})]
 						}),
-						!compact && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-							className: "mt-0.5 line-clamp-1 text-[13px] leading-relaxed text-[var(--md-text-muted)]",
+						effectivePreviewLines > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: `mt-0.5 text-[var(--md-text-muted)] ${isComfortableMode ? "text-[13px] leading-relaxed" : "text-[12px] leading-snug"} ${effectivePreviewLines === 2 ? "line-clamp-2" : "line-clamp-1"}`,
 							children: message.preview
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "mt-1 flex items-center justify-between gap-2",
+							className: `${isComfortableMode ? "mt-1" : "mt-0.5"} flex items-center justify-between gap-2`,
 							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex min-w-0 items-center gap-1.5 text-[11.5px] text-[var(--md-text-muted)] truncate",
+								className: `flex min-w-0 items-center gap-1.5 text-[var(--md-text-muted)] truncate ${isComfortableMode ? "text-[11.5px]" : "text-[11px]"}`,
 								children: [
 									account && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 										className: "truncate",
@@ -19298,16 +19490,19 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 											className: "truncate font-medium text-[var(--md-primary)]",
 											children: smartLabel
 										}),
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										isComfortableMode && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 											"aria-hidden": "true",
 											children: "·"
-										}),
-										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 											className: "truncate",
 											children: message.categoryReason
+										})] }),
+										!isComfortableMode && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+											className: "hidden sm:inline truncate",
+											children: ["· ", message.categoryReason]
 										})
 									] }),
-									message.needsReply && message.folder === "inbox" && !message.hasReplied && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									message.needsReply && message.folder === "inbox" && !message.hasReplied && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [(account || showCategoryReason && message.folder === "inbox") && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 										"aria-hidden": "true",
 										children: "·"
 									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
@@ -19335,7 +19530,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 													onSnooze(message.id);
 												},
 												title: "Zurückstellen (Wiedervorlage)",
-												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
+												className: `${isComfortableMode ? "h-7 w-7" : "h-6 w-6"} flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer`,
 												children: /* @__PURE__ */ import_jsx_runtime.jsx(Clock, { className: "h-3.5 w-3.5" })
 											}),
 											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
@@ -19345,7 +19540,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 													onToggleRead(message.id);
 												},
 												title: message.isRead ? "Als ungelesen markieren" : "Als gelesen markieren",
-												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
+												className: `${isComfortableMode ? "h-7 w-7" : "h-6 w-6"} flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer`,
 												children: message.isRead ? /* @__PURE__ */ import_jsx_runtime.jsx(MailOpen, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(MailCheck, { className: "h-3.5 w-3.5" })
 											}),
 											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
@@ -19355,7 +19550,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 													onArchive(message.id);
 												},
 												title: "Archivieren",
-												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer",
+												className: `${isComfortableMode ? "h-7 w-7" : "h-6 w-6"} flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer`,
 												children: /* @__PURE__ */ import_jsx_runtime.jsx(Archive, { className: "h-3.5 w-3.5" })
 											}),
 											/* @__PURE__ */ import_jsx_runtime.jsx("button", {
@@ -19365,7 +19560,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 													onDelete(message.id);
 												},
 												title: "Löschen",
-												className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 cursor-pointer",
+												className: `${isComfortableMode ? "h-7 w-7" : "h-6 w-6"} flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/60 dark:hover:text-rose-300 cursor-pointer`,
 												children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-3.5 w-3.5" })
 											})
 										]
@@ -19377,7 +19572,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 											onToggleStar(message.id);
 										},
 										"aria-label": message.isStarred ? "Markierung entfernen" : "Markieren",
-										className: "min-h-[32px] min-w-[32px] flex items-center justify-center rounded-full hover:bg-[var(--md-surface-container-high)] cursor-pointer",
+										className: `${isComfortableMode ? "min-h-[32px] min-w-[32px]" : "h-7 w-7"} flex items-center justify-center rounded-full hover:bg-[var(--md-surface-container-high)] cursor-pointer`,
 										children: /* @__PURE__ */ import_jsx_runtime.jsx(Star, { className: `h-4 w-4 transition-colors ${message.isStarred ? "fill-amber-500 text-amber-500" : "text-[var(--md-text-muted)]"}` })
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
@@ -19387,7 +19582,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 											setMenuOpen((v) => !v);
 										},
 										"aria-label": "Absender-Optionen",
-										className: "min-h-[30px] min-w-[30px] -mr-1.5 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] cursor-pointer",
+										className: `${isComfortableMode ? "min-h-[30px] min-w-[30px]" : "h-7 w-7"} -mr-1.5 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] cursor-pointer`,
 										children: /* @__PURE__ */ import_jsx_runtime.jsx(EllipsisVertical, { className: "h-4 w-4" })
 									})
 								]
@@ -19447,6 +19642,71 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 	});
 });
 MailRow.displayName = "MailRow";
+// src/lib/mailListView.ts
+var DENSITY_OPTIONS = [
+	{
+		id: "compact",
+		label: "Kompakt",
+		shortLabel: "Kompakt",
+		description: "Schlanke Zeilen für maximale Übersicht auf einen Blick.",
+		defaultPreviewLines: 0
+	},
+	{
+		id: "balanced",
+		label: "Ausgewogen",
+		shortLabel: "Standard",
+		description: "Aufgeräumt und platzsparend mit einer Vorschauzeile.",
+		defaultPreviewLines: 1
+	},
+	{
+		id: "comfortable",
+		label: "Komfortabel",
+		shortLabel: "Groß",
+		description: "Großzügige Abstände mit bis zu zwei Vorschauzeilen.",
+		defaultPreviewLines: 2
+	}
+];
+var PREVIEW_LINE_OPTIONS = [
+	{
+		value: 0,
+		label: "Aus"
+	},
+	{
+		value: 1,
+		label: "1 Zeile"
+	},
+	{
+		value: 2,
+		label: "2 Zeilen"
+	}
+];
+var VALID_DENSITIES = /* @__PURE__ */ new Set([
+	"compact",
+	"balanced",
+	"comfortable"
+]);
+/** Resolves the effective mail list density with backwards compatibility for `compactDensity`. */
+function resolveListDensity(settings) {
+	if (settings.listDensity && VALID_DENSITIES.has(settings.listDensity)) return settings.listDensity;
+	return settings.compactDensity ? "compact" : "balanced";
+}
+/** Resolves how many preview lines each row should show (0, 1, or 2). */
+function resolvePreviewLines(settings) {
+	if (settings.previewLines === 0 || settings.previewLines === 1 || settings.previewLines === 2) return settings.previewLines;
+	const density = resolveListDensity(settings);
+	if (density === "compact") return 0;
+	if (density === "comfortable") return 2;
+	return 1;
+}
+/** Produces a consistent settings update when the user switches list density mode. */
+function buildDensitySettingsPatch(density) {
+	const meta = DENSITY_OPTIONS.find((o) => o.id === density) ?? DENSITY_OPTIONS[1];
+	return {
+		listDensity: meta.id,
+		compactDensity: meta.id === "compact",
+		previewLines: meta.defaultPreviewLines
+	};
+}
 // src/lib/desktop.ts
 function getDesktopBridge() {
 	if (typeof window === "undefined") return null;
@@ -24993,6 +25253,8 @@ var DEFAULT_SETTINGS = {
 	accent: "ocean",
 	powerSaver: false,
 	compactDensity: false,
+	listDensity: "balanced",
+	previewLines: 1,
 	showAvatars: true,
 	showCategoryReason: true,
 	sortingSensitivity: "balanced",
@@ -25681,27 +25943,65 @@ var SettingsView = ({ settings, notificationPermission, systemPermissions, onUpd
 							})
 						})] }),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "pt-2 border-t border-[var(--md-outline)] divide-y divide-[var(--md-outline)]",
-							children: [
-								/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
-									title: "Kompakte Listenansicht",
-									description: "Zeigt mehr E-Mails pro Bildschirm ohne Vorschauzeile.",
-									checked: settings.compactDensity,
-									onChange: (v) => onUpdate({ compactDensity: v })
+							className: "pt-2 border-t border-[var(--md-outline)] space-y-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "text-sm font-medium text-[var(--md-text)]",
+									children: "Listenansicht"
 								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
-									title: "Kontakt-Avatare anzeigen",
-									description: "Rundes Initialen-Symbol links neben jeder Nachricht.",
-									checked: settings.showAvatars,
-									onChange: (v) => onUpdate({ showAvatars: v })
+								/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "text-xs text-[var(--md-text-muted)] mt-0.5",
+									children: DENSITY_OPTIONS.find((o) => o.id === resolveListDensity(settings))?.description
 								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
-									title: "Sortiergrund in der Liste zeigen",
-									description: "Zeigt dezent an, warum eine Mail in einer Kategorie liegt.",
-									checked: settings.showCategoryReason,
-									onChange: (v) => onUpdate({ showCategoryReason: v })
+								/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "mt-2.5 grid grid-cols-3 gap-2",
+									children: DENSITY_OPTIONS.map((opt) => {
+										const active = resolveListDensity(settings) === opt.id;
+										return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											"aria-pressed": active,
+											onClick: () => onUpdate(buildDensitySettingsPatch(opt.id)),
+											className: `min-h-[40px] rounded-2xl px-2 text-xs font-semibold transition cursor-pointer ${active ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]" : "bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)]"}`,
+											children: opt.label
+										}, opt.id);
+									})
 								})
-							]
+							] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center justify-between gap-3",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "text-sm font-medium text-[var(--md-text)]",
+									children: "Vorschauzeilen"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "text-xs text-[var(--md-text-muted)]",
+									children: "Wieviel Nachrichtentext direkt in der Liste erscheint."
+								})] }), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "flex items-center gap-1 rounded-full bg-[var(--md-surface-subtle)] p-0.5 shrink-0",
+									children: PREVIEW_LINE_OPTIONS.map((opt) => {
+										const active = resolvePreviewLines(settings) === opt.value;
+										return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											"aria-pressed": active,
+											onClick: () => onUpdate({ previewLines: opt.value }),
+											className: `px-2.5 py-1.5 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap ${active ? "bg-[var(--md-surface)] text-[var(--md-primary)] shadow-xs" : "text-[var(--md-text-muted)] hover:text-[var(--md-text)]"}`,
+											children: opt.label
+										}, opt.value);
+									})
+								})]
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "pt-2 border-t border-[var(--md-outline)] divide-y divide-[var(--md-outline)]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
+								title: "Kontakt-Avatare anzeigen",
+								description: "Rundes Initialen-Symbol links neben jeder Nachricht.",
+								checked: settings.showAvatars,
+								onChange: (v) => onUpdate({ showAvatars: v })
+							}), /* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
+								title: "Sortiergrund in der Liste zeigen",
+								description: "Zeigt dezent an, warum eine Mail in einer Kategorie liegt.",
+								checked: settings.showCategoryReason,
+								onChange: (v) => onUpdate({ showCategoryReason: v })
+							})]
 						})
 					]
 				}),
@@ -26254,7 +26554,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-Bza43bKI.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-D7pkycAx.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokusmail_mail";
 var channelInitialized = false;
@@ -26592,6 +26892,8 @@ function App() {
 	const [activeAccountId, setActiveAccountId] = import_react.useState("all");
 	const [quickFilter, setQuickFilter] = import_react.useState("all");
 	const [viewFilterOpen, setViewFilterOpen] = import_react.useState(false);
+	const [viewModeOpen, setViewModeOpen] = import_react.useState(false);
+	useBackLayer(viewModeOpen, () => setViewModeOpen(false));
 	const [searchQuery, setSearchQuery] = import_react.useState("");
 	const [searchFilters, setSearchFilters] = import_react.useState(EMPTY_SEARCH_FILTERS);
 	const [filterPanelOpen, setFilterPanelOpen] = import_react.useState(false);
@@ -27910,9 +28212,13 @@ function App() {
 			});
 			return;
 		}
+		const scopeLabel = options?.label?.trim() || "Posteingang";
 		syncInFlightRef.current = true;
 		setIsSyncing(true);
-		setSyncProgress({ loaded: 0 });
+		setSyncProgress({
+			loaded: 0,
+			mailboxName: options?.label
+		});
 		let workingMessages = [...messages];
 		const existingIds = new Set(workingMessages.map((m) => m.id));
 		const allNewMsgs = [];
@@ -27921,6 +28227,7 @@ function App() {
 		let syncedCount = 0;
 		let totalInboxKnown = 0;
 		let hasTotalKnown = false;
+		let matchedMailboxes = 0;
 		const dataSaver = detectMobileDataSaver(settings.powerSaver);
 		try {
 			for (const { acc, username, password } of syncTargets) {
@@ -27928,6 +28235,7 @@ function App() {
 				const depth = acc.syncDepth ?? "smart";
 				const orderedMailboxes = orderMailboxesForSync(getSyncMailboxes(acc.mailboxes), activeFolder);
 				const mailboxesToSync = options?.mailboxPath ? orderedMailboxes.filter((m) => m.path === options.mailboxPath) : options?.folderOnly ? orderedMailboxes.filter((m) => m.target === options.folderOnly) : orderedMailboxes;
+				matchedMailboxes += mailboxesToSync.length;
 				let accountSynced = false;
 				let authFailed = false;
 				for (const mailbox of mailboxesToSync) {
@@ -28239,22 +28547,45 @@ function App() {
 			}
 			if (pullIconRef.current) pullIconRef.current.style.transform = "";
 		}
-		if (syncedCount === 0 && firstError) showToast({
+		if (matchedMailboxes === 0 && (options?.folderOnly || options?.mailboxPath)) showToast({
+			title: `${scopeLabel} wird nicht synchronisiert`,
+			description: "Aktiviere diesen Ordner unter „Konten → Ordner“, um ihn abzurufen.",
+			tone: "info"
+		});
+		else if (syncedCount === 0 && firstError) showToast({
 			title: "Synchronisierung fehlgeschlagen",
 			description: firstError,
 			tone: "warning"
 		});
 		else if (allNewMsgs.length > 0) showToast({
 			title: options?.loadMore ? `${allNewMsgs.length} ältere ${allNewMsgs.length === 1 ? "E-Mail" : "E-Mails"} geladen` : `${allNewMsgs.length} neue ${allNewMsgs.length === 1 ? "E-Mail" : "E-Mails"} abgerufen`,
-			description: firstError || (hasTotalKnown ? `Synchronisiert (${totalInboxKnown} im Posteingang · TLS 1.2+).` : "Verschlüsselt über TLS 1.2+ synchronisiert.")
+			description: firstError || (options?.mailboxPath || options?.folderOnly && options.folderOnly !== "inbox" ? `${scopeLabel} über TLS 1.2+ synchronisiert.` : hasTotalKnown ? `Synchronisiert (${totalInboxKnown} im Posteingang · TLS 1.2+).` : "Verschlüsselt über TLS 1.2+ synchronisiert.")
 		});
 		else showToast({
-			title: hasTotalKnown ? `Vollständiger Posteingang ist aktuell (${totalInboxKnown})` : "Posteingang ist aktuell",
+			title: options?.mailboxPath || options?.folderOnly && options.folderOnly !== "inbox" ? `${scopeLabel} ist aktuell` : hasTotalKnown ? `Vollständiger Posteingang ist aktuell (${totalInboxKnown})` : "Posteingang ist aktuell",
 			description: firstError || "Keine neuen Nachrichten vorhanden."
 		});
 	};
 	const handleSyncAll = async () => {
 		await syncAccounts(accounts);
+	};
+	const handleSyncCurrentFolder = async () => {
+		const target = resolvePullRefreshTarget({
+			activeAccountId,
+			activeFolder,
+			activeMailbox: activeMailboxInfo ? {
+				accountId: activeMailboxInfo.account.id,
+				path: activeMailboxInfo.mailbox.path,
+				name: activeMailboxInfo.mailbox.name
+			} : null,
+			folderLabel
+		});
+		const targets = target.accountId ? accounts.filter((a) => a.id === target.accountId) : accounts;
+		await syncAccounts(targets, {
+			mailboxPath: target.mailboxPath,
+			folderOnly: target.mailboxPath ? void 0 : target.folderOnly,
+			label: target.label
+		});
 	};
 	const serverRemainingForFolder = import_react.useMemo(() => {
 		let remaining = 0;
@@ -28449,7 +28780,7 @@ function App() {
 		pullDistanceRef.current = 0;
 		if (finalDist >= PULL_REFRESH_THRESHOLD && !syncInFlightRef.current && !isSyncing) {
 			updatePullDom(56, false);
-			handleSyncAll();
+			handleSyncCurrentFolder();
 		} else updatePullDom(0, false);
 	};
 	const handleMailListScroll = (e) => {
@@ -28973,7 +29304,7 @@ function App() {
 											type: "button",
 											onClick: () => void handleSyncAll(),
 											disabled: isSyncing,
-											title: "Posteingang synchronisieren (TLS)",
+											title: "Alle Konten & Ordner synchronisieren (TLS)",
 											"aria-label": "Synchronisieren",
 											className: "min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0",
 											children: /* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: `h-4 w-4 ${isSyncing ? "animate-spin" : ""}` })
@@ -29260,12 +29591,94 @@ function App() {
 											className: `px-2.5 py-1 rounded-full font-medium transition cursor-pointer whitespace-nowrap ${quickFilter === f.id ? "text-[var(--md-primary)] bg-[var(--md-surface-subtle)]" : "text-[var(--md-text-muted)] hover:text-[var(--md-text)]"}`,
 											children: f.label
 										}, f.id))
-									}), visibleMessages.some((m) => !m.isRead) && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: handleMarkAllRead,
-										className: "inline-flex items-center gap-1 px-2 py-1 rounded-full text-[var(--md-text-muted)] hover:text-[var(--md-primary)] cursor-pointer whitespace-nowrap",
-										title: "Alle sichtbaren als gelesen markieren",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx(CheckCheck, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Gelesen" })]
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center gap-1 shrink-0",
+										children: [visibleMessages.some((m) => !m.isRead) && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: handleMarkAllRead,
+											className: "inline-flex items-center gap-1 px-2 py-1 rounded-full text-[var(--md-text-muted)] hover:text-[var(--md-primary)] cursor-pointer whitespace-nowrap",
+											title: "Alle sichtbaren als gelesen markieren",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(CheckCheck, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Gelesen" })]
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "relative",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+												type: "button",
+												onClick: () => setViewModeOpen((o) => !o),
+												"aria-expanded": viewModeOpen,
+												"aria-label": "Listenansicht anpassen",
+												title: "Listenansicht anpassen",
+												className: `inline-flex items-center gap-1 px-2 py-1 rounded-full transition cursor-pointer whitespace-nowrap ${viewModeOpen ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]" : "text-[var(--md-text-muted)] hover:text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx(LayoutList, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: "hidden sm:inline",
+													children: DENSITY_OPTIONS.find((o) => o.id === resolveListDensity(settings))?.shortLabel
+												})]
+											}), viewModeOpen && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "fixed inset-0 z-30",
+												onClick: () => setViewModeOpen(false)
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "absolute right-0 top-8 z-40 w-64 rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-xl p-3 space-y-3 anim-scale-in",
+												children: [
+													/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+														className: "text-[11px] font-semibold text-[var(--md-text-muted)] mb-1.5",
+														children: "Ansichtsmodus"
+													}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+														className: "grid grid-cols-3 gap-1 rounded-xl bg-[var(--md-surface-subtle)] p-0.5",
+														children: DENSITY_OPTIONS.map((opt) => {
+															const active = resolveListDensity(settings) === opt.id;
+															return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+																type: "button",
+																"aria-pressed": active,
+																onClick: () => updateSettings(buildDensitySettingsPatch(opt.id)),
+																className: `px-1.5 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${active ? "bg-[var(--md-surface)] text-[var(--md-primary)] shadow-xs" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+																children: opt.shortLabel
+															}, opt.id);
+														})
+													})] }),
+													/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+														className: "text-[11px] font-semibold text-[var(--md-text-muted)] mb-1.5",
+														children: "Vorschauzeilen"
+													}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+														className: "grid grid-cols-3 gap-1 rounded-xl bg-[var(--md-surface-subtle)] p-0.5",
+														children: PREVIEW_LINE_OPTIONS.map((opt) => {
+															const active = resolvePreviewLines(settings) === opt.value;
+															return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+																type: "button",
+																"aria-pressed": active,
+																onClick: () => updateSettings({ previewLines: opt.value }),
+																className: `px-1.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer ${active ? "bg-[var(--md-surface)] text-[var(--md-primary)] shadow-xs" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+																children: opt.label
+															}, opt.value);
+														})
+													})] }),
+													/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+														className: "pt-2 border-t border-[var(--md-outline)] space-y-1.5 text-xs",
+														children: [/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+															className: "flex items-center justify-between gap-2 cursor-pointer py-0.5",
+															children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+																className: "text-[var(--md-text)]",
+																children: "Avatare"
+															}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+																type: "checkbox",
+																checked: settings.showAvatars,
+																onChange: (e) => updateSettings({ showAvatars: e.target.checked }),
+																className: "accent-[var(--md-primary)]"
+															})]
+														}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+															className: "flex items-center justify-between gap-2 cursor-pointer py-0.5",
+															children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+																className: "text-[var(--md-text)]",
+																children: "Sortiergrund"
+															}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+																type: "checkbox",
+																checked: settings.showCategoryReason,
+																onChange: (e) => updateSettings({ showCategoryReason: e.target.checked }),
+																className: "accent-[var(--md-primary)]"
+															})]
+														})]
+													})
+												]
+											})] })]
+										})]
 									})]
 								})
 							]
@@ -29278,24 +29691,107 @@ function App() {
 									children: searchQuery || hasActiveFilters ? `Suchergebnisse (${visibleMessages.length})` : folderLabel
 								})]
 							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center gap-2 shrink-0",
-								children: [activeMailboxInfo && !searchQuery && !hasActiveFilters && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									disabled: isSyncing,
-									onClick: () => void syncAccounts([activeMailboxInfo.account], { mailboxPath: activeMailboxInfo.mailbox.path }),
-									title: "Diesen Ordner aktualisieren",
-									"aria-label": "Diesen Ordner aktualisieren",
-									className: "min-h-[30px] min-w-[30px] flex items-center justify-center rounded-full text-[var(--md-primary)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-50 cursor-pointer",
-									children: /* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: `h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}` })
-								}), activeAccountId !== "all" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-									type: "button",
-									onClick: () => {
-										setActiveAccountId("all");
-										setActiveMailbox(null);
-									},
-									className: "text-xs font-medium text-[var(--md-primary)] cursor-pointer",
-									children: "Alle Konten"
-								})]
+								className: "flex items-center gap-1.5 shrink-0",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "relative",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => setViewModeOpen((o) => !o),
+											"aria-expanded": viewModeOpen,
+											"aria-label": "Listenansicht anpassen",
+											title: "Listenansicht anpassen",
+											className: `min-h-[30px] min-w-[30px] flex items-center justify-center rounded-full transition cursor-pointer ${viewModeOpen ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]" : "text-[var(--md-text-muted)] hover:text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(LayoutList, { className: "h-3.5 w-3.5" })
+										}), viewModeOpen && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "fixed inset-0 z-30",
+											onClick: () => setViewModeOpen(false)
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "absolute right-0 top-8 z-40 w-64 rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-xl p-3 space-y-3 anim-scale-in",
+											children: [
+												/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+													className: "text-[11px] font-semibold text-[var(--md-text-muted)] mb-1.5",
+													children: "Ansichtsmodus"
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+													className: "grid grid-cols-3 gap-1 rounded-xl bg-[var(--md-surface-subtle)] p-0.5",
+													children: DENSITY_OPTIONS.map((opt) => {
+														const active = resolveListDensity(settings) === opt.id;
+														return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+															type: "button",
+															"aria-pressed": active,
+															onClick: () => updateSettings(buildDensitySettingsPatch(opt.id)),
+															className: `px-1.5 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${active ? "bg-[var(--md-surface)] text-[var(--md-primary)] shadow-xs" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+															children: opt.shortLabel
+														}, opt.id);
+													})
+												})] }),
+												/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+													className: "text-[11px] font-semibold text-[var(--md-text-muted)] mb-1.5",
+													children: "Vorschauzeilen"
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+													className: "grid grid-cols-3 gap-1 rounded-xl bg-[var(--md-surface-subtle)] p-0.5",
+													children: PREVIEW_LINE_OPTIONS.map((opt) => {
+														const active = resolvePreviewLines(settings) === opt.value;
+														return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+															type: "button",
+															"aria-pressed": active,
+															onClick: () => updateSettings({ previewLines: opt.value }),
+															className: `px-1.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer ${active ? "bg-[var(--md-surface)] text-[var(--md-primary)] shadow-xs" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+															children: opt.label
+														}, opt.value);
+													})
+												})] }),
+												/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+													className: "pt-2 border-t border-[var(--md-outline)] space-y-1.5 text-xs",
+													children: [/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+														className: "flex items-center justify-between gap-2 cursor-pointer py-0.5",
+														children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+															className: "text-[var(--md-text)]",
+															children: "Avatare"
+														}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+															type: "checkbox",
+															checked: settings.showAvatars,
+															onChange: (e) => updateSettings({ showAvatars: e.target.checked }),
+															className: "accent-[var(--md-primary)]"
+														})]
+													}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+														className: "flex items-center justify-between gap-2 cursor-pointer py-0.5",
+														children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+															className: "text-[var(--md-text)]",
+															children: "Sortiergrund"
+														}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+															type: "checkbox",
+															checked: settings.showCategoryReason,
+															onChange: (e) => updateSettings({ showCategoryReason: e.target.checked }),
+															className: "accent-[var(--md-primary)]"
+														})]
+													})]
+												})
+											]
+										})] })]
+									}),
+									activeMailboxInfo && !searchQuery && !hasActiveFilters && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										disabled: isSyncing,
+										onClick: () => void syncAccounts([activeMailboxInfo.account], {
+											mailboxPath: activeMailboxInfo.mailbox.path,
+											label: activeMailboxInfo.mailbox.name
+										}),
+										title: "Diesen Ordner aktualisieren",
+										"aria-label": "Diesen Ordner aktualisieren",
+										className: "min-h-[30px] min-w-[30px] flex items-center justify-center rounded-full text-[var(--md-primary)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-50 cursor-pointer",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: `h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}` })
+									}),
+									activeAccountId !== "all" && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => {
+											setActiveAccountId("all");
+											setActiveMailbox(null);
+										},
+										className: "text-xs font-medium text-[var(--md-primary)] cursor-pointer",
+										children: "Alle Konten"
+									})
+								]
 							})]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -29326,7 +29822,7 @@ function App() {
 										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 											ref: pullLabelRef,
 											className: "whitespace-nowrap tabular-nums",
-											children: isSyncing ? syncProgress?.total ? `Lade Posteingang… ${syncProgress.loaded} / ${syncProgress.total}` : syncProgress && syncProgress.loaded > 0 ? `Lade Posteingang… ${syncProgress.loaded}` : "Synchronisiere…" : "Zum Aktualisieren ziehen"
+											children: isSyncing ? syncProgress?.total ? `Lade ${syncProgress.mailboxName || "Posteingang"}… ${syncProgress.loaded} / ${syncProgress.total}` : syncProgress && syncProgress.loaded > 0 ? `Lade ${syncProgress.mailboxName || "Posteingang"}… ${syncProgress.loaded}` : `Aktualisiere ${syncProgress?.mailboxName || "Ordner"}…` : "Zum Aktualisieren ziehen"
 										})]
 									})
 								}),
@@ -29364,6 +29860,8 @@ function App() {
 									showAvatar: settings.showAvatars,
 									showCategoryReason: settings.showCategoryReason,
 									compact: settings.compactDensity,
+									density: resolveListDensity(settings),
+									previewLines: resolvePreviewLines(settings),
 									isVip: Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip),
 									swipeRight: settings.swipeRight,
 									swipeLeft: settings.swipeLeft,

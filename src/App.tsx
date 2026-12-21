@@ -10,6 +10,7 @@ import {
   Folder,
   FolderOpen,
   Inbox,
+  LayoutList,
   Loader2,
   Menu,
   Moon,
@@ -45,8 +46,16 @@ import {
   messageBelongsToMailbox,
   messageIdFor,
   orderMailboxesForSync,
+  resolvePullRefreshTarget,
   shouldStopMailboxSync,
 } from './lib/mailboxes';
+import {
+  DENSITY_OPTIONS,
+  PREVIEW_LINE_OPTIONS,
+  buildDensitySettingsPatch,
+  resolveListDensity,
+  resolvePreviewLines,
+} from './lib/mailListView';
 import {applyServerActions, listMailboxes as listServerMailboxes} from './lib/imapClient';
 import {setDesktopBadgeCount} from './lib/desktop';
 import {
@@ -258,6 +267,8 @@ export default function App() {
   const [activeAccountId, setActiveAccountId] = useState<string>('all');
   const [quickFilter, setQuickFilter] = useState<'all' | 'unread' | 'starred'>('all');
   const [viewFilterOpen, setViewFilterOpen] = useState(false);
+  const [viewModeOpen, setViewModeOpen] = useState(false);
+  useBackLayer(viewModeOpen, () => setViewModeOpen(false));
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilters, setSearchFilters] = useState<SearchFilters>(EMPTY_SEARCH_FILTERS);
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
@@ -1921,7 +1932,13 @@ export default function App() {
 
   const syncAccounts = async (
     targetAccounts: MailAccount[],
-    options?: {forceFull?: boolean; folderOnly?: MailFolder; mailboxPath?: string; loadMore?: boolean}
+    options?: {
+      forceFull?: boolean;
+      folderOnly?: MailFolder;
+      mailboxPath?: string;
+      loadMore?: boolean;
+      label?: string;
+    }
   ) => {
     if (syncInFlightRef.current) return;
 
@@ -1948,9 +1965,10 @@ export default function App() {
       return;
     }
 
+    const scopeLabel = options?.label?.trim() || 'Posteingang';
     syncInFlightRef.current = true;
     setIsSyncing(true);
-    setSyncProgress({loaded: 0});
+    setSyncProgress({loaded: 0, mailboxName: options?.label});
 
     let workingMessages = [...messages];
     const existingIds = new Set(workingMessages.map((m) => m.id));
@@ -1960,6 +1978,7 @@ export default function App() {
     let syncedCount = 0;
     let totalInboxKnown = 0;
     let hasTotalKnown = false;
+    let matchedMailboxes = 0;
 
     const dataSaver = detectMobileDataSaver(settings.powerSaver);
 
@@ -1976,6 +1995,7 @@ export default function App() {
           : options?.folderOnly
             ? orderedMailboxes.filter((m) => m.target === options.folderOnly)
             : orderedMailboxes;
+        matchedMailboxes += mailboxesToSync.length;
         let accountSynced = false;
         let authFailed = false;
 
@@ -2423,7 +2443,13 @@ export default function App() {
       }
     }
 
-    if (syncedCount === 0 && firstError) {
+    if (matchedMailboxes === 0 && (options?.folderOnly || options?.mailboxPath)) {
+      showToast({
+        title: `${scopeLabel} wird nicht synchronisiert`,
+        description: 'Aktiviere diesen Ordner unter „Konten → Ordner“, um ihn abzurufen.',
+        tone: 'info',
+      });
+    } else if (syncedCount === 0 && firstError) {
       showToast({
         title: 'Synchronisierung fehlgeschlagen',
         description: firstError,
@@ -2436,15 +2462,20 @@ export default function App() {
           : `${allNewMsgs.length} neue ${allNewMsgs.length === 1 ? 'E-Mail' : 'E-Mails'} abgerufen`,
         description:
           firstError ||
-          (hasTotalKnown
-            ? `Synchronisiert (${totalInboxKnown} im Posteingang · TLS 1.2+).`
-            : 'Verschlüsselt über TLS 1.2+ synchronisiert.'),
+          (options?.mailboxPath || (options?.folderOnly && options.folderOnly !== 'inbox')
+            ? `${scopeLabel} über TLS 1.2+ synchronisiert.`
+            : hasTotalKnown
+              ? `Synchronisiert (${totalInboxKnown} im Posteingang · TLS 1.2+).`
+              : 'Verschlüsselt über TLS 1.2+ synchronisiert.'),
       });
     } else {
       showToast({
-        title: hasTotalKnown
-          ? `Vollständiger Posteingang ist aktuell (${totalInboxKnown})`
-          : 'Posteingang ist aktuell',
+        title:
+          options?.mailboxPath || (options?.folderOnly && options.folderOnly !== 'inbox')
+            ? `${scopeLabel} ist aktuell`
+            : hasTotalKnown
+              ? `Vollständiger Posteingang ist aktuell (${totalInboxKnown})`
+              : 'Posteingang ist aktuell',
         description: firstError || 'Keine neuen Nachrichten vorhanden.',
       });
     }
@@ -2452,6 +2483,29 @@ export default function App() {
 
   const handleSyncAll = async () => {
     await syncAccounts(accounts);
+  };
+
+  const handleSyncCurrentFolder = async () => {
+    const target = resolvePullRefreshTarget({
+      activeAccountId,
+      activeFolder,
+      activeMailbox: activeMailboxInfo
+        ? {
+            accountId: activeMailboxInfo.account.id,
+            path: activeMailboxInfo.mailbox.path,
+            name: activeMailboxInfo.mailbox.name,
+          }
+        : null,
+      folderLabel,
+    });
+    const targets = target.accountId
+      ? accounts.filter((a) => a.id === target.accountId)
+      : accounts;
+    await syncAccounts(targets, {
+      mailboxPath: target.mailboxPath,
+      folderOnly: target.mailboxPath ? undefined : target.folderOnly,
+      label: target.label,
+    });
   };
 
   const serverRemainingForFolder = useMemo(() => {
@@ -2684,7 +2738,7 @@ export default function App() {
 
     if (finalDist >= PULL_REFRESH_THRESHOLD && !syncInFlightRef.current && !isSyncing) {
       updatePullDom(56, false);
-      void handleSyncAll();
+      void handleSyncCurrentFolder();
     } else {
       updatePullDom(0, false);
     }
@@ -3444,7 +3498,7 @@ export default function App() {
                     type="button"
                     onClick={() => void handleSyncAll()}
                     disabled={isSyncing}
-                    title="Posteingang synchronisieren (TLS)"
+                    title="Alle Konten & Ordner synchronisieren (TLS)"
                     aria-label="Synchronisieren"
                     className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0"
                   >
@@ -3811,17 +3865,115 @@ export default function App() {
                         </button>
                       ))}
                     </div>
-                    {visibleMessages.some((m) => !m.isRead) && (
-                      <button
-                        type="button"
-                        onClick={handleMarkAllRead}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[var(--md-text-muted)] hover:text-[var(--md-primary)] cursor-pointer whitespace-nowrap"
-                        title="Alle sichtbaren als gelesen markieren"
-                      >
-                        <CheckCheck className="h-3.5 w-3.5" />
-                        <span>Gelesen</span>
-                      </button>
-                    )}
+                    <div className="flex items-center gap-1 shrink-0">
+                      {visibleMessages.some((m) => !m.isRead) && (
+                        <button
+                          type="button"
+                          onClick={handleMarkAllRead}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[var(--md-text-muted)] hover:text-[var(--md-primary)] cursor-pointer whitespace-nowrap"
+                          title="Alle sichtbaren als gelesen markieren"
+                        >
+                          <CheckCheck className="h-3.5 w-3.5" />
+                          <span>Gelesen</span>
+                        </button>
+                      )}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setViewModeOpen((o) => !o)}
+                          aria-expanded={viewModeOpen}
+                          aria-label="Listenansicht anpassen"
+                          title="Listenansicht anpassen"
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-full transition cursor-pointer whitespace-nowrap ${
+                            viewModeOpen
+                              ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+                              : 'text-[var(--md-text-muted)] hover:text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]'
+                          }`}
+                        >
+                          <LayoutList className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">
+                            {DENSITY_OPTIONS.find((o) => o.id === resolveListDensity(settings))?.shortLabel}
+                          </span>
+                        </button>
+                        {viewModeOpen && (
+                          <>
+                            <div className="fixed inset-0 z-30" onClick={() => setViewModeOpen(false)} />
+                            <div className="absolute right-0 top-8 z-40 w-64 rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-xl p-3 space-y-3 anim-scale-in">
+                              <div>
+                                <p className="text-[11px] font-semibold text-[var(--md-text-muted)] mb-1.5">
+                                  Ansichtsmodus
+                                </p>
+                                <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--md-surface-subtle)] p-0.5">
+                                  {DENSITY_OPTIONS.map((opt) => {
+                                    const active = resolveListDensity(settings) === opt.id;
+                                    return (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => updateSettings(buildDensitySettingsPatch(opt.id))}
+                                        className={`px-1.5 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                                          active
+                                            ? 'bg-[var(--md-surface)] text-[var(--md-primary)] shadow-xs'
+                                            : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
+                                        }`}
+                                      >
+                                        {opt.shortLabel}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div>
+                                <p className="text-[11px] font-semibold text-[var(--md-text-muted)] mb-1.5">
+                                  Vorschauzeilen
+                                </p>
+                                <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--md-surface-subtle)] p-0.5">
+                                  {PREVIEW_LINE_OPTIONS.map((opt) => {
+                                    const active = resolvePreviewLines(settings) === opt.value;
+                                    return (
+                                      <button
+                                        key={opt.value}
+                                        type="button"
+                                        aria-pressed={active}
+                                        onClick={() => updateSettings({previewLines: opt.value})}
+                                        className={`px-1.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer ${
+                                          active
+                                            ? 'bg-[var(--md-surface)] text-[var(--md-primary)] shadow-xs'
+                                            : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
+                                        }`}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                              <div className="pt-2 border-t border-[var(--md-outline)] space-y-1.5 text-xs">
+                                <label className="flex items-center justify-between gap-2 cursor-pointer py-0.5">
+                                  <span className="text-[var(--md-text)]">Avatare</span>
+                                  <input
+                                    type="checkbox"
+                                    checked={settings.showAvatars}
+                                    onChange={(e) => updateSettings({showAvatars: e.target.checked})}
+                                    className="accent-[var(--md-primary)]"
+                                  />
+                                </label>
+                                <label className="flex items-center justify-between gap-2 cursor-pointer py-0.5">
+                                  <span className="text-[var(--md-text)]">Sortiergrund</span>
+                                  <input
+                                    type="checkbox"
+                                    checked={settings.showCategoryReason}
+                                    onChange={(e) => updateSettings({showCategoryReason: e.target.checked})}
+                                    className="accent-[var(--md-primary)]"
+                                  />
+                                </label>
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -3836,7 +3988,100 @@ export default function App() {
                         : folderLabel}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setViewModeOpen((o) => !o)}
+                        aria-expanded={viewModeOpen}
+                        aria-label="Listenansicht anpassen"
+                        title="Listenansicht anpassen"
+                        className={`min-h-[30px] min-w-[30px] flex items-center justify-center rounded-full transition cursor-pointer ${
+                          viewModeOpen
+                            ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+                            : 'text-[var(--md-text-muted)] hover:text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]'
+                        }`}
+                      >
+                        <LayoutList className="h-3.5 w-3.5" />
+                      </button>
+                      {viewModeOpen && (
+                        <>
+                          <div className="fixed inset-0 z-30" onClick={() => setViewModeOpen(false)} />
+                          <div className="absolute right-0 top-8 z-40 w-64 rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-xl p-3 space-y-3 anim-scale-in">
+                            <div>
+                              <p className="text-[11px] font-semibold text-[var(--md-text-muted)] mb-1.5">
+                                Ansichtsmodus
+                              </p>
+                              <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--md-surface-subtle)] p-0.5">
+                                {DENSITY_OPTIONS.map((opt) => {
+                                  const active = resolveListDensity(settings) === opt.id;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      aria-pressed={active}
+                                      onClick={() => updateSettings(buildDensitySettingsPatch(opt.id))}
+                                      className={`px-1.5 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                                        active
+                                          ? 'bg-[var(--md-surface)] text-[var(--md-primary)] shadow-xs'
+                                          : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
+                                      }`}
+                                    >
+                                      {opt.shortLabel}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                            <div>
+                              <p className="text-[11px] font-semibold text-[var(--md-text-muted)] mb-1.5">
+                                Vorschauzeilen
+                              </p>
+                              <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--md-surface-subtle)] p-0.5">
+                                {PREVIEW_LINE_OPTIONS.map((opt) => {
+                                  const active = resolvePreviewLines(settings) === opt.value;
+                                  return (
+                                    <button
+                                      key={opt.value}
+                                      type="button"
+                                      aria-pressed={active}
+                                      onClick={() => updateSettings({previewLines: opt.value})}
+                                      className={`px-1.5 py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer ${
+                                        active
+                                          ? 'bg-[var(--md-surface)] text-[var(--md-primary)] shadow-xs'
+                                          : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                            <div className="pt-2 border-t border-[var(--md-outline)] space-y-1.5 text-xs">
+                              <label className="flex items-center justify-between gap-2 cursor-pointer py-0.5">
+                                <span className="text-[var(--md-text)]">Avatare</span>
+                                <input
+                                  type="checkbox"
+                                  checked={settings.showAvatars}
+                                  onChange={(e) => updateSettings({showAvatars: e.target.checked})}
+                                  className="accent-[var(--md-primary)]"
+                                />
+                              </label>
+                              <label className="flex items-center justify-between gap-2 cursor-pointer py-0.5">
+                                <span className="text-[var(--md-text)]">Sortiergrund</span>
+                                <input
+                                  type="checkbox"
+                                  checked={settings.showCategoryReason}
+                                  onChange={(e) => updateSettings({showCategoryReason: e.target.checked})}
+                                  className="accent-[var(--md-primary)]"
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
                     {activeMailboxInfo && !searchQuery && !hasActiveFilters && (
                       <button
                         type="button"
@@ -3844,6 +4089,7 @@ export default function App() {
                         onClick={() =>
                           void syncAccounts([activeMailboxInfo.account], {
                             mailboxPath: activeMailboxInfo.mailbox.path,
+                            label: activeMailboxInfo.mailbox.name,
                           })
                         }
                         title="Diesen Ordner aktualisieren"
@@ -3908,10 +4154,10 @@ export default function App() {
                     <span ref={pullLabelRef} className="whitespace-nowrap tabular-nums">
                       {isSyncing
                         ? syncProgress?.total
-                          ? `Lade Posteingang… ${syncProgress.loaded} / ${syncProgress.total}`
+                          ? `Lade ${syncProgress.mailboxName || 'Posteingang'}… ${syncProgress.loaded} / ${syncProgress.total}`
                           : syncProgress && syncProgress.loaded > 0
-                            ? `Lade Posteingang… ${syncProgress.loaded}`
-                            : 'Synchronisiere…'
+                            ? `Lade ${syncProgress.mailboxName || 'Posteingang'}… ${syncProgress.loaded}`
+                            : `Aktualisiere ${syncProgress?.mailboxName || 'Ordner'}…`
                         : 'Zum Aktualisieren ziehen'}
                     </span>
                   </div>
@@ -3965,6 +4211,8 @@ export default function App() {
                           showAvatar={settings.showAvatars}
                           showCategoryReason={settings.showCategoryReason}
                           compact={settings.compactDensity}
+                          density={resolveListDensity(settings)}
+                          previewLines={resolvePreviewLines(settings)}
                           isVip={Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip)}
                           swipeRight={settings.swipeRight}
                           swipeLeft={settings.swipeLeft}

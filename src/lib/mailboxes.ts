@@ -274,6 +274,53 @@ export function getSyncMailboxes(mailboxes: SyncMailbox[] | undefined): SyncMail
   return active.length > 0 ? active : [defaultInboxMailbox()];
 }
 
+export interface PullRefreshTarget {
+  /** Specific account id to refresh, or undefined for all enabled accounts. */
+  accountId?: string;
+  /** Specific physical IMAP mailbox path (when viewing a custom folder / subfolder). */
+  mailboxPath?: string;
+  /** Logical folder to refresh when no physical mailbox is selected. */
+  folderOnly: MailFolder;
+  /** Human-readable German label for progress pill and completion toast. */
+  label: string;
+}
+
+/**
+ * Resolves which account/folder pull-to-refresh should reload so pulling down only
+ * refreshes the currently viewed folder (or Posteingang for smart/virtual inbox views)
+ * instead of every IMAP folder.
+ */
+export function resolvePullRefreshTarget(params: {
+  activeAccountId: string;
+  activeFolder: MailFolder;
+  activeMailbox?: {accountId: string; path: string; name?: string} | null;
+  folderLabel?: string;
+}): PullRefreshTarget {
+  if (params.activeMailbox) {
+    const cleanName = params.activeMailbox.name?.trim();
+    const label = cleanName || params.folderLabel?.trim() || params.activeMailbox.path;
+    return {
+      accountId: params.activeMailbox.accountId,
+      mailboxPath: params.activeMailbox.path,
+      folderOnly: params.activeFolder,
+      label,
+    };
+  }
+  const effectiveFolder: MailFolder =
+    params.activeFolder === 'starred' || params.activeFolder === 'invoices'
+      ? 'inbox'
+      : params.activeFolder;
+  const label =
+    effectiveFolder === 'inbox'
+      ? 'Posteingang'
+      : params.folderLabel?.trim() || 'Ordner';
+  return {
+    accountId: params.activeAccountId !== 'all' ? params.activeAccountId : undefined,
+    folderOnly: effectiveFolder,
+    label,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Smart incremental sync budgets & stopping rules
 // ---------------------------------------------------------------------------

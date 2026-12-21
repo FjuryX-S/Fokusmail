@@ -75,6 +75,7 @@ import {
   getEffectiveServerSorting,
   matchesOtherFolder,
 } from './lib/serverSorting';
+import {serverFolderFor} from './lib/serverFolders';
 import {applyBulkAction, restoreMessages, type BulkAction} from './lib/bulkActions';
 import {countMovedMessages, deriveSenderRules} from './lib/learnedFilters';
 import {OfflineIndicator} from './components/OfflineIndicator';
@@ -704,6 +705,7 @@ export default function App() {
     ) => {
       const res = applyRulesToMessages(nextMsgs, nextRules, sensitivity, nextSenders, {
         applyFolderActions,
+        accounts: accountsRef.current,
       });
       setMessages(res.messages);
       setRules(res.rules);
@@ -1878,6 +1880,17 @@ export default function App() {
     };
     const nextRules = [rule, ...rules];
     reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles, true);
+    const folder = rule.actions?.serverFolder;
+    if (folder) {
+      // Keep the target folder synchronized, so the filed mails stay visible in the app.
+      setAccounts((prev) =>
+        prev.map((a) =>
+          a.mailboxes?.some((b) => b.path === folder && !b.enabled)
+            ? {...a, mailboxes: a.mailboxes.map((b) => (b.path === folder ? {...b, enabled: true} : b))}
+            : a
+        )
+      );
+    }
     showToast({title: 'Sortierregel gespeichert & angewendet'});
   };
 
@@ -1912,7 +1925,7 @@ export default function App() {
       learned.rules,
       settings.sortingSensitivity,
       senderProfiles,
-      {applyFolderActions: true}
+      {applyFolderActions: true, accounts}
     );
     const moved = countMovedMessages(previousMessages, res.messages);
     setMessages(res.messages);
@@ -2195,7 +2208,13 @@ export default function App() {
 
                 // Rules may only move mail that arrives in the inbox; other folders keep their place
                 let initialFolder: MailFolder = fromOtherServerFolder ? 'inbox' : mailbox.target;
-                if (!fromOtherServerFolder && mailbox.target === 'inbox') {
+                const ownFolder =
+                  !fromOtherServerFolder && mailbox.target === 'inbox'
+                    ? serverFolderFor(acc, classification.appliedActions?.serverFolder)
+                    : null;
+                if (ownFolder) {
+                  initialFolder = ownFolder.folder;
+                } else if (!fromOtherServerFolder && mailbox.target === 'inbox') {
                   if (classification.appliedActions?.targetFolder) {
                     initialFolder = classification.appliedActions.targetFolder;
                   } else if (classification.appliedActions?.archive) {
@@ -2221,6 +2240,7 @@ export default function App() {
                 nextMessage = {
                   id: msgId,
                   accountId: acc.id,
+                  ...(ownFolder ? {moveTo: ownFolder} : {}),
                   fromName: parsed.fromName,
                   fromEmail: parsed.fromEmail,
                   toEmail,
@@ -4361,6 +4381,7 @@ export default function App() {
           </>
         ) : section === 'rules' ? (
           <RulesView
+            accounts={accounts}
             rules={rules}
             senderProfiles={senderProfiles}
             suggestions={suggestions}

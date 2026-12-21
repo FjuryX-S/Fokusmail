@@ -73,6 +73,7 @@ import {
   getEffectiveServerSorting,
   matchesOtherFolder,
 } from './lib/serverSorting';
+import {countMovedMessages, deriveSenderRules} from './lib/learnedFilters';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {PermissionsModal} from './components/PermissionsModal';
 import {PWAInstallButton} from './components/PWAInstallButton';
@@ -1909,6 +1910,43 @@ export default function App() {
     showToast({
       title: 'Alle Regeln neu ausgeführt',
       description: 'Kategorien, Trefferzähler und Ordner wurden aktualisiert.',
+    });
+  };
+
+  /** "Anwenden": mails of senders the user moved follow, then all rules run. */
+  const handleApplyFilters = () => {
+    const previousMessages = messages;
+    const previousRules = rules;
+    const learned = deriveSenderRules(messages, rules);
+    const res = applyRulesToMessages(
+      messages,
+      learned.rules,
+      settings.sortingSensitivity,
+      senderProfiles,
+      {applyFolderActions: true}
+    );
+    const moved = countMovedMessages(previousMessages, res.messages);
+    setMessages(res.messages);
+    setRules(res.rules);
+    setSelectedMailId(null);
+    showToast({
+      title: moved > 0 ? `${moved} Nachrichten verschoben` : 'Alles ist schon einsortiert',
+      description:
+        learned.conflicts > 0
+          ? 'Absender mit Mails in beiden Reitern wurden ausgelassen.'
+          : learned.added > 0
+            ? `${learned.added} neue Absender-Regel(n) gespeichert.`
+            : undefined,
+      ...(moved > 0 || learned.added > 0
+        ? {
+            actionLabel: 'Rückgängig',
+            onAction: () => {
+              setMessages(previousMessages);
+              setRules(previousRules);
+              setToast(null);
+            },
+          }
+        : {}),
     });
   };
 
@@ -3782,12 +3820,13 @@ export default function App() {
                   {/* Smart Views: kompaktes Aufklapp-Menü statt horizontalem Scrollen (mobilfreundlich) */}
                   {orderedSecondaryViews.length > 0 && (
                     <div>
+                      <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => setViewFilterOpen((o) => !o)}
                         aria-expanded={viewFilterOpen}
                         aria-controls="smart-view-panel"
-                        className="w-full min-h-[40px] px-3 rounded-2xl bg-[var(--md-surface-subtle)] flex items-center justify-between gap-2 text-sm cursor-pointer"
+                        className="flex-1 min-w-0 min-h-[40px] px-3 rounded-2xl bg-[var(--md-surface-subtle)] flex items-center justify-between gap-2 text-sm cursor-pointer"
                       >
                         <span className="flex items-center gap-2 min-w-0">
                           <span className="font-medium text-[var(--md-text-secondary)]">Filter</span>
@@ -3807,6 +3846,16 @@ export default function App() {
                           }`}
                         />
                       </button>
+                      <button
+                        type="button"
+                        onClick={handleApplyFilters}
+                        title="Gleiche Absender mitverschieben und Regeln anwenden"
+                        className="shrink-0 min-h-[40px] px-3 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center gap-1.5 text-sm font-semibold cursor-pointer"
+                      >
+                        <SlidersHorizontal className="h-4 w-4" />
+                        Anwenden
+                      </button>
+                      </div>
                       {viewFilterOpen && (
                         <div id="smart-view-panel" className="mt-2 grid grid-cols-2 gap-1.5">
                           {orderedSecondaryViews.map((viewId) => {

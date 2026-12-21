@@ -5,6 +5,7 @@ import path from 'node:path';
 import tls from 'node:tls';
 import {fileURLToPath} from 'node:url';
 import express, {type NextFunction, type Request, type Response} from 'express';
+import {parseImapListLine, type ListedFolder} from './src/lib/imapList.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -22,12 +23,15 @@ const ALLOWED_SMTP_TLS_PORTS = new Set([465, 587]);
 // Lightweight per-IP rate limiter (max 8 requests / 60s, hard-capped map size)
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 8;
+// Mail sync pages through several folders in batches, so it gets its own, larger budget
+const FETCH_RATE_MAX_REQUESTS = 120;
 const MAX_RATE_BUCKETS = 2_000;
 const rateBuckets = new Map<string, {count: number; resetAt: number}>();
 
-function isRateLimited(ip: string): boolean {
+function isRateLimited(ip: string, scope = 'default', maxRequests = RATE_MAX_REQUESTS): boolean {
+  const bucketKey = `${scope}:${ip}`;
   const now = Date.now();
-  const entry = rateBuckets.get(ip);
+  const entry = rateBuckets.get(bucketKey);
   if (!entry || now >= entry.resetAt) {
     if (rateBuckets.size >= MAX_RATE_BUCKETS) {
       for (const [k, v] of rateBuckets) {
@@ -38,11 +42,11 @@ function isRateLimited(ip: string): boolean {
         if (oldestKey !== undefined) rateBuckets.delete(oldestKey);
       }
     }
-    rateBuckets.set(ip, {count: 1, resetAt: now + RATE_WINDOW_MS});
+    rateBuckets.set(bucketKey, {count: 1, resetAt: now + RATE_WINDOW_MS});
     return false;
   }
   entry.count += 1;
-  return entry.count > RATE_MAX_REQUESTS;
+  return entry.count > maxRequests;
 }
 
 function isPrivateOrReservedIpv4(ip: string): boolean {
@@ -216,7 +220,7 @@ function buildRfc5322Message(params: {
 }
 
 /**
- * Fetches up to `limit` newest messages from INBOX over pinned-IP TLSv1.2+
+ * Fetches up to `limit` newest messages from one mailbox (default INBOX) over pinned-IP TLSv1.2+
  * using non-destructive BODY.PEEK so unread status is never changed on the server.
  */
 async function fetchImapOverTls(
@@ -226,7 +230,8 @@ async function fetchImapOverTls(
   username: string,
   password: string,
   limit: number,
-  offset: number
+  offset: number,
+  mailbox = 'INBOX'
 ): Promise<ImapFetchOutcome> {
   return new Promise<ImapFetchOutcome>((resolve) => {
     let settled = false;
@@ -425,7 +430,7 @@ async function fetchImapOverTls(
         } else if (stage === 'login') {
           if (/^A1\s+OK\b/i.test(line)) {
             stage = 'select';
-            socket.write('A2 SELECT INBOX\r\n');
+            socket.write(`A2 SELECT ${escapeImapQuoted(mailbox)}\r\n`);
           } else if (/^A1\s+(NO|BAD)\b/i.test(line)) {
             finish({
               ok: false,
@@ -445,7 +450,10 @@ async function fetchImapOverTls(
             finish({
               ok: false,
               code: 'CONNECT_FAILED',
-              message: 'Der Posteingang (INBOX) konnte nicht geöffnet werden.',
+              message:
+                mailbox.toUpperCase() === 'INBOX'
+                  ? 'Der Posteingang (INBOX) konnte nicht geöffnet werden.'
+                  : 'Der Ordner konnte nicht geöffnet werden.',
               items: [],
             });
             return;
@@ -507,6 +515,127 @@ async function fetchImapOverTls(
           items,
         });
       }
+    });
+  });
+}
+
+interface ImapFoldersOutcome {
+  ok: boolean;
+  code: 'OK' | 'AUTH_FAILED' | 'CONNECT_FAILED';
+  message: string;
+  folders: ListedFolder[];
+}
+
+/**
+ * Lists all mailboxes (IMAP LIST "" "*") over pinned-IP TLSv1.2+. Read-only.
+ */
+async function listImapFoldersOverTls(
+  resolvedIp: string,
+  servername: string,
+  port: number,
+  username: string,
+  password: string
+): Promise<ImapFoldersOutcome> {
+  return new Promise<ImapFoldersOutcome>((resolve) => {
+    let settled = false;
+    let buffer = '';
+    let stage: 'greeting' | 'login' | 'list' = 'greeting';
+    const folders: ListedFolder[] = [];
+
+    const finish = (outcome: ImapFoldersOutcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        if (!socket.destroyed) {
+          socket.write('A99 LOGOUT\r\n');
+          socket.end();
+        }
+      } catch {
+        // ignore close errors
+      }
+      setTimeout(() => {
+        if (!socket.destroyed) socket.destroy();
+      }, 150);
+      resolve(outcome);
+    };
+
+    const socket = tls.connect({
+      host: resolvedIp,
+      port,
+      servername,
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+    });
+
+    const timer = setTimeout(() => {
+      finish({
+        ok: false,
+        code: 'CONNECT_FAILED',
+        message: 'Zeitüberschreitung beim Abruf der Ordnerliste.',
+        folders: [],
+      });
+    }, 20_000);
+
+    socket.on('data', (chunk: Buffer) => {
+      if (settled) return;
+      buffer += chunk.toString('utf8');
+      if (buffer.length > 2_000_000) {
+        finish({ok: false, code: 'CONNECT_FAILED', message: 'Antwortgröße des IMAP-Servers überschritten.', folders: []});
+        return;
+      }
+      let idx: number;
+      while ((idx = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, idx).replace(/\r$/, '');
+        buffer = buffer.slice(idx + 1);
+
+        if (stage === 'greeting') {
+          if (/^\*\s+(OK|PREAUTH)\b/i.test(line)) {
+            stage = 'login';
+            socket.write(`A1 LOGIN ${escapeImapQuoted(username)} ${escapeImapQuoted(password)}\r\n`);
+          } else if (/^\*\s+BYE\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Der IMAP-Server hat die Verbindung abgelehnt.', folders: []});
+            return;
+          }
+        } else if (stage === 'login') {
+          if (/^A1\s+OK\b/i.test(line)) {
+            stage = 'list';
+            socket.write('A2 LIST "" "*"\r\n');
+          } else if (/^A1\s+(NO|BAD)\b/i.test(line)) {
+            finish({
+              ok: false,
+              code: 'AUTH_FAILED',
+              message: 'Anmeldung abgelehnt. Bitte prüfe deine gespeicherten Zugangsdaten.',
+              folders: [],
+            });
+            return;
+          }
+        } else if (stage === 'list') {
+          const folder = parseImapListLine(line);
+          if (folder) {
+            folders.push(folder);
+          } else if (/^A2\s+OK\b/i.test(line)) {
+            finish({ok: true, code: 'OK', message: 'Ordner abgerufen.', folders});
+            return;
+          } else if (/^A2\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Die Ordnerliste konnte nicht abgerufen werden.', folders: []});
+            return;
+          }
+        }
+      }
+    });
+
+    socket.on('error', () => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Verbindung zum IMAP-Server fehlgeschlagen.', folders: []});
+    });
+
+    socket.on('end', () => {
+      finish({
+        ok: false,
+        code: 'CONNECT_FAILED',
+        message: 'Der IMAP-Server hat die Verbindung unerwartet beendet.',
+        folders: [],
+      });
     });
   });
 }
@@ -1346,7 +1475,7 @@ async function createApp() {
     }
 
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    if (isRateLimited(clientIp)) {
+    if (isRateLimited(clientIp, 'fetch', FETCH_RATE_MAX_REQUESTS)) {
       res.status(429).json({
         ok: false,
         code: 'RATE_LIMIT',
@@ -1360,10 +1489,76 @@ async function createApp() {
     const imapPort = Number(body.imapPort);
     const username = typeof body.username === 'string' ? body.username.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
+    const mailbox = typeof body.mailbox === 'string' && body.mailbox.trim() ? body.mailbox.trim() : 'INBOX';
     const rawLimit = Number(body.limit);
     const limit = Number.isInteger(rawLimit) ? Math.max(1, Math.min(100, rawLimit)) : 50;
     const rawOffset = Number(body.offset);
     const offset = Number.isInteger(rawOffset) ? Math.max(0, Math.min(50_000, rawOffset)) : 0;
+
+    if (!imapHost || isBlockedHostname(imapHost) || CONTROL_CHAR_REGEX.test(imapHost)) {
+      res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger oder blockierter IMAP-Server-Hostname.'});
+      return;
+    }
+    if (!Number.isInteger(imapPort) || !ALLOWED_IMAP_TLS_PORTS.has(imapPort)) {
+      res.status(400).json({ok: false, code: 'INVALID_PORT', message: 'Für den Mailabruf wird nur IMAP SSL/TLS über Port 993 unterstützt.'});
+      return;
+    }
+    if (!username || username.length > 254 || CONTROL_CHAR_REGEX.test(username) || !password || password.length > 256 || CONTROL_CHAR_REGEX.test(password)) {
+      res.status(400).json({ok: false, code: 'INVALID_CREDENTIALS', message: 'Ungültige IMAP-Anmeldedaten.'});
+      return;
+    }
+
+    if (mailbox.length > 255 || CONTROL_CHAR_REGEX.test(mailbox)) {
+      res.status(400).json({ok: false, code: 'INVALID_MAILBOX', message: 'Ungültiger Ordnername.'});
+      return;
+    }
+
+    const dnsResult = await resolvePublicMailHost(imapHost);
+    if (!dnsResult.ok) {
+      res.status(400).json({ok: false, code: dnsResult.code, message: dnsResult.message});
+      return;
+    }
+
+    const result = await fetchImapOverTls(dnsResult.ip, imapHost, imapPort, username, password, limit, offset, mailbox);
+    if (result.ok) {
+      res.status(200).json({
+        ok: true,
+        code: 'OK',
+        message: result.message,
+        inboxTotal: result.inboxTotal,
+        totalUids: result.totalUids,
+        hasMore: Boolean(result.hasMore),
+        nextOffset: result.nextOffset ?? 0,
+        items: result.items,
+      });
+      return;
+    }
+
+    const httpStatus = result.code === 'AUTH_FAILED' ? 401 : 502;
+    res.status(httpStatus).json({ok: false, code: result.code, message: result.message, items: []});
+  });
+
+  app.post('/api/imap/folders', async (req: Request, res: Response) => {
+    if (!isSameOrigin(req)) {
+      res.status(403).json({ok: false, code: 'FORBIDDEN', message: 'Ungültige Anfragequelle.'});
+      return;
+    }
+
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (isRateLimited(clientIp, 'fetch', FETCH_RATE_MAX_REQUESTS)) {
+      res.status(429).json({
+        ok: false,
+        code: 'RATE_LIMIT',
+        message: 'Zu viele Abrufversuche. Bitte warte eine Minute.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const imapHost = typeof body.imapHost === 'string' ? body.imapHost.trim().toLowerCase() : '';
+    const imapPort = Number(body.imapPort);
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
 
     if (!imapHost || isBlockedHostname(imapHost) || CONTROL_CHAR_REGEX.test(imapHost)) {
       res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger oder blockierter IMAP-Server-Hostname.'});
@@ -1384,23 +1579,14 @@ async function createApp() {
       return;
     }
 
-    const result = await fetchImapOverTls(dnsResult.ip, imapHost, imapPort, username, password, limit, offset);
+    const result = await listImapFoldersOverTls(dnsResult.ip, imapHost, imapPort, username, password);
     if (result.ok) {
-      res.status(200).json({
-        ok: true,
-        code: 'OK',
-        message: result.message,
-        inboxTotal: result.inboxTotal,
-        totalUids: result.totalUids,
-        hasMore: Boolean(result.hasMore),
-        nextOffset: result.nextOffset ?? 0,
-        items: result.items,
-      });
+      res.status(200).json({ok: true, code: 'OK', message: result.message, folders: result.folders});
       return;
     }
 
     const httpStatus = result.code === 'AUTH_FAILED' ? 401 : 502;
-    res.status(httpStatus).json({ok: false, code: result.code, message: result.message, items: []});
+    res.status(httpStatus).json({ok: false, code: result.code, message: result.message, folders: []});
   });
 
   app.post('/api/smtp/send', async (req: Request, res: Response) => {

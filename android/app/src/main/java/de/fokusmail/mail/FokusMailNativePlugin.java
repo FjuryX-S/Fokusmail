@@ -85,6 +85,10 @@ public class FokusMailNativePlugin extends Plugin {
     private static final Pattern SMTP_CODE_PATTERN = Pattern.compile("^(\\d{3})(\\s|$)");
     private static final Pattern UID_DIGITS_PATTERN = Pattern.compile("\\b(\\d+)\\b");
     private static final Pattern FETCH_START_PATTERN = Pattern.compile("^\\*\\s+\\d+\\s+FETCH\\s*\\(", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LIST_LINE_PATTERN = Pattern.compile(
+        "^\\*\\s+LIST\\s+\\(([^)]*)\\)\\s+(?:NIL|\"((?:[^\"\\\\]|\\\\.)*)\")\\s+(?:\"((?:[^\"\\\\]|\\\\.)*)\"|(\\S+))\\s*$",
+        Pattern.CASE_INSENSITIVE
+    );
     private static final Pattern UID_ATTR_PATTERN = Pattern.compile("\\bUID\\s+(\\d+)\\b", Pattern.CASE_INSENSITIVE);
 
     private final ExecutorService executor = Executors.newCachedThreadPool();
@@ -363,16 +367,16 @@ public class FokusMailNativePlugin extends Plugin {
         });
     }
 
+    /**
+     * Lists all mailboxes (IMAP LIST) with their attributes (\\Sent, \\Drafts, ...) so the app can
+     * offer a choice of folders to synchronize. Read-only; never changes anything on the server.
+     */
     @PluginMethod
-    public void fetchInbox(final PluginCall call) {
+    public void listFolders(final PluginCall call) {
         final String host = trimLower(call.getString("host", ""));
         final int port = call.getInt("port", 993);
         final String username = safeTrim(call.getString("username", ""));
         final String password = call.getString("password", "");
-        final int rawLimit = call.getInt("limit", DEFAULT_FETCH_LIMIT);
-        final int limit = Math.max(1, Math.min(MAX_FETCH_LIMIT, rawLimit));
-        final int rawOffset = call.getInt("offset", 0);
-        final int offset = Math.max(0, Math.min(50_000, rawOffset));
 
         if (!isValidPublicHostname(host)) {
             resolveError(call, "INVALID_HOST", "Ungültiger oder blockierter IMAP-Server-Hostname.");
@@ -412,10 +416,129 @@ public class FokusMailNativePlugin extends Plugin {
                     return;
                 }
 
-                sendCommand(out, "A2 SELECT INBOX");
+                sendCommand(out, "A2 LIST \"\" \"*\"");
+                ImapCommandResult listRes = readImapUntilTag(in, "A2");
+                if (!listRes.ok) {
+                    resolveError(call, "CONNECT_FAILED", "Die Ordnerliste konnte nicht abgerufen werden.");
+                    return;
+                }
+
+                JSArray folders = new JSArray();
+                for (String line : listRes.untaggedLines) {
+                    Matcher m = LIST_LINE_PATTERN.matcher(line);
+                    if (!m.matches()) continue;
+                    String attrs = m.group(1) == null ? "" : m.group(1).trim();
+                    String delimiter = m.group(2) == null ? null : unescapeImapQuoted(m.group(2));
+                    String path = m.group(3) != null ? unescapeImapQuoted(m.group(3)) : m.group(4);
+                    if (path == null || path.isEmpty() || path.length() > 255) continue;
+                    // Folder names sent as IMAP literals ("{n}") are not supported; skip them
+                    if (path.startsWith("{") && path.endsWith("}")) continue;
+                    if (CONTROL_CHARS.matcher(path).find()) continue;
+
+                    JSArray attrArray = new JSArray();
+                    if (!attrs.isEmpty()) {
+                        for (String a : attrs.split("\\s+")) {
+                            if (!a.isEmpty()) attrArray.put(a);
+                        }
+                    }
+                    JSObject folder = new JSObject();
+                    folder.put("path", path);
+                    if (delimiter != null) folder.put("delimiter", delimiter);
+                    folder.put("attributes", attrArray);
+                    folders.put(folder);
+                }
+
+                try {
+                    sendCommand(out, "A99 LOGOUT");
+                } catch (IOException ignored) {
+                    // ignore logout write error
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("code", "OK");
+                ret.put("message", "Ordner abgerufen.");
+                ret.put("folders", folders);
+                call.resolve(ret);
+            } catch (BlockedHostException e) {
+                resolveError(call, "BLOCKED_IP", e.getMessage());
+            } catch (SSLHandshakeException | SSLPeerUnverifiedException e) {
+                resolveError(call, "CONNECT_FAILED", "TLS-Zertifikat des IMAP-Servers ist ungültig oder nicht vertrauenswürdig.");
+            } catch (IOException e) {
+                resolveError(call, "CONNECT_FAILED", "Abruf fehlgeschlagen. Prüfe Internetverbindung und Serverdaten.");
+            } catch (Exception e) {
+                resolveError(call, "CONNECT_FAILED", "Fehler beim Verarbeiten der Ordnerliste.");
+            } finally {
+                closeQuietly(socket);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void fetchInbox(final PluginCall call) {
+        final String host = trimLower(call.getString("host", ""));
+        final int port = call.getInt("port", 993);
+        final String username = safeTrim(call.getString("username", ""));
+        final String password = call.getString("password", "");
+        final int rawLimit = call.getInt("limit", DEFAULT_FETCH_LIMIT);
+        final int limit = Math.max(1, Math.min(MAX_FETCH_LIMIT, rawLimit));
+        final int rawOffset = call.getInt("offset", 0);
+        final int offset = Math.max(0, Math.min(50_000, rawOffset));
+        final String mailbox = safeTrim(call.getString("mailbox", "INBOX"));
+        if (mailbox.isEmpty() || mailbox.length() > 255 || CONTROL_CHARS.matcher(mailbox).find()) {
+            resolveError(call, "INVALID_MAILBOX", "Ungültiger Ordnername.");
+            return;
+        }
+        final boolean isInbox = mailbox.equalsIgnoreCase("INBOX");
+
+        if (!isValidPublicHostname(host)) {
+            resolveError(call, "INVALID_HOST", "Ungültiger oder blockierter IMAP-Server-Hostname.");
+            return;
+        }
+        if (port != 993) {
+            resolveError(call, "INVALID_PORT", "Für den Mailabruf wird nur IMAP SSL/TLS über Port 993 unterstützt.");
+            return;
+        }
+        if (!isValidCredential(username, 254) || !isValidCredential(password, 256)) {
+            resolveError(call, "INVALID_CREDENTIALS", "Ungültige Anmeldedaten.");
+            return;
+        }
+
+        executor.execute(() -> {
+            SSLSocket socket = null;
+            try {
+                InetAddress targetIp = resolvePublicIp(host);
+                socket = createVerifiedTlsSocket(targetIp, host, port);
+                BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
+                OutputStream out = socket.getOutputStream();
+
+                String greeting = readLineCrlf(in);
+                if (greeting == null) {
+                    resolveError(call, "CONNECT_FAILED", "Keine Antwort vom IMAP-Server.");
+                    return;
+                }
+
+                sendCommand(out, "A1 LOGIN " + escapeImapQuoted(username) + " " + escapeImapQuoted(password));
+                ImapCommandResult loginRes = readImapUntilTag(in, "A1");
+                if (!loginRes.ok) {
+                    resolveError(
+                        call,
+                        "AUTH_FAILED",
+                        "Anmeldung abgelehnt. Bitte prüfe deine gespeicherten Zugangsdaten."
+                    );
+                    return;
+                }
+
+                sendCommand(out, "A2 SELECT " + escapeImapQuoted(mailbox));
                 ImapCommandResult selectRes = readImapUntilTag(in, "A2");
                 if (!selectRes.ok) {
-                    resolveError(call, "CONNECT_FAILED", "Der Posteingang (INBOX) konnte nicht geöffnet werden.");
+                    resolveError(
+                        call,
+                        "CONNECT_FAILED",
+                        isInbox
+                            ? "Der Posteingang (INBOX) konnte nicht geöffnet werden."
+                            : "Der Ordner konnte nicht geöffnet werden."
+                    );
                     return;
                 }
 
@@ -477,7 +600,7 @@ public class FokusMailNativePlugin extends Plugin {
                 JSObject ret = new JSObject();
                 ret.put("ok", true);
                 ret.put("code", "OK");
-                ret.put("message", "Posteingang erfolgreich abgerufen.");
+                ret.put("message", isInbox ? "Posteingang erfolgreich abgerufen." : "Ordner erfolgreich abgerufen.");
                 ret.put("items", items);
                 ret.put("totalUids", totalUids);
                 ret.put("hasMore", hasMore);
@@ -1073,6 +1196,10 @@ public class FokusMailNativePlugin extends Plugin {
 
     private boolean isValidEmail(String value) {
         return value != null && value.length() <= 254 && !CONTROL_CHARS.matcher(value).find() && EMAIL_PATTERN.matcher(value).matches();
+    }
+
+    private String unescapeImapQuoted(String value) {
+        return value.replace("\\\"", "\"").replace("\\\\", "\\");
     }
 
     private String escapeImapQuoted(String value) {

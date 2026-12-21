@@ -1,5 +1,6 @@
 import {Capacitor, registerPlugin} from '@capacitor/core';
 import {isEncryptionSupported, loadEncrypted, saveEncrypted} from './secureStorage';
+import type {ListedMailbox} from './mailboxes';
 
 const CREDS_VAULT_KEY = 'creds_v1';
 
@@ -10,10 +11,17 @@ interface FokusMailNativeRawItem {
   rawBody: string;
 }
 
+interface FokusMailNativeFolder {
+  path: string;
+  delimiter?: string | null;
+  attributes?: string[];
+}
+
 interface FokusMailNativeResult {
   ok: boolean;
   code: string;
   message: string;
+  folders?: FokusMailNativeFolder[];
   inboxTotal?: number;
   inboxUnseen?: number;
   totalUids?: number;
@@ -35,6 +43,12 @@ interface FokusMailNativeAPI {
     username: string;
     password: string;
   }): Promise<FokusMailNativeResult>;
+  listFolders(options: {
+    host: string;
+    port: number;
+    username: string;
+    password: string;
+  }): Promise<FokusMailNativeResult>;
   fetchInbox(options: {
     host: string;
     port: number;
@@ -42,6 +56,7 @@ interface FokusMailNativeAPI {
     password: string;
     limit?: number;
     offset?: number;
+    mailbox?: string;
   }): Promise<FokusMailNativeResult>;
   sendMail(options: {
     host: string;
@@ -811,7 +826,7 @@ export async function verifySmtpLogin(
  * Fetches recent INBOX messages non-destructively (BODY.PEEK) over TLS 1.2+.
  */
 export async function fetchRealInbox(
-  req: ImapVerifyRequest & {limit?: number; offset?: number}
+  req: ImapVerifyRequest & {limit?: number; offset?: number; mailbox?: string}
 ): Promise<FetchInboxResponse> {
   if (Capacitor.isNativePlatform()) {
     try {
@@ -822,6 +837,7 @@ export async function fetchRealInbox(
         password: req.password,
         limit: req.limit ?? 50,
         offset: req.offset ?? 0,
+        mailbox: req.mailbox || 'INBOX',
       });
       if (res.ok) {
         const rawItems = Array.isArray(res.items) ? res.items : [];
@@ -869,6 +885,7 @@ export async function fetchRealInbox(
         password: req.password,
         limit: req.limit ?? 50,
         offset: req.offset ?? 0,
+        mailbox: req.mailbox || 'INBOX',
       }),
       signal: controller.signal,
       cache: 'no-store',
@@ -929,6 +946,138 @@ export async function fetchRealInbox(
       status: 'offline_no_server',
       message: 'Keine Verbindung zum Synchronisierungsserver möglich.',
       messages: [],
+    };
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+export interface ListMailboxesResponse {
+  ok: boolean;
+  status: 'ok' | 'auth_failed' | 'server_error' | 'offline_no_server';
+  message: string;
+  mailboxes: ListedMailbox[];
+}
+
+function normalizeListedMailboxes(raw: unknown): ListedMailbox[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ListedMailbox[] = [];
+  for (const entry of raw as Array<Partial<FokusMailNativeFolder>>) {
+    if (!entry || typeof entry.path !== 'string' || !entry.path.trim()) continue;
+    out.push({
+      path: entry.path,
+      delimiter: typeof entry.delimiter === 'string' && entry.delimiter ? entry.delimiter : null,
+      attributes: Array.isArray(entry.attributes)
+        ? entry.attributes.filter((a): a is string => typeof a === 'string')
+        : [],
+    });
+  }
+  return out;
+}
+
+/**
+ * Lists all mailboxes (folders) of the account including their SPECIAL-USE flags
+ * (sent, drafts, trash, ...) so the user can choose which ones to synchronize.
+ */
+export async function listMailboxes(req: ImapVerifyRequest): Promise<ListMailboxesResponse> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const res = await FokusMailNative.listFolders({
+        host: req.imapHost,
+        port: req.imapPort,
+        username: req.username,
+        password: req.password,
+      });
+      if (res.ok) {
+        return {
+          ok: true,
+          status: 'ok',
+          message: res.message || 'Ordner abgerufen.',
+          mailboxes: normalizeListedMailboxes(res.folders),
+        };
+      }
+      return {
+        ok: false,
+        status: mapNativeStatus(res.code),
+        message: res.message || 'Ordnerliste konnte nicht abgerufen werden.',
+        mailboxes: [],
+      };
+    } catch {
+      return {
+        ok: false,
+        status: 'server_error',
+        message: 'Fehler beim Abruf der Ordnerliste.',
+        mailboxes: [],
+      };
+    }
+  }
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 20_000);
+
+  try {
+    const res = await fetch('/api/imap/folders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'FokusMail',
+      },
+      body: JSON.stringify({
+        imapHost: req.imapHost,
+        imapPort: req.imapPort,
+        username: req.username,
+        password: req.password,
+      }),
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {
+        ok: false,
+        status: 'offline_no_server',
+        message: 'Kein Mail-Sync-Server unter dieser Adresse erreichbar.',
+        mailboxes: [],
+      };
+    }
+
+    const data = (await res.json()) as {
+      ok?: boolean;
+      code?: string;
+      message?: string;
+      folders?: unknown;
+    };
+
+    if (res.ok && data.ok) {
+      return {
+        ok: true,
+        status: 'ok',
+        message: data.message || 'Ordner abgerufen.',
+        mailboxes: normalizeListedMailboxes(data.folders),
+      };
+    }
+
+    return {
+      ok: false,
+      status: res.status === 401 || data.code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error',
+      message: data.message || 'Ordnerliste konnte nicht abgerufen werden.',
+      mailboxes: [],
+    };
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return {
+        ok: false,
+        status: 'server_error',
+        message: 'Zeitüberschreitung beim Abruf der Ordnerliste.',
+        mailboxes: [],
+      };
+    }
+    return {
+      ok: false,
+      status: 'offline_no_server',
+      message: 'Keine Verbindung zum Synchronisierungsserver möglich.',
+      mailboxes: [],
     };
   } finally {
     window.clearTimeout(timeout);

@@ -1,11 +1,11 @@
 # FokusMail als eigenständige Android-APK bauen
 
-Dieses Projekt enthält jetzt ein vollständiges, eigenständiges **Capacitor Android-Projekt** im Ordner `android/` (`appId: de.fokuspost.mail`). Die gesamte App läuft komplett offline im Paket – sie lädt **keine** externe Webseite nach.
+Dieses Projekt enthält jetzt ein vollständiges, eigenständiges **Capacitor Android-Projekt** im Ordner `android/` (`appId: de.fokusmail.mail`). Die gesamte App läuft komplett offline im Paket – sie lädt **keine** externe Webseite nach.
 
 Nativ integriert:
 - **Echte Android-Benachrichtigungen** über `@capacitor/local-notifications` (inkl. `POST_NOTIFICATIONS` für Android 13+)
 - **Dynamische Statusleiste** über `@capacitor/status-bar` (passt sich automatisch an Hell-/Dunkelmodus an)
-- **Eigenes FokusMail-App-Icon** & Benachrichtigungs-Symbol (`ic_stat_fokuspost`)
+- **Eigenes FokusMail-App-Icon** & Benachrichtigungs-Symbol (`ic_stat_fokusmail`)
 
 ---
 

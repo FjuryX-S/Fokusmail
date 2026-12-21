@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">FokusMail</string>
     <string name="title_activity_main">FokusMail</string>
-    <string name="package_name">de.fokuspost.mail</string>
-    <string name="custom_url_scheme">de.fokuspost.mail</string>
+    <string name="package_name">de.fokusmail.mail</string>
+    <string name="custom_url_scheme">de.fokusmail.mail</string>
 </resources>

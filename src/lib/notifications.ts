@@ -4,7 +4,7 @@ import {AppSettings, MailCategory, SmartCategory} from '../types/mail';
 
 export type BrowserNotificationState = 'granted' | 'denied' | 'default' | 'unsupported';
 
-const ANDROID_CHANNEL_ID = 'fokuspost_mail';
+const ANDROID_CHANNEL_ID = 'fokusmail_mail';
 let channelInitialized = false;
 let nativeNotificationSeq = 1;
 
@@ -112,7 +112,7 @@ export function shouldNotifyForCategory(
 export async function dispatchPushNotification(
   title: string,
   body: string,
-  tag = 'fokuspost-mail'
+  tag = 'fokusmail-mail'
 ): Promise<boolean> {
   // Native Android standalone APK path
   if (Capacitor.isNativePlatform()) {
@@ -127,7 +127,7 @@ export async function dispatchPushNotification(
             title,
             body,
             channelId: ANDROID_CHANNEL_ID,
-            smallIcon: 'ic_stat_fokuspost',
+            smallIcon: 'ic_stat_fokusmail',
             extra: {tag},
           },
         ],

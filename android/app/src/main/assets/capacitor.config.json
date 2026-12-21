@@ -1,5 +1,5 @@
 {
-	"appId": "de.fokuspost.mail",
+	"appId": "de.fokusmail.mail",
 	"appName": "FokusMail",
 	"webDir": "dist",
 	"server": {
@@ -12,7 +12,7 @@
 	},
 	"plugins": {
 		"LocalNotifications": {
-			"smallIcon": "ic_stat_fokuspost",
+			"smallIcon": "ic_stat_fokusmail",
 			"iconColor": "#1A5F9E"
 		},
 		"StatusBar": {

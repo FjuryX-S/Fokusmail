@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace "de.fokuspost.mail"
+    namespace "de.fokusmail.mail"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "de.fokuspost.mail"
+        applicationId "de.fokusmail.mail"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

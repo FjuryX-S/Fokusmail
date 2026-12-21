@@ -23,6 +23,7 @@ import {
   Trash2,
   Users,
   X,
+  ChevronDown,
 } from 'lucide-react';
 import {AccountsView} from './components/AccountsView';
 import {ComposeDraft, ComposeModal} from './components/ComposeModal';
@@ -86,6 +87,7 @@ import {
   saveEncrypted,
   saveEncryptedHtmlBatch,
   wipeAllSecureData,
+  migrateLegacyFokuspostData,
 } from './lib/secureStorage';
 import {
   AppSection,
@@ -114,10 +116,10 @@ const STORAGE_KEYS = {
 };
 
 const LEGACY_KEYS = {
-  accounts: 'fokuspost_accounts_v1',
-  messages: 'fokuspost_messages_v1',
-  rules: 'fokuspost_rules_v1',
-  settings: 'fokuspost_settings_v1',
+  accounts: 'fokusmail_accounts_v1',
+  messages: 'fokusmail_messages_v1',
+  rules: 'fokusmail_rules_v1',
+  settings: 'fokusmail_settings_v1',
 };
 
 const EMPTY_SEARCH_FILTERS: SearchFilters = {
@@ -208,6 +210,7 @@ export default function App() {
   const [, startNavTransition] = useTransition();
   const [activeAccountId, setActiveAccountId] = useState<string>('all');
   const [quickFilter, setQuickFilter] = useState<'all' | 'unread' | 'starred'>('all');
+  const [viewFilterOpen, setViewFilterOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilters, setSearchFilters] = useState<SearchFilters>(EMPTY_SEARCH_FILTERS);
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
@@ -266,7 +269,7 @@ export default function App() {
   // Decrypt vault on boot (automatically migrates & removes any old plaintext localStorage keys)
   useEffect(() => {
     let active = true;
-    void Promise.all([
+    void migrateLegacyFokuspostData().then(() => Promise.all([
       loadEncrypted<MailAccount[]>(STORAGE_KEYS.accounts, LEGACY_KEYS.accounts),
       loadEncrypted<MailMessage[]>(STORAGE_KEYS.messages, LEGACY_KEYS.messages),
       loadEncrypted<SortingRule[]>(STORAGE_KEYS.rules, LEGACY_KEYS.rules),
@@ -320,7 +323,7 @@ export default function App() {
       setMessages(lightMsgs);
       if (savedSuggestions) setSuggestions(savedSuggestions);
       setVaultReady(true);
-    });
+    }));
     return () => {
       active = false;
     };
@@ -2302,6 +2305,7 @@ export default function App() {
   }, []);
 
   const switchView = useCallback((view: SmartViewId) => {
+    setViewFilterOpen(false);
     setNavView(view);
     setSelectedMailId(null);
     startNavTransition(() => {
@@ -2917,30 +2921,65 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Scrollable Smart Views */}
+                  {/* Smart Views: kompaktes Aufklapp-Menü statt horizontalem Scrollen (mobilfreundlich) */}
                   {orderedSecondaryViews.length > 0 && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 mail-scroll">
-                      {orderedSecondaryViews.map((viewId) => {
-                        const active = navView === viewId;
-                        const cnt = counts.viewCounts[viewId] || 0;
-                        return (
-                          <button
-                            key={viewId}
-                            type="button"
-                            onClick={() => switchView(viewId)}
-                            className={`px-2.5 py-1.5 rounded-full text-[11.5px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
-                              active
-                                ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-semibold'
-                                : 'bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
-                            }`}
-                          >
-                            <span>{VIEW_LABELS.get(viewId) || viewId}</span>
-                            {cnt > 0 && (
-                              <span className="tabular-nums opacity-75">{cnt}</span>
-                            )}
-                          </button>
-                        );
-                      })}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setViewFilterOpen((o) => !o)}
+                        aria-expanded={viewFilterOpen}
+                        aria-controls="smart-view-panel"
+                        className="w-full min-h-[40px] px-3 rounded-2xl bg-[var(--md-surface-subtle)] flex items-center justify-between gap-2 text-sm cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className="font-medium text-[var(--md-text-secondary)]">Filter</span>
+                          {!isFocusedTabSelected || !settings.focusedInboxEnabled ? (
+                            <span className="truncate rounded-full bg-[var(--md-primary-container)] px-2.5 py-0.5 text-xs font-semibold text-[var(--md-on-primary-container)]">
+                              {VIEW_LABELS.get(navView) || navView}
+                            </span>
+                          ) : (
+                            <span className="truncate text-xs text-[var(--md-text-muted)]">
+                              Alle Mails dieser Ansicht
+                            </span>
+                          )}
+                        </span>
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 text-[var(--md-text-muted)] transition-transform duration-150 ${
+                            viewFilterOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      {viewFilterOpen && (
+                        <div id="smart-view-panel" className="mt-2 grid grid-cols-2 gap-1.5">
+                          {orderedSecondaryViews.map((viewId) => {
+                            const active = navView === viewId;
+                            const cnt = counts.viewCounts[viewId] || 0;
+                            return (
+                              <button
+                                key={viewId}
+                                type="button"
+                                onClick={() => {
+                                  switchView(viewId);
+                                  setViewFilterOpen(false);
+                                }}
+                                aria-pressed={active}
+                                className={`min-h-[44px] px-3 py-2 rounded-2xl text-[13px] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-semibold'
+                                    : 'bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)] font-medium'
+                                }`}
+                              >
+                                <span className="leading-tight break-words min-w-0">
+                                  {VIEW_LABELS.get(viewId) || viewId}
+                                </span>
+                                {cnt > 0 && (
+                                  <span className="tabular-nums text-xs opacity-75 shrink-0">{cnt}</span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
 

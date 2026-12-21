@@ -1,4 +1,4 @@
-package com.getcapacitor.myapp;
+package de.fokusmail.mail;
 
 import static org.junit.Assert.*;
 
@@ -21,6 +21,6 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
-        assertEquals("com.getcapacitor.app", appContext.getPackageName());
+        assertEquals("de.fokusmail.mail", appContext.getPackageName());
     }
 }

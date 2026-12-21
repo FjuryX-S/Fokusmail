@@ -1,4 +1,4 @@
-package com.getcapacitor.myapp;
+package de.fokusmail.mail;
 
 import static org.junit.Assert.*;
 

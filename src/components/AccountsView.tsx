@@ -609,6 +609,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               <MailboxSettings
                 account={acc}
                 onSave={(mailboxes) => onSaveMailboxes(acc.id, mailboxes)}
+                onChangeSyncDepth={(syncDepth) => onUpdateAccount(acc.id, {syncDepth})}
               />
               </div>
             );

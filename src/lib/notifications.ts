@@ -1,6 +1,7 @@
 import {Capacitor} from '@capacitor/core';
 import {LocalNotifications} from '@capacitor/local-notifications';
-import {AppSettings, MailCategory, SmartCategory} from '../types/mail';
+import {AppSettings, MailCategory, MailMessage, SmartCategory} from '../types/mail';
+import {messageIdPrefix} from './mailboxes';
 
 export type BrowserNotificationState = 'granted' | 'denied' | 'default' | 'unsupported';
 
@@ -107,6 +108,96 @@ export function shouldNotifyForCategory(
     return false;
   }
   return true;
+}
+
+/** Extracts the numeric IMAP UID for a message belonging to the given account/mailbox. */
+export function parseMailboxUid(id: string, accountId: string, path: string): number | undefined {
+  const prefix = messageIdPrefix(accountId, path);
+  if (!id.startsWith(prefix)) return undefined;
+  const rest = id.slice(prefix.length);
+  if (!/^\d{1,20}$/.test(rest)) return undefined;
+  const num = Number(rest);
+  return Number.isSafeInteger(num) ? num : undefined;
+}
+
+export interface IncomingNotificationCandidate {
+  message: MailMessage;
+  mailboxPath: string;
+  /** True when this sync started with an existing local mailbox baseline (not initial load). */
+  hasBaseline: boolean;
+  /** Highest IMAP UID known for this mailbox before the current sync run started. */
+  baselineHighestUid?: number;
+  /** Newest message timestamp (ms) known before the current sync run started. */
+  baselineNewestAtMs?: number;
+}
+
+/**
+ * Selects only genuinely newly arrived, unread inbox messages that match the user's
+ * notification settings. Initial syncs, load-more calls, gap-filled older UIDs, read mails,
+ * non-inbox folders, and already-notified message IDs are strictly excluded.
+ */
+export function selectIncomingForNotification(
+  candidates: IncomingNotificationCandidate[],
+  settings: AppSettings,
+  alreadyNotifiedIds: ReadonlySet<string>,
+  options?: {loadMore?: boolean}
+): MailMessage[] {
+  if (options?.loadMore) return [];
+  if (settings.notificationScope === 'off') return [];
+  if (isWithinQuietHours(settings)) return [];
+
+  const result: MailMessage[] = [];
+  const seenInBatch = new Set<string>();
+
+  for (const c of candidates) {
+    const msg = c.message;
+    if (!c.hasBaseline) continue;
+    if (msg.folder !== 'inbox' || msg.isRead) continue;
+    if (alreadyNotifiedIds.has(msg.id) || seenInBatch.has(msg.id)) continue;
+    if (!shouldNotifyForCategory(msg.category, settings, msg.smartCategory)) continue;
+
+    const uid = parseMailboxUid(msg.id, msg.accountId, c.mailboxPath);
+    let isStrictlyNew = false;
+
+    if (uid !== undefined && c.baselineHighestUid !== undefined && Number.isFinite(c.baselineHighestUid)) {
+      isStrictlyNew = uid > c.baselineHighestUid;
+    } else if (c.baselineNewestAtMs !== undefined && Number.isFinite(c.baselineNewestAtMs)) {
+      const msgTimeMs = Date.parse(msg.receivedAt);
+      isStrictlyNew = Number.isFinite(msgTimeMs) && msgTimeMs > c.baselineNewestAtMs;
+    }
+
+    if (!isStrictlyNew) continue;
+    seenInBatch.add(msg.id);
+    result.push(msg);
+  }
+
+  return result;
+}
+
+/**
+ * Builds a concise push notification title and body for one or more newly arrived emails.
+ */
+export function formatIncomingNotification(
+  messages: MailMessage[],
+  showPreview: boolean
+): {title: string; body: string} {
+  if (messages.length <= 1) {
+    const first = messages[0];
+    return {
+      title: 'FokusMail · Neue E-Mail',
+      body: showPreview && first
+        ? `${first.fromName}: ${first.subject}`
+        : 'Eine neue Nachricht ist eingegangen.',
+    };
+  }
+  const first = messages[0];
+  const extra = messages.length - 1;
+  return {
+    title: `FokusMail · ${messages.length} neue E-Mails`,
+    body: showPreview && first
+      ? `${first.fromName}: ${first.subject} (+${extra} weitere)`
+      : `${messages.length} neue Nachrichten sind eingegangen.`,
+  };
 }
 
 export async function dispatchPushNotification(

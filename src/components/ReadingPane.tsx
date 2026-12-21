@@ -160,6 +160,62 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
     }
   }, [message?.id, phishing.dangerousLinkCount]);
 
+  // Expose overlay dismissal hook so Android back gestures close overlays before the email itself
+  const overlayStateRef = React.useRef({
+    pendingExternalLink,
+    activeAttachment,
+    fullscreenHtml,
+    showMoveMenu,
+    showSnoozeMenu,
+    showScoreDetail,
+  });
+  overlayStateRef.current = {
+    pendingExternalLink,
+    activeAttachment,
+    fullscreenHtml,
+    showMoveMenu,
+    showSnoozeMenu,
+    showScoreDetail,
+  };
+
+  useEffect(() => {
+    const win = window as Window & {__fokusMailCloseReadingOverlay?: () => boolean};
+    const handler = () => {
+      const s = overlayStateRef.current;
+      if (s.pendingExternalLink) {
+        setPendingExternalLink(null);
+        return true;
+      }
+      if (s.activeAttachment) {
+        setActiveAttachment(null);
+        return true;
+      }
+      if (s.fullscreenHtml) {
+        setFullscreenHtml(false);
+        return true;
+      }
+      if (s.showMoveMenu) {
+        setShowMoveMenu(false);
+        return true;
+      }
+      if (s.showSnoozeMenu) {
+        setShowSnoozeMenu(false);
+        return true;
+      }
+      if (s.showScoreDetail) {
+        setShowScoreDetail(false);
+        return true;
+      }
+      return false;
+    };
+    win.__fokusMailCloseReadingOverlay = handler;
+    return () => {
+      if (win.__fokusMailCloseReadingOverlay === handler) {
+        delete win.__fokusMailCloseReadingOverlay;
+      }
+    };
+  }, []);
+
   const localAnalysis = useMemo(
     () => (message && localAssistantEnabled ? analyzeMessageLocally(message) : null),
     [message, localAssistantEnabled]

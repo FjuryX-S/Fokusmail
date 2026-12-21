@@ -232,7 +232,9 @@ async function fetchImapOverTls(
   password: string,
   limit: number,
   offset: number,
-  mailbox = 'INBOX'
+  mailbox = 'INBOX',
+  bodyBytes = 262_144,
+  excludeUids?: Set<string>
 ): Promise<ImapFetchOutcome> {
   return new Promise<ImapFetchOutcome>((resolve) => {
     let settled = false;
@@ -290,9 +292,13 @@ async function fetchImapOverTls(
     const startBatchFetch = () => {
       allUids.reverse();
       totalUids = allUids.length;
-      const start = Math.min(offset, totalUids);
-      endOffset = Math.min(start + limit, totalUids);
-      const pageUids = start < endOffset ? allUids.slice(start, endOffset) : [];
+      const candidateUids =
+        excludeUids && excludeUids.size > 0
+          ? allUids.filter((u) => !excludeUids.has(u))
+          : allUids;
+      const start = Math.min(offset, candidateUids.length);
+      endOffset = Math.min(start + limit, candidateUids.length);
+      const pageUids = start < endOffset ? candidateUids.slice(start, endOffset) : [];
       if (pageUids.length === 0) {
         stage = 'done';
         finish({
@@ -308,8 +314,9 @@ async function fetchImapOverTls(
         return;
       }
       stage = 'fetching';
+      const safeBodyBytes = Math.max(16_384, Math.min(262_144, bodyBytes));
       socket.write(
-        `F10 UID FETCH ${pageUids.join(',')} (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0.262144>)\r\n`
+        `F10 UID FETCH ${pageUids.join(',')} (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0.${safeBodyBytes}>)\r\n`
       );
     };
 
@@ -1419,8 +1426,9 @@ async function createApp() {
     next();
   });
 
-  // Allow larger message payload strictly on /api/smtp/send; keep 4kb limit everywhere else.
+  // Allow larger message payload strictly on /api/smtp/send and UID exclusion lists on /api/imap/fetch; keep 4kb limit everywhere else.
   app.use('/api/smtp/send', express.json({limit: '256kb'}));
+  app.use('/api/imap/fetch', express.json({limit: '32kb'}));
   app.use(express.json({limit: '4kb'}));
   app.use((err: Error, _req: Request, res: Response, next: NextFunction) => {
     if (err instanceof SyntaxError && 'body' in err) {
@@ -1630,6 +1638,21 @@ async function createApp() {
     const limit = Number.isInteger(rawLimit) ? Math.max(1, Math.min(100, rawLimit)) : 50;
     const rawOffset = Number(body.offset);
     const offset = Number.isInteger(rawOffset) ? Math.max(0, Math.min(50_000, rawOffset)) : 0;
+    const rawBodyBytes = Number(body.bodyBytes);
+    const bodyBytes =
+      Number.isInteger(rawBodyBytes) && rawBodyBytes > 0
+        ? Math.max(16_384, Math.min(262_144, rawBodyBytes))
+        : 262_144;
+    let excludeUids: Set<string> | undefined;
+    if (Array.isArray(body.excludeUids)) {
+      excludeUids = new Set<string>();
+      for (const entry of body.excludeUids.slice(0, 500)) {
+        if (typeof entry === 'string' && /^\d{1,20}$/.test(entry)) {
+          excludeUids.add(entry);
+        }
+      }
+      if (excludeUids.size === 0) excludeUids = undefined;
+    }
 
     if (!imapHost || isBlockedHostname(imapHost) || CONTROL_CHAR_REGEX.test(imapHost)) {
       res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger oder blockierter IMAP-Server-Hostname.'});
@@ -1655,7 +1678,18 @@ async function createApp() {
       return;
     }
 
-    const result = await fetchImapOverTls(dnsResult.ip, imapHost, imapPort, username, password, limit, offset, mailbox);
+    const result = await fetchImapOverTls(
+      dnsResult.ip,
+      imapHost,
+      imapPort,
+      username,
+      password,
+      limit,
+      offset,
+      mailbox,
+      bodyBytes,
+      excludeUids
+    );
     if (result.ok) {
       res.status(200).json({
         ok: true,

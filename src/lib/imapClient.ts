@@ -65,6 +65,8 @@ interface FokusMailNativeAPI {
     limit?: number;
     offset?: number;
     mailbox?: string;
+    bodyBytes?: number;
+    excludeUids?: string[];
   }): Promise<FokusMailNativeResult>;
   sendMail(options: {
     host: string;
@@ -836,11 +838,27 @@ export async function verifySmtpLogin(
  * Fetches recent INBOX messages non-destructively (BODY.PEEK) over TLS 1.2+.
  */
 export async function fetchRealInbox(
-  req: ImapVerifyRequest & {limit?: number; offset?: number; mailbox?: string}
+  req: ImapVerifyRequest & {
+    limit?: number;
+    offset?: number;
+    mailbox?: string;
+    bodyBytes?: number;
+    excludeUids?: string[];
+  }
 ): Promise<FetchInboxResponse> {
   if (Capacitor.isNativePlatform()) {
     try {
-      const res = await FokusMailNative.fetchInbox({
+      const nativePayload: {
+        host: string;
+        port: number;
+        username: string;
+        password: string;
+        limit: number;
+        offset: number;
+        mailbox: string;
+        bodyBytes?: number;
+        excludeUids?: string[];
+      } = {
         host: req.imapHost,
         port: req.imapPort,
         username: req.username,
@@ -848,7 +866,14 @@ export async function fetchRealInbox(
         limit: req.limit ?? 50,
         offset: req.offset ?? 0,
         mailbox: req.mailbox || 'INBOX',
-      });
+      };
+      if (typeof req.bodyBytes === 'number' && req.bodyBytes > 0) {
+        nativePayload.bodyBytes = req.bodyBytes;
+      }
+      if (req.excludeUids && req.excludeUids.length > 0) {
+        nativePayload.excludeUids = req.excludeUids;
+      }
+      const res = await FokusMailNative.fetchInbox(nativePayload);
       if (res.ok) {
         const rawItems = Array.isArray(res.items) ? res.items : [];
         return {
@@ -882,21 +907,28 @@ export async function fetchRealInbox(
   const timeout = window.setTimeout(() => controller.abort(), 30_000);
 
   try {
+    const webPayload: Record<string, unknown> = {
+      imapHost: req.imapHost,
+      imapPort: req.imapPort,
+      username: req.username,
+      password: req.password,
+      limit: req.limit ?? 50,
+      offset: req.offset ?? 0,
+      mailbox: req.mailbox || 'INBOX',
+    };
+    if (typeof req.bodyBytes === 'number' && req.bodyBytes > 0) {
+      webPayload.bodyBytes = req.bodyBytes;
+    }
+    if (req.excludeUids && req.excludeUids.length > 0) {
+      webPayload.excludeUids = req.excludeUids;
+    }
     const res = await fetch('/api/imap/fetch', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'FokusMail',
       },
-      body: JSON.stringify({
-        imapHost: req.imapHost,
-        imapPort: req.imapPort,
-        username: req.username,
-        password: req.password,
-        limit: req.limit ?? 50,
-        offset: req.offset ?? 0,
-        mailbox: req.mailbox || 'INBOX',
-      }),
+      body: JSON.stringify(webPayload),
       signal: controller.signal,
       cache: 'no-store',
     });

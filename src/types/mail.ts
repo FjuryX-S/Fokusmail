@@ -99,6 +99,20 @@ export interface SyncMailbox {
   enabled: boolean;
 }
 
+/** Controls how deeply folders are fetched during automatic sync. */
+export type MailboxSyncDepth = 'compact' | 'smart' | 'full';
+
+/** Sync cursor / server count metadata stored per IMAP mailbox path. */
+export interface MailboxSyncMeta {
+  serverTotal: number;
+  loadedCount: number;
+  hasMoreOnServer: boolean;
+  nextOffset: number;
+  lastSyncedAt: string;
+  /** Highest IMAP UID observed in this mailbox (prevents notifications for older emails). */
+  highestUid?: number;
+}
+
 export interface MailAccount {
   id: string;
   displayName: string;
@@ -123,6 +137,10 @@ export interface MailAccount {
   /** Mailboxes to synchronize. Undefined = only the inbox (previous behavior). */
   mailboxes?: SyncMailbox[];
   mailboxesLoadedAt?: string;
+  /** How deeply automatic sync fetches each mailbox (default: 'smart'). */
+  syncDepth?: MailboxSyncDepth;
+  /** Per-mailbox progress & remaining server count metadata for on-demand loading. */
+  mailboxSyncMeta?: Record<string, MailboxSyncMeta>;
 }
 
 export interface Attachment {

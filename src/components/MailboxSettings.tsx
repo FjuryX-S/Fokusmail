@@ -7,13 +7,43 @@ import {
   getSyncMailboxes,
   isInboxPath,
 } from '../lib/mailboxes';
-import type {MailAccount, MailboxRole, MailFolder, SyncMailbox} from '../types/mail';
+import type {
+  MailAccount,
+  MailboxRole,
+  MailboxSyncDepth,
+  MailFolder,
+  SyncMailbox,
+} from '../types/mail';
 
 interface MailboxSettingsProps {
   account: MailAccount;
   /** Persists the choice and starts a sync of this account. */
   onSave: (mailboxes: SyncMailbox[]) => void;
+  /** Updates how deeply automatic sync loads folders for this account. */
+  onChangeSyncDepth?: (depth: MailboxSyncDepth) => void;
 }
+
+const SYNC_DEPTH_OPTIONS: Array<{
+  id: MailboxSyncDepth;
+  label: string;
+  hint: string;
+}> = [
+  {
+    id: 'compact',
+    label: 'Sparsam',
+    hint: 'Posteingang: 50, weitere Ordner: 15–30 neueste Mails (ideal für unterwegs).',
+  },
+  {
+    id: 'smart',
+    label: 'Smart',
+    hint: 'Posteingang: 150, Gesendet: 100, Archiv/Spam/Papierkorb: 30–50. Älteres lädt bei Bedarf.',
+  },
+  {
+    id: 'full',
+    label: 'Vollständig',
+    hint: 'Lädt bis zu 2.000 Posteingangs- und 250–500 Mails je weiterem Ordner.',
+  },
+];
 
 const ROLE_LABELS: Record<MailboxRole, string> = {
   inbox: 'Posteingang',
@@ -25,7 +55,11 @@ const ROLE_LABELS: Record<MailboxRole, string> = {
   other: 'Eigener Ordner',
 };
 
-export const MailboxSettings: React.FC<MailboxSettingsProps> = ({account, onSave}) => {
+export const MailboxSettings: React.FC<MailboxSettingsProps> = ({
+  account,
+  onSave,
+  onChangeSyncDepth,
+}) => {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -98,9 +132,36 @@ export const MailboxSettings: React.FC<MailboxSettingsProps> = ({account, onSave
         <div className="px-5 pb-5 space-y-3">
           <p className="text-xs leading-relaxed text-[var(--md-text-muted)]">
             Wähle, welche Ordner deines Postfachs geladen werden und wo ihre Nachrichten in FokusMail
-            erscheinen. Pro Ordner werden die neuesten 500 Nachrichten geladen. Der Posteingang ist
-            immer aktiv.
+            erscheinen. Bereits geladene Mails werden nie erneut heruntergeladen – unterwegs (Mobilfunk /
+            Stromsparmodus) werden automatisch kleinere Pakete geladen, um Datenvolumen zu sparen.
           </p>
+
+          {onChangeSyncDepth && (
+            <div className="space-y-1.5">
+              <div className="inline-flex rounded-full bg-[var(--md-surface-subtle)] p-1 gap-1">
+                {SYNC_DEPTH_OPTIONS.map((opt) => {
+                  const active = (account.syncDepth ?? 'smart') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onChangeSyncDepth(opt.id)}
+                      className={`min-h-[32px] rounded-full px-3 text-xs font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
+                          : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-[var(--md-text-muted)]">
+                {SYNC_DEPTH_OPTIONS.find((o) => o.id === (account.syncDepth ?? 'smart'))?.hint}
+              </p>
+            </div>
+          )}
 
           <button
             type="button"
@@ -146,8 +207,11 @@ export const MailboxSettings: React.FC<MailboxSettingsProps> = ({account, onSave
                       <span className="block text-sm font-medium text-[var(--md-text)] truncate">
                         {m.name}
                       </span>
-                      <span className="block text-[11px] text-[var(--md-text-muted)]">
+                      <span className="block text-[11px] text-[var(--md-text-muted)] tabular-nums">
                         {ROLE_LABELS[m.role]}
+                        {account.mailboxSyncMeta?.[m.path]
+                          ? ` · ${account.mailboxSyncMeta[m.path].loadedCount} / ${account.mailboxSyncMeta[m.path].serverTotal} geladen`
+                          : ''}
                       </span>
                     </span>
                   </label>

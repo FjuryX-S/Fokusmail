@@ -695,6 +695,19 @@ public class FokusMailNativePlugin extends Plugin {
         final int limit = Math.max(1, Math.min(MAX_FETCH_LIMIT, rawLimit));
         final int rawOffset = call.getInt("offset", 0);
         final int offset = Math.max(0, Math.min(50_000, rawOffset));
+        final int rawBodyBytes = call.getInt("bodyBytes", BODY_PEEK_BYTES);
+        final int effectiveBodyBytes = Math.max(16_384, Math.min(BODY_PEEK_BYTES, rawBodyBytes));
+        final JSArray rawExclude = call.getArray("excludeUids", null);
+        final java.util.Set<String> excludeUids = new java.util.HashSet<>();
+        if (rawExclude != null) {
+            int maxExclude = Math.min(rawExclude.length(), 2000);
+            for (int i = 0; i < maxExclude; i++) {
+                String uid = rawExclude.optString(i, "").trim();
+                if (!uid.isEmpty() && uid.length() <= 20 && UID_DIGITS_PATTERN.matcher(uid).matches()) {
+                    excludeUids.add(uid);
+                }
+            }
+        }
         final String mailbox = safeTrim(call.getString("mailbox", "INBOX"));
         if (mailbox.isEmpty() || mailbox.length() > 255 || CONTROL_CHARS.matcher(mailbox).find()) {
             resolveError(call, "INVALID_MAILBOX", "Ungültiger Ordnername.");
@@ -774,13 +787,23 @@ public class FokusMailNativePlugin extends Plugin {
                     }
                 }
 
-                // Newest UIDs first, paginate by offset & limit
+                // Newest UIDs first, filter out already-cached UIDs before downloading bodies
                 Collections.reverse(allUids);
                 int totalUids = allUids.size();
-                int start = Math.min(offset, totalUids);
-                int end = Math.min(start + limit, totalUids);
+                List<String> candidateUids = allUids;
+                if (!excludeUids.isEmpty()) {
+                    candidateUids = new ArrayList<>();
+                    for (String uid : allUids) {
+                        if (!excludeUids.contains(uid)) {
+                            candidateUids.add(uid);
+                        }
+                    }
+                }
+                int candidateCount = candidateUids.size();
+                int start = Math.min(offset, candidateCount);
+                int end = Math.min(start + limit, candidateCount);
                 List<String> pageUids = start < end
-                    ? new ArrayList<>(allUids.subList(start, end))
+                    ? new ArrayList<>(candidateUids.subList(start, end))
                     : new ArrayList<>();
 
                 JSArray items = new JSArray();
@@ -796,7 +819,7 @@ public class FokusMailNativePlugin extends Plugin {
                     sendCommand(
                         out,
                         tag + " UID FETCH " + uidSet.toString() +
-                        " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0." + BODY_PEEK_BYTES + ">)"
+                        " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0." + effectiveBodyBytes + ">)"
                     );
                     items = readImapFetchBatch(in, tag);
                 }
@@ -807,7 +830,7 @@ public class FokusMailNativePlugin extends Plugin {
                     // ignore logout write error
                 }
 
-                boolean hasMore = end < totalUids;
+                boolean hasMore = end < candidateCount;
                 JSObject ret = new JSObject();
                 ret.put("ok", true);
                 ret.put("code", "OK");

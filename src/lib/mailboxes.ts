@@ -1,4 +1,4 @@
-import type {MailboxRole, MailFolder, SyncMailbox} from '../types/mail';
+import type {MailboxRole, MailboxSyncDepth, MailFolder, SyncMailbox} from '../types/mail';
 
 /** A mailbox as announced by the server (IMAP LIST). */
 export interface ListedMailbox {
@@ -159,6 +159,163 @@ export function getSyncMailboxes(mailboxes: SyncMailbox[] | undefined): SyncMail
   if (!mailboxes || mailboxes.length === 0) return [defaultInboxMailbox()];
   const active = mailboxes.filter((m) => m.enabled);
   return active.length > 0 ? active : [defaultInboxMailbox()];
+}
+
+// ---------------------------------------------------------------------------
+// Smart incremental sync budgets & stopping rules
+// ---------------------------------------------------------------------------
+
+export interface MailboxSyncBudget {
+  /** Max messages fetched during automatic sync (older messages load on demand). */
+  initialLimit: number;
+  /** Older messages fetched per tap on "Ältere Nachrichten laden". */
+  loadMoreStep: number;
+  /** Number of messages requested per IMAP round-trip. */
+  batchSize: number;
+  /** Maximum BODY.PEEK[TEXT] byte count fetched per email. */
+  bodyBytes: number;
+  /** Stop paging older batches once the oldest message in a batch exceeds this age (days). */
+  maxAgeDays?: number;
+}
+
+const SYNC_BUDGETS: Record<MailboxSyncDepth, Record<MailboxRole, MailboxSyncBudget>> = {
+  compact: {
+    inbox: {initialLimit: 50, loadMoreStep: 50, batchSize: 20, bodyBytes: 65_536},
+    sent: {initialLimit: 30, loadMoreStep: 50, batchSize: 15, bodyBytes: 49_152, maxAgeDays: 30},
+    drafts: {initialLimit: 25, loadMoreStep: 25, batchSize: 15, bodyBytes: 49_152},
+    archive: {initialLimit: 25, loadMoreStep: 50, batchSize: 15, bodyBytes: 32_768, maxAgeDays: 30},
+    other: {initialLimit: 25, loadMoreStep: 50, batchSize: 15, bodyBytes: 32_768, maxAgeDays: 30},
+    junk: {initialLimit: 15, loadMoreStep: 30, batchSize: 15, bodyBytes: 32_768, maxAgeDays: 14},
+    trash: {initialLimit: 15, loadMoreStep: 30, batchSize: 15, bodyBytes: 32_768, maxAgeDays: 14},
+  },
+  smart: {
+    inbox: {initialLimit: 150, loadMoreStep: 100, batchSize: 40, bodyBytes: 262_144},
+    sent: {initialLimit: 100, loadMoreStep: 100, batchSize: 30, bodyBytes: 98_304, maxAgeDays: 90},
+    drafts: {initialLimit: 50, loadMoreStep: 50, batchSize: 25, bodyBytes: 98_304},
+    archive: {initialLimit: 50, loadMoreStep: 100, batchSize: 25, bodyBytes: 49_152, maxAgeDays: 60},
+    other: {initialLimit: 50, loadMoreStep: 100, batchSize: 25, bodyBytes: 49_152, maxAgeDays: 60},
+    junk: {initialLimit: 30, loadMoreStep: 50, batchSize: 25, bodyBytes: 49_152, maxAgeDays: 30},
+    trash: {initialLimit: 30, loadMoreStep: 50, batchSize: 25, bodyBytes: 49_152, maxAgeDays: 30},
+  },
+  full: {
+    inbox: {initialLimit: 2000, loadMoreStep: 200, batchSize: 50, bodyBytes: 262_144},
+    sent: {initialLimit: 500, loadMoreStep: 200, batchSize: 40, bodyBytes: 131_072},
+    drafts: {initialLimit: 250, loadMoreStep: 100, batchSize: 30, bodyBytes: 131_072},
+    archive: {initialLimit: 500, loadMoreStep: 200, batchSize: 35, bodyBytes: 65_536},
+    other: {initialLimit: 500, loadMoreStep: 200, batchSize: 35, bodyBytes: 65_536},
+    junk: {initialLimit: 250, loadMoreStep: 100, batchSize: 35, bodyBytes: 65_536},
+    trash: {initialLimit: 250, loadMoreStep: 100, batchSize: 35, bodyBytes: 65_536},
+  },
+};
+
+export function getMailboxSyncBudget(
+  role: MailboxRole,
+  depth: MailboxSyncDepth = 'smart',
+  options?: {dataSaver?: boolean}
+): MailboxSyncBudget {
+  const effectiveDepth: MailboxSyncDepth =
+    options?.dataSaver && depth !== 'full' ? 'compact' : depth;
+  const table = SYNC_BUDGETS[effectiveDepth] ?? SYNC_BUDGETS.smart;
+  const base = table[role] ?? table.other;
+  if (options?.dataSaver && effectiveDepth === 'full') {
+    return {
+      ...base,
+      batchSize: Math.min(base.batchSize, 25),
+      bodyBytes: Math.min(base.bodyBytes, 65_536),
+    };
+  }
+  return base;
+}
+
+/**
+ * Returns true when data usage should be minimized (app power-saver enabled,
+ * browser/OS Data Saver flag active, or cellular connection detected).
+ */
+export function detectMobileDataSaver(powerSaver?: boolean): boolean {
+  if (powerSaver) return true;
+  if (typeof navigator === 'undefined') return false;
+  const conn = (navigator as Navigator & {
+    connection?: {saveData?: boolean; type?: string};
+  }).connection;
+  if (!conn) return false;
+  return Boolean(conn.saveData || conn.type === 'cellular');
+}
+
+/**
+ * Extracts newest cached numeric IMAP UIDs for a mailbox so the server skips
+ * re-downloading email bodies that are already stored locally.
+ */
+export function extractMailboxUids(
+  messages: Array<{id: string}>,
+  accountId: string,
+  path: string,
+  maxCount = 500
+): string[] {
+  const prefix = messageIdPrefix(accountId, path);
+  const uids: string[] = [];
+  for (const m of messages) {
+    if (!m.id.startsWith(prefix)) continue;
+    const rest = m.id.slice(prefix.length);
+    if (/^\d{1,20}$/.test(rest)) {
+      uids.push(rest);
+      if (uids.length >= maxCount) break;
+    }
+  }
+  return uids;
+}
+
+/**
+ * Orders enabled mailboxes so the user sees fresh content immediately:
+ * 1) INBOX, 2) mailboxes mapped to the currently viewed folder, 3) sent/drafts, 4) rest.
+ */
+export function orderMailboxesForSync(
+  mailboxes: SyncMailbox[],
+  activeFolder: MailFolder
+): SyncMailbox[] {
+  const priority = (m: SyncMailbox): number => {
+    if (isInboxPath(m.path)) return 0;
+    if (m.target === activeFolder) return 1;
+    if (m.role === 'sent') return 2;
+    if (m.role === 'drafts') return 3;
+    if (m.role === 'archive') return 4;
+    return 5;
+  };
+  return [...mailboxes].sort((a, b) => priority(a) - priority(b));
+}
+
+export interface StopSyncParams {
+  forceFull: boolean;
+  /** True when the app had zero local messages for this mailbox before this run started. */
+  isInitialEmpty: boolean;
+  batchNewCount: number;
+  batchSize: number;
+  fetchedUpTo: number;
+  hasMore: boolean;
+  budget: MailboxSyncBudget;
+  oldestBatchTimestampMs?: number;
+  nowMs?: number;
+}
+
+/**
+ * Decides whether paging older messages from a mailbox should stop after the current batch.
+ * Prevents re-downloading hundreds of already-known mails when a server folder is larger than
+ * the local cap, and enforces per-role age windows during smart/compact sync.
+ */
+export function shouldStopMailboxSync(params: StopSyncParams): boolean {
+  if (params.batchSize === 0 || !params.hasMore) return true;
+  if (!params.forceFull && params.fetchedUpTo >= params.budget.initialLimit) return true;
+  if (!params.forceFull && !params.isInitialEmpty && params.batchNewCount === 0) return true;
+  if (
+    !params.forceFull &&
+    params.budget.maxAgeDays !== undefined &&
+    params.oldestBatchTimestampMs !== undefined &&
+    Number.isFinite(params.oldestBatchTimestampMs)
+  ) {
+    const now = params.nowMs ?? Date.now();
+    const cutoff = now - params.budget.maxAgeDays * 86_400_000;
+    if (params.oldestBatchTimestampMs < cutoff) return true;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------

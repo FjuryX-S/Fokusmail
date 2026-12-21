@@ -31,11 +31,16 @@ import {MailRow} from './components/MailRow';
 import {useBackLayer} from './hooks/useBackLayer';
 import {
   buildMailboxSettings,
+  detectMobileDataSaver,
+  extractMailboxUids,
   findLocalSentDuplicate,
+  getMailboxSyncBudget,
   getSyncMailboxes,
   isInboxPath,
   messageBelongsToMailbox,
   messageIdFor,
+  orderMailboxesForSync,
+  shouldStopMailboxSync,
 } from './lib/mailboxes';
 import {applyServerActions, listMailboxes as listServerMailboxes} from './lib/imapClient';
 import {
@@ -76,7 +81,11 @@ import {
 import {
   BrowserNotificationState,
   dispatchPushNotification,
+  formatIncomingNotification,
   getNotificationPermission,
+  IncomingNotificationCandidate,
+  parseMailboxUid,
+  selectIncomingForNotification,
   shouldNotifyForCategory,
 } from './lib/notifications';
 import {
@@ -198,10 +207,6 @@ const DEFAULT_ACCOUNTS: MailAccount[] = IS_BUILT_APP ? [] : INITIAL_ACCOUNTS;
 const DEFAULT_MESSAGES: MailMessage[] = IS_BUILT_APP ? [] : INITIAL_MESSAGES;
 const DEFAULT_RULES: SortingRule[] = IS_BUILT_APP ? [] : INITIAL_RULES;
 const DEFAULT_SENDERS: SenderProfile[] = IS_BUILT_APP ? [] : INITIAL_SENDERS;
-const IMAP_BATCH_SIZE = 50;
-const MAX_SYNC_MESSAGES_PER_ACCOUNT = 2000;
-/** Other folders (Sent, Archive, ...) only load their newest messages */
-const MAX_SYNC_MESSAGES_PER_EXTRA_MAILBOX = 500;
 const PULL_REFRESH_THRESHOLD = 62;
 const PULL_MAX_DISTANCE = 92;
 
@@ -279,6 +284,7 @@ export default function App() {
   const messagesSaveTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const syncInFlightRef = useRef(false);
+  const notifiedIdsRef = useRef<Set<string>>(new Set());
   const serverSyncRef = useRef<SyncState>(EMPTY_SYNC_STATE);
   const serverFlushRunningRef = useRef(false);
   const serverMailboxCacheRef = useRef<Map<string, SyncMailbox[]>>(new Map());
@@ -1844,7 +1850,7 @@ export default function App() {
 
   const syncAccounts = async (
     targetAccounts: MailAccount[],
-    options?: {forceFull?: boolean}
+    options?: {forceFull?: boolean; folderOnly?: MailFolder; loadMore?: boolean}
   ) => {
     if (syncInFlightRef.current) return;
 
@@ -1878,41 +1884,89 @@ export default function App() {
     let workingMessages = [...messages];
     const existingIds = new Set(workingMessages.map((m) => m.id));
     const allNewMsgs: MailMessage[] = [];
+    const notificationCandidates: IncomingNotificationCandidate[] = [];
     let firstError = '';
     let syncedCount = 0;
     let totalInboxKnown = 0;
     let hasTotalKnown = false;
 
+    const dataSaver = detectMobileDataSaver(settings.powerSaver);
+
     try {
       for (const {acc, username, password} of syncTargets) {
         const accountLabel = syncTargets.length > 1 ? acc.displayName : undefined;
+        const depth = acc.syncDepth ?? 'smart';
+        const orderedMailboxes = orderMailboxesForSync(
+          getSyncMailboxes(acc.mailboxes),
+          activeFolder
+        );
+        const mailboxesToSync = options?.folderOnly
+          ? orderedMailboxes.filter((m) => m.target === options.folderOnly)
+          : orderedMailboxes;
         let accountSynced = false;
         let authFailed = false;
 
-        for (const mailbox of getSyncMailboxes(acc.mailboxes)) {
+        for (const mailbox of mailboxesToSync) {
           if (authFailed) break;
 
           const isInboxBox = isInboxPath(mailbox.path);
-          const maxMessages = isInboxBox
-            ? MAX_SYNC_MESSAGES_PER_ACCOUNT
-            : MAX_SYNC_MESSAGES_PER_EXTRA_MAILBOX;
+          const budget = getMailboxSyncBudget(mailbox.role, depth, {dataSaver});
           const isOutgoing = mailbox.target === 'sent' || mailbox.target === 'drafts';
-          let offset = 0;
-          let mailboxTotal: number | undefined;
-          let localMailboxCount = workingMessages.reduce(
-            (sum, m) => (messageBelongsToMailbox(m.id, acc.id, mailbox.path) ? sum + 1 : sum),
-            0
-          );
+          const prevMeta = acc.mailboxSyncMeta?.[mailbox.path];
+          const cachedUids = extractMailboxUids(workingMessages, acc.id, mailbox.path, 500);
+          let localMailboxCount = 0;
+          let baselineHighestUid = prevMeta?.highestUid;
+          let baselineNewestAtMs: number | undefined;
+          for (const m of workingMessages) {
+            if (!messageBelongsToMailbox(m.id, acc.id, mailbox.path)) continue;
+            localMailboxCount += 1;
+            const uidNum = parseMailboxUid(m.id, acc.id, mailbox.path);
+            if (uidNum !== undefined && (baselineHighestUid === undefined || uidNum > baselineHighestUid)) {
+              baselineHighestUid = uidNum;
+            }
+            const ts = Date.parse(m.receivedAt);
+            if (Number.isFinite(ts) && (baselineNewestAtMs === undefined || ts > baselineNewestAtMs)) {
+              baselineNewestAtMs = ts;
+            }
+          }
+          if (baselineNewestAtMs === undefined) {
+            const fallbackTs = Date.parse(prevMeta?.lastSyncedAt || acc.lastSyncedAt || '');
+            if (Number.isFinite(fallbackTs)) baselineNewestAtMs = fallbackTs;
+          }
+          const isInitialEmpty = localMailboxCount === 0;
+          const hasMailboxBaseline = !isInitialEmpty || prevMeta?.highestUid !== undefined;
+          let seenHighestUid = baselineHighestUid;
 
-          while (offset < maxMessages) {
+          if (options?.loadMore && prevMeta && !prevMeta.hasMoreOnServer) {
+            continue;
+          }
+
+          // When excluding already-cached UIDs on refresh, always start at offset 0 of the
+          // missing/new UIDs so zero already-downloaded email bodies are transferred over mobile data.
+          const useExcludeUids = !options?.loadMore && !options?.forceFull && cachedUids.length > 0;
+          const startOffset = options?.loadMore
+            ? Math.max(prevMeta?.nextOffset ?? 0, localMailboxCount)
+            : 0;
+          const stopAfterOffset = options?.loadMore
+            ? startOffset + budget.loadMoreStep
+            : budget.initialLimit;
+          let offset = startOffset;
+          let mailboxTotal: number | undefined = prevMeta?.serverTotal;
+          let lastServerHasMore = false;
+          let maxFetchedOffset = prevMeta?.nextOffset ?? 0;
+
+          while (offset < stopAfterOffset) {
+            const batchLimit = Math.min(budget.batchSize, stopAfterOffset - offset);
             const res = await fetchRealInbox({
               imapHost: acc.imapHost,
               imapPort: acc.imapPort,
               username,
               password,
-              limit: IMAP_BATCH_SIZE,
-              offset,
+              limit: batchLimit,
+              offset: useExcludeUids ? 0 : offset,
               mailbox: mailbox.path,
+              bodyBytes: budget.bodyBytes,
+              excludeUids: useExcludeUids ? cachedUids : undefined,
             });
 
             if (!res.ok) {
@@ -2071,6 +2125,21 @@ export default function App() {
 
             if (batchNewMsgs.length > 0 || replacedLocalIds.size > 0) {
               allNewMsgs.push(...batchNewMsgs);
+              for (const m of batchNewMsgs) {
+                const uidNum = parseMailboxUid(m.id, acc.id, mailbox.path);
+                if (uidNum !== undefined && (seenHighestUid === undefined || uidNum > seenHighestUid)) {
+                  seenHighestUid = uidNum;
+                }
+                if (isInboxBox && !options?.loadMore) {
+                  notificationCandidates.push({
+                    message: m,
+                    mailboxPath: mailbox.path,
+                    hasBaseline: hasMailboxBaseline,
+                    baselineHighestUid,
+                    baselineNewestAtMs,
+                  });
+                }
+              }
               workingMessages = [
                 ...batchNewMsgs,
                 ...workingMessages.filter((m) => !replacedLocalIds.has(m.id)),
@@ -2080,6 +2149,10 @@ export default function App() {
             }
 
             const fetchedUpTo = offset + res.messages.length;
+            lastServerHasMore = Boolean(res.hasMore);
+            if (fetchedUpTo > maxFetchedOffset) {
+              maxFetchedOffset = fetchedUpTo;
+            }
             setSyncProgress({
               loaded:
                 mailboxTotal !== undefined
@@ -2090,22 +2163,65 @@ export default function App() {
               mailboxName: isInboxBox ? undefined : mailbox.name,
             });
 
-            if (res.messages.length === 0) break;
-
-            // Smart early stop: if this newest batch had zero brand-new UIDs and we already
-            // hold at least as many UIDs locally as the server reports, skip older pages.
-            if (
-              !options?.forceFull &&
-              batchNewMsgs.length === 0 &&
-              mailboxTotal !== undefined &&
-              localMailboxCount >= mailboxTotal
-            ) {
-              break;
+            let oldestBatchTimestampMs: number | undefined;
+            for (const m of res.messages) {
+              const ts = Date.parse(m.receivedAt);
+              if (Number.isFinite(ts) && (oldestBatchTimestampMs === undefined || ts < oldestBatchTimestampMs)) {
+                oldestBatchTimestampMs = ts;
+              }
             }
 
-            if (!res.hasMore) break;
-            if (res.nextOffset === undefined || res.nextOffset <= offset) break;
-            offset = res.nextOffset;
+            const shouldStop = options?.loadMore
+              ? res.messages.length === 0 || !res.hasMore || fetchedUpTo >= stopAfterOffset
+              : shouldStopMailboxSync({
+                  forceFull: Boolean(options?.forceFull),
+                  isInitialEmpty,
+                  batchNewCount: batchNewMsgs.length,
+                  batchSize: res.messages.length,
+                  fetchedUpTo,
+                  hasMore: Boolean(res.hasMore),
+                  budget,
+                  oldestBatchTimestampMs,
+                });
+
+            if (useExcludeUids) {
+              for (const m of batchNewMsgs) {
+                const uidMatch = /[~-](\d+)$/.exec(m.id);
+                if (uidMatch) cachedUids.unshift(uidMatch[1]);
+              }
+              if (cachedUids.length > 500) cachedUids.length = 500;
+            }
+
+            if (shouldStop) break;
+            if (!useExcludeUids && (res.nextOffset === undefined || res.nextOffset <= offset)) break;
+            offset = useExcludeUids ? fetchedUpTo : (res.nextOffset ?? fetchedUpTo);
+          }
+
+          if (mailboxTotal !== undefined) {
+            const hasMoreOnServer =
+              mailboxTotal > localMailboxCount &&
+              (lastServerHasMore || maxFetchedOffset < mailboxTotal);
+            const metaNextOffset = Math.min(mailboxTotal, Math.max(maxFetchedOffset, localMailboxCount));
+            setAccounts((prev) =>
+              prev.map((a) =>
+                a.id === acc.id
+                  ? {
+                      ...a,
+                      mailboxSyncMeta: {
+                        ...(a.mailboxSyncMeta || {}),
+                        [mailbox.path]: {
+                          serverTotal: mailboxTotal!,
+                          loadedCount: localMailboxCount,
+                          hasMoreOnServer,
+                          nextOffset: metaNextOffset,
+                          lastSyncedAt: new Date().toISOString(),
+                          highestUid: seenHighestUid,
+                        },
+                      },
+                    }
+                  : a
+              )
+            );
           }
 
           if (isInboxBox && mailboxTotal !== undefined) {
@@ -2124,19 +2240,22 @@ export default function App() {
           senderProfiles
         );
       }
-      if (allNewMsgs.length > 0) {
-        const importantNew = allNewMsgs.filter(
-          (m) =>
-            m.folder === 'inbox' &&
-            !m.isRead &&
-            shouldNotifyForCategory(m.category, settings, m.smartCategory)
+      if (notificationCandidates.length > 0) {
+        const newlyArrived = selectIncomingForNotification(
+          notificationCandidates,
+          settings,
+          notifiedIdsRef.current,
+          {loadMore: options?.loadMore}
         );
-        if (importantNew.length > 0) {
-          const first = importantNew[0];
-          const bodyText = settings.notificationPreview
-            ? `${first.fromName}: ${first.subject}`
-            : `${importantNew.length} neue wichtige Nachricht(en).`;
-          await dispatchPushNotification('FokusMail · Neue E-Mail', bodyText);
+        if (newlyArrived.length > 0) {
+          for (const m of newlyArrived) {
+            notifiedIdsRef.current.add(m.id);
+          }
+          const {title, body} = formatIncomingNotification(
+            newlyArrived,
+            settings.notificationPreview
+          );
+          await dispatchPushNotification(title, body);
         }
       }
     } finally {
@@ -2166,11 +2285,13 @@ export default function App() {
       });
     } else if (allNewMsgs.length > 0) {
       showToast({
-        title: `${allNewMsgs.length} neue ${allNewMsgs.length === 1 ? 'E-Mail' : 'E-Mails'} abgerufen`,
+        title: options?.loadMore
+          ? `${allNewMsgs.length} ältere ${allNewMsgs.length === 1 ? 'E-Mail' : 'E-Mails'} geladen`
+          : `${allNewMsgs.length} neue ${allNewMsgs.length === 1 ? 'E-Mail' : 'E-Mails'} abgerufen`,
         description:
           firstError ||
           (hasTotalKnown
-            ? `Vollständig synchronisiert (${totalInboxKnown} im Posteingang · TLS 1.2+).`
+            ? `Synchronisiert (${totalInboxKnown} im Posteingang · TLS 1.2+).`
             : 'Verschlüsselt über TLS 1.2+ synchronisiert.'),
       });
     } else {
@@ -2185,6 +2306,30 @@ export default function App() {
 
   const handleSyncAll = async () => {
     await syncAccounts(accounts);
+  };
+
+  const serverRemainingForFolder = useMemo(() => {
+    let remaining = 0;
+    for (const acc of accounts) {
+      if (!acc.enabled) continue;
+      if (activeAccountId !== 'all' && acc.id !== activeAccountId) continue;
+      for (const box of getSyncMailboxes(acc.mailboxes)) {
+        if (box.target !== activeFolder) continue;
+        const meta = acc.mailboxSyncMeta?.[box.path];
+        if (meta?.hasMoreOnServer) {
+          remaining += Math.max(0, meta.serverTotal - meta.loadedCount);
+        }
+      }
+    }
+    return remaining;
+  }, [accounts, activeAccountId, activeFolder]);
+
+  const handleLoadOlderFromServer = async () => {
+    const targets = accounts.filter(
+      (a) => a.enabled && (activeAccountId === 'all' || a.id === activeAccountId)
+    );
+    await syncAccounts(targets, {folderOnly: activeFolder, loadMore: true});
+    setVisibleLimit((prev) => prev + 100);
   };
 
   const handlePullTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -3425,6 +3570,19 @@ export default function App() {
                     >
                       Weitere {Math.min(50, visibleMessages.length - visibleLimit)} von{' '}
                       {visibleMessages.length - visibleLimit} Nachrichten laden
+                    </button>
+                  </div>
+                )}
+                {visibleMessages.length <= visibleLimit && serverRemainingForFolder > 0 && (
+                  <div className="py-4 px-4 flex justify-center">
+                    <button
+                      type="button"
+                      disabled={isSyncing}
+                      onClick={() => void handleLoadOlderFromServer()}
+                      className="min-h-[38px] inline-flex items-center gap-2 px-4 rounded-full bg-[var(--md-primary-container)] hover:opacity-90 disabled:opacity-60 text-xs font-semibold text-[var(--md-on-primary-container)] cursor-pointer tabular-nums"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                      Ältere Nachrichten vom Server laden (noch {serverRemainingForFolder})
                     </button>
                   </div>
                 )}

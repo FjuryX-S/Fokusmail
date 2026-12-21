@@ -530,9 +530,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div>
-            <div className="text-xs font-medium text-[var(--md-text-muted)] mb-2.5">
+            <div className="text-xs font-medium text-[var(--md-text-muted)]">
               Benachrichtigen bei
             </div>
+            <p className="mt-0.5 mb-2.5 text-[11px] text-[var(--md-text-muted)]">
+              Hinweise erscheinen ausschließlich für neu eingetroffene, ungelesene E-Mails im Posteingang — nicht beim ersten Laden oder für ältere Nachrichten.
+            </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(
                 [

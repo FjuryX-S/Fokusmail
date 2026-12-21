@@ -17,6 +17,28 @@ Nativ integriert:
 
 *(Der Workflow startet bei jedem Push automatisch oder manuell per Klick auf „Run workflow“.)*
 
+### Direkt auf Android updaten (ohne Neuinstallation)
+
+Android erlaubt ein direktes Drüberinstallieren nur, wenn jede neue APK mit **demselben Schlüssel** signiert ist und eine höhere **Versionsnummer (`versionCode`)** hat. Der Workflow erhöht `versionCode` automatisch über die Build-Nummer (`github.run_number`).
+
+Damit deine Signatur dauerhaft identisch bleibt, richte einmalig einen eigenen Keystore ein:
+
+1. Keystore lokal erzeugen (Datei sicher aufbewahren und **niemals** in Git einchecken):
+   ```bash
+   keytool -genkeypair -v -keystore fokusmail-release.jks \
+     -alias fokusmail -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. Base64-Wert erzeugen:
+   - **macOS / Linux:** `base64 -i fokusmail-release.jks | tr -d '\n'`
+   - **Windows PowerShell:** `[Convert]::ToBase64String([IO.File]::ReadAllBytes("fokusmail-release.jks"))`
+3. In GitHub unter **Settings → Secrets and variables → Actions** diese 4 Secrets anlegen:
+   - `ANDROID_KEYSTORE_BASE64` (der Base64-String)
+   - `ANDROID_KEYSTORE_PASSWORD` (Keystore-Passwort)
+   - `ANDROID_KEY_ALIAS` (z. B. `fokusmail`)
+   - `ANDROID_KEY_PASSWORD` (Schlüssel-Passwort)
+
+Ab dem nächsten Build erzeugt GitHub automatisch eine **signierte Release-APK**. Nach der einmaligen Umstellung von einer alten Debug-APK lassen sich alle künftigen Updates direkt über die bestehende App installieren – Konten, Mails und Einstellungen bleiben erhalten.
+
 ---
 
 ## Option 2: Lokal mit Android Studio bauen

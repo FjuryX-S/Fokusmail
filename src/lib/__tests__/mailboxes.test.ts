@@ -5,7 +5,9 @@ import {
   defaultInboxMailbox,
   defaultTargetForRole,
   detectMailboxRole,
+  extractMailboxUids,
   findLocalSentDuplicate,
+  getMailboxSyncBudget,
   getSyncMailboxes,
   isInboxPath,
   lastPathSegment,
@@ -13,6 +15,8 @@ import {
   messageBelongsToMailbox,
   messageIdFor,
   messageIdPrefix,
+  orderMailboxesForSync,
+  shouldStopMailboxSync,
   type ListedMailbox,
 } from '../mailboxes';
 import type {SyncMailbox} from '../../types/mail';
@@ -275,5 +279,177 @@ describe('findLocalSentDuplicate', () => {
 
   it('ohne Kandidaten kein Treffer', () => {
     expect(findLocalSentDuplicate([], incoming())).toBeUndefined();
+  });
+});
+
+describe('getMailboxSyncBudget', () => {
+  it('nutzt abgestufte Grenzen je nach Ordnerrolle im Smart-Modus', () => {
+    expect(getMailboxSyncBudget('inbox', 'smart').initialLimit).toBe(150);
+    expect(getMailboxSyncBudget('sent', 'smart').initialLimit).toBe(100);
+    expect(getMailboxSyncBudget('archive', 'smart').initialLimit).toBe(50);
+    expect(getMailboxSyncBudget('trash', 'smart').initialLimit).toBe(30);
+    expect(getMailboxSyncBudget('junk', 'smart').maxAgeDays).toBe(30);
+  });
+
+  it('ist im Sparsam-Modus deutlich kleiner als im Vollständig-Modus', () => {
+    expect(getMailboxSyncBudget('inbox', 'compact').initialLimit).toBeLessThan(
+      getMailboxSyncBudget('inbox', 'smart').initialLimit
+    );
+    expect(getMailboxSyncBudget('archive', 'smart').initialLimit).toBeLessThan(
+      getMailboxSyncBudget('archive', 'full').initialLimit
+    );
+    expect(getMailboxSyncBudget('archive', 'full').maxAgeDays).toBeUndefined();
+  });
+
+  it('reduziert Bytes und Paketgröße automatisch im Datensparmodus (unterwegs)', () => {
+    const wifiInbox = getMailboxSyncBudget('inbox', 'smart', {dataSaver: false});
+    const mobileInbox = getMailboxSyncBudget('inbox', 'smart', {dataSaver: true});
+    const wifiArchive = getMailboxSyncBudget('archive', 'smart', {dataSaver: false});
+    const mobileArchive = getMailboxSyncBudget('archive', 'smart', {dataSaver: true});
+    expect(mobileInbox.bodyBytes).toBeLessThan(wifiInbox.bodyBytes);
+    expect(mobileInbox.batchSize).toBeLessThan(wifiInbox.batchSize);
+    expect(mobileArchive.bodyBytes).toBe(32_768);
+    expect(mobileArchive.bodyBytes).toBeLessThan(wifiArchive.bodyBytes);
+  });
+});
+
+describe('extractMailboxUids', () => {
+  it('extrahiert nur die numerischen UIDs des passenden Ordners', () => {
+    const sentId = messageIdFor('acc1', 'Sent', '7');
+    const msgs = [
+      {id: 'imap-acc1-42'},
+      {id: 'imap-acc1-41'},
+      {id: 'imap-acc2-99'},
+      {id: sentId},
+      {id: 'sent-12345'},
+    ];
+    expect(extractMailboxUids(msgs, 'acc1', 'INBOX')).toEqual(['42', '41']);
+    expect(extractMailboxUids(msgs, 'acc1', 'Sent')).toEqual(['7']);
+    expect(extractMailboxUids(msgs, 'acc1', 'INBOX', 1)).toEqual(['42']);
+  });
+});
+
+describe('orderMailboxesForSync', () => {
+  const boxes: SyncMailbox[] = [
+    {path: 'Trash', name: 'Papierkorb', role: 'trash', target: 'trash', enabled: true},
+    {path: 'Archive', name: 'Archiv', role: 'archive', target: 'archive', enabled: true},
+    {path: 'Sent', name: 'Gesendet', role: 'sent', target: 'sent', enabled: true},
+    {path: 'INBOX', name: 'Posteingang', role: 'inbox', target: 'inbox', enabled: true},
+  ];
+
+  it('lädt immer Posteingang zuerst und priorisiert den aktuell geöffneten Ordner', () => {
+    expect(orderMailboxesForSync(boxes, 'trash').map((b) => b.path)).toEqual([
+      'INBOX',
+      'Trash',
+      'Sent',
+      'Archive',
+    ]);
+  });
+});
+
+describe('shouldStopMailboxSync', () => {
+  const now = Date.parse('2026-12-21T12:00:00.000Z');
+  const day = 86_400_000;
+  const archiveBudget = getMailboxSyncBudget('archive', 'smart');
+
+  it('stoppt sofort bei leerem Batch oder ohne weitere Server-Seiten', () => {
+    expect(
+      shouldStopMailboxSync({
+        forceFull: false,
+        isInitialEmpty: true,
+        batchNewCount: 0,
+        batchSize: 0,
+        fetchedUpTo: 0,
+        hasMore: true,
+        budget: archiveBudget,
+      })
+    ).toBe(true);
+    expect(
+      shouldStopMailboxSync({
+        forceFull: false,
+        isInitialEmpty: true,
+        batchNewCount: 10,
+        batchSize: 10,
+        fetchedUpTo: 10,
+        hasMore: false,
+        budget: archiveBudget,
+      })
+    ).toBe(true);
+  });
+
+  it('stoppt beim Aktualisieren sofort, wenn keine neuen Nachrichten im ersten Batch sind', () => {
+    expect(
+      shouldStopMailboxSync({
+        forceFull: false,
+        isInitialEmpty: false,
+        batchNewCount: 0,
+        batchSize: 50,
+        fetchedUpTo: 50,
+        hasMore: true,
+        budget: getMailboxSyncBudget('inbox', 'smart'),
+      })
+    ).toBe(true);
+  });
+
+  it('stoppt bei Erreichen des Ordner-Limits im Smart-Modus', () => {
+    expect(
+      shouldStopMailboxSync({
+        forceFull: false,
+        isInitialEmpty: true,
+        batchNewCount: 50,
+        batchSize: 50,
+        fetchedUpTo: 50,
+        hasMore: true,
+        budget: archiveBudget,
+      })
+    ).toBe(true);
+  });
+
+  it('stoppt anhand der Zeitgrenze bei alten Nachrichten', () => {
+    expect(
+      shouldStopMailboxSync({
+        forceFull: false,
+        isInitialEmpty: true,
+        batchNewCount: 30,
+        batchSize: 30,
+        fetchedUpTo: 30,
+        hasMore: true,
+        budget: archiveBudget,
+        oldestBatchTimestampMs: now - 90 * day,
+        nowMs: now,
+      })
+    ).toBe(true);
+  });
+
+  it('lädt weiter, solange neue Mails im Limit und innerhalb der Zeitgrenze liegen', () => {
+    expect(
+      shouldStopMailboxSync({
+        forceFull: false,
+        isInitialEmpty: true,
+        batchNewCount: 50,
+        batchSize: 50,
+        fetchedUpTo: 50,
+        hasMore: true,
+        budget: getMailboxSyncBudget('inbox', 'smart'),
+        oldestBatchTimestampMs: now - 5 * day,
+        nowMs: now,
+      })
+    ).toBe(false);
+  });
+
+  it('ignoriert Limits bei forceFull', () => {
+    expect(
+      shouldStopMailboxSync({
+        forceFull: true,
+        isInitialEmpty: false,
+        batchNewCount: 0,
+        batchSize: 50,
+        fetchedUpTo: 500,
+        hasMore: true,
+        budget: archiveBudget,
+        oldestBatchTimestampMs: now - 400 * day,
+        nowMs: now,
+      })
+    ).toBe(false);
   });
 });

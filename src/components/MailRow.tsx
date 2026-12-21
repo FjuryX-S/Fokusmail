@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react';
+import React, {useRef, useEffect, useState} from 'react';
 import {useBackLayer} from '../hooks/useBackLayer';
 import {
   Archive,
@@ -111,6 +111,17 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
   const foregroundRef = useRef<HTMLDivElement | null>(null);
   const swipeOffsetRef = useRef(0);
   const swipeDirRef = useRef<'none' | 'left' | 'right'>('none');
+  /** True while the latest press came from a finger (long press selects, right click opens the menu). */
+  const touchPressRef = useRef(false);
+  const longPressTimerRef = useRef<number | null>(null);
+  /** Swallows the click that may follow a long press. */
+  const longPressedRef = useRef(false);
+  const pressOriginRef = useRef({x: 0, y: 0});
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current);
+    longPressTimerRef.current = null;
+  };
+  useEffect(() => cancelLongPress, []);
 
   const phishingLevel = detectQuickPhishingLevel(message);
   const phishing = {level: phishingLevel};
@@ -142,12 +153,33 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
+    longPressedRef.current = false;
+    cancelLongPress();
+    const first = e.touches[0];
+    const pressX = first.clientX;
+    const pressY = first.clientY;
+    pressOriginRef.current = {x: pressX, y: pressY};
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      longPressedRef.current = true;
+      startRef.current = null;
+      applySwipeTransform(0, false);
+      if (!isChecked) {
+        navigator.vibrate?.(20);
+        onToggleCheck(message.id);
+      }
+    }, 450);
     if (selectionMode || menuOpen || (swipeRight === 'none' && swipeLeft === 'none')) return;
     const t = e.touches[0];
     startRef.current = {x: t.clientX, y: t.clientY, locked: false, horizontal: false};
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
+    const origin = pressOriginRef.current;
+    const touch = e.touches[0];
+    if (Math.abs(touch.clientX - origin.x) > 8 || Math.abs(touch.clientY - origin.y) > 8) {
+      cancelLongPress();
+    }
     const start = startRef.current;
     if (!start) return;
     const t = e.touches[0];
@@ -167,7 +199,10 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
     applySwipeTransform(Math.max(-130, Math.min(130, dx)), true);
   };
 
-  const handleTouchEnd = () => {
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    cancelLongPress();
+    // The selection bar shifts the list: without this the release would click whatever moved under the finger.
+    if (longPressedRef.current && e.cancelable) e.preventDefault();
     const start = startRef.current;
     startRef.current = null;
     const finalOffset = swipeOffsetRef.current;
@@ -225,15 +260,26 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
         ref={foregroundRef}
         role="button"
         tabIndex={0}
-        draggable={!selectionMode}
+        draggable={!selectionMode && !window.matchMedia?.('(pointer: coarse)').matches}
         onDragStart={(e) => {
           e.dataTransfer.setData('text/plain', message.id);
           e.dataTransfer.effectAllowed = 'move';
         }}
-        onClick={() => (selectionMode ? onToggleCheck(message.id) : onSelect(message))}
+        onClick={() => {
+          if (longPressedRef.current) {
+            longPressedRef.current = false;
+            return;
+          }
+          if (selectionMode) onToggleCheck(message.id);
+          else onSelect(message);
+        }}
         onContextMenu={(e) => {
           e.preventDefault();
-          setMenuOpen(true);
+          // Touch long presses are handled by the timer above.
+          if (!touchPressRef.current) setMenuOpen(true);
+        }}
+        onPointerDown={(e) => {
+          touchPressRef.current = e.pointerType === 'touch';
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {

@@ -5,6 +5,7 @@ import {
   defaultInboxMailbox,
   defaultTargetForRole,
   detectMailboxRole,
+  detectMobileDataSaver,
   extractMailboxUids,
   findLocalSentDuplicate,
   getMailboxSyncBudget,
@@ -451,5 +452,63 @@ describe('shouldStopMailboxSync', () => {
         nowMs: now,
       })
     ).toBe(false);
+  });
+});
+
+describe('detectMobileDataSaver', () => {
+  it('returns true immediately when powerSaver is enabled', () => {
+    expect(detectMobileDataSaver(true)).toBe(true);
+  });
+
+  it('detects saveData and cellular connections via navigator.connection', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    try {
+      Object.defineProperty(globalThis, 'navigator', {
+        value: {connection: {saveData: true, type: 'wifi'}},
+        configurable: true,
+      });
+      expect(detectMobileDataSaver(false)).toBe(true);
+
+      Object.defineProperty(globalThis, 'navigator', {
+        value: {connection: {saveData: false, type: 'cellular'}},
+        configurable: true,
+      });
+      expect(detectMobileDataSaver(false)).toBe(true);
+
+      Object.defineProperty(globalThis, 'navigator', {
+        value: {connection: {saveData: false, type: 'wifi'}},
+        configurable: true,
+      });
+      expect(detectMobileDataSaver(false)).toBe(false);
+
+      Object.defineProperty(globalThis, 'navigator', {
+        value: {},
+        configurable: true,
+      });
+      expect(detectMobileDataSaver(false)).toBe(false);
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'navigator', original);
+    }
+  });
+});
+
+describe('dataSaver budget capping and ordering fallback', () => {
+  it('caps batchSize and bodyBytes on full depth when dataSaver is active', () => {
+    const budget = getMailboxSyncBudget('inbox', 'full', {dataSaver: true});
+    expect(budget.batchSize).toBeLessThanOrEqual(25);
+    expect(budget.bodyBytes).toBeLessThanOrEqual(65_536);
+    expect(budget.initialLimit).toBe(2000);
+  });
+
+  it('places junk/trash/other mailboxes after archive during sync ordering', () => {
+    const ordered = orderMailboxesForSync(
+      [
+        {path: 'Trash', name: 'Papierkorb', role: 'trash', target: 'trash', enabled: true},
+        {path: 'Archive', name: 'Archiv', role: 'archive', target: 'archive', enabled: true},
+        {path: 'INBOX', name: 'Posteingang', role: 'inbox', target: 'inbox', enabled: true},
+      ],
+      'inbox'
+    );
+    expect(ordered.map((m) => m.path)).toEqual(['INBOX', 'Archive', 'Trash']);
   });
 });

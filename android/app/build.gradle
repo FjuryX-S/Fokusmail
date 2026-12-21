@@ -1,14 +1,16 @@
 apply plugin: 'com.android.application'
 
 def envVersionCode = System.getenv("VERSION_CODE")
-def resolvedVersionCode = (envVersionCode != null && envVersionCode.matches("\\d+")) ? envVersionCode.toInteger() : 1
+def parsedVersionCode = (envVersionCode != null && envVersionCode.matches("\\d+")) ? envVersionCode.toInteger() : 1
+def resolvedVersionCode = parsedVersionCode > 0 ? parsedVersionCode : 1
 def envVersionName = System.getenv("VERSION_NAME")
 def resolvedVersionName = (envVersionName != null && !envVersionName.trim().isEmpty()) ? envVersionName.trim() : "1.0"
 
 def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 def keystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
 def keyAliasEnv = System.getenv("ANDROID_KEY_ALIAS")
-def keyPasswordEnv = System.getenv("ANDROID_KEY_PASSWORD")
+def rawKeyPasswordEnv = System.getenv("ANDROID_KEY_PASSWORD")
+def keyPasswordEnv = (rawKeyPasswordEnv != null && !rawKeyPasswordEnv.isEmpty()) ? rawKeyPasswordEnv : keystorePassword
 def hasReleaseSigning = keystorePath != null && !keystorePath.isEmpty() &&
         file(keystorePath).exists() &&
         keystorePassword != null && !keystorePassword.isEmpty() &&

@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: FokusMail Debug APK
+    name: FokusMail Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -70,12 +70,31 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+          MISSING=()
+          [ -z "$KEYSTORE_B64" ] && MISSING+=("ANDROID_KEYSTORE_BASE64")
+          [ -z "$KEYSTORE_PASSWORD" ] && MISSING+=("ANDROID_KEYSTORE_PASSWORD")
+          [ -z "$KEY_ALIAS" ] && MISSING+=("ANDROID_KEY_ALIAS")
+
+          if [ "${#MISSING[@]}" -eq 0 ]; then
             KEYSTORE_FILE="$RUNNER_TEMP/fokusmail-release.jks"
-            printf '%s' "$KEYSTORE_B64" | tr -d '\r\n' | base64 --decode > "$KEYSTORE_FILE"
-            if [ ! -s "$KEYSTORE_FILE" ]; then
-              echo "::error::ANDROID_KEYSTORE_BASE64 konnte nicht dekodiert werden."
+            if ! printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"; then
+              rm -f "$KEYSTORE_FILE"
+              echo "::error::ANDROID_KEYSTORE_BASE64 ist kein gültiges Base64 (ohne Zeilenumbrüche/Leerzeichen neu erzeugen, siehe README_ANDROID.md)."
               exit 1
+            fi
+            if [ ! -s "$KEYSTORE_FILE" ]; then
+              rm -f "$KEYSTORE_FILE"
+              echo "::error::ANDROID_KEYSTORE_BASE64 ist leer oder konnte nicht dekodiert werden."
+              exit 1
+            fi
+            # Prüft Passwort & Alias direkt (verhindert späte Gradle-Fehler)
+            if ! keytool -list -keystore "$KEYSTORE_FILE" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+              rm -f "$KEYSTORE_FILE"
+              echo "::error::Keystore konnte mit ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS nicht geöffnet werden. Bitte Passwort, Alias und Base64-Export prüfen."
+              exit 1
+            fi
+            if [ -z "$KEY_PASSWORD" ]; then
+              echo "::notice::ANDROID_KEY_PASSWORD ist leer – es wird ANDROID_KEYSTORE_PASSWORD verwendet (Standard bei PKCS12-Keystores)."
             fi
             echo "HAS_SIGNING=true" >> "$GITHUB_ENV"
             echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
@@ -84,7 +103,8 @@ jobs:
           else
             echo "HAS_SIGNING=false" >> "$GITHUB_ENV"
             echo "APK_PATH=android/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
-            echo "::warning::Kein dauerhafter Keystore in GitHub Secrets hinterlegt. Debug-APK wird gebaut – für direkte Updates ohne Neuinstallation bitte ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS und ANDROID_KEY_PASSWORD anlegen (siehe README_ANDROID.md)."
+            MISSING_LIST="$(IFS=', '; echo "${MISSING[*]}")"
+            echo "::warning::Fehlende Repository-Secrets für dauerhafte Signierung: ${MISSING_LIST}. Debug-APK wird gebaut (funktioniert, erlaubt aber kein direktes Drüberinstallieren). Bitte unter Settings → Secrets and variables → Actions → Repository secrets hinterlegen (siehe README_ANDROID.md)."
           fi
 
       - name: APK mit Gradle bauen
@@ -101,6 +121,17 @@ jobs:
             ./gradlew assembleRelease --no-daemon --stacktrace
           else
             ./gradlew assembleDebug --no-daemon --stacktrace
+          fi
+
+      - name: Release-Signatur prüfen
+        if: env.HAS_SIGNING == 'true'
+        shell: bash
+        run: |
+          APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK_PATH"
+          else
+            echo "::notice::apksigner nicht gefunden – Signaturprüfung übersprungen."
           fi
 
       - name: Temporären Keystore entfernen

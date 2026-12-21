@@ -31,13 +31,13 @@ Damit deine Signatur dauerhaft identisch bleibt, richte einmalig einen eigenen K
 2. Base64-Wert erzeugen:
    - **macOS / Linux:** `base64 -i fokusmail-release.jks | tr -d '\n'`
    - **Windows PowerShell:** `[Convert]::ToBase64String([IO.File]::ReadAllBytes("fokusmail-release.jks"))`
-3. In GitHub unter **Settings → Secrets and variables → Actions** diese 4 Secrets anlegen:
+3. In GitHub unter **Settings → Secrets and variables → Actions → Repository secrets** (nicht *Environment secrets*) diese Secrets anlegen:
    - `ANDROID_KEYSTORE_BASE64` (der Base64-String)
    - `ANDROID_KEYSTORE_PASSWORD` (Keystore-Passwort)
    - `ANDROID_KEY_ALIAS` (z. B. `fokusmail`)
-   - `ANDROID_KEY_PASSWORD` (Schlüssel-Passwort)
+   - `ANDROID_KEY_PASSWORD` *(optional – falls leer, wird automatisch `ANDROID_KEYSTORE_PASSWORD` genutzt)*
 
-Ab dem nächsten Build erzeugt GitHub automatisch eine **signierte Release-APK**. Nach der einmaligen Umstellung von einer alten Debug-APK lassen sich alle künftigen Updates direkt über die bestehende App installieren – Konten, Mails und Einstellungen bleiben erhalten.
+Ab dem nächsten Build erzeugt GitHub automatisch eine **signierte und geprüfte Release-APK**. Nach der einmaligen Umstellung von einer alten Debug-APK lassen sich alle künftigen Updates direkt über die bestehende App installieren – Konten, Mails und Einstellungen bleiben erhalten.
 
 ---
 

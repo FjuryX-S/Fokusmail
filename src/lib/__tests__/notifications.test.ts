@@ -1,8 +1,34 @@
-import {describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
+const h = vi.hoisted(() => ({
+  isNativePlatform: vi.fn(() => false),
+  checkPermissions: vi.fn(async () => ({display: 'granted'})),
+  requestPermissions: vi.fn(async () => ({display: 'granted'})),
+  createChannel: vi.fn(async () => undefined),
+  schedule: vi.fn(async () => undefined),
+}));
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: {isNativePlatform: h.isNativePlatform},
+}));
+
+vi.mock('@capacitor/local-notifications', () => ({
+  LocalNotifications: {
+    checkPermissions: h.checkPermissions,
+    requestPermissions: h.requestPermissions,
+    createChannel: h.createChannel,
+    schedule: h.schedule,
+  },
+}));
+
 import {
+  dispatchPushNotification,
   formatIncomingNotification,
+  getNotificationPermission,
+  getNotificationPermissionAsync,
   isWithinQuietHours,
   parseMailboxUid,
+  requestNotificationPermission,
   selectIncomingForNotification,
   shouldNotifyForCategory,
   type IncomingNotificationCandidate,
@@ -84,11 +110,18 @@ describe('parseMailboxUid', () => {
 });
 
 describe('isWithinQuietHours', () => {
-  it('supports overnight quiet hours', () => {
-    const s = {...BASE_SETTINGS, quietHoursEnabled: true, quietHoursStart: '22:00', quietHoursEnd: '07:00'};
-    expect(isWithinQuietHours(s, new Date('2026-12-21T23:30:00'))).toBe(true);
-    expect(isWithinQuietHours(s, new Date('2026-12-21T06:15:00'))).toBe(true);
-    expect(isWithinQuietHours(s, new Date('2026-12-21T12:00:00'))).toBe(false);
+  it('supports overnight and daytime quiet hours', () => {
+    const overnight = {...BASE_SETTINGS, quietHoursEnabled: true, quietHoursStart: '22:00', quietHoursEnd: '07:00'};
+    expect(isWithinQuietHours(overnight, new Date('2026-12-21T23:30:00'))).toBe(true);
+    expect(isWithinQuietHours(overnight, new Date('2026-12-21T06:15:00'))).toBe(true);
+    expect(isWithinQuietHours(overnight, new Date('2026-12-21T12:00:00'))).toBe(false);
+
+    const daytime = {...BASE_SETTINGS, quietHoursEnabled: true, quietHoursStart: '12:00', quietHoursEnd: '14:00'};
+    expect(isWithinQuietHours(daytime, new Date('2026-12-21T13:00:00'))).toBe(true);
+    expect(isWithinQuietHours(daytime, new Date('2026-12-21T15:00:00'))).toBe(false);
+
+    const invalid = {...BASE_SETTINGS, quietHoursEnabled: true, quietHoursStart: 'xx:yy', quietHoursEnd: '14:00'};
+    expect(isWithinQuietHours(invalid, new Date('2026-12-21T13:00:00'))).toBe(false);
   });
 });
 
@@ -119,13 +152,16 @@ describe('selectIncomingForNotification', () => {
     expect(selected.map((m) => m.id)).toEqual(['imap-acc1-101']);
   });
 
-  it('never notifies on initial sync without baseline or during loadMore', () => {
+  it('never notifies on initial sync without baseline, during loadMore, or when muted', () => {
     const msg = makeMsg({id: 'imap-acc1-101'});
     expect(
       selectIncomingForNotification([makeCandidate(msg, {hasBaseline: false})], BASE_SETTINGS, new Set())
     ).toEqual([]);
     expect(
       selectIncomingForNotification([makeCandidate(msg)], BASE_SETTINGS, new Set(), {loadMore: true})
+    ).toEqual([]);
+    expect(
+      selectIncomingForNotification([makeCandidate(msg)], {...BASE_SETTINGS, notificationScope: 'off'}, new Set())
     ).toEqual([]);
   });
 
@@ -189,5 +225,79 @@ describe('formatIncomingNotification', () => {
       title: 'FokusMail · 2 neue E-Mails',
       body: '2 neue Nachrichten sind eingegangen.',
     });
+  });
+});
+
+describe('native and web notification bridge', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.isNativePlatform.mockReturnValue(false);
+    h.checkPermissions.mockResolvedValue({display: 'granted'});
+    h.requestPermissions.mockResolvedValue({display: 'granted'});
+  });
+
+  it('handles native Android permission checks and dispatches notifications', async () => {
+    h.isNativePlatform.mockReturnValue(true);
+    expect(getNotificationPermission()).toBe('default');
+
+    h.checkPermissions.mockResolvedValueOnce({display: 'denied'});
+    expect(await getNotificationPermissionAsync()).toBe('denied');
+
+    expect(await requestNotificationPermission()).toBe('granted');
+    expect(h.createChannel).toHaveBeenCalledTimes(1);
+
+    h.checkPermissions.mockResolvedValueOnce({display: 'granted'});
+    expect(await dispatchPushNotification('Titel', 'Inhalt', 'tag-1')).toBe(true);
+    expect(h.schedule).toHaveBeenCalledTimes(1);
+
+    h.checkPermissions.mockResolvedValueOnce({display: 'denied'});
+    expect(await dispatchPushNotification('Titel', 'Inhalt')).toBe(false);
+    expect(h.schedule).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles web Notification API and ServiceWorker display path', async () => {
+    const showNotification = vi.fn(async () => undefined);
+    const NotificationCtor = vi.fn();
+    Object.assign(NotificationCtor, {
+      permission: 'granted',
+      requestPermission: vi.fn(async () => 'granted'),
+    });
+
+    Object.defineProperty(globalThis, 'window', {
+      value: {Notification: NotificationCtor},
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, 'Notification', {
+      value: NotificationCtor,
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        serviceWorker: {
+          getRegistration: vi.fn(async () => ({showNotification})),
+        },
+      },
+      configurable: true,
+    });
+
+    expect(getNotificationPermission()).toBe('granted');
+    expect(await requestNotificationPermission()).toBe('granted');
+    expect(await dispatchPushNotification('Neu', 'Hallo')).toBe(true);
+    expect(showNotification).toHaveBeenCalledWith('Neu', expect.objectContaining({body: 'Hallo'}));
+
+    // Fallback when no ServiceWorker registration is active
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {},
+      configurable: true,
+    });
+    expect(await dispatchPushNotification('Neu 2', 'Welt')).toBe(true);
+    expect(NotificationCtor).toHaveBeenCalledWith('Neu 2', expect.objectContaining({body: 'Welt'}));
+  });
+
+  it('returns unsupported when Notification API is absent', async () => {
+    Object.defineProperty(globalThis, 'window', {value: {}, configurable: true});
+    expect(getNotificationPermission()).toBe('unsupported');
+    expect(await requestNotificationPermission()).toBe('unsupported');
+    expect(await dispatchPushNotification('Test', 'Text')).toBe(false);
   });
 });

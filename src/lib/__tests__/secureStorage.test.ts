@@ -1,0 +1,298 @@
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {webcrypto} from 'node:crypto';
+
+// Lightweight in-memory IndexedDB & localStorage fake backed by real Web Crypto (AES-256-GCM / PBKDF2)
+function createFakeIndexedDB() {
+  const databases = new Map<string, Map<string, Map<IDBValidKey, unknown>>>();
+
+  function makeReq<T>(run: () => T) {
+    const req: {
+      result?: T;
+      error?: unknown;
+      onsuccess: ((e: unknown) => void) | null;
+      onerror: ((e: unknown) => void) | null;
+    } = {onsuccess: null, onerror: null};
+    queueMicrotask(() => {
+      try {
+        req.result = run();
+        req.onsuccess?.({target: req});
+      } catch (err) {
+        req.error = err;
+        req.onerror?.({target: req});
+      }
+    });
+    return req;
+  }
+
+  function ensureDb(name: string) {
+    let db = databases.get(name);
+    if (!db) {
+      db = new Map();
+      databases.set(name, db);
+    }
+    return db;
+  }
+
+  return {
+    databases,
+    open(name: string) {
+      const req: {
+        result?: unknown;
+        error?: unknown;
+        onupgradeneeded: (() => void) | null;
+        onsuccess: (() => void) | null;
+        onerror: (() => void) | null;
+      } = {onupgradeneeded: null, onsuccess: null, onerror: null};
+
+      queueMicrotask(() => {
+        const isNew = !databases.has(name);
+        const storeMap = ensureDb(name);
+        const dbObj = {
+          objectStoreNames: {
+            contains: (s: string) => storeMap.has(s),
+          },
+          createObjectStore: (s: string) => {
+            if (!storeMap.has(s)) storeMap.set(s, new Map());
+          },
+          close: () => undefined,
+          transaction: (storeName: string) => {
+            if (!storeMap.has(storeName)) storeMap.set(storeName, new Map());
+            const map = storeMap.get(storeName)!;
+            const tx: {oncomplete: (() => void) | null; onerror: (() => void) | null; objectStore: () => unknown} = {
+              oncomplete: null,
+              onerror: null,
+              objectStore: () => ({
+                get: (key: IDBValidKey) => makeReq(() => map.get(key)),
+                put: (value: unknown, key: IDBValidKey) =>
+                  makeReq(() => {
+                    map.set(key, value);
+                    queueMicrotask(() => tx.oncomplete?.());
+                    return key;
+                  }),
+                delete: (key: IDBValidKey) =>
+                  makeReq(() => {
+                    map.delete(key);
+                    queueMicrotask(() => tx.oncomplete?.());
+                  }),
+                getAllKeys: () => makeReq(() => Array.from(map.keys())),
+                getAll: () => makeReq(() => Array.from(map.values())),
+              }),
+            };
+            return tx;
+          },
+        };
+        req.result = dbObj;
+        if (isNew) req.onupgradeneeded?.();
+        req.onsuccess?.();
+      });
+      return req;
+    },
+    deleteDatabase(name: string) {
+      const req: {
+        onsuccess: (() => void) | null;
+        onerror: (() => void) | null;
+        onblocked: (() => void) | null;
+      } = {onsuccess: null, onerror: null, onblocked: null};
+      queueMicrotask(() => {
+        databases.delete(name);
+        req.onsuccess?.();
+      });
+      return req;
+    },
+  };
+}
+
+function createFakeLocalStorage() {
+  const store = new Map<string, string>();
+  return {
+    store,
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, String(v));
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+    clear: () => store.clear(),
+    key: (i: number) => Array.from(store.keys())[i] ?? null,
+    get length() {
+      return store.size;
+    },
+  };
+}
+
+async function loadFreshModule() {
+  vi.resetModules();
+  return import('../secureStorage');
+}
+
+describe('secureStorage', () => {
+  let fakeIdb: ReturnType<typeof createFakeIndexedDB>;
+  let fakeLs: ReturnType<typeof createFakeLocalStorage>;
+
+  beforeEach(() => {
+    fakeIdb = createFakeIndexedDB();
+    fakeLs = createFakeLocalStorage();
+    Object.defineProperty(globalThis, 'window', {
+      value: {crypto: webcrypto},
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, 'indexedDB', {
+      value: fakeIdb,
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: fakeLs,
+      configurable: true,
+    });
+  });
+
+  it('reports encryption supported when Web Crypto and IndexedDB exist', async () => {
+    const mod = await loadFreshModule();
+    expect(mod.isEncryptionSupported()).toBe(true);
+  });
+
+  it('encrypts values with AES-256-GCM and never stores plaintext in localStorage', async () => {
+    const mod = await loadFreshModule();
+    const secret = {token: 'super-geheim', count: 42};
+    await mod.saveEncrypted('accounts', secret);
+
+    const raw = fakeLs.getItem('fokusmail_enc_accounts');
+    expect(raw).not.toBeNull();
+    expect(raw).not.toContain('super-geheim');
+    const envelope = JSON.parse(raw!);
+    expect(envelope.v).toBe(1);
+    expect(typeof envelope.iv).toBe('string');
+    expect(typeof envelope.ct).toBe('string');
+
+    const loaded = await mod.loadEncrypted<typeof secret>('accounts');
+    expect(loaded).toEqual(secret);
+  });
+
+  it('migrates a legacy plaintext key into encrypted storage and deletes plaintext', async () => {
+    const mod = await loadFreshModule();
+    fakeLs.setItem('legacy_key', JSON.stringify({hello: 'welt'}));
+
+    const loaded = await mod.loadEncrypted<{hello: string}>('settings', 'legacy_key');
+    expect(loaded).toEqual({hello: 'welt'});
+    expect(fakeLs.getItem('legacy_key')).toBeNull();
+    expect(fakeLs.getItem('fokusmail_enc_settings')).not.toBeNull();
+  });
+
+  it('fails closed and removes corrupted ciphertext', async () => {
+    const mod = await loadFreshModule();
+    fakeLs.setItem('fokusmail_enc_broken', JSON.stringify({v: 1, iv: 'AAAA', ct: 'BBBB'}));
+
+    const loaded = await mod.loadEncrypted('broken');
+    expect(loaded).toBeNull();
+    expect(fakeLs.getItem('fokusmail_enc_broken')).toBeNull();
+  });
+
+  it('stores, reads from IndexedDB after cache wipe, and deletes encrypted HTML bodies', async () => {
+    const mod = await loadFreshModule();
+    await mod.saveEncryptedHtmlBatch([
+      {id: 'm1', html: '<h1>Bestellung 1</h1>'},
+      {id: 'm2', html: '<p>Bestellung 2</p>'},
+    ]);
+
+    expect(await mod.loadEncryptedHtml('m1')).toBe('<h1>Bestellung 1</h1>');
+
+    // Fresh module instance clears htmlMemoryCache and reads straight from IndexedDB
+    const mod2 = await loadFreshModule();
+    expect(await mod2.loadEncryptedHtml('m2')).toBe('<p>Bestellung 2</p>');
+
+    await mod2.deleteEncryptedHtmlBatch(['m1']);
+    expect(await mod2.loadEncryptedHtml('m1')).toBeNull();
+    expect(await mod2.loadEncryptedHtml('m2')).toBe('<p>Bestellung 2</p>');
+  });
+
+  it('migrates legacy fokuspost_* localStorage keys and removes the old prefix', async () => {
+    const mod = await loadFreshModule();
+    fakeLs.setItem('fokuspost_enc_demo', JSON.stringify({v: 1, iv: 'abc', ct: 'def'}));
+
+    await mod.migrateLegacyFokuspostData();
+    expect(fakeLs.getItem('fokuspost_enc_demo')).toBeNull();
+    expect(fakeLs.getItem('fokusmail_enc_demo')).toBe(JSON.stringify({v: 1, iv: 'abc', ct: 'def'}));
+  });
+
+  it('wipes all fokusmail_* localStorage keys and deletes the vault database', async () => {
+    const mod = await loadFreshModule();
+    await mod.saveEncrypted('profile', {name: 'Anna'});
+    fakeLs.setItem('unrelated_key', 'keep');
+
+    await mod.wipeAllSecureData();
+    expect(fakeLs.getItem('fokusmail_enc_profile')).toBeNull();
+    expect(fakeLs.getItem('unrelated_key')).toBe('keep');
+    expect(fakeIdb.databases.has('fokusmail_vault')).toBe(false);
+  });
+
+  it('does not write plaintext or throw when Web Crypto is unavailable', async () => {
+    Object.defineProperty(globalThis, 'window', {value: {}, configurable: true});
+    const mod = await loadFreshModule();
+    expect(mod.isEncryptionSupported()).toBe(false);
+    await mod.saveEncrypted('accounts', {pw: 'geheim'});
+    expect(fakeLs.length).toBe(0);
+    expect(await mod.loadEncrypted('accounts')).toBeNull();
+    await expect(mod.exportEncryptedBackup({}, '12345678')).rejects.toThrow();
+    await expect(mod.importEncryptedBackup('{}', '12345678')).rejects.toThrow();
+  });
+
+  it('exports and imports encrypted backup envelopes (including legacy fokuspost-backup)', async () => {
+    const mod = await loadFreshModule();
+    const payload = {accounts: [{email: 'test@example.de'}], rules: []};
+    const envelope = await mod.exportEncryptedBackup(payload, 'StarkesPasswort1!');
+
+    expect(envelope.format).toBe('fokusmail-backup');
+    expect(envelope.kdf).toBe('PBKDF2-SHA256');
+    expect(envelope.iterations).toBe(310_000);
+
+    const restored = await mod.importEncryptedBackup<typeof payload>(
+      JSON.stringify(envelope),
+      'StarkesPasswort1!'
+    );
+    expect(restored).toEqual(payload);
+
+    // Backwards compatibility with legacy backup format marker
+    const legacy = {...envelope, format: 'fokuspost-backup' as const};
+    expect(await mod.importEncryptedBackup(JSON.stringify(legacy), 'StarkesPasswort1!')).toEqual(payload);
+
+    // Wrong password must fail
+    await expect(
+      mod.importEncryptedBackup(JSON.stringify(envelope), 'FalschesPasswort!')
+    ).rejects.toThrow(/Falsches Passwort/);
+  });
+
+  it('rejects short passwords, invalid backup metadata, oversized files, and bad iterations', async () => {
+    const mod = await loadFreshModule();
+    await expect(mod.exportEncryptedBackup({}, 'kurz')).rejects.toThrow(/mindestens 8/);
+    await expect(mod.importEncryptedBackup('x'.repeat(15_000_001), '12345678')).rejects.toThrow(/Größe/);
+    await expect(
+      mod.importEncryptedBackup(JSON.stringify({format: 'anderes', version: 1}), '12345678')
+    ).rejects.toThrow(/Ungültige/);
+    await expect(
+      mod.importEncryptedBackup(
+        JSON.stringify({
+          format: 'fokusmail-backup',
+          version: 1,
+          iterations: 500,
+          salt: 'AAAA',
+          iv: 'BBBB',
+          ct: 'CCCC',
+        }),
+        '12345678'
+      )
+    ).rejects.toThrow(/Verschlüsselungsparameter/);
+    await expect(
+      mod.importEncryptedBackup(
+        JSON.stringify({
+          format: 'fokusmail-backup',
+          version: 1,
+          salt: btoa('short'),
+          iv: btoa('short'),
+          ct: btoa('short'),
+        }),
+        '12345678'
+      )
+    ).rejects.toThrow(/Beschädigte/);
+  });
+});

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -146,3 +146,22 @@ jobs:
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
           retention-days: 30
+
+      - name: APK als Release veröffentlichen
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v1.0.${{ github.run_number }}
+        run: |
+          cp "$APK_PATH" "$RUNNER_TEMP/FokusMail.apk"
+          if [ "$HAS_SIGNING" = "true" ]; then
+            NOTES="Signierte APK. FokusMail.apk herunterladen und auf dem Handy öffnen."
+          else
+            NOTES="Test-Version (Debug-Signatur): vor der Installation ggf. die alte App deinstallieren (vorher Backup exportieren)."
+          fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP/FokusMail.apk" --clobber
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/FokusMail.apk" --target "$GITHUB_SHA" --title "FokusMail 1.0.${GITHUB_RUN_NUMBER}" --notes "$NOTES" --latest
+          fi

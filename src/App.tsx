@@ -28,6 +28,25 @@ import {
 import {AccountsView} from './components/AccountsView';
 import {ComposeDraft, ComposeModal} from './components/ComposeModal';
 import {MailRow} from './components/MailRow';
+import {useBackLayer} from './hooks/useBackLayer';
+import {
+  buildMailboxSettings,
+  findLocalSentDuplicate,
+  getSyncMailboxes,
+  isInboxPath,
+  messageBelongsToMailbox,
+  messageIdFor,
+} from './lib/mailboxes';
+import {applyServerActions, listMailboxes as listServerMailboxes} from './lib/imapClient';
+import {
+  EMPTY_SYNC_STATE,
+  addDeleteIntent,
+  applyBatchResults,
+  destinationPath,
+  planServerSync,
+  registerBaselines,
+  type SyncState,
+} from './lib/serverSync';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {PermissionsModal} from './components/PermissionsModal';
 import {PWAInstallButton} from './components/PWAInstallButton';
@@ -100,6 +119,7 @@ import {
   SearchFilters,
   SenderDisposition,
   SenderProfile,
+  SyncMailbox,
   SmartCategory,
   SmartViewId,
   SortingRule,
@@ -113,6 +133,7 @@ const STORAGE_KEYS = {
   settings: 'settings_v2',
   senders: 'senders_v2',
   suggestions: 'suggestions_v2',
+  serverSync: 'server_sync_v1',
 };
 
 const LEGACY_KEYS = {
@@ -179,6 +200,8 @@ const DEFAULT_RULES: SortingRule[] = IS_BUILT_APP ? [] : INITIAL_RULES;
 const DEFAULT_SENDERS: SenderProfile[] = IS_BUILT_APP ? [] : INITIAL_SENDERS;
 const IMAP_BATCH_SIZE = 50;
 const MAX_SYNC_MESSAGES_PER_ACCOUNT = 2000;
+/** Other folders (Sent, Archive, ...) only load their newest messages */
+const MAX_SYNC_MESSAGES_PER_EXTRA_MAILBOX = 500;
 const PULL_REFRESH_THRESHOLD = 62;
 const PULL_MAX_DISTANCE = 92;
 
@@ -223,6 +246,7 @@ export default function App() {
     loaded: number;
     total?: number;
     accountName?: string;
+    mailboxName?: string;
   } | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(50);
   const [selectedHtmlBody, setSelectedHtmlBody] = useState<{
@@ -255,6 +279,11 @@ export default function App() {
   const messagesSaveTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const syncInFlightRef = useRef(false);
+  const serverSyncRef = useRef<SyncState>(EMPTY_SYNC_STATE);
+  const serverFlushRunningRef = useRef(false);
+  const serverMailboxCacheRef = useRef<Map<string, SyncMailbox[]>>(new Map());
+  const messagesRef = useRef<MailMessage[]>([]);
+  const accountsRef = useRef<MailAccount[]>([]);
   const mailListRef = useRef<HTMLDivElement | null>(null);
   const pullStartYRef = useRef<number | null>(null);
   const pullStartXRef = useRef<number | null>(null);
@@ -276,8 +305,17 @@ export default function App() {
       loadEncrypted<Partial<AppSettings>>(STORAGE_KEYS.settings, LEGACY_KEYS.settings),
       loadEncrypted<SenderProfile[]>(STORAGE_KEYS.senders),
       loadEncrypted<LearningSuggestion[]>(STORAGE_KEYS.suggestions),
-    ]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions]) => {
+      loadEncrypted<SyncState>(STORAGE_KEYS.serverSync),
+    ]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions, savedServerSync]) => {
       if (!active) return;
+      if (
+        savedServerSync &&
+        typeof savedServerSync === 'object' &&
+        savedServerSync.baseline &&
+        Array.isArray(savedServerSync.deleteIntents)
+      ) {
+        serverSyncRef.current = savedServerSync;
+      }
       const loadedAcc = savedAcc ?? DEFAULT_ACCOUNTS;
       const loadedSettings: AppSettings = savedSettings
         ? {
@@ -355,6 +393,125 @@ export default function App() {
       }
     };
   }, [vaultReady, messages]);
+
+  // ---- Write-back of local changes to the IMAP server (read, star, move, delete) ----
+  const persistServerSync = useCallback((next: SyncState) => {
+    serverSyncRef.current = next;
+    void saveEncrypted(STORAGE_KEYS.serverSync, next);
+  }, []);
+
+  const flushServerSync = useCallback(async () => {
+    if (serverFlushRunningRef.current || syncInFlightRef.current) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    serverFlushRunningRef.current = true;
+    try {
+      const accs = accountsRef.current;
+      const needListing = new Set<string>();
+      const resolve = (acc: MailAccount, folder: MailFolder): string | null | undefined => {
+        if (folder === 'inbox') return 'INBOX';
+        const boxes = acc.mailboxes ?? serverMailboxCacheRef.current.get(acc.id);
+        if (!boxes) {
+          needListing.add(acc.id);
+          return undefined;
+        }
+        return destinationPath(folder, boxes);
+      };
+
+      let plan = planServerSync(messagesRef.current, accs, serverSyncRef.current, resolve);
+      if (needListing.size > 0) {
+        for (const accId of needListing) {
+          const acc = accs.find((a) => a.id === accId);
+          if (!acc) continue;
+          const creds = await loadAccountCredentials(acc.id);
+          if (!creds) continue;
+          const listed = await listServerMailboxes({
+            imapHost: acc.imapHost,
+            imapPort: acc.imapPort,
+            username: creds.username,
+            password: creds.password,
+          });
+          if (listed.ok) {
+            serverMailboxCacheRef.current.set(acc.id, buildMailboxSettings(listed.mailboxes));
+          }
+        }
+        needListing.clear();
+        plan = planServerSync(messagesRef.current, accs, serverSyncRef.current, resolve);
+      }
+      persistServerSync(plan.state);
+
+      for (const batch of plan.batches) {
+        const acc = accs.find((a) => a.id === batch.accountId);
+        if (!acc) continue;
+        const creds = await loadAccountCredentials(acc.id);
+        if (!creds) continue;
+        for (let i = 0; i < batch.items.length; i += 200) {
+          const part = {...batch, items: batch.items.slice(i, i + 200)};
+          const res = await applyServerActions({
+            imapHost: acc.imapHost,
+            imapPort: acc.imapPort,
+            username: creds.username,
+            password: creds.password,
+            mailbox: batch.path,
+            actions: part.items.map((it) => it.action),
+          });
+          if (!res.ok) break;
+          const existing = new Set(messagesRef.current.map((m) => m.id));
+          const outcome = applyBatchResults(
+            serverSyncRef.current,
+            part,
+            res.results,
+            accountsRef.current,
+            existing
+          );
+          persistServerSync(outcome.state);
+          const rekeyed = outcome.rekeyed;
+          const removed = new Set(outcome.removeIds);
+          if (Object.keys(rekeyed).length > 0 || removed.size > 0) {
+            for (const [oldId, newId] of Object.entries(rekeyed)) {
+              void loadEncryptedHtml(oldId).then((html) => {
+                if (html) void saveEncryptedHtmlBatch([{id: newId, html}]);
+              });
+            }
+            setMessages((prev) =>
+              prev
+                .filter((m) => !removed.has(m.id))
+                .map((m) => (rekeyed[m.id] ? {...m, id: rekeyed[m.id]} : m))
+            );
+            setSelectedMailId((cur) => (cur && rekeyed[cur] ? rekeyed[cur] : cur));
+          }
+        }
+      }
+    } catch {
+      // Network problems: the baseline keeps the differences, the next run retries.
+    } finally {
+      serverFlushRunningRef.current = false;
+    }
+  }, [persistServerSync]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+    accountsRef.current = accounts;
+  }, [messages, accounts]);
+
+  // New IMAP messages are "known on the server" as they arrive (rule moves at arrival stay local).
+  useEffect(() => {
+    if (!vaultReady) return;
+    const next = registerBaselines(messages, accounts, serverSyncRef.current);
+    if (next !== serverSyncRef.current) persistServerSync(next);
+  }, [vaultReady, messages, accounts, persistServerSync]);
+
+  // Send pending changes shortly after the last change (leaves room for "Undo") and when back online.
+  useEffect(() => {
+    if (!vaultReady || isSyncing) return;
+    const timer = window.setTimeout(() => void flushServerSync(), 5000);
+    return () => window.clearTimeout(timer);
+  }, [vaultReady, messages, accounts, isSyncing, flushServerSync]);
+
+  useEffect(() => {
+    const onOnline = () => void flushServerSync();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [flushServerSync]);
 
   useEffect(() => {
     if (!vaultReady) return;
@@ -949,6 +1106,8 @@ export default function App() {
       const prevMsg = messages.find((m) => m.id === id);
       if (!prevMsg) return;
       if (prevMsg.folder === 'trash') {
+        serverSyncRef.current = addDeleteIntent(serverSyncRef.current, id);
+        void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current);
         setMessages((prev) => prev.filter((m) => m.id !== id));
         if (selectedMailId === id) setSelectedMailId(null);
         showToast({title: 'Endgültig gelöscht'});
@@ -1726,168 +1885,233 @@ export default function App() {
 
     try {
       for (const {acc, username, password} of syncTargets) {
-        const accountPrefix = `imap-${acc.id}-`;
         const accountLabel = syncTargets.length > 1 ? acc.displayName : undefined;
-        let offset = 0;
         let accountSynced = false;
-        let accountTotal: number | undefined;
-        let localAccountCount = workingMessages.reduce(
-          (sum, m) => (m.id.startsWith(accountPrefix) ? sum + 1 : sum),
-          0
-        );
+        let authFailed = false;
 
-        while (offset < MAX_SYNC_MESSAGES_PER_ACCOUNT) {
-          const res = await fetchRealInbox({
-            imapHost: acc.imapHost,
-            imapPort: acc.imapPort,
-            username,
-            password,
-            limit: IMAP_BATCH_SIZE,
-            offset,
-          });
+        for (const mailbox of getSyncMailboxes(acc.mailboxes)) {
+          if (authFailed) break;
 
-          if (!res.ok) {
-            firstError = firstError || `${acc.displayName}: ${res.message}`;
-            if (res.status === 'auth_failed') {
-              setAccounts((prev) =>
-                prev.map((a) => (a.id === acc.id ? {...a, authStatus: 'failed'} : a))
-              );
-            }
-            break;
-          }
-
-          if (!accountSynced) {
-            accountSynced = true;
-            syncedCount += 1;
-          }
-
-          const serverTotal = res.totalUids ?? res.inboxTotal;
-          if (typeof serverTotal === 'number' && Number.isFinite(serverTotal)) {
-            accountTotal = serverTotal;
-          }
-
-          setAccounts((prev) =>
-            prev.map((a) =>
-              a.id === acc.id
-                ? {
-                    ...a,
-                    authStatus: 'verified',
-                    lastSyncedAt: new Date().toISOString(),
-                    inboxTotal: res.inboxTotal ?? serverTotal ?? a.inboxTotal,
-                  }
-                : a
-            )
+          const isInboxBox = isInboxPath(mailbox.path);
+          const maxMessages = isInboxBox
+            ? MAX_SYNC_MESSAGES_PER_ACCOUNT
+            : MAX_SYNC_MESSAGES_PER_EXTRA_MAILBOX;
+          const isOutgoing = mailbox.target === 'sent' || mailbox.target === 'drafts';
+          let offset = 0;
+          let mailboxTotal: number | undefined;
+          let localMailboxCount = workingMessages.reduce(
+            (sum, m) => (messageBelongsToMailbox(m.id, acc.id, mailbox.path) ? sum + 1 : sum),
+            0
           );
 
-          const batchNewMsgs: MailMessage[] = [];
-          const batchHtmlEntries: Array<{id: string; html: string}> = [];
-          for (const parsed of res.messages) {
-            const msgId = `${accountPrefix}${parsed.uid}`;
-            if (existingIds.has(msgId)) continue;
-            existingIds.add(msgId);
-            localAccountCount += 1;
-
-            const classification = classifyMessage(
-              {
-                fromEmail: parsed.fromEmail,
-                fromName: parsed.fromName,
-                toEmail: parsed.toEmail || acc.email,
-                subject: parsed.subject,
-                body: parsed.body,
-                hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
-              },
-              rules,
-              settings.sortingSensitivity,
-              senderProfiles
-            );
-
-            let initialFolder: MailFolder = 'inbox';
-            if (classification.appliedActions?.targetFolder) {
-              initialFolder = classification.appliedActions.targetFolder;
-            } else if (classification.appliedActions?.archive) {
-              initialFolder = 'archive';
-            }
-
-            batchNewMsgs.push({
-              id: msgId,
-              accountId: acc.id,
-              fromName: parsed.fromName,
-              fromEmail: parsed.fromEmail,
-              toEmail: parsed.toEmail || acc.email,
-              cc: parsed.cc,
-              subject: parsed.subject,
-              preview: parsed.body.replace(/\s+/g, ' ').slice(0, 100),
-              body: parsed.body,
-              hasHtmlBody: Boolean(parsed.bodyHtml),
-              receivedAt: parsed.receivedAt,
-              folder: initialFolder,
-              category: classification.category,
-              smartCategory: classification.smartCategory,
-              categoryScore: classification.score,
-              importance: classification.importance,
-              urgency: classification.urgency,
-              needsReply: classification.needsReply,
-              categoryReason: classification.reason,
-              scoreFactors: classification.factors,
-              categorySource: classification.source,
-              isRead: parsed.isRead || Boolean(classification.appliedActions?.markRead),
-              isStarred: Boolean(classification.appliedActions?.markStarred),
-              labels: classification.appliedActions?.label
-                ? [classification.appliedActions.label]
-                : undefined,
-              hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
-              hasExternalImages: parsed.hasExternalImages,
-              attachments: [],
+          while (offset < maxMessages) {
+            const res = await fetchRealInbox({
+              imapHost: acc.imapHost,
+              imapPort: acc.imapPort,
+              username,
+              password,
+              limit: IMAP_BATCH_SIZE,
+              offset,
+              mailbox: mailbox.path,
             });
-            if (parsed.bodyHtml) {
-              batchHtmlEntries.push({id: msgId, html: parsed.bodyHtml});
+
+            if (!res.ok) {
+              const where = isInboxBox ? '' : ` (${mailbox.name})`;
+              firstError = firstError || `${acc.displayName}${where}: ${res.message}`;
+              if (res.status === 'auth_failed') {
+                authFailed = true;
+                setAccounts((prev) =>
+                  prev.map((a) => (a.id === acc.id ? {...a, authStatus: 'failed'} : a))
+                );
+              }
+              break;
             }
-          }
 
-          if (batchHtmlEntries.length > 0) {
-            void saveEncryptedHtmlBatch(batchHtmlEntries);
-          }
+            if (!accountSynced) {
+              accountSynced = true;
+              syncedCount += 1;
+            }
 
-          if (batchNewMsgs.length > 0) {
-            allNewMsgs.push(...batchNewMsgs);
-            workingMessages = [...batchNewMsgs, ...workingMessages].sort(
-              (a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt)
+            const serverTotal = res.totalUids ?? res.inboxTotal;
+            if (typeof serverTotal === 'number' && Number.isFinite(serverTotal)) {
+              mailboxTotal = serverTotal;
+            }
+
+            setAccounts((prev) =>
+              prev.map((a) =>
+                a.id === acc.id
+                  ? {
+                      ...a,
+                      authStatus: 'verified',
+                      lastSyncedAt: new Date().toISOString(),
+                      inboxTotal: isInboxBox ? (res.inboxTotal ?? serverTotal ?? a.inboxTotal) : a.inboxTotal,
+                    }
+                  : a
+              )
             );
-            // Stream newly classified messages immediately without O(N^2) rule recompute per batch
-            setMessages(workingMessages);
+
+            const batchNewMsgs: MailMessage[] = [];
+            const batchHtmlEntries: Array<{id: string; html: string}> = [];
+            const replacedLocalIds = new Set<string>();
+            for (const parsed of res.messages) {
+              const msgId = messageIdFor(acc.id, mailbox.path, parsed.uid);
+              if (existingIds.has(msgId)) continue;
+              existingIds.add(msgId);
+              localMailboxCount += 1;
+
+              const toEmail = parsed.toEmail || acc.email;
+              let nextMessage: MailMessage;
+
+              if (isOutgoing) {
+                // Sent / drafts: no inbox sorting, always shown as read
+                if (mailbox.target === 'sent') {
+                  const duplicateId = findLocalSentDuplicate(workingMessages, {
+                    accountId: acc.id,
+                    subject: parsed.subject,
+                    toEmail,
+                    receivedAt: parsed.receivedAt,
+                  });
+                  if (duplicateId) replacedLocalIds.add(duplicateId);
+                }
+                nextMessage = {
+                  id: msgId,
+                  accountId: acc.id,
+                  fromName: parsed.fromName,
+                  fromEmail: parsed.fromEmail,
+                  toEmail,
+                  cc: parsed.cc,
+                  subject: parsed.subject,
+                  preview: parsed.body.replace(/\s+/g, ' ').slice(0, 100),
+                  body: parsed.body,
+                  hasHtmlBody: Boolean(parsed.bodyHtml),
+                  receivedAt: parsed.receivedAt,
+                  folder: mailbox.target,
+                  category: 'relevant',
+                  smartCategory: 'relevant',
+                  categoryScore: 100,
+                  categoryReason: mailbox.target === 'drafts' ? 'Entwurf' : 'Gesendet',
+                  categorySource: 'manual',
+                  isRead: true,
+                  isStarred: false,
+                  hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
+                  hasExternalImages: parsed.hasExternalImages,
+                  attachments: [],
+                };
+              } else {
+                const classification = classifyMessage(
+                  {
+                    fromEmail: parsed.fromEmail,
+                    fromName: parsed.fromName,
+                    toEmail,
+                    subject: parsed.subject,
+                    body: parsed.body,
+                    hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
+                  },
+                  rules,
+                  settings.sortingSensitivity,
+                  senderProfiles
+                );
+
+                // Rules may only move mail that arrives in the inbox; other folders keep their place
+                let initialFolder: MailFolder = mailbox.target;
+                if (mailbox.target === 'inbox') {
+                  if (classification.appliedActions?.targetFolder) {
+                    initialFolder = classification.appliedActions.targetFolder;
+                  } else if (classification.appliedActions?.archive) {
+                    initialFolder = 'archive';
+                  }
+                }
+
+                nextMessage = {
+                  id: msgId,
+                  accountId: acc.id,
+                  fromName: parsed.fromName,
+                  fromEmail: parsed.fromEmail,
+                  toEmail,
+                  cc: parsed.cc,
+                  subject: parsed.subject,
+                  preview: parsed.body.replace(/\s+/g, ' ').slice(0, 100),
+                  body: parsed.body,
+                  hasHtmlBody: Boolean(parsed.bodyHtml),
+                  receivedAt: parsed.receivedAt,
+                  folder: initialFolder,
+                  category: classification.category,
+                  smartCategory: classification.smartCategory,
+                  categoryScore: classification.score,
+                  importance: classification.importance,
+                  urgency: classification.urgency,
+                  needsReply: classification.needsReply,
+                  categoryReason: classification.reason,
+                  scoreFactors: classification.factors,
+                  categorySource: classification.source,
+                  isRead:
+                    parsed.isRead ||
+                    Boolean(classification.appliedActions?.markRead) ||
+                    mailbox.target === 'trash' ||
+                    mailbox.target === 'spam',
+                  isStarred: Boolean(classification.appliedActions?.markStarred),
+                  labels: classification.appliedActions?.label
+                    ? [classification.appliedActions.label]
+                    : undefined,
+                  hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
+                  hasExternalImages: parsed.hasExternalImages,
+                  attachments: [],
+                };
+              }
+
+              batchNewMsgs.push(nextMessage);
+              if (parsed.bodyHtml) {
+                batchHtmlEntries.push({id: msgId, html: parsed.bodyHtml});
+              }
+            }
+
+            if (batchHtmlEntries.length > 0) {
+              void saveEncryptedHtmlBatch(batchHtmlEntries);
+            }
+
+            if (batchNewMsgs.length > 0 || replacedLocalIds.size > 0) {
+              allNewMsgs.push(...batchNewMsgs);
+              workingMessages = [
+                ...batchNewMsgs,
+                ...workingMessages.filter((m) => !replacedLocalIds.has(m.id)),
+              ].sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt));
+              // Stream newly classified messages immediately without O(N^2) rule recompute per batch
+              setMessages(workingMessages);
+            }
+
+            const fetchedUpTo = offset + res.messages.length;
+            setSyncProgress({
+              loaded:
+                mailboxTotal !== undefined
+                  ? Math.min(mailboxTotal, fetchedUpTo)
+                  : fetchedUpTo,
+              total: mailboxTotal,
+              accountName: accountLabel,
+              mailboxName: isInboxBox ? undefined : mailbox.name,
+            });
+
+            if (res.messages.length === 0) break;
+
+            // Smart early stop: if this newest batch had zero brand-new UIDs and we already
+            // hold at least as many UIDs locally as the server reports, skip older pages.
+            if (
+              !options?.forceFull &&
+              batchNewMsgs.length === 0 &&
+              mailboxTotal !== undefined &&
+              localMailboxCount >= mailboxTotal
+            ) {
+              break;
+            }
+
+            if (!res.hasMore) break;
+            if (res.nextOffset === undefined || res.nextOffset <= offset) break;
+            offset = res.nextOffset;
           }
 
-          const fetchedUpTo = offset + res.messages.length;
-          setSyncProgress({
-            loaded:
-              accountTotal !== undefined
-                ? Math.min(accountTotal, fetchedUpTo)
-                : fetchedUpTo,
-            total: accountTotal,
-            accountName: accountLabel,
-          });
-
-          if (res.messages.length === 0) break;
-
-          // Smart early stop: if this newest batch had zero brand-new UIDs and we already
-          // hold at least as many UIDs locally as the server reports, skip older pages.
-          if (
-            !options?.forceFull &&
-            batchNewMsgs.length === 0 &&
-            accountTotal !== undefined &&
-            localAccountCount >= accountTotal
-          ) {
-            break;
+          if (isInboxBox && mailboxTotal !== undefined) {
+            hasTotalKnown = true;
+            totalInboxKnown += mailboxTotal;
           }
-
-          if (!res.hasMore) break;
-          if (res.nextOffset === undefined || res.nextOffset <= offset) break;
-          offset = res.nextOffset;
-        }
-
-        if (accountTotal !== undefined) {
-          hasTotalKnown = true;
-          totalInboxKnown += accountTotal;
         }
       }
 
@@ -1903,7 +2127,9 @@ export default function App() {
       if (allNewMsgs.length > 0) {
         const importantNew = allNewMsgs.filter(
           (m) =>
-            !m.isRead && shouldNotifyForCategory(m.category, settings, m.smartCategory)
+            m.folder === 'inbox' &&
+            !m.isRead &&
+            shouldNotifyForCategory(m.category, settings, m.smartCategory)
         );
         if (importantNew.length > 0) {
           const first = importantNew[0];
@@ -2125,6 +2351,22 @@ export default function App() {
     );
   };
 
+  const handleSaveMailboxes = (id: string, mailboxes: SyncMailbox[]) => {
+    const target = accounts.find((a) => a.id === id);
+    if (!target) return;
+    const updated: MailAccount = {
+      ...target,
+      mailboxes,
+      mailboxesLoadedAt: new Date().toISOString(),
+    };
+    setAccounts((prev) => prev.map((a) => (a.id === id ? updated : a)));
+    showToast({
+      title: 'Ordner gespeichert',
+      description: 'Die gewählten Ordner werden jetzt synchronisiert.',
+    });
+    void syncAccounts([updated]);
+  };
+
   const handleDeleteAccount = (id: string) => {
     void deleteAccountCredentials(id);
     setAccounts((prev) => prev.filter((a) => a.id !== id));
@@ -2169,6 +2411,7 @@ export default function App() {
     const nextMsgs = Array.isArray(payload.messages) ? payload.messages : messages;
     const nextSuggestions = Array.isArray(payload.suggestions) ? payload.suggestions : [];
 
+    persistServerSync(EMPTY_SYNC_STATE);
     setAccounts(nextAcc);
     setSettings(nextSettings);
     setSenderProfiles(nextSenders);
@@ -2186,6 +2429,7 @@ export default function App() {
       DEFAULT_SETTINGS.sortingSensitivity,
       INITIAL_SENDERS
     );
+    persistServerSync(EMPTY_SYNC_STATE);
     setAccounts(INITIAL_ACCOUNTS);
     setRules(evaluated.rules);
     setMessages(evaluated.messages);
@@ -2342,6 +2586,26 @@ export default function App() {
   }, [activeView]);
 
   const isFocusedTabSelected = navView === 'relevant' || navView === 'other';
+
+  // System back gesture / back button: close the topmost layer instead of leaving the app.
+  // Layers close in the reverse order of opening. With nothing open, back exits as usual.
+  useBackLayer(composeOpen, () => setComposeOpen(false));
+  useBackLayer(permissionsModalOpen, () => setPermissionsModalOpen(false));
+  useBackLayer(mobileDrawerOpen, () => setMobileDrawerOpen(false));
+  useBackLayer(filterPanelOpen, () => setFilterPanelOpen(false));
+  useBackLayer(viewFilterOpen, () => setViewFilterOpen(false));
+  useBackLayer(selectedIds.size > 0, () => setSelectedIds(new Set()));
+  useBackLayer(selectedMailId !== null, () => setSelectedMailId(null));
+  useBackLayer(Boolean(searchQuery) || hasActiveFilters, () => {
+    setSearchQuery('');
+    setSearchFilters(EMPTY_SEARCH_FILTERS);
+    setFilterPanelOpen(false);
+  });
+  useBackLayer(section !== 'mail', () => switchSection('mail'));
+  useBackLayer(
+    section === 'mail' && (activeFolder !== 'inbox' || activeView !== 'relevant'),
+    () => switchFolder('inbox')
+  );
 
   // Reusable navigation sidebar content (desktop + mobile drawer)
   const renderNavContent = (onAfterSelect?: () => void) => (
@@ -2669,7 +2933,7 @@ export default function App() {
                     <div className="flex items-center justify-between text-[11px] font-medium text-[var(--md-primary)] tabular-nums">
                       <span className="truncate">
                         {syncProgress.accountName
-                          ? `${syncProgress.accountName} · Lade Posteingang…`
+                          ? `${syncProgress.accountName} · Lade ${syncProgress.mailboxName ?? 'Posteingang'}…`
                           : 'Lade Posteingang…'}
                       </span>
                       <span className="shrink-0 ml-2">
@@ -3249,6 +3513,7 @@ export default function App() {
             onAddAccount={handleAddAccount}
             onUpdateAccount={handleUpdateAccount}
             onDeleteAccount={handleDeleteAccount}
+            onSaveMailboxes={handleSaveMailboxes}
           />
         ) : (
           <SettingsView
@@ -3286,6 +3551,7 @@ export default function App() {
                   DEFAULT_SETTINGS.sortingSensitivity,
                   DEFAULT_SENDERS
                 );
+                persistServerSync(EMPTY_SYNC_STATE);
                 setAccounts(DEFAULT_ACCOUNTS);
                 setRules(evaluated.rules);
                 setMessages(evaluated.messages);

@@ -7,6 +7,8 @@ const h = vi.hoisted(() => ({
     verifyImap: vi.fn(),
     verifySmtp: vi.fn(),
     fetchInbox: vi.fn(),
+    listFolders: vi.fn(),
+    applyActions: vi.fn(),
     sendMail: vi.fn(),
     setSystemBarTheme: vi.fn(),
     getSystemPermissionsStatus: vi.fn(),
@@ -32,9 +34,11 @@ vi.mock('../secureStorage', () => ({
 
 import {
   decodeMimeWords,
+  applyServerActions,
   deleteAccountCredentials,
   fetchRealInbox,
   getNativeSystemPermissionsStatus,
+  listMailboxes,
   loadAccountCredentials,
   openNativeBatterySettings,
   openNativeNotificationSettings,
@@ -618,5 +622,127 @@ describe('Zugangsdaten-Tresor', () => {
     await saveAccountCredentials('a2', 'u', 'p');
     await deleteAccountCredentials('a1');
     expect(await loadAccountCredentials('a2')).not.toBeNull();
+  });
+});
+
+describe('Ordner (mailbox)', () => {
+  it('Abruf: sendet standardmäßig INBOX, sonst den gewählten Ordner (Web)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ok: true, items: []}));
+    await fetchRealInbox(imapReq);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).mailbox).toBe('INBOX');
+    await fetchRealInbox({...imapReq, mailbox: 'Gesendet'});
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).mailbox).toBe('Gesendet');
+  });
+
+  it('Abruf: übergibt den Ordner an das native Modul', async () => {
+    h.isNative = true;
+    h.native.fetchInbox.mockResolvedValue({ok: true, items: []});
+    await fetchRealInbox({...imapReq, mailbox: 'Entw&APw-rfe'});
+    expect(h.native.fetchInbox).toHaveBeenCalledWith(expect.objectContaining({mailbox: 'Entw&APw-rfe'}));
+    await fetchRealInbox(imapReq);
+    expect(h.native.fetchInbox).toHaveBeenLastCalledWith(expect.objectContaining({mailbox: 'INBOX'}));
+  });
+
+  describe('applyServerActions', () => {
+    const req = {...imapReq, mailbox: 'INBOX', actions: [{op: 'delete' as const, uid: '1'}]};
+
+    it('Web: liefert bereinigte Ergebnisse', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({
+          ok: true,
+          results: [{uid: '1', ok: true, newUid: 9}, {uid: 2, ok: false, code: 'NOT_FOUND'}, {uid: '3', ok: false}, {ok: true}, null],
+        })
+      );
+      const res = await applyServerActions(req);
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/imap/actions');
+      expect(res.ok).toBe(true);
+      expect(res.results).toEqual([
+        {uid: '1', ok: true, newUid: '9', code: 'OK'},
+        {uid: '2', ok: false, newUid: undefined, code: 'NOT_FOUND'},
+        {uid: '3', ok: false, newUid: undefined, code: 'FAILED'},
+      ]);
+    });
+
+    it('Web: ungültige Ergebnisliste und Fehlerfälle', async () => {
+      fetchMock.mockResolvedValueOnce(jsonResponse({ok: true, results: 'x'}));
+      expect((await applyServerActions(req)).results).toEqual([]);
+      fetchMock.mockResolvedValueOnce(jsonResponse({ok: false, message: 'Nein'}, 502));
+      expect(await applyServerActions(req)).toMatchObject({ok: false, message: 'Nein'});
+      fetchMock.mockResolvedValueOnce(jsonResponse('x', 200, 'text/html'));
+      expect((await applyServerActions(req)).status).toBe('offline_no_server');
+      fetchMock.mockRejectedValueOnce(new Error('x'));
+      expect((await applyServerActions(req)).ok).toBe(false);
+    });
+
+    it('Nativ: Erfolg, Fehler, Ausnahme', async () => {
+      h.isNative = true;
+      h.native.applyActions.mockResolvedValueOnce({ok: true, results: [{uid: '1', ok: true}]});
+      expect(await applyServerActions(req)).toMatchObject({ok: true, results: [{uid: '1', ok: true, code: 'OK'}]});
+      h.native.applyActions.mockResolvedValueOnce({ok: false, code: 'AUTH_FAILED'});
+      expect((await applyServerActions(req)).status).toBe('auth_failed');
+      h.native.applyActions.mockRejectedValueOnce(new Error('boom'));
+      expect((await applyServerActions(req)).ok).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('listMailboxes', () => {
+    it('Web: liefert bereinigte Ordner', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({
+          ok: true,
+          folders: [
+            {path: 'INBOX', delimiter: '/', attributes: ['\\HasNoChildren']},
+            {path: 'Sent', delimiter: null, attributes: ['\\Sent', 5]},
+            {path: '', attributes: []},
+            {delimiter: '/'},
+            null,
+          ],
+        })
+      );
+      const res = await listMailboxes(imapReq);
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/imap/folders');
+      expect(res).toMatchObject({ok: true, status: 'ok'});
+      expect(res.mailboxes).toEqual([
+        {path: 'INBOX', delimiter: '/', attributes: ['\\HasNoChildren']},
+        {path: 'Sent', delimiter: null, attributes: ['\\Sent']},
+      ]);
+    });
+
+    it('Web: ungültige Ordnerliste ergibt leere Liste', async () => {
+      fetchMock.mockResolvedValueOnce(jsonResponse({ok: true, folders: 'kaputt'}));
+      expect((await listMailboxes(imapReq)).mailboxes).toEqual([]);
+    });
+
+    it('Web: Fehlerfälle', async () => {
+      fetchMock.mockResolvedValueOnce(jsonResponse({ok: false, message: 'Nein'}, 401));
+      expect(await listMailboxes(imapReq)).toMatchObject({ok: false, status: 'auth_failed', message: 'Nein', mailboxes: []});
+      fetchMock.mockResolvedValueOnce(jsonResponse({ok: false}, 502));
+      expect((await listMailboxes(imapReq)).status).toBe('server_error');
+      fetchMock.mockResolvedValueOnce(jsonResponse('x', 200, 'text/html'));
+      expect((await listMailboxes(imapReq)).status).toBe('offline_no_server');
+      fetchMock.mockRejectedValueOnce(new Error('x'));
+      expect((await listMailboxes(imapReq)).status).toBe('offline_no_server');
+      fetchMock.mockRejectedValueOnce(new DOMException('x', 'AbortError'));
+      expect((await listMailboxes(imapReq)).message).toContain('Zeitüberschreitung');
+    });
+
+    it('Nativ: Erfolg, Auth-Fehler, Fehler, Ausnahme', async () => {
+      h.isNative = true;
+      h.native.listFolders.mockResolvedValueOnce({
+        ok: true,
+        folders: [{path: 'Drafts', attributes: ['\\Drafts']}],
+      });
+      expect((await listMailboxes(imapReq)).mailboxes).toEqual([
+        {path: 'Drafts', delimiter: null, attributes: ['\\Drafts']},
+      ]);
+      h.native.listFolders.mockResolvedValueOnce({ok: false, code: 'AUTH_FAILED'});
+      expect((await listMailboxes(imapReq)).status).toBe('auth_failed');
+      h.native.listFolders.mockResolvedValueOnce({ok: false, code: 'X', message: 'Kaputt'});
+      expect(await listMailboxes(imapReq)).toMatchObject({status: 'server_error', message: 'Kaputt'});
+      h.native.listFolders.mockRejectedValueOnce(new Error('boom'));
+      expect((await listMailboxes(imapReq)).status).toBe('server_error');
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });

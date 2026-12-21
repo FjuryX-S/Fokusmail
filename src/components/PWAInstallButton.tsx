@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {Capacitor} from '@capacitor/core';
 import {Check, Copy, Download, Share, Smartphone, X} from 'lucide-react';
 import {usePWAInstall} from '../hooks/usePWAInstall';
+import {useBackLayer} from '../hooks/useBackLayer';
 
 interface PWAInstallButtonProps {
   variant?: 'sidebar' | 'card';
@@ -11,6 +12,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({variant = 'ca
   const {isInstallable, isInstalled, isIOS, install} = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
   const [copied, setCopied] = useState(false);
+  useBackLayer(showGuide, () => setShowGuide(false));
 
   if (Capacitor.isNativePlatform()) {
     return null;

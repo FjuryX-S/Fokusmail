@@ -1,0 +1,279 @@
+import {describe, expect, it} from 'vitest';
+import {
+  buildMailboxSettings,
+  decodeImapUtf7,
+  defaultInboxMailbox,
+  defaultTargetForRole,
+  detectMailboxRole,
+  findLocalSentDuplicate,
+  getSyncMailboxes,
+  isInboxPath,
+  lastPathSegment,
+  mailboxKey,
+  messageBelongsToMailbox,
+  messageIdFor,
+  messageIdPrefix,
+  type ListedMailbox,
+} from '../mailboxes';
+import type {SyncMailbox} from '../../types/mail';
+
+const box = (path: string, attributes: string[] = [], delimiter: string | null = '/'): ListedMailbox => ({
+  path,
+  delimiter,
+  attributes,
+});
+
+describe('isInboxPath', () => {
+  it.each([
+    ['INBOX', true],
+    ['inbox', true],
+    [' Inbox ', true],
+    ['INBOX/Sub', false],
+    ['Sent', false],
+    ['', false],
+  ])('%j -> %s', (p, expected) => expect(isInboxPath(p)).toBe(expected));
+});
+
+describe('decodeImapUtf7', () => {
+  it.each([
+    ['INBOX', 'INBOX'],
+    ['Entw&APw-rfe', 'Entwürfe'],
+    ['Gel&APY-scht', 'Gelöscht'],
+    ['Gesendete Objekte', 'Gesendete Objekte'],
+    ['Tom &- Jerry', 'Tom & Jerry'],
+    ['&AOQ-&APY-&APw-', 'äöü'],
+    ['&2D3eAA-', String.fromCharCode(0xd83d, 0xde00)],
+    ['Kaputt &!!-', 'Kaputt &!!-'],
+    ['', ''],
+  ])('%j -> %j', (input, expected) => expect(decodeImapUtf7(input)).toBe(expected));
+});
+
+describe('lastPathSegment', () => {
+  it('nimmt das letzte Segment', () => {
+    expect(lastPathSegment('INBOX.Sent', '.')).toBe('Sent');
+    expect(lastPathSegment('[Gmail]/Sent Mail', '/')).toBe('Sent Mail');
+  });
+  it('ohne Trennzeichen oder bei leerem Segment', () => {
+    expect(lastPathSegment('Sent', null)).toBe('Sent');
+    expect(lastPathSegment('Ordner/', '/')).toBe('Ordner/');
+  });
+});
+
+describe('detectMailboxRole', () => {
+  it.each([
+    [box('INBOX'), 'inbox'],
+    [box('Foo', ['\\Sent']), 'sent'],
+    [box('Foo', ['\\Drafts']), 'drafts'],
+    [box('Foo', ['\\Trash']), 'trash'],
+    [box('Foo', ['\\Junk']), 'junk'],
+    [box('Foo', ['\\Archive']), 'archive'],
+    [box('Foo', ['\\All']), 'archive'],
+    [box('Foo', ['\\SENT']), 'sent'],
+    [box('Foo', ['\\HasNoChildren', '\\Drafts']), 'drafts'],
+    [box('Sent'), 'sent'],
+    [box('Sent Items'), 'sent'],
+    [box('Gesendete Objekte'), 'sent'],
+    [box('INBOX.Gesendet', [], '.'), 'sent'],
+    [box('Entw&APw-rfe'), 'drafts'],
+    [box('Drafts'), 'drafts'],
+    [box('Papierkorb'), 'trash'],
+    [box('Deleted Items'), 'trash'],
+    [box('Gel&APY-scht'), 'trash'],
+    [box('Spam'), 'junk'],
+    [box('Junk E-mail'), 'junk'],
+    [box('Archiv'), 'archive'],
+    [box('Projekte'), 'other'],
+    [box('[Gmail]/Wichtig'), 'other'],
+  ])('%j -> %s', (b, role) => expect(detectMailboxRole(b)).toBe(role));
+
+  it('Attribute haben Vorrang vor dem Namen', () => {
+    expect(detectMailboxRole(box('Sent', ['\\Trash']))).toBe('trash');
+  });
+});
+
+describe('defaultTargetForRole', () => {
+  it.each([
+    ['inbox', 'inbox'],
+    ['sent', 'sent'],
+    ['drafts', 'drafts'],
+    ['trash', 'trash'],
+    ['junk', 'spam'],
+    ['archive', 'archive'],
+    ['other', 'archive'],
+  ] as const)('%s -> %s', (role, folder) => expect(defaultTargetForRole(role)).toBe(folder));
+});
+
+describe('buildMailboxSettings', () => {
+  const listing = [
+    box('Zeta'),
+    box('Trash', ['\\Trash']),
+    box('Sent', ['\\Sent']),
+    box('INBOX'),
+    box('Drafts', ['\\Drafts']),
+    box('Junk', ['\\Junk']),
+    box('Archive', ['\\Archive']),
+    box('Alpha'),
+  ];
+
+  it('sortiert: Posteingang, Gesendet, Entwürfe, Archiv, Spam, Papierkorb, Rest alphabetisch', () => {
+    const names = buildMailboxSettings(listing).map((m) => m.name);
+    expect(names).toEqual(['Posteingang', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash', 'Alpha', 'Zeta']);
+  });
+
+  it('aktiviert standardmäßig nur Posteingang, Gesendet und Entwürfe', () => {
+    const enabled = buildMailboxSettings(listing)
+      .filter((m) => m.enabled)
+      .map((m) => m.role);
+    expect(enabled).toEqual(['inbox', 'sent', 'drafts']);
+  });
+
+  it('weist Ziel-Ordner zu', () => {
+    const targets = Object.fromEntries(buildMailboxSettings(listing).map((m) => [m.name, m.target]));
+    expect(targets).toMatchObject({Posteingang: 'inbox', Sent: 'sent', Junk: 'spam', Trash: 'trash', Alpha: 'archive'});
+  });
+
+  it('behält frühere Entscheidungen des Nutzers', () => {
+    const existing: SyncMailbox[] = [
+      {path: 'Trash', name: 'Trash', role: 'trash', target: 'archive', enabled: true},
+      {path: 'Sent', name: 'Sent', role: 'sent', target: 'sent', enabled: false},
+    ];
+    const result = buildMailboxSettings(listing, existing);
+    expect(result.find((m) => m.path === 'Trash')).toMatchObject({enabled: true, target: 'archive'});
+    expect(result.find((m) => m.path === 'Sent')).toMatchObject({enabled: false});
+  });
+
+  it('überspringt nicht auswählbare Ordner und Dubletten', () => {
+    const result = buildMailboxSettings([
+      box('INBOX'),
+      box('[Gmail]', ['\\Noselect']),
+      box('Ghost', ['\\NonExistent']),
+      box('Sent', ['\\Sent']),
+      box('Sent', ['\\Sent']),
+      box('', []),
+    ]);
+    expect(result.map((m) => m.path)).toEqual(['INBOX', 'Sent']);
+  });
+
+  it('ergänzt den Posteingang, wenn der Server ihn nicht listet', () => {
+    const result = buildMailboxSettings([box('Sent', ['\\Sent'])]);
+    expect(result[0]).toMatchObject({path: 'INBOX', enabled: true});
+  });
+
+  it('dekodiert Namen mit Umlauten', () => {
+    const result = buildMailboxSettings([box('INBOX'), box('Entw&APw-rfe')]);
+    expect(result.find((m) => m.role === 'drafts')?.name).toBe('Entwürfe');
+    expect(result.find((m) => m.role === 'drafts')?.path).toBe('Entw&APw-rfe');
+  });
+
+  it('leere Liste ergibt nur den Posteingang', () => {
+    expect(buildMailboxSettings([])).toEqual([defaultInboxMailbox()]);
+  });
+});
+
+describe('getSyncMailboxes', () => {
+  it('ohne Einstellungen nur der Posteingang', () => {
+    expect(getSyncMailboxes(undefined)).toEqual([defaultInboxMailbox()]);
+    expect(getSyncMailboxes([])).toEqual([defaultInboxMailbox()]);
+  });
+
+  it('liefert nur aktivierte Ordner', () => {
+    const list: SyncMailbox[] = [
+      {path: 'INBOX', name: 'Posteingang', role: 'inbox', target: 'inbox', enabled: true},
+      {path: 'Sent', name: 'Sent', role: 'sent', target: 'sent', enabled: false},
+      {path: 'Drafts', name: 'Drafts', role: 'drafts', target: 'drafts', enabled: true},
+    ];
+    expect(getSyncMailboxes(list).map((m) => m.path)).toEqual(['INBOX', 'Drafts']);
+  });
+
+  it('fällt auf den Posteingang zurück, wenn alles abgeschaltet ist', () => {
+    const list: SyncMailbox[] = [{path: 'Sent', name: 'Sent', role: 'sent', target: 'sent', enabled: false}];
+    expect(getSyncMailboxes(list)).toEqual([defaultInboxMailbox()]);
+  });
+});
+
+describe('Nachrichten-IDs', () => {
+  it('Posteingang behält das bisherige Format', () => {
+    expect(mailboxKey('INBOX')).toBe('');
+    expect(messageIdFor('acc1', 'INBOX', '42')).toBe('imap-acc1-42');
+    expect(messageIdPrefix('acc1', 'inbox')).toBe('imap-acc1-');
+  });
+
+  it('andere Ordner bekommen einen eigenen Schlüssel', () => {
+    const a = messageIdFor('acc1', 'Sent', '42');
+    const b = messageIdFor('acc1', 'Drafts', '42');
+    expect(a).not.toBe(b);
+    expect(a).toMatch(/^imap-acc1-m[0-9a-z]+~42$/);
+    expect(messageIdFor('acc1', 'Sent', '42')).toBe(a);
+  });
+
+  it('Schlüssel unterscheidet Ordnernamen', () => {
+    const keys = new Set(['Sent', 'Drafts', 'Trash', 'Archive', 'Spam', 'Projekte/A', 'Projekte/B'].map(mailboxKey));
+    expect(keys.size).toBe(7);
+  });
+
+  it.each([
+    ['imap-acc1-42', 'acc1', 'INBOX', true],
+    ['imap-acc1-42', 'acc1', 'Sent', false],
+    ['imap-acc2-42', 'acc1', 'INBOX', false],
+    ['imap-acc1-abc', 'acc1', 'INBOX', false],
+  ])('%s gehört zu %s/%s -> %s', (id, acc, path, expected) => {
+    expect(messageBelongsToMailbox(id, acc, path)).toBe(expected);
+  });
+
+  it('Ordner-IDs gehören nicht zum Posteingang, aber zu ihrem Ordner', () => {
+    const sentId = messageIdFor('acc1', 'Sent', '7');
+    expect(messageBelongsToMailbox(sentId, 'acc1', 'Sent')).toBe(true);
+    expect(messageBelongsToMailbox(sentId, 'acc1', 'INBOX')).toBe(false);
+    expect(messageBelongsToMailbox(sentId, 'acc1', 'Drafts')).toBe(false);
+  });
+});
+
+describe('findLocalSentDuplicate', () => {
+  const T = Date.parse('2026-06-17T10:00:00.000Z');
+  const local = (over: Partial<Parameters<typeof findLocalSentDuplicate>[0][number]> = {}) => ({
+    id: 'sent-1',
+    accountId: 'a1',
+    folder: 'sent',
+    subject: 'Angebot',
+    toEmail: 'kunde@example.com',
+    receivedAt: new Date(T).toISOString(),
+    ...over,
+  });
+  const incoming = (over: Partial<Parameters<typeof findLocalSentDuplicate>[1]> = {}) => ({
+    accountId: 'a1',
+    subject: 'Angebot',
+    toEmail: 'kunde@example.com',
+    receivedAt: new Date(T + 60_000).toISOString(),
+    ...over,
+  });
+
+  it('findet die lokale Kopie', () => {
+    expect(findLocalSentDuplicate([local()], incoming())).toBe('sent-1');
+  });
+
+  it('ignoriert Groß-/Kleinschreibung, Leerzeichen und Empfängerlisten', () => {
+    expect(findLocalSentDuplicate([local({subject: '  ANGEBOT  '})], incoming({subject: 'angebot'}))).toBe('sent-1');
+    expect(findLocalSentDuplicate([local({toEmail: 'KUNDE@Example.com'})], incoming())).toBe('sent-1');
+    expect(findLocalSentDuplicate([local({toEmail: 'kunde@example.com, x@y.de'})], incoming())).toBe('sent-1');
+  });
+
+  it.each([
+    ['anderes Konto', {accountId: 'a2'}],
+    ['anderer Betreff', {subject: 'Anderes'}],
+    ['anderer Empfänger', {toEmail: 'x@y.de'}],
+    ['zu großer Zeitabstand', {receivedAt: new Date(T + 31 * 60_000).toISOString()}],
+    ['ungültige Zeit', {receivedAt: 'kaputt'}],
+    ['leerer Empfänger', {toEmail: ''}],
+  ])('kein Treffer bei %s', (_n, over) => {
+    expect(findLocalSentDuplicate([local()], incoming(over))).toBeUndefined();
+  });
+
+  it('berücksichtigt nur lokale gesendete Kopien', () => {
+    expect(findLocalSentDuplicate([local({id: 'imap-a1-m1~5'})], incoming())).toBeUndefined();
+    expect(findLocalSentDuplicate([local({folder: 'inbox'})], incoming())).toBeUndefined();
+  });
+
+  it('ohne Kandidaten kein Treffer', () => {
+    expect(findLocalSentDuplicate([], incoming())).toBeUndefined();
+  });
+});

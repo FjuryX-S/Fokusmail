@@ -84,6 +84,21 @@ export interface ProviderProfile {
   accentHex: string;
 }
 
+/** Role an IMAP mailbox plays (from RFC 6154 SPECIAL-USE flags or its name). */
+export type MailboxRole = 'inbox' | 'sent' | 'drafts' | 'trash' | 'junk' | 'archive' | 'other';
+
+/** One IMAP mailbox of an account and how FokusMail should handle it. */
+export interface SyncMailbox {
+  /** Exact server path (modified UTF-7 as sent by the server); used to SELECT the mailbox. */
+  path: string;
+  /** Human readable name (decoded). */
+  name: string;
+  role: MailboxRole;
+  /** Folder in FokusMail that messages of this mailbox appear in. */
+  target: MailFolder;
+  enabled: boolean;
+}
+
 export interface MailAccount {
   id: string;
   displayName: string;
@@ -105,6 +120,9 @@ export interface MailAccount {
   lastVerifiedAt?: string;
   inboxTotal?: number;
   inboxUnseen?: number;
+  /** Mailboxes to synchronize. Undefined = only the inbox (previous behavior). */
+  mailboxes?: SyncMailbox[];
+  mailboxesLoadedAt?: string;
 }
 
 export interface Attachment {

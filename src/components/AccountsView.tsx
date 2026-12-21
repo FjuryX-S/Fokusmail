@@ -1,4 +1,5 @@
 import React, {useState} from 'react';
+import {useBackLayer} from '../hooks/useBackLayer';
 import {
   AlertCircle,
   Check,
@@ -30,7 +31,8 @@ import {
   validateMailHost,
   validateSecurePort,
 } from '../lib/security';
-import {MailAccount, ProviderId, SyncInterval} from '../types/mail';
+import {MailAccount, ProviderId, SyncInterval, SyncMailbox} from '../types/mail';
+import {MailboxSettings} from './MailboxSettings';
 
 type AuthMode = 'password' | 'oauth' | 'local';
 
@@ -42,6 +44,8 @@ interface AccountsViewProps {
   ) => Promise<void>;
   onUpdateAccount: (id: string, patch: Partial<MailAccount>) => void;
   onDeleteAccount: (id: string) => void;
+  /** Saves the folder selection of an account and synchronizes it. */
+  onSaveMailboxes: (id: string, mailboxes: SyncMailbox[]) => void;
 }
 
 const SYNC_LABELS: Record<SyncInterval, string> = {
@@ -69,6 +73,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   onAddAccount,
   onUpdateAccount,
   onDeleteAccount,
+  onSaveMailboxes,
 }) => {
   // Add Account Modal state
   const [showAdd, setShowAdd] = useState(false);
@@ -102,6 +107,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [loginSaveCreds, setLoginSaveCreds] = useState(true);
   const [loginCheckSmtp, setLoginCheckSmtp] = useState(true);
   const [loginBusy, setLoginBusy] = useState(false);
+
+  useBackLayer(showAdd, () => setShowAdd(false));
+  useBackLayer(loginAccount !== null, () => setLoginAccount(null));
   const [loginError, setLoginError] = useState('');
   const [loginSuccess, setLoginSuccess] = useState('');
   const [loginOfflineReady, setLoginOfflineReady] = useState(false);
@@ -495,8 +503,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             return (
               <div
                 key={acc.id}
-                className="rounded-3xl bg-[var(--md-surface)] p-5 border border-[var(--md-outline)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] overflow-hidden"
               >
+              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5 min-w-0">
                   <div
                     className="h-11 w-11 rounded-2xl flex items-center justify-center text-white font-bold text-sm shrink-0"
@@ -596,6 +605,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
+              </div>
+              <MailboxSettings
+                account={acc}
+                onSave={(mailboxes) => onSaveMailboxes(acc.id, mailboxes)}
+              />
               </div>
             );
           })}

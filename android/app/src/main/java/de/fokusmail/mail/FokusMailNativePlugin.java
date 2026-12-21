@@ -549,7 +549,7 @@ public class FokusMailNativePlugin extends Plugin {
                     return;
                 }
                 sendCommand(out, "A1 LOGIN " + escapeImapQuoted(username) + " " + escapeImapQuoted(password));
-                if (!readImapUntilTag(in, "A1")) {
+                if (!readImapUntilTag(in, "A1").ok) {
                     resolveError(call, "AUTH_FAILED", "Anmeldung abgelehnt. Bitte prüfe deine gespeicherten Zugangsdaten.");
                     return;
                 }

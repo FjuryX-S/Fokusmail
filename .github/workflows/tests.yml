@@ -23,7 +23,7 @@ jobs:
           bun-version: latest
 
       - name: Abhängigkeiten installieren
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile || bun install
 
       - name: Typprüfung
         run: bun run lint

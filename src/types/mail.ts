@@ -97,6 +97,8 @@ export interface SyncMailbox {
   /** Folder in FokusMail that messages of this mailbox appear in. */
   target: MailFolder;
   enabled: boolean;
+  /** Hierarchy delimiter reported by IMAP LIST (e.g. "/" or "."). */
+  delimiter?: string;
 }
 
 /** Controls how deeply folders are fetched during automatic sync. */
@@ -113,6 +115,24 @@ export interface MailboxSyncMeta {
   highestUid?: number;
 }
 
+/** Out-of-office / vacation auto-reply configuration per account. */
+export interface VacationSettings {
+  enabled: boolean;
+  startDate: string; // YYYY-MM-DD or ''
+  endDate: string; // YYYY-MM-DD or ''
+  subject: string;
+  body: string;
+  onlyKnownContacts?: boolean;
+  /** Lowercased sender addresses already auto-replied during the current absence. */
+  repliedSenders?: string[];
+}
+
+export interface MailTemplate {
+  id: string;
+  title: string;
+  body: string;
+}
+
 export interface MailAccount {
   id: string;
   displayName: string;
@@ -127,6 +147,8 @@ export interface MailAccount {
   enabled: boolean;
   color: string;
   signature: string;
+  replyTo?: string;
+  vacation?: VacationSettings;
   lastSyncedAt: string;
   username?: string;
   authStatus?: 'verified' | 'saved_local' | 'failed' | 'unverified';
@@ -167,6 +189,7 @@ export interface MailMessage {
   fromEmail: string;
   toEmail: string;
   cc?: string;
+  bcc?: string;
   subject: string;
   preview: string;
   body: string;
@@ -319,6 +342,10 @@ export interface AppSettings {
   followUpDays: number;
   visibleViews: SmartViewId[];
   viewOrder: SmartViewId[];
+  /** Delay in seconds before outgoing messages are sent (0 = immediate). */
+  undoSendSeconds?: number;
+  /** Reusable quick-insert text templates for composing and replying. */
+  templates?: MailTemplate[];
 }
 
 export interface ToastNotice {

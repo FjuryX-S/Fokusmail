@@ -9,9 +9,11 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileText,
   Laptop,
   Moon,
   Palette,
+  Plus,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -19,6 +21,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import {DEFAULT_MAIL_TEMPLATES, UNDO_SEND_DELAY_OPTIONS} from '../lib/mailFeatures';
 import {BrowserNotificationState} from '../lib/notifications';
 import {SystemPermissionsStatus} from '../lib/permissions';
 import {ALL_SMART_VIEWS, DEFAULT_VIEW_ORDER} from '../lib/sampleData';
@@ -26,6 +29,7 @@ import {isEncryptionSupported} from '../lib/secureStorage';
 import {
   AccentPalette,
   AppSettings,
+  MailTemplate,
   NotificationScope,
   SmartViewId,
   SwipeAction,
@@ -126,7 +130,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [backupStatus, setBackupStatus] = useState<{tone: 'ok' | 'err'; text: string} | null>(
     null
   );
+  const [newTplTitle, setNewTplTitle] = useState('');
+  const [newTplBody, setNewTplBody] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const currentTemplates: MailTemplate[] =
+    settings.templates && settings.templates.length > 0
+      ? settings.templates
+      : DEFAULT_MAIL_TEMPLATES;
+
+  const handleAddTemplate = () => {
+    const title = newTplTitle.trim();
+    const body = newTplBody.trim();
+    if (!title || !body) return;
+    onUpdate({
+      templates: [...currentTemplates, {id: `tpl-${Date.now()}`, title, body}],
+    });
+    setNewTplTitle('');
+    setNewTplBody('');
+  };
+
+  const handleDeleteTemplate = (id: string) => {
+    onUpdate({
+      templates: currentTemplates.filter((t) => t.id !== id),
+    });
+  };
 
   const orderedViews: SmartViewId[] = (() => {
     const existing = settings.viewOrder && settings.viewOrder.length > 0
@@ -620,6 +648,111 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Neue E-Mail empfangen (Demo)
               </button>
             )}
+          </div>
+        </section>
+
+        {/* Compose, Undo-Send & Templates */}
+        <section className="rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 border border-[var(--md-outline)] space-y-5">
+          <div className="flex items-center gap-2">
+            <FileText className="h-4 w-4 text-[var(--md-primary)]" />
+            <h2 className="text-base font-semibold text-[var(--md-text)]">
+              Verfassen, Vorlagen & Versand
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-medium text-[var(--md-text)]">
+                Senden rückgängig machen
+              </div>
+              <div className="text-xs text-[var(--md-text-muted)]">
+                Verzögert den Versand kurz, damit du versehentlich gesendete Mails abbrechen kannst.
+              </div>
+            </div>
+            <div className="inline-flex rounded-full bg-[var(--md-surface-subtle)] p-1 gap-1">
+              {UNDO_SEND_DELAY_OPTIONS.map((sec) => {
+                const active = (settings.undoSendSeconds ?? 0) === sec;
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => onUpdate({undoSendSeconds: sec})}
+                    className={`min-h-[34px] rounded-full px-3 text-xs font-medium transition-colors cursor-pointer tabular-nums ${
+                      active
+                        ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
+                        : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
+                    }`}
+                  >
+                    {sec === 0 ? 'Aus' : `${sec} s`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[var(--md-outline)] space-y-3">
+            <div>
+              <div className="text-sm font-medium text-[var(--md-text)]">
+                Antwort-Vorlagen & Textbausteine
+              </div>
+              <div className="text-xs text-[var(--md-text-muted)]">
+                Beim Verfassen mit einem Tipp einfügbar. Signaturen und Abwesenheitsnotizen pflegst du pro Konto unter „Konten“.
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {currentTemplates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  className="rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 py-2.5 flex items-start justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[var(--md-text)] truncate">
+                      {tpl.title}
+                    </div>
+                    <div className="mt-0.5 text-xs text-[var(--md-text-muted)] line-clamp-2">
+                      {tpl.body}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTemplate(tpl.id)}
+                    aria-label={`Vorlage ${tpl.title} löschen`}
+                    className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-2xl border border-dashed border-[var(--md-outline-strong)] p-3.5 space-y-2">
+              <input
+                type="text"
+                value={newTplTitle}
+                onChange={(e) => setNewTplTitle(e.target.value)}
+                placeholder="Titel (z. B. Dankesantwort)"
+                className="w-full min-h-[38px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+              />
+              <textarea
+                value={newTplBody}
+                onChange={(e) => setNewTplBody(e.target.value)}
+                rows={2}
+                placeholder="Vorlagentext…"
+                className="w-full rounded-xl bg-[var(--md-surface-subtle)] px-3 py-2 text-xs text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={!newTplTitle.trim() || !newTplBody.trim()}
+                  onClick={handleAddTemplate}
+                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-4 text-xs font-semibold hover:opacity-90 disabled:opacity-45 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Vorlage speichern
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 

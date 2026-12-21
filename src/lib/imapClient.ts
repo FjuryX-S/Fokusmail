@@ -77,6 +77,9 @@ interface FokusMailNativeAPI {
     fromName: string;
     toEmail: string;
     cc?: string;
+    bcc?: string;
+    replyTo?: string;
+    autoSubmitted?: boolean;
     subject: string;
     body: string;
   }): Promise<FokusMailNativeResult>;
@@ -199,6 +202,9 @@ export interface SendMailRequest {
   fromName: string;
   toEmail: string;
   cc?: string;
+  bcc?: string;
+  replyTo?: string;
+  autoSubmitted?: boolean;
   subject: string;
   body: string;
 }
@@ -1141,6 +1147,9 @@ export async function sendRealMail(req: SendMailRequest): Promise<SendMailRespon
         fromName: req.fromName,
         toEmail: req.toEmail,
         cc: req.cc,
+        ...(req.bcc ? {bcc: req.bcc} : {}),
+        ...(req.replyTo ? {replyTo: req.replyTo} : {}),
+        ...(req.autoSubmitted ? {autoSubmitted: true} : {}),
         subject: req.subject,
         body: req.body,
       });

@@ -8,7 +8,9 @@ import {
   detectMobileDataSaver,
   extractMailboxUids,
   findLocalSentDuplicate,
+  getMailboxHierarchy,
   getMailboxSyncBudget,
+  getNavCustomMailboxes,
   getSyncMailboxes,
   isInboxPath,
   lastPathSegment,
@@ -18,6 +20,7 @@ import {
   messageIdPrefix,
   orderMailboxesForSync,
   shouldStopMailboxSync,
+  sortMailboxesHierarchically,
   type ListedMailbox,
 } from '../mailboxes';
 import type {SyncMailbox} from '../../types/mail';
@@ -510,5 +513,103 @@ describe('dataSaver budget capping and ordering fallback', () => {
       'inbox'
     );
     expect(ordered.map((m) => m.path)).toEqual(['INBOX', 'Archive', 'Trash']);
+  });
+});
+
+describe('getMailboxHierarchy', () => {
+  it('erkennt Posteingang und Top-Level-Ordner als Tiefe 0', () => {
+    expect(getMailboxHierarchy({path: 'INBOX', name: 'Posteingang'})).toEqual({
+      depth: 0,
+      displayName: 'Posteingang',
+      parentPath: null,
+      isSubfolder: false,
+    });
+    expect(getMailboxHierarchy({path: 'Projekte', name: 'Projekte', delimiter: '/'})).toEqual({
+      depth: 0,
+      displayName: 'Projekte',
+      parentPath: null,
+      isSubfolder: false,
+    });
+  });
+
+  it('berechnet Tiefe, Elternpfad und Anzeigename bei "/" und "." Trennzeichen', () => {
+    expect(getMailboxHierarchy({path: 'Projekte/2026/Kunden', name: 'Projekte/2026/Kunden', delimiter: '/'})).toEqual({
+      depth: 2,
+      displayName: 'Kunden',
+      parentPath: 'Projekte/2026',
+      isSubfolder: true,
+    });
+    expect(getMailboxHierarchy({path: 'INBOX.Arbeit.Vertr&AOQ-ge', name: 'INBOX.Arbeit.Vertr&AOQ-ge', delimiter: '.'})).toEqual({
+      depth: 2,
+      displayName: 'Verträge',
+      parentPath: 'INBOX.Arbeit',
+      isSubfolder: true,
+    });
+  });
+
+  it('fällt ohne explizites Trennzeichen auf "/" im Namen zurück', () => {
+    expect(getMailboxHierarchy({path: 'Rechnungen/2026', name: 'Rechnungen/2026'})).toEqual({
+      depth: 1,
+      displayName: '2026',
+      parentPath: 'Rechnungen',
+      isSubfolder: true,
+    });
+  });
+});
+
+describe('sortMailboxesHierarchically & getNavCustomMailboxes', () => {
+  const tree: SyncMailbox[] = [
+    {path: 'Zeta', name: 'Zeta', role: 'other', target: 'archive', enabled: true, delimiter: '/'},
+    {path: 'Arbeit/Kunden', name: 'Arbeit/Kunden', role: 'other', target: 'archive', enabled: true, delimiter: '/'},
+    {path: 'INBOX', name: 'Posteingang', role: 'inbox', target: 'inbox', enabled: true, delimiter: '/'},
+    {path: 'Sent', name: 'Gesendet', role: 'sent', target: 'sent', enabled: true, delimiter: '/'},
+    {path: 'Arbeit', name: 'Arbeit', role: 'other', target: 'archive', enabled: true, delimiter: '/'},
+    {path: 'INBOX/Steuern', name: 'INBOX/Steuern', role: 'other', target: 'archive', enabled: true, delimiter: '/'},
+    {path: 'Trash', name: 'Papierkorb', role: 'trash', target: 'trash', enabled: false, delimiter: '/'},
+  ];
+
+  it('sortiert Unterordner direkt unter ihren Elternordner', () => {
+    const sorted = sortMailboxesHierarchically(tree).map((m) => m.path);
+    expect(sorted.indexOf('Arbeit/Kunden')).toBeGreaterThan(sorted.indexOf('Arbeit'));
+    expect(sorted.indexOf('Arbeit/Kunden')).toBeLessThan(sorted.indexOf('Zeta'));
+    expect(sorted.indexOf('INBOX/Steuern')).toBeGreaterThan(sorted.indexOf('INBOX'));
+  });
+
+  it('liefert fürs Burgermenü nur eigene Ordner und Unterordner (ohne Top-Level-Standardordner)', () => {
+    expect(getNavCustomMailboxes(undefined)).toEqual([]);
+    expect(getNavCustomMailboxes(tree).map((m) => m.path)).toEqual([
+      'INBOX/Steuern',
+      'Arbeit',
+      'Arbeit/Kunden',
+      'Zeta',
+    ]);
+  });
+});
+
+describe('buildMailboxSettings mit autoEnableSubfolders', () => {
+  it('aktiviert eigene Ordner & Unterordner automatisch, überspringt aber \\All, Junk und Papierkorb', () => {
+    const listed = [
+      box('INBOX', [], '.'),
+      box('INBOX.Rechnungen', [], '.'),
+      box('INBOX.Rechnungen.2026', [], '.'),
+      box('Archive', ['\\Archive'], '.'),
+      box('All Mail', ['\\All'], '.'),
+      box('Trash', ['\\Trash'], '.'),
+      box('Spam', ['\\Junk'], '.'),
+      box('Projekte', [], '.'),
+    ];
+    const existing: SyncMailbox[] = [
+      {path: 'Projekte', name: 'Projekte', role: 'other', target: 'archive', enabled: false, delimiter: '.'},
+    ];
+    const result = buildMailboxSettings(listed, existing, {autoEnableSubfolders: true});
+    const byPath = new Map(result.map((m) => [m.path, m]));
+
+    expect(byPath.get('INBOX.Rechnungen')).toMatchObject({enabled: true, delimiter: '.'});
+    expect(byPath.get('INBOX.Rechnungen.2026')).toMatchObject({enabled: true, delimiter: '.'});
+    expect(byPath.get('All Mail')?.enabled).toBe(false);
+    expect(byPath.get('Trash')?.enabled).toBe(false);
+    expect(byPath.get('Spam')?.enabled).toBe(false);
+    // Nutzerentscheidung bleibt erhalten
+    expect(byPath.get('Projekte')?.enabled).toBe(false);
   });
 });

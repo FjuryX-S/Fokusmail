@@ -114,13 +114,114 @@ const ROLE_ORDER: MailboxRole[] = ['inbox', 'sent', 'drafts', 'archive', 'junk',
 /** Roles that are switched on right after discovering the folder list. */
 const ENABLED_BY_DEFAULT: MailboxRole[] = ['inbox', 'sent', 'drafts'];
 
+export interface MailboxHierarchyInfo {
+  depth: number;
+  displayName: string;
+  parentPath: string | null;
+  isSubfolder: boolean;
+}
+
+/** Resolves tree depth and leaf display name for a mailbox using its IMAP delimiter. */
+export function getMailboxHierarchy(
+  mailbox: Pick<SyncMailbox, 'path' | 'name' | 'delimiter'>
+): MailboxHierarchyInfo {
+  if (isInboxPath(mailbox.path)) {
+    return {depth: 0, displayName: 'Posteingang', parentPath: null, isSubfolder: false};
+  }
+  const delim = mailbox.delimiter && mailbox.delimiter.length > 0
+    ? mailbox.delimiter
+    : mailbox.name.includes('/')
+      ? '/'
+      : null;
+  if (!delim) {
+    return {depth: 0, displayName: mailbox.name, parentPath: null, isSubfolder: false};
+  }
+  const rawParts = mailbox.path.split(delim).filter(Boolean);
+  const nameParts = mailbox.name.split(delim).filter(Boolean);
+  if (rawParts.length <= 1) {
+    return {depth: 0, displayName: mailbox.name, parentPath: null, isSubfolder: false};
+  }
+  return {
+    depth: rawParts.length - 1,
+    displayName: decodeImapUtf7(nameParts[nameParts.length - 1] || rawParts[rawParts.length - 1]),
+    parentPath: rawParts.slice(0, -1).join(delim),
+    isSubfolder: true,
+  };
+}
+
+/**
+ * Sorts mailboxes so subfolders always appear directly underneath their parent folder
+ * while keeping standard top-level role order intact.
+ */
+export function sortMailboxesHierarchically(mailboxes: SyncMailbox[]): SyncMailbox[] {
+  const getRootKey = (m: SyncMailbox): string => {
+    const delim = m.delimiter && m.delimiter.length > 0 ? m.delimiter : m.name.includes('/') ? '/' : null;
+    if (!delim) return m.path;
+    const parts = m.path.split(delim).filter(Boolean);
+    return parts[0] || m.path;
+  };
+
+  const rootRoleMap = new Map<string, MailboxRole>();
+  const rootNameMap = new Map<string, string>();
+  for (const m of mailboxes) {
+    const key = getRootKey(m);
+    const info = getMailboxHierarchy(m);
+    if (info.depth === 0) {
+      rootRoleMap.set(key, m.role);
+      rootNameMap.set(key, m.name);
+    } else if (!rootRoleMap.has(key)) {
+      rootRoleMap.set(key, isInboxPath(key) ? 'inbox' : 'other');
+      rootNameMap.set(key, isInboxPath(key) ? 'Posteingang' : decodeImapUtf7(key));
+    }
+  }
+
+  return [...mailboxes].sort((a, b) => {
+    const keyA = getRootKey(a);
+    const keyB = getRootKey(b);
+    if (keyA !== keyB) {
+      const ra = ROLE_ORDER.indexOf(rootRoleMap.get(keyA) ?? 'other');
+      const rb = ROLE_ORDER.indexOf(rootRoleMap.get(keyB) ?? 'other');
+      if (ra !== rb) return ra - rb;
+      const na = rootNameMap.get(keyA) ?? keyA;
+      const nb = rootNameMap.get(keyB) ?? keyB;
+      const rootCmp = na.localeCompare(nb, 'de');
+      if (rootCmp !== 0) return rootCmp;
+    }
+    const ha = getMailboxHierarchy(a);
+    const hb = getMailboxHierarchy(b);
+    if (ha.depth !== hb.depth && (ha.depth === 0 || hb.depth === 0)) {
+      return ha.depth - hb.depth;
+    }
+    return a.name.localeCompare(b.name, 'de');
+  });
+}
+
+/**
+ * Returns physical IMAP folders that should be listed inside the burger menu:
+ * every custom folder and every subfolder (plus non-standard archive mailboxes).
+ */
+export function getNavCustomMailboxes(mailboxes: SyncMailbox[] | undefined): SyncMailbox[] {
+  if (!mailboxes || mailboxes.length === 0) return [];
+  const filtered = mailboxes.filter((m) => {
+    if (isInboxPath(m.path)) return false;
+    const info = getMailboxHierarchy(m);
+    if (m.role === 'other' || info.isSubfolder) return true;
+    // Skip duplicate top-level standard folders already shown above in the burger menu
+    return false;
+  });
+  return sortMailboxesHierarchically(filtered);
+}
+
 /**
  * Builds the settings list from a server listing. Choices the user already made
  * (enabled / target folder) are kept for mailboxes that still exist.
+ * When `autoEnableSubfolders` is true, discovered custom folders and subfolders
+ * (except Trash/Junk/\All duplicates) are enabled automatically.
  */
 export function buildMailboxSettings(
   listed: ListedMailbox[],
-  existing: SyncMailbox[] = []
+  existing: SyncMailbox[] = [],
+  options?: {autoEnableSubfolders?: boolean}
 ): SyncMailbox[] {
   const previous = new Map(existing.map((m) => [m.path, m]));
   const seen = new Set<string>();
@@ -132,13 +233,25 @@ export function buildMailboxSettings(
     seen.add(box.path);
 
     const role = detectMailboxRole(box);
+    const isAllMailDuplicate = box.attributes.some((a) => a.toLowerCase() === '\\all');
+    const name = isInboxPath(box.path) ? 'Posteingang' : decodeImapUtf7(box.path);
+    const delim = box.delimiter ?? undefined;
+    const info = getMailboxHierarchy({path: box.path, name, delimiter: delim});
+    const autoEnableCustom =
+      Boolean(options?.autoEnableSubfolders) &&
+      !isAllMailDuplicate &&
+      role !== 'junk' &&
+      role !== 'trash' &&
+      (role === 'other' || info.isSubfolder);
+
     const old = previous.get(box.path);
     result.push({
       path: box.path,
-      name: isInboxPath(box.path) ? 'Posteingang' : decodeImapUtf7(box.path),
+      name,
       role,
       target: old?.target ?? defaultTargetForRole(role),
-      enabled: old ? old.enabled : ENABLED_BY_DEFAULT.includes(role),
+      enabled: old ? old.enabled : ENABLED_BY_DEFAULT.includes(role) || autoEnableCustom,
+      ...(delim ? {delimiter: delim} : {}),
     });
   }
 

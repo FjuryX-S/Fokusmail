@@ -4,8 +4,10 @@ import {listMailboxes, loadAccountCredentials} from '../lib/imapClient';
 import {
   ASSIGNABLE_FOLDERS,
   buildMailboxSettings,
+  getMailboxHierarchy,
   getSyncMailboxes,
   isInboxPath,
+  sortMailboxesHierarchically,
 } from '../lib/mailboxes';
 import type {
   MailAccount,
@@ -66,7 +68,7 @@ export const MailboxSettings: React.FC<MailboxSettingsProps> = ({
   const [draft, setDraft] = useState<SyncMailbox[] | null>(null);
 
   const saved = account.mailboxes && account.mailboxes.length > 0 ? account.mailboxes : null;
-  const list = draft ?? saved ?? getSyncMailboxes(undefined);
+  const list = sortMailboxesHierarchically(draft ?? saved ?? getSyncMailboxes(undefined));
   const activeCount = list.filter((m) => m.enabled).length;
   const dirty = draft !== null;
 
@@ -89,15 +91,32 @@ export const MailboxSettings: React.FC<MailboxSettingsProps> = ({
         setError(res.message);
         return;
       }
-      setDraft(buildMailboxSettings(res.mailboxes, account.mailboxes));
+      const discovered = buildMailboxSettings(res.mailboxes, account.mailboxes, {
+        autoEnableSubfolders: true,
+      });
+      setDraft(null);
+      onSave(discovered);
     } finally {
       setLoading(false);
     }
   };
 
   const update = (path: string, patch: Partial<SyncMailbox>) => {
-    setDraft((prev) =>
-      (prev ?? list).map((m) => (m.path === path ? {...m, ...patch} : m))
+    const source = draft ?? list;
+    const toggled = source.find((m) => m.path === path);
+    const delim = toggled?.delimiter ?? (toggled?.path.includes('/') ? '/' : null);
+    const childPrefix =
+      patch.enabled !== undefined && toggled && delim
+        ? `${toggled.path}${delim}`
+        : null;
+    setDraft(
+      source.map((m) => {
+        if (m.path === path) return {...m, ...patch};
+        if (childPrefix && m.path.startsWith(childPrefix)) {
+          return {...m, enabled: Boolean(patch.enabled)};
+        }
+        return m;
+      })
     );
   };
 
@@ -190,10 +209,13 @@ export const MailboxSettings: React.FC<MailboxSettingsProps> = ({
           <ul className="space-y-1.5">
             {list.map((m) => {
               const inbox = isInboxPath(m.path);
+              const info = getMailboxHierarchy(m);
+              const indentClass =
+                info.depth === 0 ? '' : info.depth === 1 ? 'ml-4' : info.depth === 2 ? 'ml-7' : 'ml-9';
               return (
                 <li
                   key={m.path}
-                  className="rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2"
+                  className={`${indentClass} rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2`}
                 >
                   <label className="flex items-center gap-3 min-w-0 flex-1 basis-40 cursor-pointer">
                     <input
@@ -205,10 +227,10 @@ export const MailboxSettings: React.FC<MailboxSettingsProps> = ({
                     />
                     <span className="min-w-0">
                       <span className="block text-sm font-medium text-[var(--md-text)] truncate">
-                        {m.name}
+                        {info.isSubfolder ? info.displayName : m.name}
                       </span>
-                      <span className="block text-[11px] text-[var(--md-text-muted)] tabular-nums">
-                        {ROLE_LABELS[m.role]}
+                      <span className="block text-[11px] text-[var(--md-text-muted)] tabular-nums truncate">
+                        {info.isSubfolder ? m.name : ROLE_LABELS[m.role]}
                         {account.mailboxSyncMeta?.[m.path]
                           ? ` · ${account.mailboxSyncMeta[m.path].loadedCount} / ${account.mailboxSyncMeta[m.path].serverTotal} geladen`
                           : ''}

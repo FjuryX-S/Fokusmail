@@ -865,6 +865,9 @@ public class FokusMailNativePlugin extends Plugin {
         final String fromName = stripControlChars(call.getString("fromName", ""));
         final String toEmail = safeTrim(call.getString("toEmail", ""));
         final String cc = safeTrim(call.getString("cc", ""));
+        final String bcc = safeTrim(call.getString("bcc", ""));
+        final String replyTo = safeTrim(call.getString("replyTo", ""));
+        final boolean autoSubmitted = Boolean.TRUE.equals(call.getBoolean("autoSubmitted", false));
         final String subject = stripControlChars(call.getString("subject", ""));
         final String body = call.getString("body", "");
 
@@ -886,6 +889,14 @@ public class FokusMailNativePlugin extends Plugin {
         }
         if (!cc.isEmpty() && !isValidEmail(cc)) {
             resolveError(call, "INVALID_ADDRESS", "Die Kopie-Adresse (Cc) ist ungültig.");
+            return;
+        }
+        if (!bcc.isEmpty() && !isValidEmail(bcc)) {
+            resolveError(call, "INVALID_ADDRESS", "Die Blindkopie-Adresse (Bcc) ist ungültig.");
+            return;
+        }
+        if (!replyTo.isEmpty() && !isValidEmail(replyTo)) {
+            resolveError(call, "INVALID_ADDRESS", "Die Antwort-an-Adresse (Reply-To) ist ungültig.");
             return;
         }
         if (subject.isEmpty()) {
@@ -922,6 +933,15 @@ public class FokusMailNativePlugin extends Plugin {
                     }
                 }
 
+                if (!bcc.isEmpty()) {
+                    sendCommand(session.out, "RCPT TO:<" + bcc + ">");
+                    SmtpReply bccReply = readSmtpReply(session.in);
+                    if (bccReply.code != 250 && bccReply.code != 251) {
+                        resolveError(call, "SEND_FAILED", "Blindkopie-Adresse (Bcc) wurde vom SMTP-Server abgelehnt.");
+                        return;
+                    }
+                }
+
                 sendCommand(session.out, "DATA");
                 SmtpReply dataReply = readSmtpReply(session.in);
                 if (dataReply.code != 354) {
@@ -929,7 +949,7 @@ public class FokusMailNativePlugin extends Plugin {
                     return;
                 }
 
-                String rfc5322 = buildRfc5322Message(fromEmail, fromName, toEmail, cc, subject, body);
+                String rfc5322 = buildRfc5322Message(fromEmail, fromName, toEmail, cc, replyTo, autoSubmitted, subject, body);
                 session.out.write(rfc5322.getBytes(StandardCharsets.UTF_8));
                 session.out.write("\r\n.\r\n".getBytes(StandardCharsets.US_ASCII));
                 session.out.flush();
@@ -1357,6 +1377,8 @@ public class FokusMailNativePlugin extends Plugin {
         String fromName,
         String toEmail,
         String cc,
+        String replyTo,
+        boolean autoSubmitted,
         String subject,
         String body
     ) {
@@ -1380,6 +1402,13 @@ public class FokusMailNativePlugin extends Plugin {
         sb.append("To: <").append(toEmail).append(">\r\n");
         if (!cc.isEmpty()) {
             sb.append("Cc: <").append(cc).append(">\r\n");
+        }
+        if (replyTo != null && !replyTo.isEmpty()) {
+            sb.append("Reply-To: <").append(replyTo).append(">\r\n");
+        }
+        if (autoSubmitted) {
+            sb.append("Auto-Submitted: auto-replied\r\n");
+            sb.append("Precedence: bulk\r\n");
         }
         sb.append("Subject: ").append(encodeMimeHeader(subject)).append("\r\n");
         sb.append("Date: ").append(dateHeader).append("\r\n");

@@ -23,6 +23,7 @@ export default defineConfig({
         'src/lib/permissions.ts',
         'src/lib/providers.ts',
         'src/lib/secureStorage.ts',
+        'src/lib/mailFeatures.ts',
       ],
       reporter: ['text', 'html'],
     },

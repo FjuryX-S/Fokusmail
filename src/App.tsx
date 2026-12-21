@@ -7,7 +7,10 @@ import {
   CheckCheck,
   FileEdit,
   Filter,
+  Folder,
+  FolderOpen,
   Inbox,
+  Loader2,
   Menu,
   Moon,
   PenSquare,
@@ -34,7 +37,9 @@ import {
   detectMobileDataSaver,
   extractMailboxUids,
   findLocalSentDuplicate,
+  getMailboxHierarchy,
   getMailboxSyncBudget,
+  getNavCustomMailboxes,
   getSyncMailboxes,
   isInboxPath,
   messageBelongsToMailbox,
@@ -88,6 +93,11 @@ import {
   selectIncomingForNotification,
   shouldNotifyForCategory,
 } from './lib/notifications';
+import {
+  appendSignature,
+  buildVacationReply,
+  shouldSendVacationReply,
+} from './lib/mailFeatures';
 import {
   checkSystemPermissions,
   dismissPermissionPrompt,
@@ -233,6 +243,8 @@ export default function App() {
   const [navSection, setNavSection] = useState<AppSection>('mail');
   const [activeFolder, setActiveFolder] = useState<MailFolder>('inbox');
   const [navFolder, setNavFolder] = useState<MailFolder>('inbox');
+  const [activeMailbox, setActiveMailbox] = useState<{accountId: string; path: string} | null>(null);
+  const [loadingMailboxList, setLoadingMailboxList] = useState(false);
   const [activeView, setActiveView] = useState<SmartViewId>('relevant');
   const [navView, setNavView] = useState<SmartViewId>('relevant');
   const [, startNavTransition] = useTransition();
@@ -285,6 +297,7 @@ export default function App() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const syncInFlightRef = useRef(false);
   const notifiedIdsRef = useRef<Set<string>>(new Set());
+  const pendingSendTimerRef = useRef<number | null>(null);
   const serverSyncRef = useRef<SyncState>(EMPTY_SYNC_STATE);
   const serverFlushRunningRef = useRef(false);
   const serverMailboxCacheRef = useRef<Map<string, SyncMailbox[]>>(new Map());
@@ -844,7 +857,11 @@ export default function App() {
         if (activeAccountId !== 'all' && m.accountId !== activeAccountId) return false;
 
         if (!useSearchMode) {
-          if (activeFolder === 'inbox') {
+          if (activeMailbox) {
+            if (!messageBelongsToMailbox(m.id, activeMailbox.accountId, activeMailbox.path)) {
+              return false;
+            }
+          } else if (activeFolder === 'inbox') {
             if (activeView === 'snoozed') {
               if (!m.snoozedUntil) return false;
             } else if (activeView === 'follow_ups') {
@@ -1457,7 +1474,7 @@ export default function App() {
     [activeAccountId, accounts, showToast]
   );
 
-  const handleSendMail = async (draft: ComposeDraft) => {
+  const executeSendMail = async (draft: ComposeDraft) => {
     const acc = accountMap.get(draft.accountId) || accounts[0];
     if (!acc) {
       showToast({
@@ -1468,9 +1485,11 @@ export default function App() {
       return;
     }
 
-    const fullBody = acc.signature
-      ? `${draft.body.trim()}\n\n${acc.signature}`
-      : draft.body;
+    const fullBody = appendSignature(
+      draft.body,
+      acc.signature,
+      draft.includeSignature !== false
+    );
 
     const creds = await loadAccountCredentials(acc.id);
     if (creds) {
@@ -1484,6 +1503,8 @@ export default function App() {
         fromName: acc.displayName,
         toEmail: draft.to,
         cc: draft.cc || undefined,
+        bcc: draft.bcc || undefined,
+        replyTo: acc.replyTo || undefined,
         subject: draft.subject,
         body: fullBody,
       });
@@ -1493,7 +1514,8 @@ export default function App() {
           description: sendRes.message,
           tone: 'warning',
         });
-        // Keep compose window open so the user never loses the written email
+        setComposeDraft(draft);
+        setComposeOpen(true);
         return;
       }
     } else if (IS_BUILT_APP) {
@@ -1502,6 +1524,8 @@ export default function App() {
         description: 'Bitte hinterlege unter „Konten“ zuerst deine SMTP-Zugangsdaten.',
         tone: 'warning',
       });
+      setComposeDraft(draft);
+      setComposeOpen(true);
       return;
     }
 
@@ -1512,6 +1536,7 @@ export default function App() {
       fromEmail: acc.email,
       toEmail: draft.to,
       cc: draft.cc || undefined,
+      bcc: draft.bcc || undefined,
       subject: draft.subject,
       preview: draft.body.slice(0, 96).replace(/\n/g, ' '),
       body: fullBody,
@@ -1544,10 +1569,41 @@ export default function App() {
       ...p,
       repliedCount: p.repliedCount + 1,
     }));
-    setComposeOpen(false);
     showToast({
       title: creds ? 'Nachricht verschlüsselt gesendet' : 'Nachricht gespeichert (Demo)',
       description: `An ${draft.to}`,
+    });
+  };
+
+  const handleSendMail = async (draft: ComposeDraft) => {
+    const delaySec = settings.undoSendSeconds ?? 0;
+    if (delaySec <= 0) {
+      setComposeOpen(false);
+      await executeSendMail(draft);
+      return;
+    }
+    if (pendingSendTimerRef.current !== null) {
+      window.clearTimeout(pendingSendTimerRef.current);
+      pendingSendTimerRef.current = null;
+    }
+    setComposeOpen(false);
+    pendingSendTimerRef.current = window.setTimeout(() => {
+      pendingSendTimerRef.current = null;
+      void executeSendMail(draft);
+    }, delaySec * 1000);
+    showToast({
+      title: `Wird in ${delaySec} Sekunden gesendet`,
+      description: `An ${draft.to}`,
+      actionLabel: 'Rückgängig',
+      onAction: () => {
+        if (pendingSendTimerRef.current !== null) {
+          window.clearTimeout(pendingSendTimerRef.current);
+          pendingSendTimerRef.current = null;
+        }
+        setComposeDraft(draft);
+        setComposeOpen(true);
+        setToast(null);
+      },
     });
   };
 
@@ -1590,7 +1646,7 @@ export default function App() {
     const replySubject = selectedMessage.subject.startsWith('Re:')
       ? selectedMessage.subject
       : `Re: ${selectedMessage.subject}`;
-    const fullBody = acc.signature ? `${text}\n\n${acc.signature}` : text;
+    const fullBody = appendSignature(text, acc.signature, true);
 
     const creds = await loadAccountCredentials(acc.id);
     if (creds) {
@@ -1603,6 +1659,7 @@ export default function App() {
         fromEmail: acc.email,
         fromName: acc.displayName,
         toEmail: selectedMessage.fromEmail,
+        replyTo: acc.replyTo || undefined,
         subject: replySubject,
         body: fullBody,
       });
@@ -1850,7 +1907,7 @@ export default function App() {
 
   const syncAccounts = async (
     targetAccounts: MailAccount[],
-    options?: {forceFull?: boolean; folderOnly?: MailFolder; loadMore?: boolean}
+    options?: {forceFull?: boolean; folderOnly?: MailFolder; mailboxPath?: string; loadMore?: boolean}
   ) => {
     if (syncInFlightRef.current) return;
 
@@ -1900,9 +1957,11 @@ export default function App() {
           getSyncMailboxes(acc.mailboxes),
           activeFolder
         );
-        const mailboxesToSync = options?.folderOnly
-          ? orderedMailboxes.filter((m) => m.target === options.folderOnly)
-          : orderedMailboxes;
+        const mailboxesToSync = options?.mailboxPath
+          ? orderedMailboxes.filter((m) => m.path === options.mailboxPath)
+          : options?.folderOnly
+            ? orderedMailboxes.filter((m) => m.target === options.folderOnly)
+            : orderedMailboxes;
         let accountSynced = false;
         let authFailed = false;
 
@@ -2257,6 +2316,50 @@ export default function App() {
           );
           await dispatchPushNotification(title, body);
         }
+
+        // Loop-safe out-of-office / vacation auto-replies (only for genuinely newly arrived inbox mails)
+        if (!options?.loadMore) {
+          const knownSenders = new Set(senderProfiles.map((p) => p.email.toLowerCase()));
+          const strictlyNewCandidates = selectIncomingForNotification(
+            notificationCandidates,
+            {...settings, notificationScope: 'all', quietHoursEnabled: false},
+            new Set(),
+            {loadMore: options?.loadMore}
+          );
+          for (const incoming of strictlyNewCandidates) {
+            const targetInfo = syncTargets.find((t) => t.acc.id === incoming.accountId);
+            if (!targetInfo) continue;
+            const liveAcc = accountsRef.current.find((a) => a.id === incoming.accountId) ?? targetInfo.acc;
+            if (!shouldSendVacationReply(incoming, liveAcc, knownSenders)) continue;
+            const reply = buildVacationReply(incoming, liveAcc);
+            const autoRes = await sendRealMail({
+              smtpHost: liveAcc.smtpHost,
+              smtpPort: liveAcc.smtpPort,
+              username: targetInfo.username,
+              password: targetInfo.password,
+              fromEmail: liveAcc.email,
+              fromName: liveAcc.displayName,
+              toEmail: reply.toEmail,
+              replyTo: liveAcc.replyTo || undefined,
+              autoSubmitted: true,
+              subject: reply.subject,
+              body: reply.body,
+            });
+            if (autoRes.ok && liveAcc.vacation) {
+              const senderKey = incoming.fromEmail.trim().toLowerCase();
+              const nextReplied = Array.from(
+                new Set([...(liveAcc.vacation.repliedSenders ?? []), senderKey])
+              );
+              setAccounts((prev) =>
+                prev.map((a) =>
+                  a.id === liveAcc.id && a.vacation
+                    ? {...a, vacation: {...a.vacation, repliedSenders: nextReplied}}
+                    : a
+                )
+              );
+            }
+          }
+        }
       }
     } finally {
       syncInFlightRef.current = false;
@@ -2312,6 +2415,14 @@ export default function App() {
     let remaining = 0;
     for (const acc of accounts) {
       if (!acc.enabled) continue;
+      if (activeMailbox) {
+        if (acc.id !== activeMailbox.accountId) continue;
+        const meta = acc.mailboxSyncMeta?.[activeMailbox.path];
+        if (meta?.hasMoreOnServer) {
+          remaining += Math.max(0, meta.serverTotal - meta.loadedCount);
+        }
+        continue;
+      }
       if (activeAccountId !== 'all' && acc.id !== activeAccountId) continue;
       for (const box of getSyncMailboxes(acc.mailboxes)) {
         if (box.target !== activeFolder) continue;
@@ -2322,14 +2433,102 @@ export default function App() {
       }
     }
     return remaining;
-  }, [accounts, activeAccountId, activeFolder]);
+  }, [accounts, activeAccountId, activeFolder, activeMailbox]);
 
   const handleLoadOlderFromServer = async () => {
+    if (activeMailbox) {
+      const acc = accounts.find((a) => a.id === activeMailbox.accountId && a.enabled);
+      if (!acc) return;
+      await syncAccounts([acc], {mailboxPath: activeMailbox.path, loadMore: true});
+      setVisibleLimit((prev) => prev + 100);
+      return;
+    }
     const targets = accounts.filter(
       (a) => a.enabled && (activeAccountId === 'all' || a.id === activeAccountId)
     );
     await syncAccounts(targets, {folderOnly: activeFolder, loadMore: true});
     setVisibleLimit((prev) => prev + 100);
+  };
+
+  const handleDiscoverMailboxesInMenu = async () => {
+    if (loadingMailboxList) return;
+    const enabled = accounts.filter((a) => a.enabled);
+    if (enabled.length === 0) {
+      showToast({
+        title: 'Kein Konto aktiv',
+        description: 'Füge unter „Konten“ zuerst ein Postfach hinzu.',
+      });
+      return;
+    }
+    setLoadingMailboxList(true);
+    try {
+      const updatedAccounts: MailAccount[] = [];
+      let totalFound = 0;
+      let firstErr = '';
+      for (const acc of enabled) {
+        const creds = await loadAccountCredentials(acc.id);
+        if (!creds) continue;
+        const res = await listServerMailboxes({
+          imapHost: acc.imapHost,
+          imapPort: acc.imapPort,
+          username: creds.username,
+          password: creds.password,
+        });
+        if (!res.ok) {
+          firstErr = firstErr || `${acc.displayName}: ${res.message}`;
+          continue;
+        }
+        const discovered = buildMailboxSettings(res.mailboxes, acc.mailboxes, {
+          autoEnableSubfolders: true,
+        });
+        totalFound += getNavCustomMailboxes(discovered).length;
+        const updated: MailAccount = {
+          ...acc,
+          mailboxes: discovered,
+          mailboxesLoadedAt: new Date().toISOString(),
+        };
+        updatedAccounts.push(updated);
+      }
+      if (updatedAccounts.length > 0) {
+        const map = new Map(updatedAccounts.map((a) => [a.id, a]));
+        setAccounts((prev) => prev.map((a) => map.get(a.id) ?? a));
+        showToast({
+          title:
+            totalFound > 0
+              ? `${totalFound} Ordner & Unterordner geladen`
+              : 'Ordnerliste aktualisiert',
+          description: firstErr || 'Unterordner sind jetzt im Menü verfügbar und werden synchronisiert.',
+        });
+        void syncAccounts(updatedAccounts);
+      } else if (firstErr) {
+        showToast({
+          title: 'Ordner konnten nicht geladen werden',
+          description: firstErr,
+          tone: 'warning',
+        });
+      }
+    } finally {
+      setLoadingMailboxList(false);
+    }
+  };
+
+  const handleSelectMailbox = (accountId: string, box: SyncMailbox) => {
+    setNavSection('mail');
+    setActiveAccountId(accountId);
+    setActiveMailbox({accountId, path: box.path});
+    setSelectedMailId(null);
+    setSection('mail');
+    if (!box.enabled) {
+      const target = accounts.find((a) => a.id === accountId);
+      if (target) {
+        const updatedMailboxes = (target.mailboxes ?? []).map((m) =>
+          m.path === box.path ? {...m, enabled: true} : m
+        );
+        const updated: MailAccount = {...target, mailboxes: updatedMailboxes};
+        setAccounts((prev) => prev.map((a) => (a.id === accountId ? updated : a)));
+        void syncAccounts([updated], {mailboxPath: box.path});
+      }
+    }
   };
 
   const handlePullTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -2658,8 +2857,43 @@ export default function App() {
     openCompose,
   ]);
 
-  const folderLabel =
-    FOLDER_ITEMS.find((f) => f.id === activeFolder)?.label || 'Posteingang';
+  const activeMailboxInfo = useMemo(() => {
+    if (!activeMailbox) return null;
+    const acc = accounts.find((a) => a.id === activeMailbox.accountId);
+    const box = acc?.mailboxes?.find((m) => m.path === activeMailbox.path);
+    return acc && box ? {account: acc, mailbox: box} : null;
+  }, [activeMailbox, accounts]);
+
+  const customMailboxNavGroups = useMemo(() => {
+    return accounts
+      .filter((a) => a.enabled)
+      .map((acc) => ({
+        account: acc,
+        mailboxes: getNavCustomMailboxes(acc.mailboxes),
+      }));
+  }, [accounts]);
+
+  const hasAnyCustomMailboxes = customMailboxNavGroups.some((g) => g.mailboxes.length > 0);
+
+  const customMailboxUnread = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const g of customMailboxNavGroups) {
+      for (const box of g.mailboxes) {
+        let unread = 0;
+        for (const m of messages) {
+          if (!m.isRead && messageBelongsToMailbox(m.id, g.account.id, box.path)) {
+            unread += 1;
+          }
+        }
+        if (unread > 0) map.set(`${g.account.id}::${box.path}`, unread);
+      }
+    }
+    return map;
+  }, [customMailboxNavGroups, messages]);
+
+  const folderLabel = activeMailboxInfo
+    ? activeMailboxInfo.mailbox.name
+    : FOLDER_ITEMS.find((f) => f.id === activeFolder)?.label || 'Posteingang';
 
   const isDarkActive =
     settings.themeMode === 'dark' ||
@@ -2684,6 +2918,7 @@ export default function App() {
   const switchFolder = useCallback((folder: MailFolder) => {
     setNavSection('mail');
     setNavFolder(folder);
+    setActiveMailbox(null);
     if (folder === 'inbox') setNavView('relevant');
     setSelectedMailId(null);
     startNavTransition(() => {
@@ -2747,8 +2982,9 @@ export default function App() {
     setFilterPanelOpen(false);
   });
   useBackLayer(section !== 'mail', () => switchSection('mail'));
+  useBackLayer(activeMailbox !== null, () => setActiveMailbox(null));
   useBackLayer(
-    section === 'mail' && (activeFolder !== 'inbox' || activeView !== 'relevant'),
+    section === 'mail' && !activeMailbox && (activeFolder !== 'inbox' || activeView !== 'relevant'),
     () => switchFolder('inbox')
   );
 
@@ -2787,7 +3023,7 @@ export default function App() {
         {/* Folders (with drag-and-drop drop target support) */}
         <nav aria-label="Ordner" className="space-y-0.5">
           {FOLDER_ITEMS.map(({id, label, Icon}) => {
-            const active = navSection === 'mail' && navFolder === id;
+            const active = navSection === 'mail' && !activeMailbox && navFolder === id;
             const dropActive = dragOverFolder === id;
             const badge =
               id === 'inbox'
@@ -2842,6 +3078,120 @@ export default function App() {
           })}
         </nav>
 
+        {/* Physical IMAP Folders & Subfolders */}
+        {accounts.some((a) => a.enabled) && (
+          <div>
+            <div className="px-3.5 mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--md-text-muted)]">
+                Ordner & Unterordner
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleDiscoverMailboxesInMenu()}
+                disabled={loadingMailboxList}
+                title="Ordner & Unterordner vom Server laden"
+                aria-label="Ordner und Unterordner vom Server laden"
+                className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container)] hover:text-[var(--md-primary)] disabled:opacity-50 cursor-pointer"
+              >
+                {loadingMailboxList ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+            {hasAnyCustomMailboxes ? (
+              <div className="space-y-2">
+                {customMailboxNavGroups.map(({account: acc, mailboxes: customBoxes}) => {
+                  if (customBoxes.length === 0) return null;
+                  return (
+                    <div key={acc.id} className="space-y-0.5">
+                      {customMailboxNavGroups.length > 1 && (
+                        <div className="px-3.5 py-0.5 flex items-center gap-2 text-[11px] font-medium text-[var(--md-text-muted)]">
+                          <span
+                            className="h-2 w-2 rounded-full shrink-0"
+                            style={{backgroundColor: acc.color}}
+                          />
+                          <span className="truncate">{acc.displayName}</span>
+                        </div>
+                      )}
+                      {customBoxes.map((box) => {
+                        const info = getMailboxHierarchy(box);
+                        const isActive =
+                          navSection === 'mail' &&
+                          activeMailbox?.accountId === acc.id &&
+                          activeMailbox?.path === box.path;
+                        const unread = customMailboxUnread.get(`${acc.id}::${box.path}`) ?? 0;
+                        const indentClass =
+                          info.depth === 0
+                            ? 'pl-3.5'
+                            : info.depth === 1
+                              ? 'pl-7'
+                              : info.depth === 2
+                                ? 'pl-10'
+                                : 'pl-12';
+                        return (
+                          <button
+                            key={`${acc.id}::${box.path}`}
+                            type="button"
+                            onClick={() => {
+                              handleSelectMailbox(acc.id, box);
+                              onAfterSelect?.();
+                            }}
+                            title={box.name}
+                            className={`w-full min-h-[38px] flex items-center justify-between gap-2 pr-3.5 ${indentClass} rounded-full text-sm transition cursor-pointer ${
+                              isActive
+                                ? 'bg-[var(--md-nav-indicator)] text-[var(--md-on-primary-container)] font-semibold'
+                                : 'text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container)] hover:text-[var(--md-text)]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              {isActive ? (
+                                <FolderOpen className="h-4 w-4 shrink-0" />
+                              ) : (
+                                <Folder className="h-4 w-4 shrink-0 opacity-80" />
+                              )}
+                              <span className="truncate">
+                                {info.isSubfolder ? info.displayName : box.name}
+                              </span>
+                            </span>
+                            {unread > 0 ? (
+                              <span className="text-xs font-semibold tabular-nums shrink-0">
+                                {unread}
+                              </span>
+                            ) : !box.enabled ? (
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-[var(--md-text-muted)]/40 shrink-0"
+                                title="Noch nicht synchronisiert – tippen zum Laden"
+                              />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="px-2">
+                <button
+                  type="button"
+                  onClick={() => void handleDiscoverMailboxesInMenu()}
+                  disabled={loadingMailboxList}
+                  className="w-full min-h-[38px] inline-flex items-center justify-center gap-2 rounded-full bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] px-3 text-xs font-medium text-[var(--md-text-secondary)] cursor-pointer disabled:opacity-60"
+                >
+                  {loadingMailboxList ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Folder className="h-3.5 w-3.5" />
+                  )}
+                  Ordner vom Server laden
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Accounts switcher */}
         <div>
           <div className="px-3.5 mb-1.5 text-xs font-medium text-[var(--md-text-muted)]">
@@ -2853,6 +3203,7 @@ export default function App() {
               onClick={() => {
                 setSection('mail');
                 setActiveAccountId('all');
+                setActiveMailbox(null);
                 setSelectedMailId(null);
                 onAfterSelect?.();
               }}
@@ -2874,6 +3225,7 @@ export default function App() {
                   onClick={() => {
                     setSection('mail');
                     setActiveAccountId(acc.id);
+                    setActiveMailbox(null);
                     setSelectedMailId(null);
                     onAfterSelect?.();
                   }}
@@ -3279,7 +3631,7 @@ export default function App() {
               )}
 
               {/* Outlook-style Focused / Other Switcher + Smart Views Strip */}
-              {activeFolder === 'inbox' && !searchQuery && !hasActiveFilters ? (
+              {activeFolder === 'inbox' && !activeMailbox && !searchQuery && !hasActiveFilters ? (
                 <div className="px-3 pb-2 shrink-0 bg-[var(--md-surface)] border-b border-[var(--md-outline)] space-y-2">
                   {settings.focusedInboxEnabled && (
                     <div className="relative grid grid-cols-2 rounded-full bg-[var(--md-surface-subtle)] p-1">
@@ -3430,21 +3782,47 @@ export default function App() {
                   </div>
                 </div>
               ) : (
-                <div className="px-4 pb-2.5 flex items-center justify-between border-b border-[var(--md-outline)]">
-                  <span className="text-sm font-semibold text-[var(--md-text)]">
-                    {searchQuery || hasActiveFilters
-                      ? `Suchergebnisse (${visibleMessages.length})`
-                      : folderLabel}
-                  </span>
-                  {activeAccountId !== 'all' && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveAccountId('all')}
-                      className="text-xs font-medium text-[var(--md-primary)] cursor-pointer"
-                    >
-                      Alle Konten
-                    </button>
-                  )}
+                <div className="px-4 pb-2.5 flex items-center justify-between gap-2 border-b border-[var(--md-outline)]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {activeMailboxInfo && !searchQuery && !hasActiveFilters && (
+                      <FolderOpen className="h-4 w-4 text-[var(--md-primary)] shrink-0" />
+                    )}
+                    <span className="text-sm font-semibold text-[var(--md-text)] truncate">
+                      {searchQuery || hasActiveFilters
+                        ? `Suchergebnisse (${visibleMessages.length})`
+                        : folderLabel}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {activeMailboxInfo && !searchQuery && !hasActiveFilters && (
+                      <button
+                        type="button"
+                        disabled={isSyncing}
+                        onClick={() =>
+                          void syncAccounts([activeMailboxInfo.account], {
+                            mailboxPath: activeMailboxInfo.mailbox.path,
+                          })
+                        }
+                        title="Diesen Ordner aktualisieren"
+                        aria-label="Diesen Ordner aktualisieren"
+                        className="min-h-[30px] min-w-[30px] flex items-center justify-center rounded-full text-[var(--md-primary)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-50 cursor-pointer"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                      </button>
+                    )}
+                    {activeAccountId !== 'all' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveAccountId('all');
+                          setActiveMailbox(null);
+                        }}
+                        className="text-xs font-medium text-[var(--md-primary)] cursor-pointer"
+                      >
+                        Alle Konten
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -3806,6 +4184,7 @@ export default function App() {
       <ComposeModal
         open={composeOpen}
         accounts={accounts}
+        templates={settings.templates}
         initialDraft={composeDraft}
         onClose={() => setComposeOpen(false)}
         onSend={handleSendMail}

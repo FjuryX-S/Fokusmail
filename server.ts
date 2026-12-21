@@ -186,6 +186,8 @@ function buildRfc5322Message(params: {
   fromName: string;
   toEmail: string;
   cc: string;
+  replyTo?: string;
+  autoSubmitted?: boolean;
   subject: string;
   body: string;
 }): string {
@@ -197,10 +199,13 @@ function buildRfc5322Message(params: {
       : `From: ${encodeMimeHeader(safeName)} <${params.fromEmail}>`
     : `From: <${params.fromEmail}>`;
 
+  // Note: Bcc is strictly sent via SMTP RCPT TO and NEVER written into RFC 5322 headers.
   const headers = [
     fromLine,
     `To: <${params.toEmail}>`,
     ...(params.cc ? [`Cc: <${params.cc}>`] : []),
+    ...(params.replyTo ? [`Reply-To: <${params.replyTo}>`] : []),
+    ...(params.autoSubmitted ? ['Auto-Submitted: auto-replied', 'Precedence: bulk'] : []),
     `Subject: ${encodeMimeHeader(params.subject)}`,
     `Date: ${new Date().toUTCString()}`,
     `Message-ID: <${crypto.randomUUID()}@${domain}>`,
@@ -797,6 +802,9 @@ async function sendSmtpOverTls(params: {
   fromName: string;
   toEmail: string;
   cc: string;
+  bcc?: string;
+  replyTo?: string;
+  autoSubmitted?: boolean;
   subject: string;
   body: string;
 }): Promise<ImapCheckOutcome> {
@@ -813,6 +821,7 @@ async function sendSmtpOverTls(params: {
       | 'mail_from'
       | 'rcpt_to'
       | 'rcpt_cc'
+      | 'rcpt_bcc'
       | 'data_cmd'
       | 'data_body' = 'greeting';
     let activeSocket: net.Socket | tls.TLSSocket;
@@ -949,6 +958,9 @@ async function sendSmtpOverTls(params: {
             if (params.cc) {
               stage = 'rcpt_cc';
               sock.write(`RCPT TO:<${params.cc}>\r\n`);
+            } else if (params.bcc) {
+              stage = 'rcpt_bcc';
+              sock.write(`RCPT TO:<${params.bcc}>\r\n`);
             } else {
               stage = 'data_cmd';
               sock.write('DATA\r\n');
@@ -956,6 +968,18 @@ async function sendSmtpOverTls(params: {
           } else if (stage === 'rcpt_cc') {
             if (code !== 250 && code !== 251) {
               finish({ok: false, code: 'CONNECT_FAILED', message: 'Kopie-Adresse (Cc) wurde vom SMTP-Server abgelehnt.'});
+              return;
+            }
+            if (params.bcc) {
+              stage = 'rcpt_bcc';
+              sock.write(`RCPT TO:<${params.bcc}>\r\n`);
+            } else {
+              stage = 'data_cmd';
+              sock.write('DATA\r\n');
+            }
+          } else if (stage === 'rcpt_bcc') {
+            if (code !== 250 && code !== 251) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'Blindkopie-Adresse (Bcc) wurde vom SMTP-Server abgelehnt.'});
               return;
             }
             stage = 'data_cmd';
@@ -971,6 +995,8 @@ async function sendSmtpOverTls(params: {
               fromName: params.fromName,
               toEmail: params.toEmail,
               cc: params.cc,
+              replyTo: params.replyTo,
+              autoSubmitted: params.autoSubmitted,
               subject: params.subject,
               body: params.body,
             });
@@ -1840,6 +1866,9 @@ async function createApp() {
     const fromName = typeof reqBody.fromName === 'string' ? reqBody.fromName.replace(CONTROL_CHAR_GLOBAL_REGEX, '').trim().slice(0, 128) : '';
     const toEmail = typeof reqBody.toEmail === 'string' ? reqBody.toEmail.trim() : '';
     const cc = typeof reqBody.cc === 'string' ? reqBody.cc.trim() : '';
+    const bcc = typeof reqBody.bcc === 'string' ? reqBody.bcc.trim() : '';
+    const replyTo = typeof reqBody.replyTo === 'string' ? reqBody.replyTo.trim() : '';
+    const autoSubmitted = reqBody.autoSubmitted === true;
     const subject = typeof reqBody.subject === 'string' ? reqBody.subject.replace(CONTROL_CHAR_GLOBAL_REGEX, '').trim().slice(0, 250) : '';
     const mailBody = typeof reqBody.body === 'string' ? reqBody.body : '';
 
@@ -1863,6 +1892,14 @@ async function createApp() {
       res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Kopie-Adresse (Cc).'});
       return;
     }
+    if (bcc && (!EMAIL_REGEX.test(bcc) || CONTROL_CHAR_REGEX.test(bcc))) {
+      res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Blindkopie-Adresse (Bcc).'});
+      return;
+    }
+    if (replyTo && (!EMAIL_REGEX.test(replyTo) || CONTROL_CHAR_REGEX.test(replyTo))) {
+      res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Antwort-an-Adresse (Reply-To).'});
+      return;
+    }
     if (!subject) {
       res.status(400).json({ok: false, code: 'INVALID_SUBJECT', message: 'Bitte gib einen Betreff ein.'});
       return;
@@ -1884,6 +1921,9 @@ async function createApp() {
       fromName,
       toEmail,
       cc,
+      bcc: bcc || undefined,
+      replyTo: replyTo || undefined,
+      autoSubmitted,
       subject,
       body: mailBody,
     });

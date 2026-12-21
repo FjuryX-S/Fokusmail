@@ -20,6 +20,7 @@ export default defineConfig({
         'src/lib/imapActions.ts',
         'src/lib/serverSync.ts',
         'src/lib/learnedFilters.ts',
+        'src/lib/bulkActions.ts',
         'src/lib/notifications.ts',
         'src/lib/permissions.ts',
         'src/lib/providers.ts',

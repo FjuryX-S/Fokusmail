@@ -28,6 +28,8 @@ import {
   Users,
   X,
   ChevronDown,
+  Mail,
+  StarOff,
 } from 'lucide-react';
 import {AccountsView} from './components/AccountsView';
 import {ComposeDraft, ComposeModal} from './components/ComposeModal';
@@ -73,6 +75,7 @@ import {
   getEffectiveServerSorting,
   matchesOtherFolder,
 } from './lib/serverSorting';
+import {applyBulkAction, restoreMessages, type BulkAction} from './lib/bulkActions';
 import {countMovedMessages, deriveSenderRules} from './lib/learnedFilters';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {PermissionsModal} from './components/PermissionsModal';
@@ -1430,49 +1433,35 @@ export default function App() {
   // Bulk actions for multi-select
   const clearSelection = () => setSelectedIds(new Set());
 
-  const handleBulkAction = (
-    action: 'read' | 'star' | 'archive' | 'delete' | 'relevant' | 'other'
-  ) => {
+  const handleBulkAction = (action: BulkAction) => {
     if (selectedIds.size === 0) return;
-    const count = selectedIds.size;
-    setMessages((prev) =>
-      prev.map((m) => {
-        if (!selectedIds.has(m.id)) return m;
-        switch (action) {
-          case 'read':
-            return {...m, isRead: true};
-          case 'star':
-            return {...m, isStarred: true};
-          case 'archive':
-            return {...m, folder: 'archive', snoozedUntil: undefined};
-          case 'delete':
-            return {...m, folder: 'trash', snoozedUntil: undefined};
-          case 'relevant':
-            return {
-              ...m,
-              category: 'relevant',
-              smartCategory: 'relevant',
-              categorySource: 'manual',
-              categoryReason: 'Mehrfachauswahl',
-            };
-          case 'other':
-            return {
-              ...m,
-              category: 'other',
-              smartCategory: 'other',
-              categorySource: 'manual',
-              categoryReason: 'Mehrfachauswahl',
-            };
-          default:
-            return m;
-        }
-      })
-    );
-    if (selectedMailId && selectedIds.has(selectedMailId) && (action === 'archive' || action === 'delete')) {
-      setSelectedMailId(null);
-    }
+    const ids = selectedIds;
+    const before = messages.filter((m) => ids.has(m.id));
+    setMessages((prev) => applyBulkAction(prev, ids, action));
+    const leavesList = ['archive', 'delete', 'spam', 'inbox'].includes(action);
+    if (selectedMailId && ids.has(selectedMailId) && leavesList) setSelectedMailId(null);
     clearSelection();
-    showToast({title: `${count} Nachrichten aktualisiert`});
+    showToast({
+      title: `${before.length} Nachrichten aktualisiert`,
+      actionLabel: 'Rückgängig',
+      onAction: () => {
+        setMessages((prev) => restoreMessages(prev, before));
+        setToast(null);
+      },
+    });
+  };
+
+  /** Permanently deletes the selection (only offered inside the trash). */
+  const handleBulkDeleteForever = () => {
+    const ids = selectedIds;
+    if (ids.size === 0) return;
+    if (!window.confirm(`${ids.size} Nachrichten endgültig löschen? Das lässt sich nicht rückgängig machen.`)) return;
+    for (const id of ids) serverSyncRef.current = addDeleteIntent(serverSyncRef.current, id);
+    void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current);
+    setMessages((prev) => prev.filter((m) => !ids.has(m.id)));
+    if (selectedMailId && ids.has(selectedMailId)) setSelectedMailId(null);
+    clearSelection();
+    showToast({title: `${ids.size} Nachrichten endgültig gelöscht`});
   };
 
   const openCompose = useCallback(
@@ -3110,6 +3099,11 @@ export default function App() {
   useBackLayer(filterPanelOpen, () => setFilterPanelOpen(false));
   useBackLayer(viewFilterOpen, () => setViewFilterOpen(false));
   useBackLayer(selectedIds.size > 0, () => setSelectedIds(new Set()));
+
+  // A selection never survives a change of list, so actions only hit visible mails.
+  useEffect(() => {
+    setSelectedIds((prev) => (prev.size > 0 ? new Set() : prev));
+  }, [activeFolder, activeView, activeAccountId, activeMailbox, searchQuery]);
   useBackLayer(selectedMailId !== null, () => setSelectedMailId(null));
   useBackLayer(Boolean(searchQuery) || hasActiveFilters, () => {
     setSearchQuery('');
@@ -3705,62 +3699,63 @@ export default function App() {
 
               {/* Bulk Selection Bar */}
               {selectedIds.size > 0 && (
-                <div className="px-3 py-2 bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex flex-wrap items-center justify-between gap-2 text-xs font-medium shrink-0">
-                  <span className="tabular-nums font-semibold">
-                    {selectedIds.size} ausgewählt
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleBulkAction('read')}
-                      title="Als gelesen markieren"
-                      className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
-                    >
-                      <CheckCheck className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleBulkAction('star')}
-                      title="Markieren"
-                      className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
-                    >
-                      <Star className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleBulkAction('archive')}
-                      title="Archivieren"
-                      className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
-                    >
-                      <Archive className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleBulkAction(
-                          primaryActiveCat === 'relevant' ? 'other' : 'relevant'
-                        )
-                      }
-                      title="Relevant / Sonstiges wechseln"
-                      className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
-                    >
-                      <ArrowLeftRight className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleBulkAction('delete')}
-                      title="Löschen"
-                      className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                <div className="px-2 py-2 bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] text-xs font-medium shrink-0">
+                  <div className="flex items-center justify-between gap-2 px-1 pb-1">
                     <button
                       type="button"
                       onClick={clearSelection}
-                      className="ml-1 px-2 py-1 rounded-full hover:bg-black/10 font-semibold cursor-pointer"
+                      aria-label="Auswahl beenden"
+                      className="flex items-center gap-2 py-1.5 font-semibold cursor-pointer"
                     >
-                      Fertig
+                      <X className="h-4 w-4" />
+                      <span className="tabular-nums">{selectedIds.size} ausgewählt</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIds(new Set(visibleMessages.map((m) => m.id)))}
+                      className="px-3 py-1.5 rounded-full hover:bg-black/10 font-semibold cursor-pointer"
+                    >
+                      Alle auswählen
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        {label: 'Gelesen', Icon: CheckCheck, run: () => handleBulkAction('read')},
+                        {label: 'Ungelesen', Icon: Mail, run: () => handleBulkAction('unread')},
+                        {label: 'Stern', Icon: Star, run: () => handleBulkAction('star')},
+                        {label: 'Stern weg', Icon: StarOff, run: () => handleBulkAction('unstar')},
+                        activeFolder === 'trash' || activeFolder === 'spam' || activeFolder === 'archive'
+                          ? {label: 'Posteingang', Icon: Inbox, run: () => handleBulkAction('inbox')}
+                          : {label: 'Archiv', Icon: Archive, run: () => handleBulkAction('archive')},
+                        activeFolder === 'spam'
+                          ? null
+                          : {label: 'Spam', Icon: ShieldAlert, run: () => handleBulkAction('spam')},
+                        activeFolder === 'inbox'
+                          ? {
+                              label: primaryActiveCat === 'relevant' ? 'Sonstiges' : 'Relevant',
+                              Icon: ArrowLeftRight,
+                              run: () =>
+                                handleBulkAction(primaryActiveCat === 'relevant' ? 'other' : 'relevant'),
+                            }
+                          : null,
+                        activeFolder === 'trash'
+                          ? {label: 'Endgültig', Icon: Trash2, run: handleBulkDeleteForever}
+                          : {label: 'Löschen', Icon: Trash2, run: () => handleBulkAction('delete')},
+                      ] as const
+                    ).map((item) =>
+                      item ? (
+                        <button
+                          key={item.label}
+                          type="button"
+                          onClick={item.run}
+                          className="min-h-[44px] rounded-2xl flex flex-col items-center justify-center gap-0.5 hover:bg-black/10 active:bg-black/15 cursor-pointer"
+                        >
+                          <item.Icon className="h-4 w-4" />
+                          <span className="text-[11px] leading-tight">{item.label}</span>
+                        </button>
+                      ) : null
+                    )}
                   </div>
                 </div>
               )}

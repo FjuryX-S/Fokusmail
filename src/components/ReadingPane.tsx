@@ -28,6 +28,7 @@ import {
 import {SMART_CATEGORY_LABELS} from '../lib/categorizer';
 import {formatFullDateTime} from '../lib/format';
 import {buildSafeMailDocument} from '../lib/htmlMailRenderer';
+import {useBackLayer} from '../hooks/useBackLayer';
 import {
   analyzeMessageLocally,
   detectPhishingSignals,
@@ -165,6 +166,13 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   );
 
   const allowImagesNow = !blockExternalImages || imagesAllowedOnce;
+
+  // Back gesture closes overlays inside the reader first
+  useBackLayer(showMoveMenu, () => setShowMoveMenu(false));
+  useBackLayer(showSnoozeMenu, () => setShowSnoozeMenu(false));
+  useBackLayer(activeAttachment !== null, () => setActiveAttachment(null));
+  useBackLayer(fullscreenHtml, () => setFullscreenHtml(false));
+  useBackLayer(pendingExternalLink !== null, () => setPendingExternalLink(null));
 
   // Display width (for the iframe height estimate); updated on rotation / window resize
   const [viewportWidth, setViewportWidth] = useState(() =>

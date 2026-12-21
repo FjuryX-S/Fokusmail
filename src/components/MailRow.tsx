@@ -1,4 +1,5 @@
 import React, {useRef, useState} from 'react';
+import {useBackLayer} from '../hooks/useBackLayer';
 import {
   Archive,
   ArrowLeftRight,
@@ -99,6 +100,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
 }) => {
   const [swipeDir, setSwipeDir] = useState<'none' | 'left' | 'right'>('none');
   const [menuOpen, setMenuOpen] = useState(false);
+  useBackLayer(menuOpen, () => setMenuOpen(false));
   const startRef = useRef<{x: number; y: number; locked: boolean; horizontal: boolean} | null>(null);
   const foregroundRef = useRef<HTMLDivElement | null>(null);
   const swipeOffsetRef = useRef(0);

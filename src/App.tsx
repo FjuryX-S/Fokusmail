@@ -28,6 +28,7 @@ import {
 import {AccountsView} from './components/AccountsView';
 import {ComposeDraft, ComposeModal} from './components/ComposeModal';
 import {MailRow} from './components/MailRow';
+import {useBackLayer} from './hooks/useBackLayer';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {PermissionsModal} from './components/PermissionsModal';
 import {PWAInstallButton} from './components/PWAInstallButton';
@@ -2342,6 +2343,26 @@ export default function App() {
   }, [activeView]);
 
   const isFocusedTabSelected = navView === 'relevant' || navView === 'other';
+
+  // System back gesture / back button: close the topmost layer instead of leaving the app.
+  // Layers close in the reverse order of opening. With nothing open, back exits as usual.
+  useBackLayer(composeOpen, () => setComposeOpen(false));
+  useBackLayer(permissionsModalOpen, () => setPermissionsModalOpen(false));
+  useBackLayer(mobileDrawerOpen, () => setMobileDrawerOpen(false));
+  useBackLayer(filterPanelOpen, () => setFilterPanelOpen(false));
+  useBackLayer(viewFilterOpen, () => setViewFilterOpen(false));
+  useBackLayer(selectedIds.size > 0, () => setSelectedIds(new Set()));
+  useBackLayer(selectedMailId !== null, () => setSelectedMailId(null));
+  useBackLayer(Boolean(searchQuery) || hasActiveFilters, () => {
+    setSearchQuery('');
+    setSearchFilters(EMPTY_SEARCH_FILTERS);
+    setFilterPanelOpen(false);
+  });
+  useBackLayer(section !== 'mail', () => switchSection('mail'));
+  useBackLayer(
+    section === 'mail' && (activeFolder !== 'inbox' || activeView !== 'relevant'),
+    () => switchFolder('inbox')
+  );
 
   // Reusable navigation sidebar content (desktop + mobile drawer)
   const renderNavContent = (onAfterSelect?: () => void) => (

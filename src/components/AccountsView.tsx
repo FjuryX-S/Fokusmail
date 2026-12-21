@@ -1,4 +1,5 @@
 import React, {useState} from 'react';
+import {useBackLayer} from '../hooks/useBackLayer';
 import {
   AlertCircle,
   Check,
@@ -102,6 +103,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [loginSaveCreds, setLoginSaveCreds] = useState(true);
   const [loginCheckSmtp, setLoginCheckSmtp] = useState(true);
   const [loginBusy, setLoginBusy] = useState(false);
+
+  useBackLayer(showAdd, () => setShowAdd(false));
+  useBackLayer(loginAccount !== null, () => setLoginAccount(null));
   const [loginError, setLoginError] = useState('');
   const [loginSuccess, setLoginSuccess] = useState('');
   const [loginOfflineReady, setLoginOfflineReady] = useState(false);

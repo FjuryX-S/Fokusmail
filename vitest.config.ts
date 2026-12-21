@@ -17,6 +17,8 @@ export default defineConfig({
         'src/lib/mailboxes.ts',
         'src/lib/imapList.ts',
         'src/lib/backStack.ts',
+        'src/lib/imapActions.ts',
+        'src/lib/serverSync.ts',
       ],
       reporter: ['text', 'html'],
     },

@@ -30,12 +30,23 @@ import {ComposeDraft, ComposeModal} from './components/ComposeModal';
 import {MailRow} from './components/MailRow';
 import {useBackLayer} from './hooks/useBackLayer';
 import {
+  buildMailboxSettings,
   findLocalSentDuplicate,
   getSyncMailboxes,
   isInboxPath,
   messageBelongsToMailbox,
   messageIdFor,
 } from './lib/mailboxes';
+import {applyServerActions, listMailboxes as listServerMailboxes} from './lib/imapClient';
+import {
+  EMPTY_SYNC_STATE,
+  addDeleteIntent,
+  applyBatchResults,
+  destinationPath,
+  planServerSync,
+  registerBaselines,
+  type SyncState,
+} from './lib/serverSync';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {PermissionsModal} from './components/PermissionsModal';
 import {PWAInstallButton} from './components/PWAInstallButton';
@@ -122,6 +133,7 @@ const STORAGE_KEYS = {
   settings: 'settings_v2',
   senders: 'senders_v2',
   suggestions: 'suggestions_v2',
+  serverSync: 'server_sync_v1',
 };
 
 const LEGACY_KEYS = {
@@ -267,6 +279,11 @@ export default function App() {
   const messagesSaveTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const syncInFlightRef = useRef(false);
+  const serverSyncRef = useRef<SyncState>(EMPTY_SYNC_STATE);
+  const serverFlushRunningRef = useRef(false);
+  const serverMailboxCacheRef = useRef<Map<string, SyncMailbox[]>>(new Map());
+  const messagesRef = useRef<MailMessage[]>([]);
+  const accountsRef = useRef<MailAccount[]>([]);
   const mailListRef = useRef<HTMLDivElement | null>(null);
   const pullStartYRef = useRef<number | null>(null);
   const pullStartXRef = useRef<number | null>(null);
@@ -288,8 +305,17 @@ export default function App() {
       loadEncrypted<Partial<AppSettings>>(STORAGE_KEYS.settings, LEGACY_KEYS.settings),
       loadEncrypted<SenderProfile[]>(STORAGE_KEYS.senders),
       loadEncrypted<LearningSuggestion[]>(STORAGE_KEYS.suggestions),
-    ]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions]) => {
+      loadEncrypted<SyncState>(STORAGE_KEYS.serverSync),
+    ]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions, savedServerSync]) => {
       if (!active) return;
+      if (
+        savedServerSync &&
+        typeof savedServerSync === 'object' &&
+        savedServerSync.baseline &&
+        Array.isArray(savedServerSync.deleteIntents)
+      ) {
+        serverSyncRef.current = savedServerSync;
+      }
       const loadedAcc = savedAcc ?? DEFAULT_ACCOUNTS;
       const loadedSettings: AppSettings = savedSettings
         ? {
@@ -367,6 +393,125 @@ export default function App() {
       }
     };
   }, [vaultReady, messages]);
+
+  // ---- Write-back of local changes to the IMAP server (read, star, move, delete) ----
+  const persistServerSync = useCallback((next: SyncState) => {
+    serverSyncRef.current = next;
+    void saveEncrypted(STORAGE_KEYS.serverSync, next);
+  }, []);
+
+  const flushServerSync = useCallback(async () => {
+    if (serverFlushRunningRef.current || syncInFlightRef.current) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    serverFlushRunningRef.current = true;
+    try {
+      const accs = accountsRef.current;
+      const needListing = new Set<string>();
+      const resolve = (acc: MailAccount, folder: MailFolder): string | null | undefined => {
+        if (folder === 'inbox') return 'INBOX';
+        const boxes = acc.mailboxes ?? serverMailboxCacheRef.current.get(acc.id);
+        if (!boxes) {
+          needListing.add(acc.id);
+          return undefined;
+        }
+        return destinationPath(folder, boxes);
+      };
+
+      let plan = planServerSync(messagesRef.current, accs, serverSyncRef.current, resolve);
+      if (needListing.size > 0) {
+        for (const accId of needListing) {
+          const acc = accs.find((a) => a.id === accId);
+          if (!acc) continue;
+          const creds = await loadAccountCredentials(acc.id);
+          if (!creds) continue;
+          const listed = await listServerMailboxes({
+            imapHost: acc.imapHost,
+            imapPort: acc.imapPort,
+            username: creds.username,
+            password: creds.password,
+          });
+          if (listed.ok) {
+            serverMailboxCacheRef.current.set(acc.id, buildMailboxSettings(listed.mailboxes));
+          }
+        }
+        needListing.clear();
+        plan = planServerSync(messagesRef.current, accs, serverSyncRef.current, resolve);
+      }
+      persistServerSync(plan.state);
+
+      for (const batch of plan.batches) {
+        const acc = accs.find((a) => a.id === batch.accountId);
+        if (!acc) continue;
+        const creds = await loadAccountCredentials(acc.id);
+        if (!creds) continue;
+        for (let i = 0; i < batch.items.length; i += 200) {
+          const part = {...batch, items: batch.items.slice(i, i + 200)};
+          const res = await applyServerActions({
+            imapHost: acc.imapHost,
+            imapPort: acc.imapPort,
+            username: creds.username,
+            password: creds.password,
+            mailbox: batch.path,
+            actions: part.items.map((it) => it.action),
+          });
+          if (!res.ok) break;
+          const existing = new Set(messagesRef.current.map((m) => m.id));
+          const outcome = applyBatchResults(
+            serverSyncRef.current,
+            part,
+            res.results,
+            accountsRef.current,
+            existing
+          );
+          persistServerSync(outcome.state);
+          const rekeyed = outcome.rekeyed;
+          const removed = new Set(outcome.removeIds);
+          if (Object.keys(rekeyed).length > 0 || removed.size > 0) {
+            for (const [oldId, newId] of Object.entries(rekeyed)) {
+              void loadEncryptedHtml(oldId).then((html) => {
+                if (html) void saveEncryptedHtmlBatch([{id: newId, html}]);
+              });
+            }
+            setMessages((prev) =>
+              prev
+                .filter((m) => !removed.has(m.id))
+                .map((m) => (rekeyed[m.id] ? {...m, id: rekeyed[m.id]} : m))
+            );
+            setSelectedMailId((cur) => (cur && rekeyed[cur] ? rekeyed[cur] : cur));
+          }
+        }
+      }
+    } catch {
+      // Network problems: the baseline keeps the differences, the next run retries.
+    } finally {
+      serverFlushRunningRef.current = false;
+    }
+  }, [persistServerSync]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+    accountsRef.current = accounts;
+  }, [messages, accounts]);
+
+  // New IMAP messages are "known on the server" as they arrive (rule moves at arrival stay local).
+  useEffect(() => {
+    if (!vaultReady) return;
+    const next = registerBaselines(messages, accounts, serverSyncRef.current);
+    if (next !== serverSyncRef.current) persistServerSync(next);
+  }, [vaultReady, messages, accounts, persistServerSync]);
+
+  // Send pending changes shortly after the last change (leaves room for "Undo") and when back online.
+  useEffect(() => {
+    if (!vaultReady || isSyncing) return;
+    const timer = window.setTimeout(() => void flushServerSync(), 5000);
+    return () => window.clearTimeout(timer);
+  }, [vaultReady, messages, accounts, isSyncing, flushServerSync]);
+
+  useEffect(() => {
+    const onOnline = () => void flushServerSync();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [flushServerSync]);
 
   useEffect(() => {
     if (!vaultReady) return;
@@ -961,6 +1106,8 @@ export default function App() {
       const prevMsg = messages.find((m) => m.id === id);
       if (!prevMsg) return;
       if (prevMsg.folder === 'trash') {
+        serverSyncRef.current = addDeleteIntent(serverSyncRef.current, id);
+        void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current);
         setMessages((prev) => prev.filter((m) => m.id !== id));
         if (selectedMailId === id) setSelectedMailId(null);
         showToast({title: 'Endgültig gelöscht'});
@@ -2264,6 +2411,7 @@ export default function App() {
     const nextMsgs = Array.isArray(payload.messages) ? payload.messages : messages;
     const nextSuggestions = Array.isArray(payload.suggestions) ? payload.suggestions : [];
 
+    persistServerSync(EMPTY_SYNC_STATE);
     setAccounts(nextAcc);
     setSettings(nextSettings);
     setSenderProfiles(nextSenders);
@@ -2281,6 +2429,7 @@ export default function App() {
       DEFAULT_SETTINGS.sortingSensitivity,
       INITIAL_SENDERS
     );
+    persistServerSync(EMPTY_SYNC_STATE);
     setAccounts(INITIAL_ACCOUNTS);
     setRules(evaluated.rules);
     setMessages(evaluated.messages);
@@ -3402,6 +3551,7 @@ export default function App() {
                   DEFAULT_SETTINGS.sortingSensitivity,
                   DEFAULT_SENDERS
                 );
+                persistServerSync(EMPTY_SYNC_STATE);
                 setAccounts(DEFAULT_ACCOUNTS);
                 setRules(evaluated.rules);
                 setMessages(evaluated.messages);

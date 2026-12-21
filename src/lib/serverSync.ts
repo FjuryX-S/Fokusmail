@@ -1,0 +1,314 @@
+/**
+ * Planning of server write-back.
+ *
+ * The app keeps a "baseline" per IMAP message: where it lives on the server and
+ * which state (folder, read, star) the server is known to have. Comparing the
+ * current messages with that baseline yields exactly the actions still to be
+ * sent. Because the baseline is persisted, nothing is lost on app restarts and
+ * failed transfers are simply retried with the next run.
+ */
+
+import type {MailAccount, MailFolder, MailMessage, SyncMailbox} from '../types/mail';
+import type {ServerAction, ServerActionResult} from './imapActions';
+import {isInboxPath, mailboxKey, messageIdFor} from './mailboxes';
+
+export interface BaselineEntry {
+  accountId: string;
+  /** Server path of the mailbox the message currently lives in. */
+  path: string;
+  /** Current UID there; null when unknown (e.g. server did not report the new UID after a move). */
+  uid: string | null;
+  folder: MailFolder;
+  isRead: boolean;
+  isStarred: boolean;
+}
+
+export interface SyncState {
+  baseline: Record<string, BaselineEntry>;
+  /** Message ids the user permanently deleted (to be expunged on the server). */
+  deleteIntents: string[];
+}
+
+export const EMPTY_SYNC_STATE: SyncState = {baseline: {}, deleteIntents: []};
+
+export interface MessageLocation {
+  account: MailAccount;
+  path: string;
+  uid: string;
+}
+
+/** Finds account, mailbox path and UID for an IMAP message id (null for demo / local messages). */
+export function locateMessage(id: string, accounts: MailAccount[]): MessageLocation | null {
+  if (!id.startsWith('imap-')) return null;
+  let best: MessageLocation | null = null;
+  let bestLen = -1;
+  for (const account of accounts) {
+    const prefix = `imap-${account.id}-`;
+    if (!id.startsWith(prefix) || account.id.length <= bestLen) continue;
+    const rest = id.slice(prefix.length);
+    if (/^\d+$/.test(rest)) {
+      best = {account, path: 'INBOX', uid: rest};
+      bestLen = account.id.length;
+      continue;
+    }
+    const m = /^(m[0-9a-z]+)~(\d+)$/.exec(rest);
+    if (!m) continue;
+    const box = (account.mailboxes ?? []).find((b) => mailboxKey(b.path) === m[1]);
+    if (box) {
+      best = {account, path: box.path, uid: m[2]};
+      bestLen = account.id.length;
+    }
+  }
+  return best;
+}
+
+const FOLDER_ROLE: Partial<Record<MailFolder, SyncMailbox['role']>> = {
+  inbox: 'inbox',
+  sent: 'sent',
+  drafts: 'drafts',
+  trash: 'trash',
+  spam: 'junk',
+  archive: 'archive',
+};
+
+/** Server mailbox that represents a FokusMail folder, or null if there is none (e.g. "starred"). */
+export function destinationPath(
+  folder: MailFolder,
+  mailboxes: SyncMailbox[] | undefined
+): string | null {
+  const role = FOLDER_ROLE[folder];
+  if (!role) return null;
+  if (role === 'inbox') return 'INBOX';
+  const box = (mailboxes ?? []).find((b) => b.role === role);
+  return box ? box.path : null;
+}
+
+export interface PlannedItem {
+  msgId: string;
+  kind: 'flags' | 'move' | 'delete';
+  action: ServerAction;
+  /** Values that will be on the server once this action succeeded. */
+  sent: {isRead?: boolean; isStarred?: boolean; folder?: MailFolder; dest?: string};
+}
+
+export interface PlannedBatch {
+  accountId: string;
+  path: string;
+  items: PlannedItem[];
+}
+
+export interface PlanResult {
+  state: SyncState;
+  batches: PlannedBatch[];
+}
+
+function samePath(a: string, b: string): boolean {
+  return a === b || (isInboxPath(a) && isInboxPath(b));
+}
+
+/**
+ * Compares messages with the baseline.
+ * `resolveDest` maps (account, folder) to a server path (see destinationPath);
+ * null = no server counterpart (stays local), undefined = not known yet (retry later).
+ */
+export function planServerSync(
+  messages: MailMessage[],
+  accounts: MailAccount[],
+  state: SyncState,
+  resolveDest: (account: MailAccount, folder: MailFolder) => string | null | undefined
+): PlanResult {
+  const baseline: Record<string, BaselineEntry> = {};
+  const batches = new Map<string, PlannedBatch>();
+  const seen = new Set<string>();
+
+  const push = (entry: BaselineEntry, item: PlannedItem) => {
+    const key = `${entry.accountId}\u0000${entry.path}`;
+    let batch = batches.get(key);
+    if (!batch) {
+      batch = {accountId: entry.accountId, path: entry.path, items: []};
+      batches.set(key, batch);
+    }
+    batch.items.push(item);
+  };
+
+  for (const msg of messages) {
+    const loc = locateMessage(msg.id, accounts);
+    if (!loc) continue;
+    seen.add(msg.id);
+    const prev = state.baseline[msg.id];
+    if (!prev) {
+      baseline[msg.id] = {
+        accountId: loc.account.id,
+        path: loc.path,
+        uid: loc.uid,
+        folder: msg.folder,
+        isRead: msg.isRead,
+        isStarred: msg.isStarred,
+      };
+      continue;
+    }
+
+    let entry = {...prev};
+    if (entry.uid !== null) {
+      const flags: ServerAction = {op: 'flags', uid: entry.uid};
+      let flagsChanged = false;
+      if (msg.isRead !== entry.isRead) {
+        flags.seen = msg.isRead;
+        flagsChanged = true;
+      }
+      if (msg.isStarred !== entry.isStarred) {
+        flags.flagged = msg.isStarred;
+        flagsChanged = true;
+      }
+      if (flagsChanged) {
+        push(entry, {
+          msgId: msg.id,
+          kind: 'flags',
+          action: flags,
+          sent: {
+            isRead: flags.op === 'flags' ? flags.seen : undefined,
+            isStarred: flags.op === 'flags' ? flags.flagged : undefined,
+          },
+        });
+      }
+    } else {
+      // Location unknown: nothing can be sent, just follow local state.
+      entry = {...entry, isRead: msg.isRead, isStarred: msg.isStarred};
+    }
+
+    if (msg.folder !== entry.folder) {
+      const dest = resolveDest(loc.account, msg.folder);
+      if (dest === undefined) {
+        // Destination unknown for now: keep the difference so it is sent later.
+      } else if (dest === null || entry.uid === null || samePath(dest, entry.path)) {
+        entry = {...entry, folder: msg.folder};
+      } else {
+        push(entry, {
+          msgId: msg.id,
+          kind: 'move',
+          action: {op: 'move', uid: entry.uid, dest},
+          sent: {folder: msg.folder, dest},
+        });
+      }
+    }
+    baseline[msg.id] = entry;
+  }
+
+  // Permanent deletes the user asked for.
+  const intents: string[] = [];
+  for (const id of state.deleteIntents) {
+    if (seen.has(id)) continue; // message is back (e.g. restored) -> intent void
+    const entry = state.baseline[id];
+    if (!entry || entry.uid === null || !accounts.some((a) => a.id === entry.accountId)) continue;
+    push(entry, {msgId: id, kind: 'delete', action: {op: 'delete', uid: entry.uid}, sent: {}});
+    baseline[id] = entry;
+    intents.push(id);
+  }
+
+  return {state: {baseline, deleteIntents: intents}, batches: [...batches.values()]};
+}
+
+export interface ApplyOutcome {
+  state: SyncState;
+  /** old id -> new id for messages that received a new UID by moving. */
+  rekeyed: Record<string, string>;
+  /** ids to drop locally (moved without known UID into a synchronized mailbox, or id clash). */
+  removeIds: string[];
+}
+
+/** Folds server results into the baseline. Failed actions stay pending (retried next time). */
+export function applyBatchResults(
+  state: SyncState,
+  batch: PlannedBatch,
+  results: ServerActionResult[],
+  accounts: MailAccount[],
+  existingIds: Set<string>
+): ApplyOutcome {
+  const baseline = {...state.baseline};
+  let deleteIntents = [...state.deleteIntents];
+  const rekeyed: Record<string, string> = {};
+  const removeIds: string[] = [];
+  const account = accounts.find((a) => a.id === batch.accountId);
+
+  batch.items.forEach((item, i) => {
+    const res = results[i];
+    if (!res || !(res.ok || res.code === 'NOT_FOUND')) return;
+    const entry = baseline[item.msgId];
+    if (!entry) return;
+    const gone = !res.ok; // NOT_FOUND: stop retrying, treat as settled
+
+    if (item.kind === 'delete') {
+      delete baseline[item.msgId];
+      deleteIntents = deleteIntents.filter((id) => id !== item.msgId);
+      return;
+    }
+    if (item.kind === 'flags') {
+      baseline[item.msgId] = {
+        ...entry,
+        isRead: item.sent.isRead ?? entry.isRead,
+        isStarred: item.sent.isStarred ?? entry.isStarred,
+        uid: gone ? null : entry.uid,
+      };
+      return;
+    }
+    // move
+    const dest = item.sent.dest as string;
+    const folder = item.sent.folder as MailFolder;
+    if (gone) {
+      baseline[item.msgId] = {...entry, folder, uid: null};
+      return;
+    }
+    if (res.newUid) {
+      const newId = messageIdFor(batch.accountId, dest, res.newUid);
+      delete baseline[item.msgId];
+      if (existingIds.has(newId) || newId === item.msgId) {
+        removeIds.push(item.msgId);
+        return;
+      }
+      baseline[newId] = {...entry, path: dest, uid: res.newUid, folder};
+      rekeyed[item.msgId] = newId;
+      existingIds.add(newId);
+      return;
+    }
+    const destSynced = (account?.mailboxes ?? []).some((b) => b.enabled && samePath(b.path, dest));
+    if (destSynced) {
+      // The next sync imports the copy from the destination; drop the old local one.
+      delete baseline[item.msgId];
+      removeIds.push(item.msgId);
+    } else {
+      baseline[item.msgId] = {...entry, path: dest, uid: null, folder};
+    }
+  });
+
+  return {state: {baseline, deleteIntents}, rekeyed, removeIds};
+}
+
+/** Registers a permanent delete; ignored for ids the baseline does not know. */
+export function addDeleteIntent(state: SyncState, id: string): SyncState {
+  if (!state.baseline[id] || state.deleteIntents.includes(id)) return state;
+  return {...state, deleteIntents: [...state.deleteIntents, id]};
+}
+
+/** Adds baseline entries for new IMAP messages (their current state counts as "on the server"). */
+export function registerBaselines(
+  messages: MailMessage[],
+  accounts: MailAccount[],
+  state: SyncState
+): SyncState {
+  let next: Record<string, BaselineEntry> | null = null;
+  for (const msg of messages) {
+    if (state.baseline[msg.id] || !msg.id.startsWith('imap-')) continue;
+    const loc = locateMessage(msg.id, accounts);
+    if (!loc) continue;
+    if (!next) next = {...state.baseline};
+    next[msg.id] = {
+      accountId: loc.account.id,
+      path: loc.path,
+      uid: loc.uid,
+      folder: msg.folder,
+      isRead: msg.isRead,
+      isStarred: msg.isStarred,
+    };
+  }
+  return next ? {...state, baseline: next} : state;
+}

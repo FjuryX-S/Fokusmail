@@ -49,6 +49,14 @@ interface FokusMailNativeAPI {
     username: string;
     password: string;
   }): Promise<FokusMailNativeResult>;
+  applyActions(options: {
+    host: string;
+    port: number;
+    username: string;
+    password: string;
+    mailbox: string;
+    actions: ServerAction[];
+  }): Promise<FokusMailNativeResult & {results?: unknown}>;
   fetchInbox(options: {
     host: string;
     port: number;
@@ -79,6 +87,8 @@ interface FokusMailNativeAPI {
   openNotificationSettings(): Promise<void>;
   openBatterySettings(): Promise<void>;
 }
+
+import type {ServerAction, ServerActionResult} from './imapActions';
 
 const FokusMailNative = registerPlugin<FokusMailNativeAPI>('FokusMailNative');
 
@@ -1221,4 +1231,88 @@ export async function deleteAccountCredentials(accountId: string): Promise<void>
   const next = {...existing};
   delete next[accountId];
   await saveEncrypted(CREDS_VAULT_KEY, next);
+}
+
+export interface ApplyActionsResponse {
+  ok: boolean;
+  status: string;
+  message: string;
+  results: ServerActionResult[];
+}
+
+function normalizeActionResults(raw: unknown): ServerActionResult[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ServerActionResult[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    if (typeof r.uid !== 'string' && typeof r.uid !== 'number') continue;
+    const code = r.code === 'NOT_FOUND' ? 'NOT_FOUND' : r.ok === true ? 'OK' : 'FAILED';
+    out.push({
+      uid: String(r.uid),
+      ok: r.ok === true,
+      newUid: typeof r.newUid === 'string' || typeof r.newUid === 'number' ? String(r.newUid) : undefined,
+      code,
+    });
+  }
+  return out;
+}
+
+/**
+ * Writes local changes (read, star, move, delete) of ONE mailbox back to the
+ * IMAP server. Per-message results tell which actions succeeded.
+ */
+export async function applyServerActions(
+  req: ImapVerifyRequest & {mailbox: string; actions: ServerAction[]}
+): Promise<ApplyActionsResponse> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const res = await FokusMailNative.applyActions({
+        host: req.imapHost,
+        port: req.imapPort,
+        username: req.username,
+        password: req.password,
+        mailbox: req.mailbox,
+        actions: req.actions,
+      });
+      if (res.ok) {
+        return {ok: true, status: 'ok', message: res.message || '', results: normalizeActionResults(res.results)};
+      }
+      return {ok: false, status: mapNativeStatus(res.code), message: res.message || 'Änderung nicht übertragen.', results: []};
+    } catch {
+      return {ok: false, status: 'server_error', message: 'Änderung nicht übertragen.', results: []};
+    }
+  }
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 70_000);
+  try {
+    const res = await fetch('/api/imap/actions', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Requested-With': 'FokusMail'},
+      body: JSON.stringify({
+        imapHost: req.imapHost,
+        imapPort: req.imapPort,
+        username: req.username,
+        password: req.password,
+        mailbox: req.mailbox,
+        actions: req.actions,
+      }),
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {ok: false, status: 'offline_no_server', message: 'Kein Mail-Sync-Server erreichbar.', results: []};
+    }
+    const data = (await res.json()) as {ok?: boolean; code?: string; message?: string; results?: unknown};
+    if (res.ok && data.ok) {
+      return {ok: true, status: 'ok', message: data.message || '', results: normalizeActionResults(data.results)};
+    }
+    return {ok: false, status: 'server_error', message: data.message || 'Änderung nicht übertragen.', results: []};
+  } catch {
+    return {ok: false, status: 'offline_no_server', message: 'Änderung nicht übertragen.', results: []};
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }

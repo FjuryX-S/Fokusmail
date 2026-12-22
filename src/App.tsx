@@ -77,6 +77,7 @@ import {
 } from './lib/serverSorting';
 import {newFolderPath, serverFolderFor} from './lib/serverFolders';
 import {simplifyStoredViews, viewsWithContent} from './lib/filterViews';
+import {BootScreen} from './components/BootScreen';
 import {createMailbox} from './lib/imapClient';
 import type {CreateFolderResult} from './components/NewFolderForm';
 import {applyBulkAction, restoreMessages, type BulkAction} from './lib/bulkActions';
@@ -256,6 +257,7 @@ function getMsgTimestamp(m: MailMessage): number {
 
 export default function App() {
   const [vaultReady, setVaultReady] = useState(false);
+  const [bootFailed, setBootFailed] = useState(false);
   const [accounts, setAccounts] = useState<MailAccount[]>(DEFAULT_ACCOUNTS);
   const [messages, setMessages] = useState<MailMessage[]>(DEFAULT_MESSAGES);
   const [rules, setRules] = useState<SortingRule[]>(DEFAULT_RULES);
@@ -408,7 +410,10 @@ export default function App() {
       setMessages(lightMsgs);
       if (savedSuggestions) setSuggestions(savedSuggestions);
       setVaultReady(true);
-    }));
+    })).catch(() => {
+      // Never continue with an empty state here: it would overwrite the stored data.
+      if (active) setBootFailed(true);
+    });
     return () => {
       active = false;
     };
@@ -3519,6 +3524,7 @@ export default function App() {
 
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-[var(--md-bg)] text-[var(--md-text)]">
+      {!vaultReady && <BootScreen failed={bootFailed} />}
       {/* Desktop Left Navigation Rail */}
       <aside className="hidden lg:flex w-[252px] shrink-0 flex-col bg-[var(--md-bg)] border-r border-[var(--md-outline)]">
         {renderNavContent()}

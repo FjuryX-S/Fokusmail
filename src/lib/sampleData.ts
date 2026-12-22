@@ -35,12 +35,8 @@ export const DEFAULT_VIEW_ORDER: SmartViewId[] = ALL_SMART_VIEWS.map((v) => v.id
 
 export const DEFAULT_VISIBLE_VIEWS: SmartViewId[] = [
   'relevant',
-  'priority',
   'other',
   'needs_reply',
-  'orders',
-  'events',
-  'newsletter',
   'attachments',
   'snoozed',
   'follow_ups',
@@ -71,6 +67,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   followUpDays: 3,
   visibleViews: DEFAULT_VISIBLE_VIEWS,
   viewOrder: DEFAULT_VIEW_ORDER,
+  viewsRevision: 1,
 };
 
 export const INITIAL_ACCOUNTS: MailAccount[] = [

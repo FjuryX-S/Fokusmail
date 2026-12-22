@@ -32,6 +32,7 @@ import {
   validateSecurePort,
 } from '../lib/security';
 import {MailAccount, ProviderId, SyncInterval, SyncMailbox} from '../types/mail';
+import type {CreateFolderResult} from './NewFolderForm';
 import {MailboxSettings} from './MailboxSettings';
 import {AccountServerSortingSettings} from './AccountServerSortingSettings';
 import {AccountSignatureSettings} from './AccountSignatureSettings';
@@ -48,6 +49,7 @@ interface AccountsViewProps {
   onDeleteAccount: (id: string) => void;
   /** Saves the folder selection of an account and synchronizes it. */
   onSaveMailboxes: (id: string, mailboxes: SyncMailbox[]) => void;
+  onCreateFolder: (accountId: string, name: string) => Promise<CreateFolderResult>;
 }
 
 const SYNC_LABELS: Record<SyncInterval, string> = {
@@ -76,6 +78,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   onUpdateAccount,
   onDeleteAccount,
   onSaveMailboxes,
+  onCreateFolder,
 }) => {
   // Add Account Modal state
   const [showAdd, setShowAdd] = useState(false);
@@ -611,6 +614,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               <MailboxSettings
                 account={acc}
                 onSave={(mailboxes) => onSaveMailboxes(acc.id, mailboxes)}
+                onCreateFolder={onCreateFolder}
                 onChangeSyncDepth={(syncDepth) => onUpdateAccount(acc.id, {syncDepth})}
               />
               <AccountServerSortingSettings

@@ -2,7 +2,8 @@ import {describe, expect, it} from 'vitest';
 import type {MailAccount, MailMessage, SortingRule, SyncMailbox} from '../../types/mail';
 import {applyRulesToMessages} from '../categorizer';
 import {deriveSenderRules} from '../learnedFilters';
-import {ownFolderOptions, serverFolderFor} from '../serverFolders';
+import {decodeImapUtf7} from '../mailboxes';
+import {encodeImapUtf7, newFolderPath, ownFolderOptions, serverFolderFor} from '../serverFolders';
 import {EMPTY_SYNC_STATE, planServerSync, registerBaselines, destinationPath} from '../serverSync';
 
 const boxes: SyncMailbox[] = [
@@ -78,5 +79,18 @@ describe('own folders', () => {
   it('a learned sender rule keeps the folder of the domain rule', () => {
     const moved = msg({category: 'other', categorySource: 'manual', categoryReason: 'Manuell verschoben'});
     expect(deriveSenderRules([moved], [rule]).rules[0].actions?.serverFolder).toBe('Amazon');
+  });
+});
+
+describe('new folder names', () => {
+  it.each(['Amazon', 'Bücher', 'A & B', 'Verträge/Ärzte', '日本'])('%s survives encoding', (name) => {
+    expect(decodeImapUtf7(encodeImapUtf7(name))).toBe(name);
+  });
+  it('uses the IMAP encoding', () => {
+    expect(encodeImapUtf7('Entwürfe')).toBe('Entw&APw-rfe');
+    expect(newFolderPath(' /Amazon/ ')).toEqual({path: 'Amazon'});
+  });
+  it.each(['', '  ', 'inbox', 'a*', 'a\nb', 'x'.repeat(101)])('rejects %j', (name) => {
+    expect(newFolderPath(name)).toHaveProperty('error');
   });
 });

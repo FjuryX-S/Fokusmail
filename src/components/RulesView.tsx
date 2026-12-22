@@ -23,10 +23,12 @@ import {
   SortingSensitivity,
   MailAccount,
 } from '../types/mail';
+import {NewFolderForm, type CreateFolderResult} from './NewFolderForm';
 import {ownFolderOptions} from '../lib/serverFolders';
 
 interface RulesViewProps {
   accounts: MailAccount[];
+  onCreateFolder: (accountId: string, name: string) => Promise<CreateFolderResult>;
   rules: SortingRule[];
   senderProfiles: SenderProfile[];
   suggestions: LearningSuggestion[];
@@ -78,6 +80,7 @@ export const RulesView: React.FC<RulesViewProps> = ({
   onDismissSuggestion,
   onUpdateSenderDisposition,
   accounts,
+  onCreateFolder,
 }) => {
   const [ruleName, setRuleName] = useState('');
   const [matchMode, setMatchMode] = useState<'all' | 'any'>('all');
@@ -504,12 +507,14 @@ export const RulesView: React.FC<RulesViewProps> = ({
                 />
               </div>
 
-              {ownFolders.length === 0 && (
-                <p className="text-xs text-[var(--md-text-muted)]">
-                  Eigene Ordner (z. B. „Amazon“) erscheinen hier, sobald du unter Konten → „Ordner
-                  synchronisieren“ die Ordner vom Server geladen hast.
-                </p>
-              )}
+              <NewFolderForm
+                accounts={accounts}
+                onCreate={onCreateFolder}
+                onCreated={(path) => {
+                  setServerFolder(path);
+                  setTargetFolder('');
+                }}
+              />
 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--md-text-secondary)]">

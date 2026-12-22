@@ -75,7 +75,9 @@ import {
   getEffectiveServerSorting,
   matchesOtherFolder,
 } from './lib/serverSorting';
-import {serverFolderFor} from './lib/serverFolders';
+import {newFolderPath, serverFolderFor} from './lib/serverFolders';
+import {createMailbox} from './lib/imapClient';
+import type {CreateFolderResult} from './components/NewFolderForm';
 import {applyBulkAction, restoreMessages, type BulkAction} from './lib/bulkActions';
 import {countMovedMessages, deriveSenderRules} from './lib/learnedFilters';
 import {OfflineIndicator} from './components/OfflineIndicator';
@@ -2839,6 +2841,47 @@ export default function App() {
     );
   };
 
+  /** Creates a folder on the server and adds it (enabled) to the account. */
+  const handleCreateFolder = async (accountId: string, name: string): Promise<CreateFolderResult> => {
+    const account = accounts.find((a) => a.id === accountId);
+    const parsed = newFolderPath(name);
+    if ('error' in parsed) return {ok: false, message: parsed.error};
+    const creds = account ? await loadAccountCredentials(account.id) : null;
+    if (!account || !creds) {
+      return {ok: false, message: 'Keine Zugangsdaten gespeichert. Bitte melde dich beim Konto erneut an.'};
+    }
+    const login = {
+      imapHost: account.imapHost,
+      imapPort: account.imapPort,
+      username: creds.username,
+      password: creds.password,
+    };
+    const created = await createMailbox({...login, mailbox: parsed.path});
+    if (!created.ok) return {ok: false, message: created.message};
+    const listed = await listServerMailboxes(login);
+    if (!listed.ok) {
+      return {ok: false, message: 'Ordner angelegt, aber die Ordnerliste konnte nicht geladen werden.'};
+    }
+    const boxes = buildMailboxSettings(listed.mailboxes, account.mailboxes);
+    // Some servers put new folders below a namespace such as "INBOX."
+    const box =
+      boxes.find((b) => b.path === parsed.path) ??
+      boxes.find((b) => b.path.endsWith(`.${parsed.path}`) || b.path.endsWith(`/${parsed.path}`));
+    if (!box) return {ok: false, message: 'Der neue Ordner wurde vom Server nicht zurückgemeldet.'};
+    setAccounts((prev) =>
+      prev.map((a) =>
+        a.id === accountId
+          ? {
+              ...a,
+              mailboxes: boxes.map((b) => (b.path === box.path ? {...b, enabled: true} : b)),
+              mailboxesLoadedAt: new Date().toISOString(),
+            }
+          : a
+      )
+    );
+    return {ok: true, path: box.path};
+  };
+
   const handleSaveMailboxes = (id: string, mailboxes: SyncMailbox[]) => {
     const target = accounts.find((a) => a.id === id);
     if (!target) return;
@@ -4381,6 +4424,7 @@ export default function App() {
           </>
         ) : section === 'rules' ? (
           <RulesView
+            onCreateFolder={handleCreateFolder}
             accounts={accounts}
             rules={rules}
             senderProfiles={senderProfiles}
@@ -4406,6 +4450,7 @@ export default function App() {
             onUpdateAccount={handleUpdateAccount}
             onDeleteAccount={handleDeleteAccount}
             onSaveMailboxes={handleSaveMailboxes}
+            onCreateFolder={handleCreateFolder}
           />
         ) : (
           <SettingsView

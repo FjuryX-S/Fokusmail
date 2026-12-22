@@ -237,6 +237,8 @@ interface BackupPayload {
 }
 
 const IS_BUILT_APP = import.meta.env.PROD || Capacitor.isNativePlatform();
+/** Minimum time the start animation stays on screen. */
+const BOOT_MIN_VISIBLE_MS = 2500;
 const DEFAULT_ACCOUNTS: MailAccount[] = IS_BUILT_APP ? [] : INITIAL_ACCOUNTS;
 const DEFAULT_MESSAGES: MailMessage[] = IS_BUILT_APP ? [] : INITIAL_MESSAGES;
 const DEFAULT_RULES: SortingRule[] = IS_BUILT_APP ? [] : INITIAL_RULES;
@@ -426,9 +428,19 @@ export default function App() {
       boot.classList.add('boot-failed');
       document.getElementById('boot-retry')?.addEventListener('click', () => window.location.reload());
     } else if (vaultReady) {
-      boot.classList.add('boot-out');
-      const timer = window.setTimeout(() => boot.remove(), 300);
-      return () => window.clearTimeout(timer);
+      // Keep the animation visible long enough to be seen; counted from the start of the page.
+      let removeTimer: number | undefined;
+      const fadeTimer = window.setTimeout(
+        () => {
+          boot.classList.add('boot-out');
+          removeTimer = window.setTimeout(() => boot.remove(), 300);
+        },
+        Math.max(0, BOOT_MIN_VISIBLE_MS - performance.now())
+      );
+      return () => {
+        window.clearTimeout(fadeTimer);
+        window.clearTimeout(removeTimer);
+      };
     }
   }, [vaultReady, bootFailed]);
 

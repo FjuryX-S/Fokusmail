@@ -16,6 +16,20 @@ export interface LearnedRules {
   conflicts: number;
 }
 
+/** Own folder of a matching domain rule, so that a learned sender rule does not hide it. */
+function domainFolder(rules: SortingRule[], sender: string): string | undefined {
+  const domain = sender.split('@')[1] ?? '';
+  return rules.find((r) => {
+    const pattern = r.pattern.toLowerCase();
+    return (
+      r.enabled &&
+      r.matchType === 'domain' &&
+      r.actions?.serverFolder &&
+      (domain === pattern || domain.endsWith(`.${pattern}`))
+    );
+  })?.actions?.serverFolder;
+}
+
 export function deriveSenderRules(
   messages: MailMessage[],
   rules: SortingRule[],
@@ -57,7 +71,11 @@ export function deriveSenderRules(
         pattern: sender,
         targetCategory: target,
         conditions: [{id: `c-${now}-${added}`, field: 'sender', operator: 'equals', value: sender}],
-        actions: {smartCategory: target},
+        actions: {
+          ...existing?.actions,
+          smartCategory: target,
+          serverFolder: existing?.actions?.serverFolder ?? domainFolder(rules, sender),
+        },
         createdAt: new Date(now).toISOString(),
         hitCount: 0,
       },

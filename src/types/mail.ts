@@ -233,6 +233,8 @@ export interface MailMessage {
   isRead: boolean;
   isStarred: boolean;
   isArchivedBeforeSnooze?: MailFolder;
+  /** Pending/assigned server folder of a rule; honoured while the mail stays in `folder`. */
+  moveTo?: {path: string; folder: MailFolder};
   snoozedUntil?: string; // ISO string
   followUpAt?: string; // ISO string (for sent emails waiting for reply)
   hasReplied?: boolean;
@@ -270,6 +272,8 @@ export interface RuleCondition {
 export interface RuleActions {
   smartCategory?: SmartCategory;
   targetFolder?: MailFolder;
+  /** Server path of an own mailbox folder (e.g. "Amazon") the mail is moved into. */
+  serverFolder?: string;
   markRead?: boolean;
   markStarred?: boolean;
   archive?: boolean;

@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {AlertCircle, ChevronDown, Loader2, RefreshCw} from 'lucide-react';
 import {listMailboxes, loadAccountCredentials} from '../lib/imapClient';
+import {NewFolderForm, type CreateFolderResult} from './NewFolderForm';
 import {
   ASSIGNABLE_FOLDERS,
   buildMailboxSettings,
@@ -23,6 +24,7 @@ interface MailboxSettingsProps {
   onSave: (mailboxes: SyncMailbox[]) => void;
   /** Updates how deeply automatic sync loads folders for this account. */
   onChangeSyncDepth?: (depth: MailboxSyncDepth) => void;
+  onCreateFolder: (accountId: string, name: string) => Promise<CreateFolderResult>;
 }
 
 const SYNC_DEPTH_OPTIONS: Array<{
@@ -61,6 +63,7 @@ export const MailboxSettings: React.FC<MailboxSettingsProps> = ({
   account,
   onSave,
   onChangeSyncDepth,
+  onCreateFolder,
 }) => {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -195,6 +198,13 @@ export const MailboxSettings: React.FC<MailboxSettingsProps> = ({
             )}
             {saved || draft ? 'Ordnerliste aktualisieren' : 'Ordner vom Server laden'}
           </button>
+
+          <NewFolderForm
+            accounts={[account]}
+            onCreate={onCreateFolder}
+            // An unsaved selection would hide the new folder again; drop it in favour of the server list.
+            onCreated={() => setDraft(null)}
+          />
 
           {error && (
             <div

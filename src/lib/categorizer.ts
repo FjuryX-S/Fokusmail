@@ -8,7 +8,9 @@ import {
   SmartCategory,
   SortingRule,
   SortingSensitivity,
+  MailAccount,
 } from '../types/mail';
+import {serverFolderFor} from './serverFolders';
 
 export interface ClassificationResult {
   category: MailCategory;
@@ -466,7 +468,7 @@ export function applyRulesToMessages(
   rules: SortingRule[],
   sensitivity: SortingSensitivity,
   senderProfiles: SenderProfile[] = [],
-  options?: {applyFolderActions?: boolean}
+  options?: {applyFolderActions?: boolean; accounts?: MailAccount[]}
 ): {messages: MailMessage[]; rules: SortingRule[]} {
   const hitMap = new Map<string, number>();
 
@@ -506,9 +508,20 @@ export function applyRulesToMessages(
     let nextRead = msg.isRead;
     let nextStarred = msg.isStarred;
     let nextLabels = msg.labels ? [...msg.labels] : [];
+    let moveTo = msg.moveTo;
 
     if (options?.applyFolderActions && res.appliedActions) {
-      if (res.appliedActions.targetFolder && msg.folder === 'inbox') {
+      const own =
+        msg.folder === 'inbox'
+          ? serverFolderFor(
+              options.accounts?.find((a) => a.id === msg.accountId),
+              res.appliedActions.serverFolder
+            )
+          : null;
+      if (own) {
+        moveTo = own;
+        nextFolder = own.folder;
+      } else if (res.appliedActions.targetFolder && msg.folder === 'inbox') {
         nextFolder = res.appliedActions.targetFolder;
       } else if (res.appliedActions.archive && msg.folder === 'inbox') {
         nextFolder = 'archive';
@@ -523,6 +536,7 @@ export function applyRulesToMessages(
     return {
       ...msg,
       folder: nextFolder,
+      ...(moveTo ? {moveTo} : {}),
       category: res.category,
       smartCategory: res.smartCategory,
       categoryScore: res.score,

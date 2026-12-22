@@ -204,7 +204,20 @@ export function planServerSync(
       entry = {...entry, isRead: msg.isRead, isStarred: msg.isStarred, category: msg.category};
     }
 
-    if (msg.folder !== entry.folder) {
+    const filed = msg.moveTo && msg.moveTo.folder === msg.folder ? msg.moveTo : null;
+    if (filed && entry.uid !== null) {
+      // A rule files this mail into an own folder of the mailbox.
+      if (samePath(filed.path, entry.path)) {
+        entry = {...entry, folder: msg.folder};
+      } else {
+        push(entry, {
+          msgId: msg.id,
+          kind: 'move',
+          action: {op: 'move', uid: entry.uid, dest: filed.path},
+          sent: {folder: msg.folder, dest: filed.path},
+        });
+      }
+    } else if (msg.folder !== entry.folder) {
       const dest = resolveDest(loc.account, msg.folder);
       if (dest === undefined) {
         // Destination unknown for now: keep the difference so it is sent later.

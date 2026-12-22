@@ -21,9 +21,14 @@ import {
   SmartCategory,
   SortingRule,
   SortingSensitivity,
+  MailAccount,
 } from '../types/mail';
+import {NewFolderForm, type CreateFolderResult} from './NewFolderForm';
+import {ownFolderOptions} from '../lib/serverFolders';
 
 interface RulesViewProps {
+  accounts: MailAccount[];
+  onCreateFolder: (accountId: string, name: string) => Promise<CreateFolderResult>;
   rules: SortingRule[];
   senderProfiles: SenderProfile[];
   suggestions: LearningSuggestion[];
@@ -74,6 +79,8 @@ export const RulesView: React.FC<RulesViewProps> = ({
   onAcceptSuggestion,
   onDismissSuggestion,
   onUpdateSenderDisposition,
+  accounts,
+  onCreateFolder,
 }) => {
   const [ruleName, setRuleName] = useState('');
   const [matchMode, setMatchMode] = useState<'all' | 'any'>('all');
@@ -82,6 +89,8 @@ export const RulesView: React.FC<RulesViewProps> = ({
   ]);
   const [targetSmart, setTargetSmart] = useState<SmartCategory>('orders');
   const [targetFolder, setTargetFolder] = useState<'' | MailFolder>('');
+  const [serverFolder, setServerFolder] = useState('');
+  const ownFolders = useMemo(() => ownFolderOptions(accounts), [accounts]);
   const [markRead, setMarkRead] = useState(false);
   const [markStarred, setMarkStarred] = useState(false);
   const [actionLabel, setActionLabel] = useState('');
@@ -163,6 +172,7 @@ export const RulesView: React.FC<RulesViewProps> = ({
       actions: {
         smartCategory: targetSmart,
         targetFolder: targetFolder || undefined,
+        serverFolder: serverFolder || undefined,
         markRead: markRead || undefined,
         markStarred: markStarred || undefined,
         label: actionLabel.trim() || undefined,
@@ -172,6 +182,7 @@ export const RulesView: React.FC<RulesViewProps> = ({
     setRuleName('');
     setConditions([{id: `nc-${Date.now()}`, field: 'domain', operator: 'equals', value: ''}]);
     setTargetFolder('');
+    setServerFolder('');
     setMarkRead(false);
     setMarkStarred(false);
     setActionLabel('');
@@ -463,14 +474,29 @@ export const RulesView: React.FC<RulesViewProps> = ({
                   ))}
                 </select>
                 <select
-                  value={targetFolder}
-                  onChange={(e) => setTargetFolder(e.target.value as '' | MailFolder)}
+                  value={serverFolder ? `own:${serverFolder}` : targetFolder}
+                  aria-label="Zielordner"
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    const own = value.startsWith('own:');
+                    setServerFolder(own ? value.slice(4) : '');
+                    setTargetFolder(own ? '' : (value as '' | MailFolder));
+                  }}
                   className="min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none"
                 >
                   <option value="" className="bg-[var(--md-surface)]">Ordner beibehalten</option>
                   <option value="invoices" className="bg-[var(--md-surface)]">Ordner: Rechnungen</option>
                   <option value="archive" className="bg-[var(--md-surface)]">Archivieren</option>
                   <option value="spam" className="bg-[var(--md-surface)]">In Spam</option>
+                  {ownFolders.length > 0 && (
+                    <optgroup label="Eigene Ordner im Postfach">
+                      {ownFolders.map((f) => (
+                        <option key={f.path} value={`own:${f.path}`} className="bg-[var(--md-surface)]">
+                          Ordner: {f.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
                 <input
                   type="text"
@@ -480,6 +506,15 @@ export const RulesView: React.FC<RulesViewProps> = ({
                   className="min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-xs text-[var(--md-text)] focus:outline-none"
                 />
               </div>
+
+              <NewFolderForm
+                accounts={accounts}
+                onCreate={onCreateFolder}
+                onCreated={(path) => {
+                  setServerFolder(path);
+                  setTargetFolder('');
+                }}
+              />
 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--md-text-secondary)]">

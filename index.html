@@ -27,6 +27,71 @@
     <meta name="apple-mobile-web-app-title" content="FokusMail" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <style>
+      .boot { --bg1:#f7faff; --bg2:#e3eefb; --ink:#14212f; --muted:#5b6b7f; --card:#ffffff; --line:#c3d6ec;
+        position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: 22px; overflow: hidden; color: var(--ink); font-family: 'DM Sans', system-ui, sans-serif;
+        background: radial-gradient(circle at 50% 38%, var(--bg1), var(--bg2)); transition: opacity .28s ease; }
+      .boot-out { opacity: 0; pointer-events: none; }
+      .boot-glow { position: absolute; width: 320px; height: 320px; border-radius: 50%; filter: blur(60px); opacity: .35;
+        animation: boot-drift 5s ease-in-out infinite alternate; }
+      .boot-glow.a { background: #4aa3f0; top: 8%; left: -90px; }
+      .boot-glow.b { background: #8b7cf6; bottom: 6%; right: -110px; animation-delay: -2.5s; }
+      .boot-stage { position: relative; width: 260px; height: 230px; }
+      .boot-tray { position: absolute; top: 0; width: 108px; padding: 7px 0; border-radius: 999px; text-align: center;
+        font-size: 12px; font-weight: 700; background: var(--card); box-shadow: 0 4px 14px rgba(20,60,110,.14);
+        animation: boot-catch 1.8s ease-out infinite; }
+      .boot-tray.left { left: 4px; color: #1f7ad1; animation-delay: -.6s; }
+      .boot-tray.right { right: 4px; color: var(--muted); }
+      .boot-ring { position: absolute; left: 50%; top: 162px; width: 190px; height: 190px; margin: -95px 0 0 -95px;
+        border-radius: 50%; border: 2px solid #4aa3f0; opacity: 0; animation: boot-ripple 1.8s ease-out infinite; }
+      .boot-ring.two { animation-delay: -.9s; }
+      .boot-env { position: absolute; left: 55px; top: 118px; width: 150px; height: 98px;
+        animation: boot-float 1.8s ease-in-out infinite; }
+      .boot-env svg { position: absolute; left: 0; top: 0; overflow: visible; }
+      .boot-mail { position: absolute; left: 35px; top: 14px; width: 80px; height: 56px; border-radius: 10px;
+        background: var(--card); box-shadow: 0 6px 16px rgba(20,60,110,.22); opacity: 0;
+        animation: boot-left 1.8s cubic-bezier(.45,0,.35,1) infinite; }
+      .boot-mail i { position: absolute; left: 11px; height: 6px; border-radius: 3px; background: var(--line); }
+      .boot-mail i:nth-child(1) { top: 12px; width: 38px; background: #1f7ad1; }
+      .boot-mail i:nth-child(2) { top: 26px; width: 58px; }
+      .boot-mail i:nth-child(3) { top: 39px; width: 46px; }
+      .boot-mail.m2 { animation-name: boot-right; animation-delay: -1.2s; }
+      .boot-mail.m2 i:nth-child(1) { background: #8a9bb0; }
+      .boot-mail.m3 { animation-delay: -.6s; }
+      .boot-name { display: flex; font-size: 28px; font-weight: 800; letter-spacing: -.01em; }
+      .boot-name b { animation: boot-wave 1.8s ease-in-out infinite; }
+      .boot-name b:nth-child(n+6) { color: #1f7ad1; }
+      .boot-name b:nth-child(2) { animation-delay: .06s; } .boot-name b:nth-child(3) { animation-delay: .12s; }
+      .boot-name b:nth-child(4) { animation-delay: .18s; } .boot-name b:nth-child(5) { animation-delay: .24s; }
+      .boot-name b:nth-child(6) { animation-delay: .3s; } .boot-name b:nth-child(7) { animation-delay: .36s; }
+      .boot-name b:nth-child(8) { animation-delay: .42s; } .boot-name b:nth-child(9) { animation-delay: .48s; }
+      .boot-sub { margin-top: -14px; font-size: 13px; color: var(--muted); }
+      .boot-error { display: none; max-width: 280px; text-align: center; font-size: 14px; line-height: 1.5; }
+      .boot-error button { border: 0; border-radius: 999px; padding: 10px 20px; background: #1a5f9e; color: #fff;
+        font: inherit; font-weight: 600; cursor: pointer; }
+      .boot-failed .boot-stage, .boot-failed .boot-sub { display: none; }
+      .boot-failed .boot-error { display: block; }
+      @media (prefers-color-scheme: dark) {
+        .boot { --bg1:#17222f; --bg2:#0c1014; --ink:#e8eff7; --muted:#9fb0c4; --card:#22303f; --line:#4a5f77; }
+      }
+      @keyframes boot-left { 0% { transform: translate(0,22px) scale(.6); opacity: 0; } 14% { opacity: 1; }
+        46% { transform: translate(-12px,-66px) rotate(-8deg) scale(1.05); opacity: 1; }
+        84% { transform: translate(-70px,-132px) rotate(-14deg) scale(.6); opacity: 1; }
+        100% { transform: translate(-72px,-146px) rotate(-14deg) scale(.25); opacity: 0; } }
+      @keyframes boot-right { 0% { transform: translate(0,22px) scale(.6); opacity: 0; } 14% { opacity: 1; }
+        46% { transform: translate(12px,-66px) rotate(8deg) scale(1.05); opacity: 1; }
+        84% { transform: translate(70px,-132px) rotate(14deg) scale(.6); opacity: 1; }
+        100% { transform: translate(72px,-146px) rotate(14deg) scale(.25); opacity: 0; } }
+      @keyframes boot-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+      @keyframes boot-ripple { 0% { transform: scale(.35); opacity: .55; } 100% { transform: scale(1.25); opacity: 0; } }
+      @keyframes boot-catch { 0%,100% { transform: scale(1); } 12% { transform: scale(1.12); } 28% { transform: scale(1); } }
+      @keyframes boot-wave { 0%,45%,100% { transform: translateY(0); } 20% { transform: translateY(-7px); } }
+      @keyframes boot-drift { from { transform: translate(0,0) scale(1); } to { transform: translate(60px,40px) scale(1.2); } }
+      @media (prefers-reduced-motion: reduce) {
+        .boot * { animation: none !important; }
+      }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -35,6 +100,40 @@
     />
   </head>
   <body>
+    <div id="boot" class="boot" role="status" aria-label="FokusMail wird geladen">
+      <div class="boot-glow a"></div>
+      <div class="boot-glow b"></div>
+      <div class="boot-stage" aria-hidden="true">
+        <div class="boot-ring"></div>
+        <div class="boot-ring two"></div>
+        <div class="boot-tray left">Relevant</div>
+        <div class="boot-tray right">Sonstiges</div>
+        <div class="boot-env">
+          <svg width="150" height="98" viewBox="0 0 150 98">
+            <rect width="150" height="98" rx="14" fill="#0e3b66" />
+            <path d="M6 8 L75 -34 L144 8 Z" fill="#154e85" />
+          </svg>
+          <div class="boot-mail m1"><i></i><i></i><i></i></div>
+          <div class="boot-mail m2"><i></i><i></i><i></i></div>
+          <div class="boot-mail m3"><i></i><i></i><i></i></div>
+          <svg width="150" height="98" viewBox="0 0 150 98">
+            <defs><linearGradient id="bootg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#2a7fcd" /><stop offset="1" stop-color="#14568f" />
+            </linearGradient></defs>
+            <path d="M0 14 L75 62 L150 14 V84 Q150 98 136 98 H14 Q0 98 0 84 Z" fill="url(#bootg)" />
+            <path d="M5 94 L58 52 M145 94 L92 52" stroke="#ffffff" stroke-opacity=".28" stroke-width="2" fill="none" />
+            <circle cx="75" cy="80" r="11" fill="#4aa3f0" />
+            <path d="M70 80 l4 4 l7 -8" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" />
+          </svg>
+        </div>
+      </div>
+      <div class="boot-name" aria-hidden="true"><b>F</b><b>o</b><b>k</b><b>u</b><b>s</b><b>M</b><b>a</b><b>i</b><b>l</b></div>
+      <div class="boot-sub">Deine Post wird sortiert …</div>
+      <div class="boot-error">
+        <p>Deine gespeicherten Mails konnten nicht geladen werden.</p>
+        <button type="button" id="boot-retry">Erneut versuchen</button>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -256,6 +256,7 @@ function getMsgTimestamp(m: MailMessage): number {
 
 export default function App() {
   const [vaultReady, setVaultReady] = useState(false);
+  const [bootFailed, setBootFailed] = useState(false);
   const [accounts, setAccounts] = useState<MailAccount[]>(DEFAULT_ACCOUNTS);
   const [messages, setMessages] = useState<MailMessage[]>(DEFAULT_MESSAGES);
   const [rules, setRules] = useState<SortingRule[]>(DEFAULT_RULES);
@@ -408,11 +409,28 @@ export default function App() {
       setMessages(lightMsgs);
       if (savedSuggestions) setSuggestions(savedSuggestions);
       setVaultReady(true);
-    }));
+    })).catch(() => {
+      // Never continue with an empty state here: it would overwrite the stored data.
+      if (active) setBootFailed(true);
+    });
     return () => {
       active = false;
     };
   }, []);
+
+  // The loading animation lives in index.html (visible from the first frame); remove it when ready.
+  useEffect(() => {
+    const boot = document.getElementById('boot');
+    if (!boot) return;
+    if (bootFailed) {
+      boot.classList.add('boot-failed');
+      document.getElementById('boot-retry')?.addEventListener('click', () => window.location.reload());
+    } else if (vaultReady) {
+      boot.classList.add('boot-out');
+      const timer = window.setTimeout(() => boot.remove(), 300);
+      return () => window.clearTimeout(timer);
+    }
+  }, [vaultReady, bootFailed]);
 
   // Persist using AES-256-GCM encrypted storage (only after vault initialization)
   useEffect(() => {

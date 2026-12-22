@@ -372,3 +372,75 @@ describe('buildSafeMailDocument: mobile Skalierung', () => {
     );
   });
 });
+
+describe('buildSafeMailDocument: Proportionsskalierung (DHL, Amazon & Co.)', () => {
+  const fitOpts: RenderOpts = {allowExternalImages: false, isDarkMode: false, scaleMode: 'fit'};
+  const rootFit = (html: string) => {
+    const div = document.createElement('div');
+    div.innerHTML = bodyOf(render(html, fitOpts).srcDoc);
+    return div;
+  };
+
+  it('erhält feste Tabellenbreiten im fit-Modus für saubere Proportionsskalierung', () => {
+    const html = '<table width="640"><tr><td width="200">Angekündigt</td><td width="220">Sortiert</td><td width="220">Zugestellt</td></tr></table>';
+    const r = render(html, fitOpts);
+    expect(r.naturalWidthHint).toBe(640);
+    expect(r.hasResponsiveMediaQuery).toBe(false);
+    const t = rootFit(html).querySelector('table')!;
+    expect(t.getAttribute('width')).toBe('640');
+    expect(t.style.width).toBe('');
+  });
+
+  it('erkennt summierte Spaltenbreiten auch bei width="100%"-Tabellen', () => {
+    const html = '<table width="100%"><tr><td width="180">Artikel</td><td width="180">Menge</td><td width="180">Preis</td></tr></table>';
+    const r = render(html, fitOpts);
+    expect(r.naturalWidthHint).toBe(540);
+  });
+
+  it('erkennt echte feste Breiten in <style>-Blöcken und ignoriert border-width', () => {
+    const dhl = '<style>.wrapper{width:620px;border-width:1px;}</style><table class="wrapper"><tr><td>Sendung</td></tr></table>';
+    expect(render(dhl, fitOpts).naturalWidthHint).toBe(620);
+    const borderOnly = '<style>.box{border-width:480px;}</style><p>x</p>';
+    expect(render(borderOnly, fitOpts).naturalWidthHint).toBe(0);
+  });
+
+  it('erkennt responsive @media-Regeln für Mobilgeräte', () => {
+    const resp = '<style>@media only screen and (max-width: 600px){.col{display:block !important;width:100% !important;}}</style><table width="600"><tr><td class="col">A</td></tr></table>';
+    const r = render(resp, fitOpts);
+    expect(r.hasResponsiveMediaQuery).toBe(true);
+    expect(r.naturalWidthHint).toBe(600);
+  });
+
+  it('gibt für einfache Textmails keinen Breiten-Hint zurück', () => {
+    const r = render('<p>Hallo Welt</p>', fitOpts);
+    expect(r.naturalWidthHint).toBe(0);
+    expect(r.hasResponsiveMediaQuery).toBe(false);
+  });
+
+  it('nutzt hohe CSS-Spezifität gegen !important-Regeln aus E-Mail-Stylesheets', () => {
+    const {srcDoc} = render('<style>img{height:300px !important;}</style><img src="data:image/png;base64,AAAA" width="600" height="300">', fitOpts);
+    expect(srcDoc).toContain('html:root body div.fm-mail-root img');
+    expect(srcDoc).toContain('overflow-wrap: break-word;');
+    expect(srcDoc).toContain('word-break: normal;');
+    expect(srcDoc).not.toMatch(/<script/i);
+  });
+
+  it('entfernt overflow:hidden auf html/body/root aus E-Mail-CSS', () => {
+    const body = bodyOf(render('<style>body{overflow:hidden !important;overflow-x:hidden;color:green}</style><p>x</p>', fitOpts).srcDoc);
+    expect(body).not.toMatch(/overflow(?:-[xy])?\s*:\s*hidden/i);
+    expect(body).toContain('color:green');
+  });
+
+  it('hält im fit-Modus alle Sicherheits- und Datenschutzregeln ein', () => {
+    const r = render(
+      '<table width="600"><tr><td><script>alert(1)</script><img src="https://tracker.example.com/px.gif" alt="Banner"><a href="https://evil-example.com/phish">https://www.dhl.de</a></td></tr></table>',
+      fitOpts
+    );
+    expect(r.blockedImages).toBe(1);
+    expect(r.dangerousLinksCount).toBe(1);
+    expect(r.srcDoc).not.toMatch(/<script/i);
+    expect(r.srcDoc).toContain("default-src 'none'");
+    expect(r.srcDoc).toContain("img-src data:;");
+  });
+});
+

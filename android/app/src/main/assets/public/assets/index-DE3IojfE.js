@@ -12294,7 +12294,7 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
 	return Component;
 }
 // node_modules/lucide-react/dist/esm/icons/archive.mjs
-var __iconData$73 = {
+var __iconData$75 = {
 	name: "archive",
 	size: 24,
 	node: [
@@ -12316,10 +12316,10 @@ var __iconData$73 = {
 		}]
 	]
 };
-__iconData$73.node;
-var Archive = createLucideIcon(__iconData$73);
+__iconData$75.node;
+var Archive = createLucideIcon(__iconData$75);
 // node_modules/lucide-react/dist/esm/icons/arrow-down.mjs
-var __iconData$72 = {
+var __iconData$74 = {
 	name: "arrow-down",
 	size: 24,
 	node: [["path", {
@@ -12330,10 +12330,10 @@ var __iconData$72 = {
 		key: "1idqje"
 	}]]
 };
-__iconData$72.node;
-var ArrowDown = createLucideIcon(__iconData$72);
+__iconData$74.node;
+var ArrowDown = createLucideIcon(__iconData$74);
 // node_modules/lucide-react/dist/esm/icons/arrow-left-right.mjs
-var __iconData$71 = {
+var __iconData$73 = {
 	name: "arrow-left-right",
 	size: 24,
 	node: [
@@ -12355,10 +12355,10 @@ var __iconData$71 = {
 		}]
 	]
 };
-__iconData$71.node;
-var ArrowLeftRight = createLucideIcon(__iconData$71);
+__iconData$73.node;
+var ArrowLeftRight = createLucideIcon(__iconData$73);
 // node_modules/lucide-react/dist/esm/icons/arrow-left.mjs
-var __iconData$70 = {
+var __iconData$72 = {
 	name: "arrow-left",
 	size: 24,
 	node: [["path", {
@@ -12369,10 +12369,10 @@ var __iconData$70 = {
 		key: "x3x0zl"
 	}]]
 };
-__iconData$70.node;
-var ArrowLeft = createLucideIcon(__iconData$70);
+__iconData$72.node;
+var ArrowLeft = createLucideIcon(__iconData$72);
 // node_modules/lucide-react/dist/esm/icons/arrow-up.mjs
-var __iconData$69 = {
+var __iconData$71 = {
 	name: "arrow-up",
 	size: 24,
 	node: [["path", {
@@ -12383,10 +12383,10 @@ var __iconData$69 = {
 		key: "x0mq9r"
 	}]]
 };
-__iconData$69.node;
-var ArrowUp = createLucideIcon(__iconData$69);
+__iconData$71.node;
+var ArrowUp = createLucideIcon(__iconData$71);
 // node_modules/lucide-react/dist/esm/icons/battery-charging.mjs
-var __iconData$68 = {
+var __iconData$70 = {
 	name: "battery-charging",
 	size: 24,
 	node: [
@@ -12408,10 +12408,10 @@ var __iconData$68 = {
 		}]
 	]
 };
-__iconData$68.node;
-var BatteryCharging = createLucideIcon(__iconData$68);
+__iconData$70.node;
+var BatteryCharging = createLucideIcon(__iconData$70);
 // node_modules/lucide-react/dist/esm/icons/bell-ring.mjs
-var __iconData$67 = {
+var __iconData$69 = {
 	name: "bell-ring",
 	size: 24,
 	node: [
@@ -12433,10 +12433,10 @@ var __iconData$67 = {
 		}]
 	]
 };
-__iconData$67.node;
-var BellRing = createLucideIcon(__iconData$67);
+__iconData$69.node;
+var BellRing = createLucideIcon(__iconData$69);
 // node_modules/lucide-react/dist/esm/icons/bell.mjs
-var __iconData$66 = {
+var __iconData$68 = {
 	name: "bell",
 	size: 24,
 	node: [["path", {
@@ -12447,10 +12447,10 @@ var __iconData$66 = {
 		key: "11g9vi"
 	}]]
 };
-__iconData$66.node;
-var Bell = createLucideIcon(__iconData$66);
+__iconData$68.node;
+var Bell = createLucideIcon(__iconData$68);
 // node_modules/lucide-react/dist/esm/icons/check-check.mjs
-var __iconData$65 = {
+var __iconData$67 = {
 	name: "check-check",
 	size: 24,
 	node: [["path", {
@@ -12461,10 +12461,10 @@ var __iconData$65 = {
 		key: "ke71qq"
 	}]]
 };
-__iconData$65.node;
-var CheckCheck = createLucideIcon(__iconData$65);
+__iconData$67.node;
+var CheckCheck = createLucideIcon(__iconData$67);
 // node_modules/lucide-react/dist/esm/icons/check.mjs
-var __iconData$64 = {
+var __iconData$66 = {
 	name: "check",
 	size: 24,
 	node: [["path", {
@@ -12472,10 +12472,10 @@ var __iconData$64 = {
 		key: "1gmf2c"
 	}]]
 };
-__iconData$64.node;
-var Check = createLucideIcon(__iconData$64);
+__iconData$66.node;
+var Check = createLucideIcon(__iconData$66);
 // node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
-var __iconData$63 = {
+var __iconData$65 = {
 	name: "chevron-down",
 	size: 24,
 	node: [["path", {
@@ -12483,10 +12483,10 @@ var __iconData$63 = {
 		key: "qrunsl"
 	}]]
 };
-__iconData$63.node;
-var ChevronDown = createLucideIcon(__iconData$63);
+__iconData$65.node;
+var ChevronDown = createLucideIcon(__iconData$65);
 // node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
-var __iconData$62 = {
+var __iconData$64 = {
 	name: "chevron-right",
 	size: 24,
 	node: [["path", {
@@ -12494,10 +12494,10 @@ var __iconData$62 = {
 		key: "mthhwq"
 	}]]
 };
-__iconData$62.node;
-var ChevronRight = createLucideIcon(__iconData$62);
+__iconData$64.node;
+var ChevronRight = createLucideIcon(__iconData$64);
 // node_modules/lucide-react/dist/esm/icons/chevron-up.mjs
-var __iconData$61 = {
+var __iconData$63 = {
 	name: "chevron-up",
 	size: 24,
 	node: [["path", {
@@ -12505,10 +12505,10 @@ var __iconData$61 = {
 		key: "153udz"
 	}]]
 };
-__iconData$61.node;
-var ChevronUp = createLucideIcon(__iconData$61);
+__iconData$63.node;
+var ChevronUp = createLucideIcon(__iconData$63);
 // node_modules/lucide-react/dist/esm/icons/circle-check.mjs
-var __iconData$60 = {
+var __iconData$62 = {
 	name: "circle-check",
 	size: 24,
 	node: [["circle", {
@@ -12522,10 +12522,10 @@ var __iconData$60 = {
 	}]],
 	aliases: ["check-circle-2"]
 };
-__iconData$60.node;
-var CircleCheck = createLucideIcon(__iconData$60);
+__iconData$62.node;
+var CircleCheck = createLucideIcon(__iconData$62);
 // node_modules/lucide-react/dist/esm/icons/circle-exclamation-point.mjs
-var __iconData$59 = {
+var __iconData$61 = {
 	name: "circle-exclamation-point",
 	size: 24,
 	node: [
@@ -12552,10 +12552,10 @@ var __iconData$59 = {
 	],
 	aliases: ["alert-circle", "circle-alert"]
 };
-__iconData$59.node;
-var CircleExclamationPoint = createLucideIcon(__iconData$59);
+__iconData$61.node;
+var CircleExclamationPoint = createLucideIcon(__iconData$61);
 // node_modules/lucide-react/dist/esm/icons/clock.mjs
-var __iconData$58 = {
+var __iconData$60 = {
 	name: "clock",
 	size: 24,
 	node: [["circle", {
@@ -12568,10 +12568,10 @@ var __iconData$58 = {
 		key: "mmk7yg"
 	}]]
 };
-__iconData$58.node;
-var Clock = createLucideIcon(__iconData$58);
+__iconData$60.node;
+var Clock = createLucideIcon(__iconData$60);
 // node_modules/lucide-react/dist/esm/icons/copy.mjs
-var __iconData$57 = {
+var __iconData$59 = {
 	name: "copy",
 	size: 24,
 	node: [["rect", {
@@ -12587,10 +12587,10 @@ var __iconData$57 = {
 		key: "zix9uf"
 	}]]
 };
-__iconData$57.node;
-var Copy = createLucideIcon(__iconData$57);
+__iconData$59.node;
+var Copy = createLucideIcon(__iconData$59);
 // node_modules/lucide-react/dist/esm/icons/download.mjs
-var __iconData$56 = {
+var __iconData$58 = {
 	name: "download",
 	size: 24,
 	node: [
@@ -12608,10 +12608,10 @@ var __iconData$56 = {
 		}]
 	]
 };
-__iconData$56.node;
-var Download = createLucideIcon(__iconData$56);
+__iconData$58.node;
+var Download = createLucideIcon(__iconData$58);
 // node_modules/lucide-react/dist/esm/icons/ellipsis-vertical.mjs
-var __iconData$55 = {
+var __iconData$57 = {
 	name: "ellipsis-vertical",
 	size: 24,
 	node: [
@@ -12636,10 +12636,10 @@ var __iconData$55 = {
 	],
 	aliases: ["more-vertical"]
 };
-__iconData$55.node;
-var EllipsisVertical = createLucideIcon(__iconData$55);
+__iconData$57.node;
+var EllipsisVertical = createLucideIcon(__iconData$57);
 // node_modules/lucide-react/dist/esm/icons/external-link.mjs
-var __iconData$54 = {
+var __iconData$56 = {
 	name: "external-link",
 	size: 24,
 	node: [
@@ -12657,10 +12657,10 @@ var __iconData$54 = {
 		}]
 	]
 };
-__iconData$54.node;
-var ExternalLink = createLucideIcon(__iconData$54);
+__iconData$56.node;
+var ExternalLink = createLucideIcon(__iconData$56);
 // node_modules/lucide-react/dist/esm/icons/eye-off.mjs
-var __iconData$53 = {
+var __iconData$55 = {
 	name: "eye-off",
 	size: 24,
 	node: [
@@ -12682,10 +12682,10 @@ var __iconData$53 = {
 		}]
 	]
 };
-__iconData$53.node;
-var EyeOff = createLucideIcon(__iconData$53);
+__iconData$55.node;
+var EyeOff = createLucideIcon(__iconData$55);
 // node_modules/lucide-react/dist/esm/icons/eye.mjs
-var __iconData$52 = {
+var __iconData$54 = {
 	name: "eye",
 	size: 24,
 	node: [["path", {
@@ -12698,10 +12698,10 @@ var __iconData$52 = {
 		key: "1v7zrd"
 	}]]
 };
-__iconData$52.node;
-var Eye = createLucideIcon(__iconData$52);
+__iconData$54.node;
+var Eye = createLucideIcon(__iconData$54);
 // node_modules/lucide-react/dist/esm/icons/file-pen.mjs
-var __iconData$51 = {
+var __iconData$53 = {
 	name: "file-pen",
 	size: 24,
 	node: [
@@ -12720,10 +12720,10 @@ var __iconData$51 = {
 	],
 	aliases: ["file-edit"]
 };
-__iconData$51.node;
-var FilePen = createLucideIcon(__iconData$51);
+__iconData$53.node;
+var FilePen = createLucideIcon(__iconData$53);
 // node_modules/lucide-react/dist/esm/icons/file-text.mjs
-var __iconData$50 = {
+var __iconData$52 = {
 	name: "file-text",
 	size: 24,
 	node: [
@@ -12749,10 +12749,10 @@ var __iconData$50 = {
 		}]
 	]
 };
-__iconData$50.node;
-var FileText = createLucideIcon(__iconData$50);
+__iconData$52.node;
+var FileText = createLucideIcon(__iconData$52);
 // node_modules/lucide-react/dist/esm/icons/folder-open.mjs
-var __iconData$49 = {
+var __iconData$51 = {
 	name: "folder-open",
 	size: 24,
 	node: [["path", {
@@ -12760,10 +12760,10 @@ var __iconData$49 = {
 		key: "usdka0"
 	}]]
 };
-__iconData$49.node;
-var FolderOpen = createLucideIcon(__iconData$49);
+__iconData$51.node;
+var FolderOpen = createLucideIcon(__iconData$51);
 // node_modules/lucide-react/dist/esm/icons/folder-plus.mjs
-var __iconData$48 = {
+var __iconData$50 = {
 	name: "folder-plus",
 	size: 24,
 	node: [
@@ -12781,10 +12781,10 @@ var __iconData$48 = {
 		}]
 	]
 };
-__iconData$48.node;
-var FolderPlus = createLucideIcon(__iconData$48);
+__iconData$50.node;
+var FolderPlus = createLucideIcon(__iconData$50);
 // node_modules/lucide-react/dist/esm/icons/folder.mjs
-var __iconData$47 = {
+var __iconData$49 = {
 	name: "folder",
 	size: 24,
 	node: [["path", {
@@ -12792,10 +12792,10 @@ var __iconData$47 = {
 		key: "1kt360"
 	}]]
 };
-__iconData$47.node;
-var Folder = createLucideIcon(__iconData$47);
+__iconData$49.node;
+var Folder = createLucideIcon(__iconData$49);
 // node_modules/lucide-react/dist/esm/icons/forward.mjs
-var __iconData$46 = {
+var __iconData$48 = {
 	name: "forward",
 	size: 24,
 	node: [["path", {
@@ -12806,10 +12806,10 @@ var __iconData$46 = {
 		key: "jmiej9"
 	}]]
 };
-__iconData$46.node;
-var Forward = createLucideIcon(__iconData$46);
+__iconData$48.node;
+var Forward = createLucideIcon(__iconData$48);
 // node_modules/lucide-react/dist/esm/icons/funnel.mjs
-var __iconData$45 = {
+var __iconData$47 = {
 	name: "funnel",
 	size: 24,
 	node: [["path", {
@@ -12818,10 +12818,10 @@ var __iconData$45 = {
 	}]],
 	aliases: ["filter"]
 };
-__iconData$45.node;
-var Funnel = createLucideIcon(__iconData$45);
+__iconData$47.node;
+var Funnel = createLucideIcon(__iconData$47);
 // node_modules/lucide-react/dist/esm/icons/inbox.mjs
-var __iconData$44 = {
+var __iconData$46 = {
 	name: "inbox",
 	size: 24,
 	node: [["polyline", {
@@ -12832,10 +12832,10 @@ var __iconData$44 = {
 		key: "1gpv7n"
 	}]]
 };
-__iconData$44.node;
-var Inbox = createLucideIcon(__iconData$44);
+__iconData$46.node;
+var Inbox = createLucideIcon(__iconData$46);
 // node_modules/lucide-react/dist/esm/icons/key-round.mjs
-var __iconData$43 = {
+var __iconData$45 = {
 	name: "key-round",
 	size: 24,
 	node: [["path", {
@@ -12849,10 +12849,10 @@ var __iconData$43 = {
 		key: "w0ekpg"
 	}]]
 };
-__iconData$43.node;
-var KeyRound = createLucideIcon(__iconData$43);
+__iconData$45.node;
+var KeyRound = createLucideIcon(__iconData$45);
 // node_modules/lucide-react/dist/esm/icons/laptop.mjs
-var __iconData$42 = {
+var __iconData$44 = {
 	name: "laptop",
 	size: 24,
 	node: [["path", {
@@ -12863,10 +12863,10 @@ var __iconData$42 = {
 		key: "14rxg9"
 	}]]
 };
-__iconData$42.node;
-var Laptop = createLucideIcon(__iconData$42);
+__iconData$44.node;
+var Laptop = createLucideIcon(__iconData$44);
 // node_modules/lucide-react/dist/esm/icons/layout-list.mjs
-var __iconData$41 = {
+var __iconData$43 = {
 	name: "layout-list",
 	size: 24,
 	node: [
@@ -12904,10 +12904,10 @@ var __iconData$41 = {
 		}]
 	]
 };
-__iconData$41.node;
-var LayoutList = createLucideIcon(__iconData$41);
+__iconData$43.node;
+var LayoutList = createLucideIcon(__iconData$43);
 // node_modules/lucide-react/dist/esm/icons/link-horizontal.mjs
-var __iconData$40 = {
+var __iconData$42 = {
 	name: "link-horizontal",
 	size: 24,
 	node: [
@@ -12929,10 +12929,10 @@ var __iconData$40 = {
 	],
 	aliases: ["link-2"]
 };
-__iconData$40.node;
-var LinkHorizontal = createLucideIcon(__iconData$40);
+__iconData$42.node;
+var LinkHorizontal = createLucideIcon(__iconData$42);
 // node_modules/lucide-react/dist/esm/icons/loader-circle.mjs
-var __iconData$39 = {
+var __iconData$41 = {
 	name: "loader-circle",
 	size: 24,
 	node: [["path", {
@@ -12941,10 +12941,10 @@ var __iconData$39 = {
 	}]],
 	aliases: ["loader-2"]
 };
-__iconData$39.node;
-var LoaderCircle = createLucideIcon(__iconData$39);
+__iconData$41.node;
+var LoaderCircle = createLucideIcon(__iconData$41);
 // node_modules/lucide-react/dist/esm/icons/lock.mjs
-var __iconData$38 = {
+var __iconData$40 = {
 	name: "lock",
 	size: 24,
 	node: [["rect", {
@@ -12960,10 +12960,10 @@ var __iconData$38 = {
 		key: "fwvmzm"
 	}]]
 };
-__iconData$38.node;
-var Lock = createLucideIcon(__iconData$38);
+__iconData$40.node;
+var Lock = createLucideIcon(__iconData$40);
 // node_modules/lucide-react/dist/esm/icons/mail-check.mjs
-var __iconData$37 = {
+var __iconData$39 = {
 	name: "mail-check",
 	size: 24,
 	node: [
@@ -12981,10 +12981,10 @@ var __iconData$37 = {
 		}]
 	]
 };
-__iconData$37.node;
-var MailCheck = createLucideIcon(__iconData$37);
+__iconData$39.node;
+var MailCheck = createLucideIcon(__iconData$39);
 // node_modules/lucide-react/dist/esm/icons/mail-open.mjs
-var __iconData$36 = {
+var __iconData$38 = {
 	name: "mail-open",
 	size: 24,
 	node: [["path", {
@@ -12995,10 +12995,10 @@ var __iconData$36 = {
 		key: "1qfld7"
 	}]]
 };
-__iconData$36.node;
-var MailOpen = createLucideIcon(__iconData$36);
+__iconData$38.node;
+var MailOpen = createLucideIcon(__iconData$38);
 // node_modules/lucide-react/dist/esm/icons/mail.mjs
-var __iconData$35 = {
+var __iconData$37 = {
 	name: "mail",
 	size: 24,
 	node: [["path", {
@@ -13013,10 +13013,10 @@ var __iconData$35 = {
 		key: "izxlao"
 	}]]
 };
-__iconData$35.node;
-var Mail = createLucideIcon(__iconData$35);
+__iconData$37.node;
+var Mail = createLucideIcon(__iconData$37);
 // node_modules/lucide-react/dist/esm/icons/maximize-2.mjs
-var __iconData$34 = {
+var __iconData$36 = {
 	name: "maximize-2",
 	size: 24,
 	node: [
@@ -13038,10 +13038,10 @@ var __iconData$34 = {
 		}]
 	]
 };
-__iconData$34.node;
-var Maximize2 = createLucideIcon(__iconData$34);
+__iconData$36.node;
+var Maximize2 = createLucideIcon(__iconData$36);
 // node_modules/lucide-react/dist/esm/icons/menu.mjs
-var __iconData$33 = {
+var __iconData$35 = {
 	name: "menu",
 	size: 24,
 	node: [
@@ -13059,10 +13059,10 @@ var __iconData$33 = {
 		}]
 	]
 };
-__iconData$33.node;
-var Menu = createLucideIcon(__iconData$33);
+__iconData$35.node;
+var Menu = createLucideIcon(__iconData$35);
 // node_modules/lucide-react/dist/esm/icons/moon.mjs
-var __iconData$32 = {
+var __iconData$34 = {
 	name: "moon",
 	size: 24,
 	node: [["path", {
@@ -13070,10 +13070,10 @@ var __iconData$32 = {
 		key: "kfwtm"
 	}]]
 };
-__iconData$32.node;
-var Moon = createLucideIcon(__iconData$32);
+__iconData$34.node;
+var Moon = createLucideIcon(__iconData$34);
 // node_modules/lucide-react/dist/esm/icons/palette.mjs
-var __iconData$31 = {
+var __iconData$33 = {
 	name: "palette",
 	size: 24,
 	node: [
@@ -13111,10 +13111,10 @@ var __iconData$31 = {
 		}]
 	]
 };
-__iconData$31.node;
-var Palette = createLucideIcon(__iconData$31);
+__iconData$33.node;
+var Palette = createLucideIcon(__iconData$33);
 // node_modules/lucide-react/dist/esm/icons/paperclip.mjs
-var __iconData$30 = {
+var __iconData$32 = {
 	name: "paperclip",
 	size: 24,
 	node: [["path", {
@@ -13122,10 +13122,10 @@ var __iconData$30 = {
 		key: "1miecu"
 	}]]
 };
-__iconData$30.node;
-var Paperclip = createLucideIcon(__iconData$30);
+__iconData$32.node;
+var Paperclip = createLucideIcon(__iconData$32);
 // node_modules/lucide-react/dist/esm/icons/play.mjs
-var __iconData$29 = {
+var __iconData$31 = {
 	name: "play",
 	size: 24,
 	node: [["path", {
@@ -13133,10 +13133,10 @@ var __iconData$29 = {
 		key: "10ikf1"
 	}]]
 };
-__iconData$29.node;
-var Play = createLucideIcon(__iconData$29);
+__iconData$31.node;
+var Play = createLucideIcon(__iconData$31);
 // node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData$28 = {
+var __iconData$30 = {
 	name: "plus",
 	size: 24,
 	node: [["path", {
@@ -13147,10 +13147,10 @@ var __iconData$28 = {
 		key: "s699le"
 	}]]
 };
-__iconData$28.node;
-var Plus = createLucideIcon(__iconData$28);
+__iconData$30.node;
+var Plus = createLucideIcon(__iconData$30);
 // node_modules/lucide-react/dist/esm/icons/receipt.mjs
-var __iconData$27 = {
+var __iconData$29 = {
 	name: "receipt",
 	size: 24,
 	node: [
@@ -13168,10 +13168,10 @@ var __iconData$27 = {
 		}]
 	]
 };
-__iconData$27.node;
-var Receipt = createLucideIcon(__iconData$27);
+__iconData$29.node;
+var Receipt = createLucideIcon(__iconData$29);
 // node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-var __iconData$26 = {
+var __iconData$28 = {
 	name: "refresh-cw",
 	size: 24,
 	node: [
@@ -13193,10 +13193,10 @@ var __iconData$26 = {
 		}]
 	]
 };
-__iconData$26.node;
-var RefreshCw = createLucideIcon(__iconData$26);
+__iconData$28.node;
+var RefreshCw = createLucideIcon(__iconData$28);
 // node_modules/lucide-react/dist/esm/icons/reply-all.mjs
-var __iconData$25 = {
+var __iconData$27 = {
 	name: "reply-all",
 	size: 24,
 	node: [
@@ -13214,10 +13214,10 @@ var __iconData$25 = {
 		}]
 	]
 };
-__iconData$25.node;
-var ReplyAll = createLucideIcon(__iconData$25);
+__iconData$27.node;
+var ReplyAll = createLucideIcon(__iconData$27);
 // node_modules/lucide-react/dist/esm/icons/reply.mjs
-var __iconData$24 = {
+var __iconData$26 = {
 	name: "reply",
 	size: 24,
 	node: [["path", {
@@ -13228,10 +13228,10 @@ var __iconData$24 = {
 		key: "nvlc11"
 	}]]
 };
-__iconData$24.node;
-var Reply = createLucideIcon(__iconData$24);
+__iconData$26.node;
+var Reply = createLucideIcon(__iconData$26);
 // node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
-var __iconData$23 = {
+var __iconData$25 = {
 	name: "rotate-ccw",
 	size: 24,
 	node: [["path", {
@@ -13242,10 +13242,10 @@ var __iconData$23 = {
 		key: "1xhq8a"
 	}]]
 };
-__iconData$23.node;
-var RotateCcw = createLucideIcon(__iconData$23);
+__iconData$25.node;
+var RotateCcw = createLucideIcon(__iconData$25);
 // node_modules/lucide-react/dist/esm/icons/save.mjs
-var __iconData$22 = {
+var __iconData$24 = {
 	name: "save",
 	size: 24,
 	node: [
@@ -13263,10 +13263,10 @@ var __iconData$22 = {
 		}]
 	]
 };
-__iconData$22.node;
-var Save = createLucideIcon(__iconData$22);
+__iconData$24.node;
+var Save = createLucideIcon(__iconData$24);
 // node_modules/lucide-react/dist/esm/icons/search.mjs
-var __iconData$21 = {
+var __iconData$23 = {
 	name: "search",
 	size: 24,
 	node: [["path", {
@@ -13279,10 +13279,10 @@ var __iconData$21 = {
 		key: "4ej97u"
 	}]]
 };
-__iconData$21.node;
-var Search = createLucideIcon(__iconData$21);
+__iconData$23.node;
+var Search = createLucideIcon(__iconData$23);
 // node_modules/lucide-react/dist/esm/icons/send.mjs
-var __iconData$20 = {
+var __iconData$22 = {
 	name: "send",
 	size: 24,
 	node: [["path", {
@@ -13293,10 +13293,10 @@ var __iconData$20 = {
 		key: "zlf921"
 	}]]
 };
-__iconData$20.node;
-var Send = createLucideIcon(__iconData$20);
+__iconData$22.node;
+var Send = createLucideIcon(__iconData$22);
 // node_modules/lucide-react/dist/esm/icons/settings.mjs
-var __iconData$19 = {
+var __iconData$21 = {
 	name: "settings",
 	size: 24,
 	node: [["path", {
@@ -13309,10 +13309,10 @@ var __iconData$19 = {
 		key: "1v7zrd"
 	}]]
 };
-__iconData$19.node;
-var Settings = createLucideIcon(__iconData$19);
+__iconData$21.node;
+var Settings = createLucideIcon(__iconData$21);
 // node_modules/lucide-react/dist/esm/icons/share.mjs
-var __iconData$18 = {
+var __iconData$20 = {
 	name: "share",
 	size: 24,
 	node: [
@@ -13330,10 +13330,10 @@ var __iconData$18 = {
 		}]
 	]
 };
-__iconData$18.node;
-var Share = createLucideIcon(__iconData$18);
+__iconData$20.node;
+var Share = createLucideIcon(__iconData$20);
 // node_modules/lucide-react/dist/esm/icons/shield-check.mjs
-var __iconData$17 = {
+var __iconData$19 = {
 	name: "shield-check",
 	size: 24,
 	node: [["path", {
@@ -13344,10 +13344,10 @@ var __iconData$17 = {
 		key: "dzmm74"
 	}]]
 };
-__iconData$17.node;
-var ShieldCheck = createLucideIcon(__iconData$17);
+__iconData$19.node;
+var ShieldCheck = createLucideIcon(__iconData$19);
 // node_modules/lucide-react/dist/esm/icons/shield-exclamation-point.mjs
-var __iconData$16 = {
+var __iconData$18 = {
 	name: "shield-exclamation-point",
 	size: 24,
 	node: [
@@ -13366,10 +13366,10 @@ var __iconData$16 = {
 	],
 	aliases: ["shield-alert"]
 };
-__iconData$16.node;
-var ShieldExclamationPoint = createLucideIcon(__iconData$16);
+__iconData$18.node;
+var ShieldExclamationPoint = createLucideIcon(__iconData$18);
 // node_modules/lucide-react/dist/esm/icons/sliders-horizontal.mjs
-var __iconData$15 = {
+var __iconData$17 = {
 	name: "sliders-horizontal",
 	size: 24,
 	node: [
@@ -13411,10 +13411,10 @@ var __iconData$15 = {
 		}]
 	]
 };
-__iconData$15.node;
-var SlidersHorizontal = createLucideIcon(__iconData$15);
+__iconData$17.node;
+var SlidersHorizontal = createLucideIcon(__iconData$17);
 // node_modules/lucide-react/dist/esm/icons/smartphone.mjs
-var __iconData$14 = {
+var __iconData$16 = {
 	name: "smartphone",
 	size: 24,
 	node: [["rect", {
@@ -13430,10 +13430,10 @@ var __iconData$14 = {
 		key: "mhygvu"
 	}]]
 };
-__iconData$14.node;
-var Smartphone = createLucideIcon(__iconData$14);
+__iconData$16.node;
+var Smartphone = createLucideIcon(__iconData$16);
 // node_modules/lucide-react/dist/esm/icons/sparkles.mjs
-var __iconData$13 = {
+var __iconData$15 = {
 	name: "sparkles",
 	size: 24,
 	node: [
@@ -13458,10 +13458,10 @@ var __iconData$13 = {
 	],
 	aliases: ["stars"]
 };
-__iconData$13.node;
-var Sparkles = createLucideIcon(__iconData$13);
+__iconData$15.node;
+var Sparkles = createLucideIcon(__iconData$15);
 // node_modules/lucide-react/dist/esm/icons/square-pen.mjs
-var __iconData$12 = {
+var __iconData$14 = {
 	name: "square-pen",
 	size: 24,
 	node: [["path", {
@@ -13477,10 +13477,10 @@ var __iconData$12 = {
 		"pen-square"
 	]
 };
-__iconData$12.node;
-var SquarePen = createLucideIcon(__iconData$12);
+__iconData$14.node;
+var SquarePen = createLucideIcon(__iconData$14);
 // node_modules/lucide-react/dist/esm/icons/star-off.mjs
-var __iconData$11 = {
+var __iconData$13 = {
 	name: "star-off",
 	size: 24,
 	node: [
@@ -13498,10 +13498,10 @@ var __iconData$11 = {
 		}]
 	]
 };
-__iconData$11.node;
-var StarOff = createLucideIcon(__iconData$11);
+__iconData$13.node;
+var StarOff = createLucideIcon(__iconData$13);
 // node_modules/lucide-react/dist/esm/icons/star.mjs
-var __iconData$10 = {
+var __iconData$12 = {
 	name: "star",
 	size: 24,
 	node: [["path", {
@@ -13509,10 +13509,10 @@ var __iconData$10 = {
 		key: "1ijqcx"
 	}]]
 };
-__iconData$10.node;
-var Star = createLucideIcon(__iconData$10);
+__iconData$12.node;
+var Star = createLucideIcon(__iconData$12);
 // node_modules/lucide-react/dist/esm/icons/sun.mjs
-var __iconData$9 = {
+var __iconData$11 = {
 	name: "sun",
 	size: 24,
 	node: [
@@ -13556,10 +13556,10 @@ var __iconData$9 = {
 		}]
 	]
 };
-__iconData$9.node;
-var Sun = createLucideIcon(__iconData$9);
+__iconData$11.node;
+var Sun = createLucideIcon(__iconData$11);
 // node_modules/lucide-react/dist/esm/icons/tag.mjs
-var __iconData$8 = {
+var __iconData$10 = {
 	name: "tag",
 	size: 24,
 	node: [["path", {
@@ -13573,10 +13573,10 @@ var __iconData$8 = {
 		key: "kqv944"
 	}]]
 };
-__iconData$8.node;
-var Tag = createLucideIcon(__iconData$8);
+__iconData$10.node;
+var Tag = createLucideIcon(__iconData$10);
 // node_modules/lucide-react/dist/esm/icons/trash.mjs
-var __iconData$7 = {
+var __iconData$9 = {
 	name: "trash",
 	size: 24,
 	node: [
@@ -13603,10 +13603,10 @@ var __iconData$7 = {
 	],
 	aliases: ["trash-2"]
 };
-__iconData$7.node;
-var Trash = createLucideIcon(__iconData$7);
+__iconData$9.node;
+var Trash = createLucideIcon(__iconData$9);
 // node_modules/lucide-react/dist/esm/icons/tree-palm.mjs
-var __iconData$6 = {
+var __iconData$8 = {
 	name: "tree-palm",
 	size: 24,
 	node: [
@@ -13629,10 +13629,10 @@ var __iconData$6 = {
 	],
 	aliases: ["palmtree"]
 };
-__iconData$6.node;
-var TreePalm = createLucideIcon(__iconData$6);
+__iconData$8.node;
+var TreePalm = createLucideIcon(__iconData$8);
 // node_modules/lucide-react/dist/esm/icons/triangle-exclamation-point.mjs
-var __iconData$5 = {
+var __iconData$7 = {
 	name: "triangle-exclamation-point",
 	size: 24,
 	node: [
@@ -13651,10 +13651,10 @@ var __iconData$5 = {
 	],
 	aliases: ["alert-triangle", "triangle-alert"]
 };
-__iconData$5.node;
-var TriangleExclamationPoint = createLucideIcon(__iconData$5);
+__iconData$7.node;
+var TriangleExclamationPoint = createLucideIcon(__iconData$7);
 // node_modules/lucide-react/dist/esm/icons/upload.mjs
-var __iconData$4 = {
+var __iconData$6 = {
 	name: "upload",
 	size: 24,
 	node: [
@@ -13672,10 +13672,10 @@ var __iconData$4 = {
 		}]
 	]
 };
-__iconData$4.node;
-var Upload = createLucideIcon(__iconData$4);
+__iconData$6.node;
+var Upload = createLucideIcon(__iconData$6);
 // node_modules/lucide-react/dist/esm/icons/user.mjs
-var __iconData$3 = {
+var __iconData$5 = {
 	name: "user",
 	size: 24,
 	node: [["path", {
@@ -13688,10 +13688,10 @@ var __iconData$3 = {
 		key: "17ys0d"
 	}]]
 };
-__iconData$3.node;
-var User = createLucideIcon(__iconData$3);
+__iconData$5.node;
+var User = createLucideIcon(__iconData$5);
 // node_modules/lucide-react/dist/esm/icons/users.mjs
-var __iconData$2 = {
+var __iconData$4 = {
 	name: "users",
 	size: 24,
 	node: [
@@ -13715,10 +13715,10 @@ var __iconData$2 = {
 		}]
 	]
 };
-__iconData$2.node;
-var Users = createLucideIcon(__iconData$2);
+__iconData$4.node;
+var Users = createLucideIcon(__iconData$4);
 // node_modules/lucide-react/dist/esm/icons/wifi-off.mjs
-var __iconData$1 = {
+var __iconData$3 = {
 	name: "wifi-off",
 	size: 24,
 	node: [
@@ -13752,10 +13752,10 @@ var __iconData$1 = {
 		}]
 	]
 };
-__iconData$1.node;
-var WifiOff = createLucideIcon(__iconData$1);
+__iconData$3.node;
+var WifiOff = createLucideIcon(__iconData$3);
 // node_modules/lucide-react/dist/esm/icons/x.mjs
-var __iconData = {
+var __iconData$2 = {
 	name: "x",
 	size: 24,
 	node: [["path", {
@@ -13766,8 +13766,73 @@ var __iconData = {
 		key: "d8bk6v"
 	}]]
 };
+__iconData$2.node;
+var X = createLucideIcon(__iconData$2);
+// node_modules/lucide-react/dist/esm/icons/zoom-in.mjs
+var __iconData$1 = {
+	name: "zoom-in",
+	size: 24,
+	node: [
+		["circle", {
+			cx: "11",
+			cy: "11",
+			r: "8",
+			key: "4ej97u"
+		}],
+		["line", {
+			x1: "21",
+			x2: "16.65",
+			y1: "21",
+			y2: "16.65",
+			key: "13gj7c"
+		}],
+		["line", {
+			x1: "11",
+			x2: "11",
+			y1: "8",
+			y2: "14",
+			key: "1vmskp"
+		}],
+		["line", {
+			x1: "8",
+			x2: "14",
+			y1: "11",
+			y2: "11",
+			key: "durymu"
+		}]
+	]
+};
+__iconData$1.node;
+var ZoomIn = createLucideIcon(__iconData$1);
+// node_modules/lucide-react/dist/esm/icons/zoom-out.mjs
+var __iconData = {
+	name: "zoom-out",
+	size: 24,
+	node: [
+		["circle", {
+			cx: "11",
+			cy: "11",
+			r: "8",
+			key: "4ej97u"
+		}],
+		["line", {
+			x1: "21",
+			x2: "16.65",
+			y1: "21",
+			y2: "16.65",
+			key: "13gj7c"
+		}],
+		["line", {
+			x1: "8",
+			x2: "14",
+			y1: "11",
+			y2: "11",
+			key: "durymu"
+		}]
+	]
+};
 __iconData.node;
-var X = createLucideIcon(__iconData);
+var ZoomOut = createLucideIcon(__iconData);
 // src/lib/backStack.ts
 var STATE_KEY = "fmBackDepth";
 var layers = [];
@@ -24585,7 +24650,7 @@ var SAFE_IMAGE_DATA_URI = /^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[a-z0-9
 function sanitizeCssBlock(css, allowExternalImages) {
 	let blockedUrls = 0;
 	let out = css.replace(/<\/\s*style/gi, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\*[\s\S]*$/g, "").replace(/@import[^;]*;?/gi, "").replace(/expression\s*\([^)]*\)/gi, "").replace(/behavior\s*:[^;"]*;?/gi, "").replace(/-moz-binding\s*:[^;"]*;?/gi, "").replace(/(^|[}\s,])(html|body|\.fm-mail-root)\s*\{([^}]*)\}/gi, (_m, prefix, selector, decls) => {
-		return `${prefix} ${selector} {${decls.replace(/display\s*:\s*none\s*(?:!important)?\s*;?/gi, "").replace(/visibility\s*:\s*hidden\s*(?:!important)?\s*;?/gi, "").replace(/opacity\s*:\s*0(?:\.0+)?\s*(?:!important)?\s*;?/gi, "")}}`;
+		return `${prefix} ${selector} {${decls.replace(/display\s*:\s*none\s*(?:!important)?\s*;?/gi, "").replace(/visibility\s*:\s*hidden\s*(?:!important)?\s*;?/gi, "").replace(/opacity\s*:\s*0(?:\.0+)?\s*(?:!important)?\s*;?/gi, "").replace(/overflow(?:-[xy])?\s*:\s*hidden\s*(?:!important)?\s*;?/gi, "")}}`;
 	});
 	out = out.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (_m, _q, rawTarget) => {
 		const t = rawTarget.trim();
@@ -24655,6 +24720,69 @@ function makeFixedWidthsFluid(container) {
 		if (minW && FIXED_PX_WIDTH.test(minW) && Number(FIXED_PX_WIDTH.exec(minW)[1]) > 0) el.style.setProperty("min-width", "0");
 	}
 }
+/**
+* Detects explicit desktop layout width hints (e.g. DHL 640px, Amazon 600px,
+* or multi-column tables whose explicit td/th widths sum to >= 420px).
+* Returns 0 when no desktop-width layout constraint is found.
+*/
+function detectNaturalWidthHint(container) {
+	let maxHint = 0;
+	const parsePx = (raw) => {
+		if (!raw) return 0;
+		const m = FIXED_PX_WIDTH.exec(raw);
+		if (!m) return 0;
+		const n = Number(m[1]);
+		return Number.isFinite(n) ? Math.round(n) : 0;
+	};
+	const consider = (px) => {
+		if (px >= 420 && px <= 1400) maxHint = Math.max(maxHint, Math.min(px, 960));
+	};
+	const containers = Array.from(container.querySelectorAll("table, div, center, section, article"));
+	for (const el of containers) {
+		consider(parsePx(el.getAttribute("width")));
+		consider(parsePx(el.style.getPropertyValue("width")));
+		consider(parsePx(el.style.getPropertyValue("min-width")));
+		const maxW = parsePx(el.style.getPropertyValue("max-width"));
+		if (maxW >= 480 && maxW <= 900) consider(maxW);
+	}
+	const rows = Array.from(container.querySelectorAll("tr"));
+	for (const row of rows) {
+		const cells = Array.from(row.children).filter((c) => c.tagName === "TD" || c.tagName === "TH");
+		if (cells.length < 2) continue;
+		let sum = 0;
+		let explicitCount = 0;
+		for (const cell of cells) {
+			const w = Math.max(parsePx(cell.getAttribute("width")), parsePx(cell.style.getPropertyValue("width")), parsePx(cell.style.getPropertyValue("min-width")));
+			if (w > 0) {
+				sum += w;
+				explicitCount += 1;
+			}
+		}
+		if (explicitCount >= 2 && sum >= 420) consider(sum);
+	}
+	const styleNodes = Array.from(container.querySelectorAll("style"));
+	for (const st of styleNodes) {
+		const css = st.textContent || "";
+		const re = /(?:^|[;\s{])(?:min-width|width)\s*:\s*(\d{3,4}(?:\.\d+)?)\s*px/gi;
+		let m;
+		while ((m = re.exec(css)) !== null) consider(Math.round(Number(m[1])));
+	}
+	return maxHint;
+}
+/**
+* Checks whether the email's <style> blocks contain responsive width @media rules
+* intended to reflow columns cleanly on narrow phone viewports.
+*/
+function detectResponsiveMediaQuery(container) {
+	const styleNodes = Array.from(container.querySelectorAll("style"));
+	for (const st of styleNodes) {
+		const css = st.textContent || "";
+		if (/@media\b[^{]*(?:max-width|max-device-width)\s*:\s*(?:[3-7]\d{2})\s*px/i.test(css)) {
+			if (/width\s*:\s*100%|display\s*:\s*block|display\s*:\s*table/i.test(css)) return true;
+		}
+	}
+	return false;
+}
 function escapeHtmlAttr(value) {
 	return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -24663,10 +24791,10 @@ function escapeHtmlAttr(value) {
 * - Sanitizes untrusted email HTML via DOMPurify with strict tag/attribute allowlists
 * - Blocks tracking pixels & external images via both DOM stripping AND iframe meta CSP
 * - Applies Linkschutz directly to every <a> tag (neutralizes dangerous links, flags caution links)
-* - Wraps output in a zero-script, zero-same-origin, zero-form sandboxed srcDoc document
+* - Supports both fluid mobile reflow ('fluid', default) and layout-preserving proportional scaling ('fit')
 */
 function buildSafeMailDocument(rawHtml, options) {
-	const { allowExternalImages, isDarkMode } = options;
+	const { allowExternalImages, isDarkMode, scaleMode = "fluid" } = options;
 	const viewportWidth = Math.max(240, Math.min(1200, options.viewportWidth ?? 390));
 	const normalizedHtml = normalizeEmailHtmlForSanitize(rawHtml);
 	const cleanFragment = purify_default.sanitize(normalizedHtml, {
@@ -24816,7 +24944,9 @@ function buildSafeMailDocument(rawHtml, options) {
 			a.setAttribute("title", `Linkschutz-Hinweis (${report.registrableDomain}): ${report.reasons[0] || "Bitte prüfen"}`);
 		}
 	}
-	makeFixedWidthsFluid(container);
+	const naturalWidthHint = detectNaturalWidthHint(container);
+	const hasResponsiveMediaQuery = detectResponsiveMediaQuery(container);
+	if (scaleMode === "fluid") makeFixedWidthsFluid(container);
 	const tableCount = container.querySelectorAll("table").length;
 	const hasExplicitColors = Boolean(container.querySelector("[bgcolor], [style*=\"background\"], style"));
 	const hasRichLayout = tableCount >= 2 || hasExplicitColors;
@@ -24839,59 +24969,69 @@ function buildSafeMailDocument(rawHtml, options) {
 	const quoteBorder = useLightPaper ? "#cbd5e1" : "#334155";
 	const quoteText = useLightPaper ? "#475569" : "#94a3b8";
 	const csp = `default-src 'none'; img-src ${allowExternalImages ? "data: https: http:" : "data:"}; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none';`;
-	const sanitizedBodyHtml = container.innerHTML;
-	return {
-		srcDoc: `<!doctype html>
-<html lang="de">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(csp)}" />
-<meta name="referrer" content="no-referrer" />
-<style>
-  *, *::before, *::after { box-sizing: border-box; }
+	const modeStyles = scaleMode === "fit" ? `
+  .fm-mail-root {
+    display: flow-root;
+    padding: ${hasRichLayout ? "10px" : "4px 2px"};
+    transform-origin: top left;
+  }
+  html:root body div.fm-mail-root p,
+  html:root body div.fm-mail-root td,
+  html:root body div.fm-mail-root th,
+  html:root body div.fm-mail-root li,
+  html:root body div.fm-mail-root a,
+  html:root body div.fm-mail-root span,
+  html:root body div.fm-mail-root h1,
+  html:root body div.fm-mail-root h2,
+  html:root body div.fm-mail-root h3,
+  html:root body div.fm-mail-root h4 {
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  html:root body div.fm-mail-root img {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+  html:root body div.fm-mail-root img[width],
+  html:root body div.fm-mail-root img[style*="width"] {
+    max-width: 100% !important;
+    height: auto !important;
+  }` : `
   html, body {
-    margin: 0;
-    padding: 0;
-    background: ${canvasBg};
-    color: ${canvasText};
-    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 14.5px;
-    line-height: 1.58;
     overflow-x: auto;
     word-break: break-word;
     overflow-wrap: anywhere;
-    -webkit-text-size-adjust: 100%;
   }
   .fm-mail-root {
+    display: flow-root;
     padding: ${hasRichLayout ? "12px" : "4px 2px"};
     max-width: 100%;
     overflow-x: auto;
   }
-  .fm-mail-root table,
-  .fm-mail-root div,
-  .fm-mail-root center,
-  .fm-mail-root section,
-  .fm-mail-root article,
-  .fm-mail-root blockquote,
-  .fm-mail-root pre {
+  html:root body div.fm-mail-root table,
+  html:root body div.fm-mail-root div,
+  html:root body div.fm-mail-root center,
+  html:root body div.fm-mail-root section,
+  html:root body div.fm-mail-root article,
+  html:root body div.fm-mail-root blockquote,
+  html:root body div.fm-mail-root pre {
     max-width: 100% !important;
     min-width: 0 !important;
   }
-  .fm-mail-root p,
-  .fm-mail-root td,
-  .fm-mail-root th,
-  .fm-mail-root li,
-  .fm-mail-root a,
-  .fm-mail-root span,
-  .fm-mail-root h1,
-  .fm-mail-root h2,
-  .fm-mail-root h3,
-  .fm-mail-root h4 {
+  html:root body div.fm-mail-root p,
+  html:root body div.fm-mail-root td,
+  html:root body div.fm-mail-root th,
+  html:root body div.fm-mail-root li,
+  html:root body div.fm-mail-root a,
+  html:root body div.fm-mail-root span,
+  html:root body div.fm-mail-root h1,
+  html:root body div.fm-mail-root h2,
+  html:root body div.fm-mail-root h3,
+  html:root body div.fm-mail-root h4 {
     overflow-wrap: anywhere;
     word-break: break-word;
   }
-  img {
+  html:root body div.fm-mail-root img {
     max-width: 100% !important;
     height: auto !important;
   }
@@ -24903,19 +25043,41 @@ function buildSafeMailDocument(rawHtml, options) {
     .fm-mail-root {
       padding: ${hasRichLayout ? "8px" : "4px 2px"};
     }
-    .fm-mail-root table {
+    html:root body div.fm-mail-root table {
       table-layout: auto;
     }
-    .fm-mail-root td,
-    .fm-mail-root th {
+    html:root body div.fm-mail-root td,
+    html:root body div.fm-mail-root th {
       min-width: 0 !important;
     }
-    .fm-mail-root img[width],
-    .fm-mail-root img[style*="width"] {
+    html:root body div.fm-mail-root img[width],
+    html:root body div.fm-mail-root img[style*="width"] {
       max-width: 100% !important;
       height: auto !important;
     }
+  }`;
+	const sanitizedBodyHtml = container.innerHTML;
+	return {
+		srcDoc: `<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(csp)}" />
+<meta name="referrer" content="no-referrer" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html:root, html:root body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: ${canvasBg};
+    color: ${canvasText};
+    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: ${scaleMode === "fit" ? "14px" : "14.5px"};
+    line-height: ${scaleMode === "fit" ? "1.5" : "1.58"};
+    -webkit-text-size-adjust: 100%;
   }
+  ${modeStyles}
   pre, code {
     white-space: pre-wrap;
     word-break: break-word;
@@ -24976,7 +25138,9 @@ function buildSafeMailDocument(rawHtml, options) {
 		dangerousLinksCount,
 		cautionLinksCount,
 		hasRichLayout,
-		hasVisibleContent
+		hasVisibleContent,
+		naturalWidthHint,
+		hasResponsiveMediaQuery
 	};
 }
 // src/components/ReadingPane.tsx
@@ -24996,6 +25160,193 @@ function nextMondayMorning() {
 	d.setHours(8, 0, 0, 0);
 	return d.toISOString();
 }
+/**
+* Sandboxed email iframe with live proportional scale-to-fit and exact height measurement.
+* Security invariant: sandbox omits `allow-scripts`, `allow-forms`, `allow-modals`, and
+* `allow-top-navigation`, so email JavaScript can never execute even though the parent
+* reads numeric layout dimensions via `contentDocument`.
+*/
+var SandboxedMailFrame = ({ srcDoc, title, initialHeight, naturalWidthHint, hasResponsiveMediaQuery, zoomMode, isFullscreen = false, onScaleChange }) => {
+	const wrapperRef = import_react.useRef(null);
+	const iframeRef = import_react.useRef(null);
+	const lastWidthRef = import_react.useRef(0);
+	const imgCleanupRef = import_react.useRef(null);
+	const timersRef = import_react.useRef([]);
+	const onScaleChangeRef = import_react.useRef(onScaleChange);
+	onScaleChangeRef.current = onScaleChange;
+	const [frameHeight, setFrameHeight] = import_react.useState(initialHeight);
+	const [frameWidth, setFrameWidth] = import_react.useState("100%");
+	import_react.useEffect(() => {
+		setFrameHeight(initialHeight);
+		setFrameWidth("100%");
+	}, [srcDoc, initialHeight]);
+	const clearScheduled = import_react.useCallback(() => {
+		for (const id of timersRef.current) window.clearTimeout(id);
+		timersRef.current = [];
+	}, []);
+	const measureAndScale = import_react.useCallback(() => {
+		const iframe = iframeRef.current;
+		const wrapper = wrapperRef.current;
+		if (!iframe || !wrapper) return;
+		const containerWidth = Math.floor(wrapper.clientWidth);
+		if (containerWidth <= 0) return;
+		lastWidthRef.current = containerWidth;
+		let doc = null;
+		try {
+			doc = iframe.contentDocument;
+		} catch {
+			return;
+		}
+		if (!doc || !doc.documentElement || !doc.body) return;
+		const root = doc.body.querySelector?.(".fm-mail-root");
+		const view = doc.defaultView;
+		if (!root || !view || !(root instanceof view.HTMLElement)) return;
+		iframe.style.width = "100%";
+		root.style.transform = "";
+		root.style.transformOrigin = "top left";
+		root.style.width = "";
+		doc.documentElement.style.width = "";
+		doc.documentElement.style.height = "";
+		doc.documentElement.style.overflowX = "hidden";
+		doc.documentElement.style.overflowY = "hidden";
+		doc.body.style.width = "";
+		doc.body.style.height = "";
+		doc.body.style.overflowX = "hidden";
+		doc.body.style.overflowY = "hidden";
+		const baseScrollW = Math.ceil(Math.max(root.scrollWidth, doc.body.scrollWidth, doc.documentElement.scrollWidth));
+		let naturalWidth = containerWidth;
+		if (!hasResponsiveMediaQuery && naturalWidthHint > containerWidth + 2) {
+			const targetW = Math.min(naturalWidthHint + 20, 1400);
+			root.style.width = `${targetW}px`;
+			naturalWidth = Math.min(1400, Math.ceil(Math.max(targetW, root.scrollWidth, doc.body.scrollWidth)));
+		} else if (baseScrollW > containerWidth + 2) {
+			naturalWidth = Math.min(baseScrollW, 1400);
+			root.style.width = `${naturalWidth}px`;
+			naturalWidth = Math.min(1400, Math.ceil(Math.max(naturalWidth, root.scrollWidth, doc.body.scrollWidth)));
+		}
+		const needsScale = naturalWidth > containerWidth + 2;
+		if (zoomMode === "fit" && needsScale) {
+			const scale = Math.max(.32, Math.min(1, containerWidth / naturalWidth));
+			root.style.width = `${naturalWidth}px`;
+			root.style.transformOrigin = "top left";
+			root.style.transform = `scale(${scale})`;
+			const unscaledHeight = Math.ceil(Math.max(root.scrollHeight, root.offsetHeight));
+			const scaledHeight = Math.max(120, Math.ceil(unscaledHeight * scale) + 6);
+			doc.body.style.width = `${containerWidth}px`;
+			doc.body.style.height = `${scaledHeight}px`;
+			doc.documentElement.style.height = `${scaledHeight}px`;
+			iframe.style.width = "100%";
+			setFrameWidth("100%");
+			setFrameHeight(scaledHeight);
+			onScaleChangeRef.current?.({
+				scale,
+				naturalWidth,
+				isScaled: true
+			});
+		} else if (zoomMode === "actual" && needsScale) {
+			root.style.width = `${naturalWidth}px`;
+			doc.body.style.width = `${naturalWidth}px`;
+			const fullHeight = Math.max(120, Math.ceil(Math.max(root.scrollHeight, root.offsetHeight, doc.body.scrollHeight)) + 10);
+			doc.body.style.height = `${fullHeight}px`;
+			doc.documentElement.style.height = `${fullHeight}px`;
+			const pxWidth = `${naturalWidth}px`;
+			iframe.style.width = pxWidth;
+			setFrameWidth(pxWidth);
+			setFrameHeight(fullHeight);
+			onScaleChangeRef.current?.({
+				scale: 1,
+				naturalWidth,
+				isScaled: false
+			});
+		} else {
+			root.style.width = "";
+			const fullHeight = Math.max(120, Math.ceil(Math.max(root.scrollHeight, root.offsetHeight, doc.body.scrollHeight)) + 10);
+			doc.body.style.height = `${fullHeight}px`;
+			doc.documentElement.style.height = `${fullHeight}px`;
+			iframe.style.width = "100%";
+			setFrameWidth("100%");
+			setFrameHeight(fullHeight);
+			onScaleChangeRef.current?.({
+				scale: 1,
+				naturalWidth: Math.max(naturalWidth, naturalWidthHint),
+				isScaled: false
+			});
+		}
+	}, [
+		hasResponsiveMediaQuery,
+		naturalWidthHint,
+		zoomMode
+	]);
+	const handleLoad = import_react.useCallback(() => {
+		imgCleanupRef.current?.();
+		clearScheduled();
+		measureAndScale();
+		try {
+			const doc = iframeRef.current?.contentDocument;
+			if (doc) {
+				const imgs = Array.from(doc.querySelectorAll("img"));
+				const onAsset = () => measureAndScale();
+				for (const img of imgs) if (!img.complete) {
+					img.addEventListener("load", onAsset);
+					img.addEventListener("error", onAsset);
+				}
+				imgCleanupRef.current = () => {
+					for (const img of imgs) {
+						img.removeEventListener("load", onAsset);
+						img.removeEventListener("error", onAsset);
+					}
+				};
+			}
+		} catch {}
+		const t1 = window.setTimeout(measureAndScale, 60);
+		const t2 = window.setTimeout(measureAndScale, 240);
+		timersRef.current.push(t1, t2);
+	}, [clearScheduled, measureAndScale]);
+	import_react.useEffect(() => {
+		measureAndScale();
+	}, [measureAndScale]);
+	import_react.useEffect(() => {
+		const wrapper = wrapperRef.current;
+		if (!wrapper || typeof ResizeObserver === "undefined") return;
+		let raf = 0;
+		const ro = new ResizeObserver(() => {
+			const w = Math.floor(wrapper.clientWidth);
+			if (w > 0 && Math.abs(w - lastWidthRef.current) >= 2) {
+				cancelAnimationFrame(raf);
+				raf = requestAnimationFrame(measureAndScale);
+			}
+		});
+		ro.observe(wrapper);
+		return () => {
+			cancelAnimationFrame(raf);
+			ro.disconnect();
+		};
+	}, [measureAndScale]);
+	import_react.useEffect(() => {
+		return () => {
+			imgCleanupRef.current?.();
+			clearScheduled();
+		};
+	}, [clearScheduled]);
+	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+		ref: wrapperRef,
+		className: `w-full ${zoomMode === "actual" ? "overflow-x-auto" : "overflow-x-hidden"} ${isFullscreen ? "min-h-full" : ""}`,
+		children: /* @__PURE__ */ import_jsx_runtime.jsx("iframe", {
+			ref: iframeRef,
+			title,
+			sandbox: "allow-same-origin allow-popups allow-popups-to-escape-sandbox",
+			referrerPolicy: "no-referrer",
+			srcDoc,
+			onLoad: handleLoad,
+			className: "border-0 block bg-transparent",
+			style: {
+				width: frameWidth,
+				height: `${frameHeight}px`,
+				minWidth: frameWidth === "100%" ? "100%" : frameWidth
+			}
+		})
+	});
+};
 var ReadingPane = ({ message, account, isVip, threadMessages = [], canReplyAll = false, isLoadingFull = false, downloadingAttachmentId = null, blockExternalImages, localAssistantEnabled, isDarkMode = false, onBack, onToggleStar, onToggleRead, onArchive, onDelete, onRestore, onMoveCategory, onSetSenderDisposition, onSnooze, onScheduleFollowUp, onReply, onQuickReply, onLoadFullMessage, onDownloadAttachment }) => {
 	const [replyText, setReplyText] = import_react.useState("");
 	const [showThread, setShowThread] = import_react.useState(false);
@@ -25008,6 +25359,17 @@ var ReadingPane = ({ message, account, isVip, threadMessages = [], canReplyAll =
 	const [customSnoozeDate, setCustomSnoozeDate] = import_react.useState("");
 	const [viewMode, setViewMode] = import_react.useState("html");
 	const [fullscreenHtml, setFullscreenHtml] = import_react.useState(false);
+	const [zoomMode, setZoomMode] = import_react.useState("fit");
+	const [scaleInfo, setScaleInfo] = import_react.useState({
+		scale: 1,
+		naturalWidth: 0,
+		isScaled: false
+	});
+	const [fullscreenScaleInfo, setFullscreenScaleInfo] = import_react.useState({
+		scale: 1,
+		naturalWidth: 0,
+		isScaled: false
+	});
 	const [showLinksPanel, setShowLinksPanel] = import_react.useState(false);
 	const [pendingExternalLink, setPendingExternalLink] = import_react.useState(null);
 	const phishing = import_react.useMemo(() => message ? detectPhishingSignals(message) : {
@@ -25031,6 +25393,17 @@ var ReadingPane = ({ message, account, isVip, threadMessages = [], canReplyAll =
 		setCustomSnoozeDate("");
 		setViewMode("html");
 		setFullscreenHtml(false);
+		setZoomMode("fit");
+		setScaleInfo({
+			scale: 1,
+			naturalWidth: 0,
+			isScaled: false
+		});
+		setFullscreenScaleInfo({
+			scale: 1,
+			naturalWidth: 0,
+			isScaled: false
+		});
 		setPendingExternalLink(null);
 		setShowLinksPanel(false);
 	}, [message?.id]);
@@ -25095,31 +25468,19 @@ var ReadingPane = ({ message, account, isVip, threadMessages = [], canReplyAll =
 	useBackLayer(activeAttachment !== null, () => setActiveAttachment(null));
 	useBackLayer(fullscreenHtml, () => setFullscreenHtml(false));
 	useBackLayer(pendingExternalLink !== null, () => setPendingExternalLink(null));
-	const [viewportWidth, setViewportWidth] = import_react.useState(() => typeof window === "undefined" ? 390 : Math.min(window.innerWidth, 720));
-	import_react.useEffect(() => {
-		let frame = 0;
-		const onResize = () => {
-			cancelAnimationFrame(frame);
-			frame = requestAnimationFrame(() => setViewportWidth(Math.min(window.innerWidth, 720)));
-		};
-		window.addEventListener("resize", onResize);
-		return () => {
-			cancelAnimationFrame(frame);
-			window.removeEventListener("resize", onResize);
-		};
-	}, []);
 	const renderedHtmlDoc = import_react.useMemo(() => {
 		if (!message?.bodyHtml) return null;
+		const initialViewport = typeof window === "undefined" ? 390 : Math.min(window.innerWidth, 720);
 		return buildSafeMailDocument(message.bodyHtml, {
 			allowExternalImages: allowImagesNow,
 			isDarkMode,
-			viewportWidth
+			viewportWidth: initialViewport,
+			scaleMode: "fit"
 		});
 	}, [
 		message?.bodyHtml,
 		allowImagesNow,
-		isDarkMode,
-		viewportWidth
+		isDarkMode
 	]);
 	if (!message) return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "hidden lg:flex flex-1 flex-col items-center justify-center px-8 text-center bg-[var(--md-surface)]",
@@ -25692,23 +26053,37 @@ var ReadingPane = ({ message, account, isVip, threadMessages = [], canReplyAll =
 									className: `px-3 py-1 rounded-full font-medium transition cursor-pointer ${viewMode === "text" ? "bg-[var(--md-surface)] text-[var(--md-primary)] shadow-sm" : "text-[var(--md-text-muted)] hover:text-[var(--md-text)]"}`,
 									children: "Nur Text"
 								})]
-							}), viewMode === "html" && renderedHtmlDoc.hasVisibleContent && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								onClick: () => setFullscreenHtml(true),
-								className: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
-								title: "Vollbild lesen",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Maximize2, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Vollbild" })]
+							}), viewMode === "html" && renderedHtmlDoc.hasVisibleContent && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-1 shrink-0",
+								children: [(scaleInfo.isScaled || zoomMode === "actual" || renderedHtmlDoc.naturalWidthHint > 420) && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => setZoomMode((prev) => prev === "fit" ? "actual" : "fit"),
+									className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer whitespace-nowrap",
+									title: zoomMode === "fit" ? "In Originalgröße (100 %) anzeigen" : "Automatisch an Bildschirmbreite einpassen",
+									children: zoomMode === "fit" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(ZoomIn, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: scaleInfo.isScaled ? `${Math.round(scaleInfo.scale * 100)} %` : "100 %" })] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(ZoomOut, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Einpassen" })] })
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: () => setFullscreenHtml(true),
+									className: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
+									title: "Vollbild lesen",
+									"aria-label": "Vollbild lesen",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Maximize2, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "hidden sm:inline",
+										children: "Vollbild"
+									})]
+								})]
 							})]
 						}),
 						canShowHtml && renderedHtmlDoc ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: `mt-3 rounded-2xl border overflow-hidden ${renderedHtmlDoc.hasRichLayout ? "bg-white border-[var(--md-outline)]" : "bg-[var(--md-surface)] border-transparent"}`,
-							children: /* @__PURE__ */ import_jsx_runtime.jsx("iframe", {
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(SandboxedMailFrame, {
 								title: `E-Mail von ${message.fromName}`,
-								sandbox: "allow-popups allow-popups-to-escape-sandbox",
-								referrerPolicy: "no-referrer",
 								srcDoc: renderedHtmlDoc.srcDoc,
-								className: "w-full border-0 block bg-transparent",
-								style: { height: `${renderedHtmlDoc.estimatedHeight}px` }
+								initialHeight: renderedHtmlDoc.estimatedHeight,
+								naturalWidthHint: renderedHtmlDoc.naturalWidthHint,
+								hasResponsiveMediaQuery: renderedHtmlDoc.hasResponsiveMediaQuery,
+								zoomMode,
+								onScaleChange: setScaleInfo
 							})
 						}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "mt-4 space-y-3",
@@ -25838,21 +26213,33 @@ var ReadingPane = ({ message, account, isVip, threadMessages = [], canReplyAll =
 							className: "text-[11px] text-[var(--md-text-muted)] truncate",
 							children: [message.fromName, " · Geschützte HTML-Vorschau"]
 						})]
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						onClick: () => setFullscreenHtml(false),
-						className: "min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer shrink-0",
-						"aria-label": "Vollbild schließen",
-						children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-5 w-5" })
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-center gap-1 shrink-0",
+						children: [(fullscreenScaleInfo.isScaled || zoomMode === "actual" || renderedHtmlDoc.naturalWidthHint > 420) && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: () => setZoomMode((prev) => prev === "fit" ? "actual" : "fit"),
+							className: "min-h-[36px] inline-flex items-center gap-1.5 px-3 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer whitespace-nowrap",
+							title: zoomMode === "fit" ? "In Originalgröße (100 %) anzeigen" : "Automatisch an Bildschirmbreite einpassen",
+							children: zoomMode === "fit" ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(ZoomIn, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: fullscreenScaleInfo.isScaled ? `${Math.round(fullscreenScaleInfo.scale * 100)} %` : "100 %" })] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(ZoomOut, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Einpassen" })] })
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: () => setFullscreenHtml(false),
+							className: "min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer shrink-0",
+							"aria-label": "Vollbild schließen",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-5 w-5" })
+						})]
 					})]
 				}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: `flex-1 min-h-0 ${renderedHtmlDoc.hasRichLayout ? "bg-white" : ""}`,
-					children: /* @__PURE__ */ import_jsx_runtime.jsx("iframe", {
+					className: `flex-1 min-h-0 overflow-y-auto ${renderedHtmlDoc.hasRichLayout ? "bg-white" : ""}`,
+					children: /* @__PURE__ */ import_jsx_runtime.jsx(SandboxedMailFrame, {
 						title: `Vollbild E-Mail von ${message.fromName}`,
-						sandbox: "allow-popups allow-popups-to-escape-sandbox",
-						referrerPolicy: "no-referrer",
 						srcDoc: renderedHtmlDoc.srcDoc,
-						className: "w-full h-full border-0 block"
+						initialHeight: renderedHtmlDoc.estimatedHeight,
+						naturalWidthHint: renderedHtmlDoc.naturalWidthHint,
+						hasResponsiveMediaQuery: renderedHtmlDoc.hasResponsiveMediaQuery,
+						zoomMode,
+						isFullscreen: true,
+						onScaleChange: setFullscreenScaleInfo
 					})
 				})]
 			}),
@@ -28210,7 +28597,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-Cuv8rjnK.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-Crhpp4Kd.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokusmail_mail";
 var channelInitialized = false;

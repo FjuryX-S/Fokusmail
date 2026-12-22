@@ -27,6 +27,8 @@ import {
   Star,
   Trash2,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import {SMART_CATEGORY_LABELS} from '../lib/categorizer';
 import {formatFullDateTime} from '../lib/format';
@@ -95,6 +97,258 @@ function nextMondayMorning(): string {
   return d.toISOString();
 }
 
+interface MailScaleInfo {
+  scale: number;
+  naturalWidth: number;
+  isScaled: boolean;
+}
+
+interface SandboxedMailFrameProps {
+  srcDoc: string;
+  title: string;
+  initialHeight: number;
+  naturalWidthHint: number;
+  hasResponsiveMediaQuery: boolean;
+  zoomMode: 'fit' | 'actual';
+  isFullscreen?: boolean;
+  onScaleChange?: (info: MailScaleInfo) => void;
+}
+
+/**
+ * Sandboxed email iframe with live proportional scale-to-fit and exact height measurement.
+ * Security invariant: sandbox omits `allow-scripts`, `allow-forms`, `allow-modals`, and
+ * `allow-top-navigation`, so email JavaScript can never execute even though the parent
+ * reads numeric layout dimensions via `contentDocument`.
+ */
+const SandboxedMailFrame: React.FC<SandboxedMailFrameProps> = ({
+  srcDoc,
+  title,
+  initialHeight,
+  naturalWidthHint,
+  hasResponsiveMediaQuery,
+  zoomMode,
+  isFullscreen = false,
+  onScaleChange,
+}) => {
+  const wrapperRef = React.useRef<HTMLDivElement | null>(null);
+  const iframeRef = React.useRef<HTMLIFrameElement | null>(null);
+  const lastWidthRef = React.useRef<number>(0);
+  const imgCleanupRef = React.useRef<(() => void) | null>(null);
+  const timersRef = React.useRef<number[]>([]);
+  const onScaleChangeRef = React.useRef(onScaleChange);
+  onScaleChangeRef.current = onScaleChange;
+
+  const [frameHeight, setFrameHeight] = useState<number>(initialHeight);
+  const [frameWidth, setFrameWidth] = useState<string>('100%');
+
+  useEffect(() => {
+    setFrameHeight(initialHeight);
+    setFrameWidth('100%');
+  }, [srcDoc, initialHeight]);
+
+  const clearScheduled = React.useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
+
+  const measureAndScale = React.useCallback(() => {
+    const iframe = iframeRef.current;
+    const wrapper = wrapperRef.current;
+    if (!iframe || !wrapper) return;
+
+    const containerWidth = Math.floor(wrapper.clientWidth);
+    if (containerWidth <= 0) return;
+    lastWidthRef.current = containerWidth;
+
+    let doc: Document | null = null;
+    try {
+      doc = iframe.contentDocument;
+    } catch {
+      return;
+    }
+    if (!doc || !doc.documentElement || !doc.body) return;
+
+    const root = doc.body.querySelector?.('.fm-mail-root');
+    const view = doc.defaultView;
+    if (!root || !view || !(root instanceof view.HTMLElement)) return;
+
+    // Reset previous overrides before taking fresh measurements
+    iframe.style.width = '100%';
+    root.style.transform = '';
+    root.style.transformOrigin = 'top left';
+    root.style.width = '';
+    doc.documentElement.style.width = '';
+    doc.documentElement.style.height = '';
+    doc.documentElement.style.overflowX = 'hidden';
+    doc.documentElement.style.overflowY = 'hidden';
+    doc.body.style.width = '';
+    doc.body.style.height = '';
+    doc.body.style.overflowX = 'hidden';
+    doc.body.style.overflowY = 'hidden';
+
+    // Force layout flush so scrollWidth reflects the clean baseline
+    const baseScrollW = Math.ceil(
+      Math.max(root.scrollWidth, doc.body.scrollWidth, doc.documentElement.scrollWidth)
+    );
+
+    let naturalWidth = containerWidth;
+    if (!hasResponsiveMediaQuery && naturalWidthHint > containerWidth + 2) {
+      const targetW = Math.min(naturalWidthHint + 20, 1400);
+      root.style.width = `${targetW}px`;
+      naturalWidth = Math.min(
+        1400,
+        Math.ceil(Math.max(targetW, root.scrollWidth, doc.body.scrollWidth))
+      );
+    } else if (baseScrollW > containerWidth + 2) {
+      naturalWidth = Math.min(baseScrollW, 1400);
+      root.style.width = `${naturalWidth}px`;
+      naturalWidth = Math.min(
+        1400,
+        Math.ceil(Math.max(naturalWidth, root.scrollWidth, doc.body.scrollWidth))
+      );
+    }
+
+    const needsScale = naturalWidth > containerWidth + 2;
+
+    if (zoomMode === 'fit' && needsScale) {
+      const scale = Math.max(0.32, Math.min(1, containerWidth / naturalWidth));
+      root.style.width = `${naturalWidth}px`;
+      root.style.transformOrigin = 'top left';
+      root.style.transform = `scale(${scale})`;
+
+      const unscaledHeight = Math.ceil(
+        Math.max(root.scrollHeight, root.offsetHeight)
+      );
+      const scaledHeight = Math.max(120, Math.ceil(unscaledHeight * scale) + 6);
+
+      doc.body.style.width = `${containerWidth}px`;
+      doc.body.style.height = `${scaledHeight}px`;
+      doc.documentElement.style.height = `${scaledHeight}px`;
+      iframe.style.width = '100%';
+      setFrameWidth('100%');
+      setFrameHeight(scaledHeight);
+      onScaleChangeRef.current?.({scale, naturalWidth, isScaled: true});
+    } else if (zoomMode === 'actual' && needsScale) {
+      root.style.width = `${naturalWidth}px`;
+      doc.body.style.width = `${naturalWidth}px`;
+      const fullHeight = Math.max(
+        120,
+        Math.ceil(Math.max(root.scrollHeight, root.offsetHeight, doc.body.scrollHeight)) + 10
+      );
+      doc.body.style.height = `${fullHeight}px`;
+      doc.documentElement.style.height = `${fullHeight}px`;
+      const pxWidth = `${naturalWidth}px`;
+      iframe.style.width = pxWidth;
+      setFrameWidth(pxWidth);
+      setFrameHeight(fullHeight);
+      onScaleChangeRef.current?.({scale: 1, naturalWidth, isScaled: false});
+    } else {
+      root.style.width = '';
+      const fullHeight = Math.max(
+        120,
+        Math.ceil(Math.max(root.scrollHeight, root.offsetHeight, doc.body.scrollHeight)) + 10
+      );
+      doc.body.style.height = `${fullHeight}px`;
+      doc.documentElement.style.height = `${fullHeight}px`;
+      iframe.style.width = '100%';
+      setFrameWidth('100%');
+      setFrameHeight(fullHeight);
+      onScaleChangeRef.current?.({
+        scale: 1,
+        naturalWidth: Math.max(naturalWidth, naturalWidthHint),
+        isScaled: false,
+      });
+    }
+  }, [hasResponsiveMediaQuery, naturalWidthHint, zoomMode]);
+
+  const handleLoad = React.useCallback(() => {
+    imgCleanupRef.current?.();
+    clearScheduled();
+    measureAndScale();
+
+    try {
+      const doc = iframeRef.current?.contentDocument;
+      if (doc) {
+        const imgs = Array.from(doc.querySelectorAll('img'));
+        const onAsset = () => measureAndScale();
+        for (const img of imgs) {
+          if (!img.complete) {
+            img.addEventListener('load', onAsset);
+            img.addEventListener('error', onAsset);
+          }
+        }
+        imgCleanupRef.current = () => {
+          for (const img of imgs) {
+            img.removeEventListener('load', onAsset);
+            img.removeEventListener('error', onAsset);
+          }
+        };
+      }
+    } catch {
+      // Ignore inaccessible document
+    }
+
+    const t1 = window.setTimeout(measureAndScale, 60);
+    const t2 = window.setTimeout(measureAndScale, 240);
+    timersRef.current.push(t1, t2);
+  }, [clearScheduled, measureAndScale]);
+
+  useEffect(() => {
+    measureAndScale();
+  }, [measureAndScale]);
+
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper || typeof ResizeObserver === 'undefined') return;
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      const w = Math.floor(wrapper.clientWidth);
+      if (w > 0 && Math.abs(w - lastWidthRef.current) >= 2) {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(measureAndScale);
+      }
+    });
+    ro.observe(wrapper);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [measureAndScale]);
+
+  useEffect(() => {
+    return () => {
+      imgCleanupRef.current?.();
+      clearScheduled();
+    };
+  }, [clearScheduled]);
+
+  return (
+    <div
+      ref={wrapperRef}
+      className={`w-full ${
+        zoomMode === 'actual' ? 'overflow-x-auto' : 'overflow-x-hidden'
+      } ${isFullscreen ? 'min-h-full' : ''}`}
+    >
+      <iframe
+        ref={iframeRef}
+        title={title}
+        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        referrerPolicy="no-referrer"
+        srcDoc={srcDoc}
+        onLoad={handleLoad}
+        className="border-0 block bg-transparent"
+        style={{
+          width: frameWidth,
+          height: `${frameHeight}px`,
+          minWidth: frameWidth === '100%' ? '100%' : frameWidth,
+        }}
+      />
+    </div>
+  );
+};
+
 export const ReadingPane: React.FC<ReadingPaneProps> = ({
   message,
   account,
@@ -132,6 +386,17 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   const [customSnoozeDate, setCustomSnoozeDate] = useState('');
   const [viewMode, setViewMode] = useState<'html' | 'text'>('html');
   const [fullscreenHtml, setFullscreenHtml] = useState(false);
+  const [zoomMode, setZoomMode] = useState<'fit' | 'actual'>('fit');
+  const [scaleInfo, setScaleInfo] = useState<MailScaleInfo>({
+    scale: 1,
+    naturalWidth: 0,
+    isScaled: false,
+  });
+  const [fullscreenScaleInfo, setFullscreenScaleInfo] = useState<MailScaleInfo>({
+    scale: 1,
+    naturalWidth: 0,
+    isScaled: false,
+  });
   const [showLinksPanel, setShowLinksPanel] = useState(false);
   const [pendingExternalLink, setPendingExternalLink] = useState<LinkSafetyReport | null>(null);
 
@@ -164,6 +429,9 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
     setCustomSnoozeDate('');
     setViewMode('html');
     setFullscreenHtml(false);
+    setZoomMode('fit');
+    setScaleInfo({scale: 1, naturalWidth: 0, isScaled: false});
+    setFullscreenScaleInfo({scale: 1, naturalWidth: 0, isScaled: false});
     setPendingExternalLink(null);
     setShowLinksPanel(false);
   }, [message?.id]);
@@ -245,31 +513,17 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   useBackLayer(fullscreenHtml, () => setFullscreenHtml(false));
   useBackLayer(pendingExternalLink !== null, () => setPendingExternalLink(null));
 
-  // Display width (for the iframe height estimate); updated on rotation / window resize
-  const [viewportWidth, setViewportWidth] = useState(() =>
-    typeof window === 'undefined' ? 390 : Math.min(window.innerWidth, 720)
-  );
-  useEffect(() => {
-    let frame = 0;
-    const onResize = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setViewportWidth(Math.min(window.innerWidth, 720)));
-    };
-    window.addEventListener('resize', onResize);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', onResize);
-    };
-  }, []);
-
   const renderedHtmlDoc = useMemo(() => {
     if (!message?.bodyHtml) return null;
+    const initialViewport =
+      typeof window === 'undefined' ? 390 : Math.min(window.innerWidth, 720);
     return buildSafeMailDocument(message.bodyHtml, {
       allowExternalImages: allowImagesNow,
       isDarkMode,
-      viewportWidth,
+      viewportWidth: initialViewport,
+      scaleMode: 'fit',
     });
-  }, [message?.bodyHtml, allowImagesNow, isDarkMode, viewportWidth]);
+  }, [message?.bodyHtml, allowImagesNow, isDarkMode]);
 
   if (!message) {
     return (
@@ -958,15 +1212,50 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
                 </button>
               </div>
               {viewMode === 'html' && renderedHtmlDoc.hasVisibleContent && (
-                <button
-                  type="button"
-                  onClick={() => setFullscreenHtml(true)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
-                  title="Vollbild lesen"
-                >
-                  <Maximize2 className="h-3.5 w-3.5" />
-                  <span>Vollbild</span>
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  {(scaleInfo.isScaled ||
+                    zoomMode === 'actual' ||
+                    renderedHtmlDoc.naturalWidthHint > 420) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setZoomMode((prev) => (prev === 'fit' ? 'actual' : 'fit'))
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer whitespace-nowrap"
+                      title={
+                        zoomMode === 'fit'
+                          ? 'In Originalgröße (100 %) anzeigen'
+                          : 'Automatisch an Bildschirmbreite einpassen'
+                      }
+                    >
+                      {zoomMode === 'fit' ? (
+                        <>
+                          <ZoomIn className="h-3.5 w-3.5" />
+                          <span>
+                            {scaleInfo.isScaled
+                              ? `${Math.round(scaleInfo.scale * 100)} %`
+                              : '100 %'}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <ZoomOut className="h-3.5 w-3.5" />
+                          <span>Einpassen</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setFullscreenHtml(true)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+                    title="Vollbild lesen"
+                    aria-label="Vollbild lesen"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Vollbild</span>
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -980,13 +1269,14 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
                   : 'bg-[var(--md-surface)] border-transparent'
               }`}
             >
-              <iframe
+              <SandboxedMailFrame
                 title={`E-Mail von ${message.fromName}`}
-                sandbox="allow-popups allow-popups-to-escape-sandbox"
-                referrerPolicy="no-referrer"
                 srcDoc={renderedHtmlDoc.srcDoc}
-                className="w-full border-0 block bg-transparent"
-                style={{height: `${renderedHtmlDoc.estimatedHeight}px`}}
+                initialHeight={renderedHtmlDoc.estimatedHeight}
+                naturalWidthHint={renderedHtmlDoc.naturalWidthHint}
+                hasResponsiveMediaQuery={renderedHtmlDoc.hasResponsiveMediaQuery}
+                zoomMode={zoomMode}
+                onScaleChange={setScaleInfo}
               />
             </div>
           ) : (
@@ -1158,22 +1448,63 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
                 {message.fromName} · Geschützte HTML-Vorschau
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setFullscreenHtml(false)}
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer shrink-0"
-              aria-label="Vollbild schließen"
-            >
-              <X className="h-5 w-5" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              {(fullscreenScaleInfo.isScaled ||
+                zoomMode === 'actual' ||
+                renderedHtmlDoc.naturalWidthHint > 420) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setZoomMode((prev) => (prev === 'fit' ? 'actual' : 'fit'))
+                  }
+                  className="min-h-[36px] inline-flex items-center gap-1.5 px-3 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer whitespace-nowrap"
+                  title={
+                    zoomMode === 'fit'
+                      ? 'In Originalgröße (100 %) anzeigen'
+                      : 'Automatisch an Bildschirmbreite einpassen'
+                  }
+                >
+                  {zoomMode === 'fit' ? (
+                    <>
+                      <ZoomIn className="h-3.5 w-3.5" />
+                      <span>
+                        {fullscreenScaleInfo.isScaled
+                          ? `${Math.round(fullscreenScaleInfo.scale * 100)} %`
+                          : '100 %'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <ZoomOut className="h-3.5 w-3.5" />
+                      <span>Einpassen</span>
+                    </>
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setFullscreenHtml(false)}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer shrink-0"
+                aria-label="Vollbild schließen"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
           </div>
-          <div className={`flex-1 min-h-0 ${renderedHtmlDoc.hasRichLayout ? 'bg-white' : ''}`}>
-            <iframe
+          <div
+            className={`flex-1 min-h-0 overflow-y-auto ${
+              renderedHtmlDoc.hasRichLayout ? 'bg-white' : ''
+            }`}
+          >
+            <SandboxedMailFrame
               title={`Vollbild E-Mail von ${message.fromName}`}
-              sandbox="allow-popups allow-popups-to-escape-sandbox"
-              referrerPolicy="no-referrer"
               srcDoc={renderedHtmlDoc.srcDoc}
-              className="w-full h-full border-0 block"
+              initialHeight={renderedHtmlDoc.estimatedHeight}
+              naturalWidthHint={renderedHtmlDoc.naturalWidthHint}
+              hasResponsiveMediaQuery={renderedHtmlDoc.hasResponsiveMediaQuery}
+              zoomMode={zoomMode}
+              isFullscreen
+              onScaleChange={setFullscreenScaleInfo}
             />
           </div>
         </div>

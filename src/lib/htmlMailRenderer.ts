@@ -1,6 +1,8 @@
 import DOMPurify from 'dompurify';
 import {inspectLinkSafety} from './intelligence';
 
+export type MailScaleMode = 'fluid' | 'fit';
+
 export interface RenderedMailDocument {
   srcDoc: string;
   estimatedHeight: number;
@@ -9,6 +11,8 @@ export interface RenderedMailDocument {
   cautionLinksCount: number;
   hasRichLayout: boolean;
   hasVisibleContent: boolean;
+  naturalWidthHint: number;
+  hasResponsiveMediaQuery: boolean;
 }
 
 const SAFE_IMAGE_DATA_URI = /^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=\s]+$/i;
@@ -30,7 +34,8 @@ function sanitizeCssBlock(css: string, allowExternalImages: boolean): {css: stri
         const safeDecls = decls
           .replace(/display\s*:\s*none\s*(?:!important)?\s*;?/gi, '')
           .replace(/visibility\s*:\s*hidden\s*(?:!important)?\s*;?/gi, '')
-          .replace(/opacity\s*:\s*0(?:\.0+)?\s*(?:!important)?\s*;?/gi, '');
+          .replace(/opacity\s*:\s*0(?:\.0+)?\s*(?:!important)?\s*;?/gi, '')
+          .replace(/overflow(?:-[xy])?\s*:\s*hidden\s*(?:!important)?\s*;?/gi, '');
         return `${prefix} ${selector} {${safeDecls}}`;
       }
     );
@@ -133,6 +138,98 @@ function makeFixedWidthsFluid(container: HTMLElement): void {
   }
 }
 
+/**
+ * Detects explicit desktop layout width hints (e.g. DHL 640px, Amazon 600px,
+ * or multi-column tables whose explicit td/th widths sum to >= 420px).
+ * Returns 0 when no desktop-width layout constraint is found.
+ */
+function detectNaturalWidthHint(container: HTMLElement): number {
+  let maxHint = 0;
+
+  const parsePx = (raw: string | null | undefined): number => {
+    if (!raw) return 0;
+    const m = FIXED_PX_WIDTH.exec(raw);
+    if (!m) return 0;
+    const n = Number(m[1]);
+    return Number.isFinite(n) ? Math.round(n) : 0;
+  };
+
+  const consider = (px: number) => {
+    if (px >= 420 && px <= 1400) {
+      maxHint = Math.max(maxHint, Math.min(px, 960));
+    }
+  };
+
+  const containers = Array.from(
+    container.querySelectorAll<HTMLElement>('table, div, center, section, article')
+  );
+  for (const el of containers) {
+    consider(parsePx(el.getAttribute('width')));
+    consider(parsePx(el.style.getPropertyValue('width')));
+    consider(parsePx(el.style.getPropertyValue('min-width')));
+    const maxW = parsePx(el.style.getPropertyValue('max-width'));
+    if (maxW >= 480 && maxW <= 900) {
+      consider(maxW);
+    }
+  }
+
+  // Sum explicit pixel column widths on table rows (catches width="100%" tables
+  // whose cells would otherwise be silently crushed on narrow viewports).
+  const rows = Array.from(container.querySelectorAll<HTMLTableRowElement>('tr'));
+  for (const row of rows) {
+    const cells = Array.from(row.children).filter(
+      (c): c is HTMLTableCellElement => c.tagName === 'TD' || c.tagName === 'TH'
+    );
+    if (cells.length < 2) continue;
+    let sum = 0;
+    let explicitCount = 0;
+    for (const cell of cells) {
+      const w = Math.max(
+        parsePx(cell.getAttribute('width')),
+        parsePx(cell.style.getPropertyValue('width')),
+        parsePx(cell.style.getPropertyValue('min-width'))
+      );
+      if (w > 0) {
+        sum += w;
+        explicitCount += 1;
+      }
+    }
+    if (explicitCount >= 2 && sum >= 420) {
+      consider(sum);
+    }
+  }
+
+  // Also check sanitized <style> blocks for fixed container widths
+  const styleNodes = Array.from(container.querySelectorAll('style'));
+  for (const st of styleNodes) {
+    const css = st.textContent || '';
+    const re = /(?:^|[;\s{])(?:min-width|width)\s*:\s*(\d{3,4}(?:\.\d+)?)\s*px/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(css)) !== null) {
+      consider(Math.round(Number(m[1])));
+    }
+  }
+
+  return maxHint;
+}
+
+/**
+ * Checks whether the email's <style> blocks contain responsive width @media rules
+ * intended to reflow columns cleanly on narrow phone viewports.
+ */
+function detectResponsiveMediaQuery(container: HTMLElement): boolean {
+  const styleNodes = Array.from(container.querySelectorAll('style'));
+  for (const st of styleNodes) {
+    const css = st.textContent || '';
+    if (/@media\b[^{]*(?:max-width|max-device-width)\s*:\s*(?:[3-7]\d{2})\s*px/i.test(css)) {
+      if (/width\s*:\s*100%|display\s*:\s*block|display\s*:\s*table/i.test(css)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function escapeHtmlAttr(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -146,13 +243,18 @@ function escapeHtmlAttr(value: string): string {
  * - Sanitizes untrusted email HTML via DOMPurify with strict tag/attribute allowlists
  * - Blocks tracking pixels & external images via both DOM stripping AND iframe meta CSP
  * - Applies Linkschutz directly to every <a> tag (neutralizes dangerous links, flags caution links)
- * - Wraps output in a zero-script, zero-same-origin, zero-form sandboxed srcDoc document
+ * - Supports both fluid mobile reflow ('fluid', default) and layout-preserving proportional scaling ('fit')
  */
 export function buildSafeMailDocument(
   rawHtml: string,
-  options: {allowExternalImages: boolean; isDarkMode: boolean; viewportWidth?: number}
+  options: {
+    allowExternalImages: boolean;
+    isDarkMode: boolean;
+    viewportWidth?: number;
+    scaleMode?: MailScaleMode;
+  }
 ): RenderedMailDocument {
-  const {allowExternalImages, isDarkMode} = options;
+  const {allowExternalImages, isDarkMode, scaleMode = 'fluid'} = options;
   // Width of the area the mail is displayed in (used for the height estimate); phone-sized by default
   const viewportWidth = Math.max(240, Math.min(1200, options.viewportWidth ?? 390));
 
@@ -328,7 +430,13 @@ export function buildSafeMailDocument(
     }
   }
 
-  makeFixedWidthsFluid(container);
+  // Measure desktop layout hints before any fluid width rewriting
+  const naturalWidthHint = detectNaturalWidthHint(container);
+  const hasResponsiveMediaQuery = detectResponsiveMediaQuery(container);
+
+  if (scaleMode === 'fluid') {
+    makeFixedWidthsFluid(container);
+  }
 
   // Detect rich marketing / invoice HTML layout (keep crisp light paper card even in dark mode)
   const tableCount = container.querySelectorAll('table').length;
@@ -379,59 +487,72 @@ export function buildSafeMailDocument(
   const imgPolicy = allowExternalImages ? 'data: https: http:' : 'data:';
   const csp = `default-src 'none'; img-src ${imgPolicy}; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none';`;
 
-  const sanitizedBodyHtml = container.innerHTML;
-
-  const srcDoc = `<!doctype html>
-<html lang="de">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(csp)}" />
-<meta name="referrer" content="no-referrer" />
-<style>
-  *, *::before, *::after { box-sizing: border-box; }
+  const modeStyles =
+    scaleMode === 'fit'
+      ? `
+  .fm-mail-root {
+    display: flow-root;
+    padding: ${hasRichLayout ? '10px' : '4px 2px'};
+    transform-origin: top left;
+  }
+  html:root body div.fm-mail-root p,
+  html:root body div.fm-mail-root td,
+  html:root body div.fm-mail-root th,
+  html:root body div.fm-mail-root li,
+  html:root body div.fm-mail-root a,
+  html:root body div.fm-mail-root span,
+  html:root body div.fm-mail-root h1,
+  html:root body div.fm-mail-root h2,
+  html:root body div.fm-mail-root h3,
+  html:root body div.fm-mail-root h4 {
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  html:root body div.fm-mail-root img {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+  html:root body div.fm-mail-root img[width],
+  html:root body div.fm-mail-root img[style*="width"] {
+    max-width: 100% !important;
+    height: auto !important;
+  }`
+      : `
   html, body {
-    margin: 0;
-    padding: 0;
-    background: ${canvasBg};
-    color: ${canvasText};
-    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 14.5px;
-    line-height: 1.58;
     overflow-x: auto;
     word-break: break-word;
     overflow-wrap: anywhere;
-    -webkit-text-size-adjust: 100%;
   }
   .fm-mail-root {
+    display: flow-root;
     padding: ${hasRichLayout ? '12px' : '4px 2px'};
     max-width: 100%;
     overflow-x: auto;
   }
-  .fm-mail-root table,
-  .fm-mail-root div,
-  .fm-mail-root center,
-  .fm-mail-root section,
-  .fm-mail-root article,
-  .fm-mail-root blockquote,
-  .fm-mail-root pre {
+  html:root body div.fm-mail-root table,
+  html:root body div.fm-mail-root div,
+  html:root body div.fm-mail-root center,
+  html:root body div.fm-mail-root section,
+  html:root body div.fm-mail-root article,
+  html:root body div.fm-mail-root blockquote,
+  html:root body div.fm-mail-root pre {
     max-width: 100% !important;
     min-width: 0 !important;
   }
-  .fm-mail-root p,
-  .fm-mail-root td,
-  .fm-mail-root th,
-  .fm-mail-root li,
-  .fm-mail-root a,
-  .fm-mail-root span,
-  .fm-mail-root h1,
-  .fm-mail-root h2,
-  .fm-mail-root h3,
-  .fm-mail-root h4 {
+  html:root body div.fm-mail-root p,
+  html:root body div.fm-mail-root td,
+  html:root body div.fm-mail-root th,
+  html:root body div.fm-mail-root li,
+  html:root body div.fm-mail-root a,
+  html:root body div.fm-mail-root span,
+  html:root body div.fm-mail-root h1,
+  html:root body div.fm-mail-root h2,
+  html:root body div.fm-mail-root h3,
+  html:root body div.fm-mail-root h4 {
     overflow-wrap: anywhere;
     word-break: break-word;
   }
-  img {
+  html:root body div.fm-mail-root img {
     max-width: 100% !important;
     height: auto !important;
   }
@@ -443,19 +564,42 @@ export function buildSafeMailDocument(
     .fm-mail-root {
       padding: ${hasRichLayout ? '8px' : '4px 2px'};
     }
-    .fm-mail-root table {
+    html:root body div.fm-mail-root table {
       table-layout: auto;
     }
-    .fm-mail-root td,
-    .fm-mail-root th {
+    html:root body div.fm-mail-root td,
+    html:root body div.fm-mail-root th {
       min-width: 0 !important;
     }
-    .fm-mail-root img[width],
-    .fm-mail-root img[style*="width"] {
+    html:root body div.fm-mail-root img[width],
+    html:root body div.fm-mail-root img[style*="width"] {
       max-width: 100% !important;
       height: auto !important;
     }
+  }`;
+
+  const sanitizedBodyHtml = container.innerHTML;
+
+  const srcDoc = `<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(csp)}" />
+<meta name="referrer" content="no-referrer" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html:root, html:root body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: ${canvasBg};
+    color: ${canvasText};
+    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: ${scaleMode === 'fit' ? '14px' : '14.5px'};
+    line-height: ${scaleMode === 'fit' ? '1.5' : '1.58'};
+    -webkit-text-size-adjust: 100%;
   }
+  ${modeStyles}
   pre, code {
     white-space: pre-wrap;
     word-break: break-word;
@@ -520,5 +664,7 @@ export function buildSafeMailDocument(
     cautionLinksCount,
     hasRichLayout,
     hasVisibleContent,
+    naturalWidthHint,
+    hasResponsiveMediaQuery,
   };
 }

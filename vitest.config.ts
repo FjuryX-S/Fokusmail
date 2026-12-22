@@ -22,6 +22,7 @@ export default defineConfig({
         'src/lib/learnedFilters.ts',
         'src/lib/bulkActions.ts',
         'src/lib/serverFolders.ts',
+        'src/lib/filterViews.ts',
         'src/lib/notifications.ts',
         'src/lib/permissions.ts',
         'src/lib/providers.ts',

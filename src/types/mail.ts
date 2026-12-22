@@ -369,6 +369,8 @@ export interface AppSettings {
   followUpDays: number;
   visibleViews: SmartViewId[];
   viewOrder: SmartViewId[];
+  /** Version of the default filter selection already applied to these settings. */
+  viewsRevision?: number;
   /** Delay in seconds before outgoing messages are sent (0 = immediate). */
   undoSendSeconds?: number;
   /** Reusable quick-insert text templates for composing and replying. */

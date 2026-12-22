@@ -76,6 +76,7 @@ import {
   matchesOtherFolder,
 } from './lib/serverSorting';
 import {newFolderPath, serverFolderFor} from './lib/serverFolders';
+import {simplifyStoredViews, viewsWithContent} from './lib/filterViews';
 import {createMailbox} from './lib/imapClient';
 import type {CreateFolderResult} from './components/NewFolderForm';
 import {applyBulkAction, restoreMessages, type BulkAction} from './lib/bulkActions';
@@ -365,14 +366,16 @@ export default function App() {
         ? {
             ...DEFAULT_SETTINGS,
             ...savedSettings,
-            visibleViews:
-              savedSettings.visibleViews && savedSettings.visibleViews.length > 0
-                ? savedSettings.visibleViews
-                : DEFAULT_SETTINGS.visibleViews,
             viewOrder:
               savedSettings.viewOrder && savedSettings.viewOrder.length > 0
                 ? savedSettings.viewOrder
                 : DEFAULT_SETTINGS.viewOrder,
+            ...simplifyStoredViews(
+              savedSettings.visibleViews && savedSettings.visibleViews.length > 0
+                ? savedSettings.visibleViews
+                : DEFAULT_SETTINGS.visibleViews,
+              savedSettings.viewsRevision
+            ),
           }
         : DEFAULT_SETTINGS;
       const loadedRules = savedRules ?? DEFAULT_RULES;
@@ -3876,7 +3879,6 @@ export default function App() {
                   )}
 
                   {/* Smart Views: kompaktes Aufklapp-Menü statt horizontalem Scrollen (mobilfreundlich) */}
-                  {orderedSecondaryViews.length > 0 && (
                     <div>
                       <div className="flex gap-2">
                       <button
@@ -3916,7 +3918,7 @@ export default function App() {
                       </div>
                       {viewFilterOpen && (
                         <div id="smart-view-panel" className="mt-2 grid grid-cols-2 gap-1.5">
-                          {orderedSecondaryViews.map((viewId) => {
+                          {viewsWithContent(orderedSecondaryViews, counts.viewCounts, navView).map((viewId) => {
                             const active = navView === viewId;
                             const cnt = counts.viewCounts[viewId] || 0;
                             return (
@@ -3943,10 +3945,46 @@ export default function App() {
                               </button>
                             );
                           })}
+                          {customMailboxNavGroups.flatMap((group) =>
+                            group.mailboxes
+                              .filter(
+                                (box) =>
+                                  box.enabled &&
+                                  !matchesOtherFolder(box.path, getEffectiveServerSorting(group.account.serverSorting))
+                              )
+                              .map((box) => {
+                                const unread = customMailboxUnread.get(`${group.account.id}::${box.path}`) ?? 0;
+                                return (
+                                  <button
+                                    key={`${group.account.id}::${box.path}`}
+                                    type="button"
+                                    onClick={() => {
+                                      handleSelectMailbox(group.account.id, box);
+                                      setViewFilterOpen(false);
+                                    }}
+                                    className="min-h-[44px] px-3 py-2 rounded-2xl text-[13px] text-left flex items-center justify-between gap-2 cursor-pointer bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)] font-medium"
+                                  >
+                                    <span className="flex items-center gap-2 min-w-0">
+                                      <Folder className="h-4 w-4 shrink-0" />
+                                      <span className="leading-tight break-words min-w-0">
+                                        {box.name}
+                                        {customMailboxNavGroups.length > 1 && (
+                                          <span className="block text-[11px] text-[var(--md-text-muted)]">
+                                            {group.account.displayName}
+                                          </span>
+                                        )}
+                                      </span>
+                                    </span>
+                                    {unread > 0 && (
+                                      <span className="tabular-nums text-xs opacity-75 shrink-0">{unread}</span>
+                                    )}
+                                  </button>
+                                );
+                              })
+                          )}
                         </div>
                       )}
                     </div>
-                  )}
 
                   {/* Quick inline filter row */}
                   <div className="px-1 flex items-center justify-between gap-2 text-xs">

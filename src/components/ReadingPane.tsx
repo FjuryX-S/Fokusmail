@@ -7,15 +7,18 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Download,
   ExternalLink,
   EyeOff,
   FileText,
   Forward,
   Link2,
+  Loader2,
   MailOpen,
   Maximize2,
   Paperclip,
   Reply,
+  ReplyAll,
   RotateCcw,
   Send,
   ShieldAlert,
@@ -49,6 +52,10 @@ interface ReadingPaneProps {
   message: MailMessage | null;
   account?: MailAccount;
   isVip?: boolean;
+  threadMessages?: MailMessage[];
+  canReplyAll?: boolean;
+  isLoadingFull?: boolean;
+  downloadingAttachmentId?: string | null;
   blockExternalImages: boolean;
   localAssistantEnabled: boolean;
   isDarkMode?: boolean;
@@ -62,8 +69,10 @@ interface ReadingPaneProps {
   onSetSenderDisposition: (disposition: SenderDisposition) => void;
   onSnooze: (isoUntil: string) => void;
   onScheduleFollowUp: (isoUntil: string) => void;
-  onReply: (mode: 'reply' | 'forward') => void;
+  onReply: (mode: 'reply' | 'replyAll' | 'forward') => void;
   onQuickReply: (text: string) => void;
+  onLoadFullMessage?: () => void;
+  onDownloadAttachment?: (att: Attachment) => void;
 }
 
 function addHours(hours: number): string {
@@ -90,6 +99,10 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   message,
   account,
   isVip,
+  threadMessages = [],
+  canReplyAll = false,
+  isLoadingFull = false,
+  downloadingAttachmentId = null,
   blockExternalImages,
   localAssistantEnabled,
   isDarkMode = false,
@@ -105,6 +118,8 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   onScheduleFollowUp,
   onReply,
   onQuickReply,
+  onLoadFullMessage,
+  onDownloadAttachment,
 }) => {
   const [replyText, setReplyText] = useState('');
   const [showThread, setShowThread] = useState(false);
@@ -769,7 +784,8 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
                   </span>
                 </div>
                 <div className="mt-0.5 text-xs text-[var(--md-text-muted)]">
-                  An {message.toEmail} · {formatFullDateTime(message.receivedAt)}
+                  An {message.toEmail}
+                  {message.cc ? ` · Cc ${message.cc}` : ''} · {formatFullDateTime(message.receivedAt)}
                 </div>
               </div>
             </div>
@@ -854,29 +870,34 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
             </div>
           )}
 
-          {/* Optional previous thread messages */}
-          {message.thread && message.thread.length > 0 && (
+          {/* Optional previous thread messages (embedded + grouped real mails) */}
+          {((message.thread && message.thread.length > 0) || threadMessages.length > 0) && (
             <div className="mt-5">
-              <button
-                type="button"
-                onClick={() => setShowThread((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer"
-              >
-                {showThread ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                )}
-                <span>
-                  {showThread
-                    ? 'Vorherige Nachricht ausblenden'
-                    : `${message.thread.length} vorherige Nachricht anzeigen`}
-                </span>
-              </button>
+              {(() => {
+                const totalPrior = (message.thread?.length ?? 0) + threadMessages.length;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setShowThread((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer"
+                  >
+                    {showThread ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {showThread
+                        ? 'Verlauf ausblenden'
+                        : `${totalPrior} weitere ${totalPrior === 1 ? 'Nachricht' : 'Nachrichten'} in dieser Unterhaltung`}
+                    </span>
+                  </button>
+                );
+              })()}
 
               {showThread && (
                 <div className="mt-3 space-y-3">
-                  {message.thread.map((item) => (
+                  {message.thread?.map((item) => (
                     <div
                       key={item.id}
                       className="rounded-2xl bg-[var(--md-surface-subtle)] p-4 text-sm text-[var(--md-text-secondary)]"
@@ -886,6 +907,22 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
                         <span>{formatFullDateTime(item.sentAt)}</span>
                       </div>
                       <p className="mt-2 whitespace-pre-line leading-relaxed">{item.body}</p>
+                    </div>
+                  ))}
+                  {threadMessages.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-2xl bg-[var(--md-surface-subtle)] p-4 text-sm text-[var(--md-text-secondary)] border border-[var(--md-outline)]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-text-muted)]">
+                        <span className="font-medium text-[var(--md-text)]">
+                          {item.folder === 'sent' ? `Gesendet an ${item.toEmail}` : item.fromName}
+                        </span>
+                        <span>{formatFullDateTime(item.receivedAt)}</span>
+                      </div>
+                      <p className="mt-2 whitespace-pre-line leading-relaxed line-clamp-12">
+                        {item.body}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -965,7 +1002,31 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
             </div>
           )}
 
-          {/* Attachments with safety check */}
+          {/* Truncated large email banner */}
+          {message.bodyTruncated && onLoadFullMessage && (
+            <div className="mt-5 rounded-2xl bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--md-text-secondary)]">
+              <span>
+                Diese Nachricht ist sehr groß und wurde beim Abruf gekürzt.
+              </span>
+              <button
+                type="button"
+                disabled={isLoadingFull}
+                onClick={onLoadFullMessage}
+                className="min-h-[34px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-3.5 font-semibold hover:opacity-90 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              >
+                {isLoadingFull ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Lädt…</span>
+                  </>
+                ) : (
+                  <span>Vollständig laden</span>
+                )}
+              </button>
+            </div>
+          )}
+
+          {/* Attachments with safety check & real download */}
           {message.attachments.length > 0 && (
             <div className="mt-8 pt-5 border-t border-[var(--md-outline)]">
               <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--md-text-muted)] mb-3">
@@ -978,34 +1039,58 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
               <div className="flex flex-wrap gap-3">
                 {message.attachments.map((att) => {
                   const safety = isRiskyAttachment(att);
+                  const canDownload =
+                    Boolean(onDownloadAttachment) &&
+                    (att.partIndex !== undefined || Boolean(att.downloadBase64));
+                  const isDownloading = downloadingAttachmentId === att.id;
                   return (
-                    <button
+                    <div
                       key={att.id}
-                      type="button"
-                      onClick={() => setActiveAttachment(att)}
-                      className="flex items-center gap-3 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] px-4 py-3 text-left transition cursor-pointer"
+                      className="flex items-center gap-2 rounded-2xl bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] pl-3.5 pr-2 py-2.5 max-w-full"
                     >
-                      {safety.risky ? (
-                        <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0" />
-                      ) : (
-                        <FileText className="h-5 w-5 text-[var(--md-primary)] shrink-0" />
+                      <button
+                        type="button"
+                        onClick={() => setActiveAttachment(att)}
+                        className="flex items-center gap-2.5 text-left cursor-pointer min-w-0"
+                      >
+                        {safety.risky ? (
+                          <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0" />
+                        ) : (
+                          <FileText className="h-5 w-5 text-[var(--md-primary)] shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-[var(--md-text)] truncate max-w-[190px]">
+                            {att.name}
+                          </div>
+                          <div className="text-xs text-[var(--md-text-muted)] tabular-nums">
+                            {att.sizeLabel} · {safety.risky ? 'Vorsicht prüfen' : 'Details'}
+                          </div>
+                        </div>
+                      </button>
+                      {canDownload && (
+                        <button
+                          type="button"
+                          disabled={isDownloading}
+                          onClick={() => onDownloadAttachment?.(att)}
+                          aria-label={`${att.name} herunterladen`}
+                          title="Herunterladen"
+                          className="h-9 w-9 shrink-0 flex items-center justify-center rounded-full bg-[var(--md-surface)] hover:bg-[var(--md-primary-container)] text-[var(--md-text-secondary)] hover:text-[var(--md-on-primary-container)] transition cursor-pointer disabled:opacity-50"
+                        >
+                          {isDownloading ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Download className="h-4 w-4" />
+                          )}
+                        </button>
                       )}
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-[var(--md-text)] truncate max-w-[200px]">
-                          {att.name}
-                        </div>
-                        <div className="text-xs text-[var(--md-text-muted)] tabular-nums">
-                          {att.sizeLabel} · {safety.risky ? 'Vorsicht prüfen' : 'Vorschau öffnen'}
-                        </div>
-                      </div>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
             </div>
           )}
 
-          {/* Primary Reply / Forward actions */}
+          {/* Primary Reply / Reply All / Forward actions */}
           <div className="mt-8 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
@@ -1015,6 +1100,16 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
               <Reply className="h-4 w-4" />
               Antworten
             </button>
+            {canReplyAll && (
+              <button
+                type="button"
+                onClick={() => onReply('replyAll')}
+                className="min-h-[42px] inline-flex items-center gap-2 rounded-full border border-[var(--md-outline-strong)] text-[var(--md-text)] px-5 text-sm font-medium hover:bg-[var(--md-surface-subtle)] active:scale-[0.98] transition cursor-pointer"
+              >
+                <ReplyAll className="h-4 w-4" />
+                Allen antworten
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onReply('forward')}
@@ -1188,13 +1283,36 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
             <div className="mt-4 rounded-2xl bg-[var(--md-surface-subtle)] p-4 text-sm text-[var(--md-text-secondary)] whitespace-pre-line font-mono leading-relaxed">
               {activeAttachment.previewText || 'Keine Textvorschau für diese Datei verfügbar.'}
             </div>
-            <button
-              type="button"
-              onClick={() => setActiveAttachment(null)}
-              className="mt-5 w-full min-h-[44px] rounded-full bg-[var(--md-primary-container)] text-sm font-medium text-[var(--md-on-primary-container)] cursor-pointer"
-            >
-              Schließen
-            </button>
+            <div className="mt-5 flex items-center gap-2.5">
+              {onDownloadAttachment &&
+                (activeAttachment.partIndex !== undefined || Boolean(activeAttachment.downloadBase64)) && (
+                  <button
+                    type="button"
+                    disabled={downloadingAttachmentId === activeAttachment.id}
+                    onClick={() => onDownloadAttachment(activeAttachment)}
+                    className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-[var(--md-primary)] text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] disabled:opacity-60 cursor-pointer"
+                  >
+                    {downloadingAttachmentId === activeAttachment.id ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Lädt…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="h-4 w-4" />
+                        <span>Herunterladen</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              <button
+                type="button"
+                onClick={() => setActiveAttachment(null)}
+                className="flex-1 min-h-[44px] rounded-full bg-[var(--md-primary-container)] text-sm font-medium text-[var(--md-on-primary-container)] cursor-pointer"
+              >
+                Schließen
+              </button>
+            </div>
           </div>
         </div>
       )}

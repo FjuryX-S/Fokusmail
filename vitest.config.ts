@@ -31,6 +31,8 @@ export default defineConfig({
         'src/lib/desktop.ts',
         'src/lib/serverSorting.ts',
         'src/lib/mailListView.ts',
+        'src/lib/mailCompose.ts',
+        'src/lib/threads.ts',
       ],
       reporter: ['text', 'html'],
     },

@@ -9,6 +9,9 @@ import {
   quoteImap,
   sanitizeActions,
   sanitizeKeywordList,
+  sanitizeOutgoingAttachments,
+  sanitizeSearchQuery,
+  sanitizeUidList,
 } from '../imapActions';
 
 describe('sanitizeActions', () => {
@@ -173,5 +176,52 @@ describe('IMAP keyword actions', () => {
       'UID STORE 23 +FLAGS.SILENT ($label1)',
       'UID STORE 23 -FLAGS.SILENT ($label5)',
     ]);
+  });
+});
+
+describe('sanitizeUidList', () => {
+  it('accepts numeric UIDs and deduplicates them', () => {
+    expect(sanitizeUidList(['12', ' 42 ', '12', '7'])).toEqual(['12', '42', '7']);
+  });
+
+  it('drops non-strings, CRLF, non-digits and overly long values', () => {
+    expect(sanitizeUidList(['1', 2, null, '3\r\n4', '1:5', 'abc', '12345678901', '99'])).toEqual([
+      '1',
+      '99',
+    ]);
+    expect(sanitizeUidList('12')).toEqual([]);
+  });
+
+  it('respects maxCount cap', () => {
+    expect(sanitizeUidList(['1', '2', '3', '4', '5'], 3)).toEqual(['1', '2', '3']);
+  });
+});
+
+describe('sanitizeSearchQuery', () => {
+  it('cleans control characters and trims valid queries', () => {
+    expect(sanitizeSearchQuery('  Rechnung\r\n"2026"  ')).toBe('Rechnung 2026');
+    expect(sanitizeSearchQuery('a')).toBeNull();
+    expect(sanitizeSearchQuery(null)).toBeNull();
+    expect(sanitizeSearchQuery('x'.repeat(120))).toHaveLength(120);
+    expect(sanitizeSearchQuery('x'.repeat(121))).toBeNull();
+  });
+});
+
+describe('sanitizeOutgoingAttachments', () => {
+  it('accepts valid base64 attachments and rejects malformed/oversized input', () => {
+    const valid = sanitizeOutgoingAttachments([
+      {name: 'dir/test.pdf', mimeType: 'application/pdf', contentBase64: 'SGVsbG8='},
+    ]);
+    expect(valid).toEqual([
+      {name: 'test.pdf', mimeType: 'application/pdf', contentBase64: 'SGVsbG8='},
+    ]);
+    expect(sanitizeOutgoingAttachments(undefined)).toEqual([]);
+    expect(sanitizeOutgoingAttachments('invalid')).toBeNull();
+    expect(sanitizeOutgoingAttachments([{name: 'x', contentBase64: '***bad***'}])).toBeNull();
+    expect(
+      sanitizeOutgoingAttachments(
+        Array.from({length: 11}, () => ({name: 'a.txt', contentBase64: 'QQ=='}))
+      )
+    ).toBeNull();
   });
 });

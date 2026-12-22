@@ -10,9 +10,11 @@
 
 import type {MailAccount, MailCategory, MailFolder, MailMessage, SyncMailbox} from '../types/mail';
 import type {ServerAction, ServerActionResult} from './imapActions';
-import {isInboxPath, mailboxKey, messageIdFor} from './mailboxes';
+import {isInboxPath, mailboxKey, messageBelongsToMailbox, messageIdFor} from './mailboxes';
 import {
   buildCategoryKeywordPatch,
+  detectCategoryFromKeywords,
+  getEffectiveServerSorting,
   resolveCategoryServerDestination,
 } from './serverSorting';
 
@@ -376,4 +378,183 @@ export function registerBaselines(
     };
   }
   return next ? {...state, baseline: next} : state;
+}
+
+export const AUTO_SYNC_OPEN_COOLDOWN_MS = 60_000;
+
+export interface ServerMessageFlagState {
+  uid: string;
+  isRead: boolean;
+  isStarred: boolean;
+  keywords?: string[];
+}
+
+export interface ReconcileFlagsResult {
+  messages: MailMessage[];
+  state: SyncState;
+  updatedCount: number;
+  removedCount: number;
+  removedIds: string[];
+}
+
+/**
+ * Reconciles cached messages of ONE mailbox with the latest server flags/keywords/UIDs.
+ * Skips any message with an un-flushed local edit (differs from baseline) so offline
+ * user changes are never overwritten by stale server state.
+ */
+export function reconcileServerFlags(params: {
+  messages: MailMessage[];
+  state: SyncState;
+  account: MailAccount;
+  mailboxPath: string;
+  checkedUids: string[];
+  serverStates: ServerMessageFlagState[];
+  removeMissing?: boolean;
+}): ReconcileFlagsResult {
+  const {messages, state, account, mailboxPath, checkedUids, serverStates} = params;
+  const removeMissing = params.removeMissing !== false;
+  if (checkedUids.length === 0) {
+    return {messages, state, updatedCount: 0, removedCount: 0, removedIds: []};
+  }
+
+  const checkedSet = new Set(checkedUids);
+  const serverByUid = new Map<string, ServerMessageFlagState>();
+  for (const s of serverStates) {
+    if (checkedSet.has(s.uid)) {
+      serverByUid.set(s.uid, s);
+    }
+  }
+
+  const effectiveSorting = getEffectiveServerSorting(account.serverSorting);
+  let updatedCount = 0;
+  let removedCount = 0;
+  const removedIds: string[] = [];
+  let nextBaseline: Record<string, BaselineEntry> | null = null;
+  let changed = false;
+  const nextMessages: MailMessage[] = [];
+
+  for (const msg of messages) {
+    if (!messageBelongsToMailbox(msg.id, account.id, mailboxPath)) {
+      nextMessages.push(msg);
+      continue;
+    }
+    const uid = msg.id.slice(msg.id.lastIndexOf(isInboxPath(mailboxPath) ? '-' : '~') + 1);
+    if (!checkedSet.has(uid)) {
+      nextMessages.push(msg);
+      continue;
+    }
+
+    const base = state.baseline[msg.id];
+    // Conflict guard: preserve any local change that has not been written back yet.
+    const hasPendingLocalEdit = Boolean(
+      base &&
+        (msg.isRead !== base.isRead ||
+          msg.isStarred !== base.isStarred ||
+          msg.folder !== base.folder ||
+          (base.category !== undefined && msg.category !== base.category))
+    );
+    if (hasPendingLocalEdit) {
+      nextMessages.push(msg);
+      continue;
+    }
+
+    const server = serverByUid.get(uid);
+    if (!server) {
+      if (removeMissing) {
+        changed = true;
+        removedCount += 1;
+        removedIds.push(msg.id);
+        if (state.baseline[msg.id]) {
+          if (!nextBaseline) nextBaseline = {...state.baseline};
+          delete nextBaseline[msg.id];
+        }
+        continue;
+      }
+      nextMessages.push(msg);
+      continue;
+    }
+
+    const serverCat =
+      msg.folder === 'inbox'
+        ? detectCategoryFromKeywords(server.keywords, effectiveSorting.keywordMode)
+        : null;
+    const nextRead = server.isRead;
+    const nextStarred = server.isStarred;
+    const nextCat = serverCat ?? msg.category;
+    const readChanged = msg.isRead !== nextRead;
+    const starChanged = msg.isStarred !== nextStarred;
+    const catChanged = serverCat !== null && msg.category !== serverCat;
+    const kwChanged =
+      server.keywords !== undefined &&
+      JSON.stringify(msg.serverKeywords ?? []) !== JSON.stringify(server.keywords);
+
+    if (readChanged || starChanged || catChanged || kwChanged) {
+      changed = true;
+      if (readChanged || starChanged || catChanged) updatedCount += 1;
+      const updatedMsg: MailMessage = {
+        ...msg,
+        isRead: nextRead,
+        isStarred: nextStarred,
+        ...(catChanged
+          ? {
+              category: nextCat,
+              smartCategory: nextCat,
+              categorySource: 'manual' as const,
+              categoryReason:
+                effectiveSorting.keywordMode === 'thunderbird'
+                  ? 'Server-Markierung (Thunderbird)'
+                  : 'Server-Markierung',
+            }
+          : {}),
+        ...(server.keywords !== undefined ? {serverKeywords: server.keywords} : {}),
+      };
+      nextMessages.push(updatedMsg);
+    } else {
+      nextMessages.push(msg);
+    }
+
+    if (
+      !base ||
+      base.isRead !== nextRead ||
+      base.isStarred !== nextStarred ||
+      base.category !== nextCat
+    ) {
+      if (!nextBaseline) nextBaseline = {...state.baseline};
+      nextBaseline[msg.id] = {
+        accountId: account.id,
+        path: mailboxPath,
+        uid,
+        folder: msg.folder,
+        isRead: nextRead,
+        isStarred: nextStarred,
+        category: nextCat,
+      };
+    }
+  }
+
+  return {
+    messages: changed ? nextMessages : messages,
+    state: nextBaseline ? {...state, baseline: nextBaseline} : state,
+    updatedCount,
+    removedCount,
+    removedIds,
+  };
+}
+
+/** Guards automatic sync on app open / foreground resume against offline or duplicate runs. */
+export function shouldAutoSyncOnOpen(params: {
+  vaultReady: boolean;
+  enabledAccountCount: number;
+  isSyncing: boolean;
+  online?: boolean;
+  lastAutoSyncAtMs: number;
+  nowMs?: number;
+  minIntervalMs?: number;
+}): boolean {
+  if (!params.vaultReady || params.enabledAccountCount <= 0 || params.isSyncing) return false;
+  if (params.online === false) return false;
+  const now = params.nowMs ?? Date.now();
+  const minInterval = params.minIntervalMs ?? AUTO_SYNC_OPEN_COOLDOWN_MS;
+  if (params.lastAutoSyncAtMs > 0 && now - params.lastAutoSyncAtMs < minInterval) return false;
+  return true;
 }

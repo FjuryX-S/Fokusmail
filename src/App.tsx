@@ -58,17 +58,35 @@ import {
   resolveListDensity,
   resolvePreviewLines,
 } from './lib/mailListView';
-import {applyServerActions, listMailboxes as listServerMailboxes} from './lib/imapClient';
+import {
+  applyServerActions,
+  configureBackgroundSync,
+  fetchFullMessage,
+  listMailboxes as listServerMailboxes,
+  searchServerMailbox,
+  syncMailboxFlags,
+  type ParsedMailAttachment,
+} from './lib/imapClient';
 import {setDesktopBadgeCount} from './lib/desktop';
 import {
   EMPTY_SYNC_STATE,
   addDeleteIntent,
   applyBatchResults,
   destinationPath,
+  locateMessage,
   planServerSync,
+  reconcileServerFlags,
   registerBaselines,
+  shouldAutoSyncOnOpen,
   type SyncState,
 } from './lib/serverSync';
+import {
+  buildReplyComposeDraft,
+  extractContacts,
+  formatBytesLabel,
+  hasReplyAllRecipients,
+} from './lib/mailCompose';
+import {getRelatedThreadMessages, groupMessagesIntoThreads} from './lib/threads';
 import {
   DEFAULT_SERVER_SORTING,
   detectCategoryFromKeywords,
@@ -154,6 +172,7 @@ import {
 import {
   AppSection,
   AppSettings,
+  Attachment,
   LearningSuggestion,
   MailAccount,
   MailCategory,
@@ -288,6 +307,9 @@ export default function App() {
   const [dragOverFolder, setDragOverFolder] = useState<MailFolder | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isLoadingFull, setIsLoadingFull] = useState(false);
+  const [downloadingAttachmentId, setDownloadingAttachmentId] = useState<string | null>(null);
+  const [serverSearchBusy, setServerSearchBusy] = useState(false);
   const [syncProgress, setSyncProgress] = useState<{
     loaded: number;
     total?: number;
@@ -325,6 +347,21 @@ export default function App() {
   const messagesSaveTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const syncInFlightRef = useRef(false);
+  const lastAutoSyncAtRef = useRef(0);
+  const autoSyncStartedRef = useRef(false);
+  const syncAccountsRef = useRef<
+    ((
+      targetAccounts: MailAccount[],
+      options?: {
+        forceFull?: boolean;
+        folderOnly?: MailFolder;
+        mailboxPath?: string;
+        loadMore?: boolean;
+        label?: string;
+        silent?: boolean;
+      }
+    ) => Promise<void>) | null
+  >(null);
   const notifiedIdsRef = useRef<Set<string>>(new Set());
   const pendingSendTimerRef = useRef<number | null>(null);
   const serverSyncRef = useRef<SyncState>(EMPTY_SYNC_STATE);
@@ -1024,9 +1061,20 @@ export default function App() {
   }, [activeFolder, activeView, activeAccountId, quickFilter, searchQuery, hasActiveFilters]);
 
   // Grouped by day (progressively windowed for 60 FPS Android WebView scrolling)
-  const groupedMessages = useMemo(() => {
+  const {groupedMessages, threadMetaById, threadDisplayCount} = useMemo(() => {
+    const meta = new Map<string, {count: number; unreadCount: number}>();
+    let orderedList: MailMessage[] = visibleMessages;
+    if (settings.threadConversations !== false) {
+      const threads = groupMessagesIntoThreads(visibleMessages);
+      orderedList = threads.map((g) => {
+        if (g.totalCount > 1) {
+          meta.set(g.latest.id, {count: g.totalCount, unreadCount: g.unreadCount});
+        }
+        return g.latest;
+      });
+    }
     const groups: Array<{label: string; items: MailMessage[]}> = [];
-    const slice = visibleMessages.slice(0, visibleLimit);
+    const slice = orderedList.slice(0, visibleLimit);
     for (const msg of slice) {
       const label = getDateGroupLabel(msg.receivedAt);
       const last = groups[groups.length - 1];
@@ -1036,13 +1084,36 @@ export default function App() {
         groups.push({label, items: [msg]});
       }
     }
-    return groups;
-  }, [visibleMessages, visibleLimit]);
+    return {
+      groupedMessages: groups,
+      threadMetaById: meta,
+      threadDisplayCount: orderedList.length,
+    };
+  }, [visibleMessages, visibleLimit, settings.threadConversations]);
+
+  const contacts = useMemo(
+    () => extractContacts(messages, accounts),
+    [messages, accounts]
+  );
 
   const rawSelectedMessage = useMemo(
     () => messages.find((m) => m.id === selectedMailId) || null,
     [messages, selectedMailId]
   );
+
+  const selectedThreadMessages = useMemo(
+    () =>
+      rawSelectedMessage && settings.threadConversations !== false
+        ? getRelatedThreadMessages(rawSelectedMessage, messages)
+        : [],
+    [rawSelectedMessage, messages, settings.threadConversations]
+  );
+
+  const canReplyAll = useMemo(() => {
+    if (!rawSelectedMessage) return false;
+    const acc = accountMap.get(rawSelectedMessage.accountId);
+    return hasReplyAllRecipients(rawSelectedMessage, acc?.email || '');
+  }, [rawSelectedMessage, accountMap]);
 
   // Lazy-load encrypted HTML body from IndexedDB (0ms cache hit after first open)
   useEffect(() => {
@@ -1517,9 +1588,11 @@ export default function App() {
         accountId: draft?.accountId || fallbackAcc,
         to: draft?.to || '',
         cc: draft?.cc || '',
+        bcc: draft?.bcc || undefined,
         subject: draft?.subject || '',
         body: draft?.body || '',
         draftId: draft?.draftId,
+        attachments: draft?.attachments,
       });
       setComposeOpen(true);
     },
@@ -1559,6 +1632,11 @@ export default function App() {
         replyTo: acc.replyTo || undefined,
         subject: draft.subject,
         body: fullBody,
+        attachments: draft.attachments?.map((a) => ({
+          name: a.name,
+          mimeType: a.mimeType,
+          contentBase64: a.contentBase64,
+        })),
       });
       if (!sendRes.ok) {
         showToast({
@@ -1580,6 +1658,15 @@ export default function App() {
       setComposeOpen(true);
       return;
     }
+
+    const savedAttachments: Attachment[] = (draft.attachments || []).map((a) => ({
+      id: a.id,
+      name: a.name,
+      mimeType: a.mimeType,
+      sizeBytes: a.sizeBytes,
+      sizeLabel: formatBytesLabel(a.sizeBytes),
+      downloadBase64: a.contentBase64,
+    }));
 
     const newMsg: MailMessage = {
       id: `sent-${Date.now()}`,
@@ -1604,7 +1691,7 @@ export default function App() {
       categorySource: 'manual',
       isRead: true,
       isStarred: false,
-      attachments: [],
+      attachments: savedAttachments,
     };
     const recipientLower = draft.to.toLowerCase().trim();
     setMessages((prev) => [
@@ -1767,6 +1854,340 @@ export default function App() {
       title: creds ? 'Antwort verschlüsselt gesendet' : 'Antwort gespeichert (Demo)',
       description: `An ${selectedMessage.fromName}`,
     });
+  };
+
+  const mapParsedAttachments = (
+    msgId: string,
+    mailboxPath: string,
+    uid: string,
+    items: ParsedMailAttachment[] | undefined
+  ): Attachment[] =>
+    (items || []).map((att) => ({
+      id: `${msgId}-att-${att.partIndex}`,
+      name: att.name,
+      mimeType: att.mimeType,
+      sizeLabel: att.sizeLabel,
+      sizeBytes: att.sizeBytes,
+      partIndex: att.partIndex,
+      mailboxPath,
+      uid,
+      ...(att.contentBase64 ? {downloadBase64: att.contentBase64} : {}),
+    }));
+
+  const triggerBlobDownload = (base64: string, filename: string, mimeType: string) => {
+    const cleanB64 = base64.replace(/\s+/g, '');
+    const binary = atob(cleanB64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], {type: mimeType || 'application/octet-stream'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'anhang';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const handleLoadFullMessage = async () => {
+    if (!selectedMessage || isLoadingFull) return;
+    const loc = locateMessage(selectedMessage.id, accounts);
+    if (!loc) {
+      showToast({
+        title: 'Nachricht kann nicht nachgeladen werden',
+        description: 'Keine Server-Zuordnung gefunden.',
+        tone: 'warning',
+      });
+      return;
+    }
+    const creds = await loadAccountCredentials(loc.account.id);
+    if (!creds) {
+      showToast({
+        title: 'Anmeldung erforderlich',
+        description: 'Bitte hinterlege unter „Konten“ deine IMAP-Zugangsdaten.',
+        tone: 'warning',
+      });
+      return;
+    }
+    setIsLoadingFull(true);
+    try {
+      const res = await fetchFullMessage({
+        imapHost: loc.account.imapHost,
+        imapPort: loc.account.imapPort,
+        username: creds.username,
+        password: creds.password,
+        mailbox: loc.path,
+        uid: loc.uid,
+      });
+      if (!res.ok || !res.mail) {
+        showToast({
+          title: 'Vollständiges Laden fehlgeschlagen',
+          description: res.message,
+          tone: 'warning',
+        });
+        return;
+      }
+      const full = res.mail;
+      const mappedAtts = mapParsedAttachments(
+        selectedMessage.id,
+        loc.path,
+        loc.uid,
+        full.attachments
+      );
+      if (full.bodyHtml) {
+        void saveEncryptedHtmlBatch([{id: selectedMessage.id, html: full.bodyHtml}]);
+        setSelectedHtmlBody({id: selectedMessage.id, html: full.bodyHtml});
+      }
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === selectedMessage.id
+            ? {
+                ...m,
+                body: full.body,
+                preview: full.body.replace(/\s+/g, ' ').slice(0, 100),
+                hasHtmlBody: Boolean(full.bodyHtml || m.hasHtmlBody),
+                bodyTruncated: Boolean(full.bodyTruncated),
+                rawSizeBytes: full.rawSizeBytes,
+                attachments: mappedAtts.length > 0 ? mappedAtts : m.attachments,
+              }
+            : m
+        )
+      );
+      showToast({
+        title: full.bodyTruncated ? 'Größtenteils geladen' : 'Vollständig geladen',
+        description:
+          mappedAtts.length > 0
+            ? `${mappedAtts.length} ${mappedAtts.length === 1 ? 'Anhang' : 'Anhänge'} verfügbar.`
+            : undefined,
+      });
+    } finally {
+      setIsLoadingFull(false);
+    }
+  };
+
+  const handleDownloadAttachment = async (att: Attachment) => {
+    if (!selectedMessage || downloadingAttachmentId) return;
+    if (att.downloadBase64) {
+      triggerBlobDownload(att.downloadBase64, att.name, att.mimeType);
+      return;
+    }
+    const loc = locateMessage(selectedMessage.id, accounts);
+    const mailboxPath = att.mailboxPath || loc?.path;
+    const uid = att.uid || loc?.uid;
+    const acc = loc?.account || accountMap.get(selectedMessage.accountId);
+    if (!acc || !mailboxPath || !uid || att.partIndex === undefined) {
+      showToast({
+        title: 'Anhang nicht verfügbar',
+        description: 'Keine Server-Referenz für diesen Anhang gespeichert.',
+        tone: 'warning',
+      });
+      return;
+    }
+    const creds = await loadAccountCredentials(acc.id);
+    if (!creds) {
+      showToast({
+        title: 'Anmeldung erforderlich',
+        description: 'Bitte hinterlege unter „Konten“ deine IMAP-Zugangsdaten.',
+        tone: 'warning',
+      });
+      return;
+    }
+    setDownloadingAttachmentId(att.id);
+    try {
+      const res = await fetchFullMessage({
+        imapHost: acc.imapHost,
+        imapPort: acc.imapPort,
+        username: creds.username,
+        password: creds.password,
+        mailbox: mailboxPath,
+        uid,
+      });
+      if (!res.ok || !res.mail) {
+        showToast({
+          title: 'Download fehlgeschlagen',
+          description: res.message,
+          tone: 'warning',
+        });
+        return;
+      }
+      const mappedAtts = mapParsedAttachments(
+        selectedMessage.id,
+        mailboxPath,
+        uid,
+        res.mail.attachments
+      );
+      const found =
+        mappedAtts.find((item) => item.partIndex === att.partIndex) ||
+        mappedAtts.find((item) => item.name === att.name);
+      if (!found?.downloadBase64) {
+        showToast({
+          title: 'Anhang konnte nicht extrahiert werden',
+          description: res.mail.bodyTruncated
+            ? 'Die Mail überschreitet das Download-Limit.'
+            : 'Der Anhang wurde nicht in der Nachricht gefunden.',
+          tone: 'warning',
+        });
+        return;
+      }
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === selectedMessage.id
+            ? {
+                ...m,
+                bodyTruncated: Boolean(res.mail?.bodyTruncated),
+                rawSizeBytes: res.mail?.rawSizeBytes,
+                attachments: mappedAtts,
+              }
+            : m
+        )
+      );
+      triggerBlobDownload(found.downloadBase64, found.name, found.mimeType);
+      showToast({title: 'Anhang heruntergeladen', description: found.name});
+    } finally {
+      setDownloadingAttachmentId(null);
+    }
+  };
+
+  const handleServerSearch = async () => {
+    const query = searchQuery.trim();
+    if (query.length < 2 || serverSearchBusy) return;
+    const targets =
+      activeAccountId === 'all'
+        ? accounts.filter((a) => a.enabled)
+        : accounts.filter((a) => a.id === activeAccountId && a.enabled);
+    if (targets.length === 0) {
+      showToast({
+        title: 'Kein aktives Konto',
+        description: 'Aktiviere zuerst ein Konto unter „Konten“.',
+        tone: 'warning',
+      });
+      return;
+    }
+
+    setServerSearchBusy(true);
+    try {
+      const existingIds = new Set(messages.map((m) => m.id));
+      const newFound: MailMessage[] = [];
+      const newHtml: Array<{id: string; html: string}> = [];
+      let checkedMailboxes = 0;
+
+      for (const acc of targets) {
+        const creds = await loadAccountCredentials(acc.id);
+        if (!creds) continue;
+
+        const targetMailbox =
+          activeMailboxInfo && activeMailboxInfo.account.id === acc.id
+            ? activeMailboxInfo.mailbox
+            : getSyncMailboxes(acc.mailboxes).find((m) => m.target === activeFolder) ||
+              getSyncMailboxes(acc.mailboxes).find((m) => isInboxPath(m.path)) ||
+              {path: 'INBOX', name: 'Posteingang', target: 'inbox' as MailFolder, enabled: true, role: 'inbox' as const};
+
+        checkedMailboxes += 1;
+        const res = await searchServerMailbox({
+          imapHost: acc.imapHost,
+          imapPort: acc.imapPort,
+          username: creds.username,
+          password: creds.password,
+          mailbox: targetMailbox.path,
+          query,
+          limit: 30,
+        });
+        if (!res.ok) continue;
+
+        for (const parsed of res.messages) {
+          const msgId = messageIdFor(acc.id, targetMailbox.path, parsed.uid);
+          if (existingIds.has(msgId)) continue;
+          existingIds.add(msgId);
+          const toEmail = parsed.toEmail || acc.email;
+          const classification = classifyMessage(
+            {
+              fromEmail: parsed.fromEmail,
+              fromName: parsed.fromName,
+              toEmail,
+              subject: parsed.subject,
+              body: parsed.body,
+              hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
+            },
+            rules,
+            settings.sortingSensitivity,
+            senderProfiles
+          );
+          newFound.push({
+            id: msgId,
+            accountId: acc.id,
+            fromName: parsed.fromName,
+            fromEmail: parsed.fromEmail,
+            toEmail,
+            cc: parsed.cc,
+            subject: parsed.subject,
+            preview: parsed.body.replace(/\s+/g, ' ').slice(0, 100),
+            body: parsed.body,
+            hasHtmlBody: Boolean(parsed.bodyHtml),
+            receivedAt: parsed.receivedAt,
+            folder: targetMailbox.target,
+            category: classification.category,
+            smartCategory: classification.smartCategory,
+            categoryScore: classification.score,
+            importance: classification.importance,
+            urgency: classification.urgency,
+            needsReply: classification.needsReply,
+            categoryReason: classification.reason,
+            scoreFactors: classification.factors,
+            categorySource: classification.source,
+            isRead: parsed.isRead,
+            isStarred: Boolean(parsed.isStarred),
+            hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
+            hasExternalImages: parsed.hasExternalImages,
+            bodyTruncated: Boolean(parsed.bodyTruncated),
+            rawSizeBytes: parsed.rawSizeBytes,
+            attachments: mapParsedAttachments(
+              msgId,
+              targetMailbox.path,
+              parsed.uid,
+              parsed.attachments
+            ),
+          });
+          if (parsed.bodyHtml) {
+            newHtml.push({id: msgId, html: parsed.bodyHtml});
+          }
+        }
+      }
+
+      if (checkedMailboxes === 0) {
+        showToast({
+          title: 'Keine Zugangsdaten hinterlegt',
+          description: 'Melde dich zuerst unter „Konten“ an, um auf dem Server zu suchen.',
+          tone: 'warning',
+        });
+        return;
+      }
+
+      if (newHtml.length > 0) {
+        void saveEncryptedHtmlBatch(newHtml);
+      }
+      if (newFound.length > 0) {
+        setMessages((prev) =>
+          [...newFound, ...prev].sort(
+            (a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt)
+          )
+        );
+        showToast({
+          title: `${newFound.length} ${newFound.length === 1 ? 'Treffer' : 'Treffer'} vom Server geladen`,
+          description: `Suche: „${query}“`,
+        });
+      } else {
+        showToast({
+          title: 'Keine weiteren Treffer auf dem Server',
+          description: `Suche: „${query}“`,
+        });
+      }
+    } finally {
+      setServerSearchBusy(false);
+    }
   };
 
   const handleRequestNotifications = async () => {
@@ -1950,7 +2371,7 @@ export default function App() {
     });
   };
 
-  /** "Anwenden": mails of senders the user moved follow, then all rules run. */
+  /** "Aufräumen": mails of senders the user moved follow, then all rules run. */
   const handleApplyFilters = () => {
     const previousMessages = messages;
     const previousRules = rules;
@@ -2013,6 +2434,7 @@ export default function App() {
       mailboxPath?: string;
       loadMore?: boolean;
       label?: string;
+      silent?: boolean;
     }
   ) => {
     if (syncInFlightRef.current) return;
@@ -2027,6 +2449,7 @@ export default function App() {
     }
 
     if (syncTargets.length === 0) {
+      if (options?.silent) return;
       if (IS_BUILT_APP) {
         showToast({
           title: accounts.length === 0 ? 'Kein E-Mail-Konto eingerichtet' : 'Keine Zugangsdaten gespeichert',
@@ -2040,12 +2463,19 @@ export default function App() {
       return;
     }
 
+    // Push pending local changes first so two-way reconciliation compares against fresh server state.
+    if (!options?.loadMore) {
+      await flushServerSync();
+      if (syncInFlightRef.current) return;
+    }
+
     const scopeLabel = options?.label?.trim() || 'Posteingang';
     syncInFlightRef.current = true;
+    lastAutoSyncAtRef.current = Date.now();
     setIsSyncing(true);
     setSyncProgress({loaded: 0, mailboxName: options?.label});
 
-    let workingMessages = [...messages];
+    let workingMessages = [...messagesRef.current];
     const existingIds = new Set(workingMessages.map((m) => m.id));
     const allNewMsgs: MailMessage[] = [];
     const notificationCandidates: IncomingNotificationCandidate[] = [];
@@ -2054,6 +2484,8 @@ export default function App() {
     let totalInboxKnown = 0;
     let hasTotalKnown = false;
     let matchedMailboxes = 0;
+    let totalFlagUpdated = 0;
+    let totalFlagRemoved = 0;
 
     const dataSaver = detectMobileDataSaver(settings.powerSaver);
 
@@ -2107,6 +2539,50 @@ export default function App() {
 
           if (options?.loadMore && prevMeta && !prevMeta.hasMoreOnServer) {
             continue;
+          }
+
+          // Two-way sync: reconcile read/star/keyword flags & removed UIDs for already loaded mails
+          // (read-only EXAMINE + UID FETCH FLAGS, zero bodies transferred, pending local edits protected).
+          if (!options?.loadMore && cachedUids.length > 0 && !authFailed) {
+            const flagRes = await syncMailboxFlags({
+              imapHost: acc.imapHost,
+              imapPort: acc.imapPort,
+              username,
+              password,
+              mailbox: mailbox.path,
+              uids: cachedUids,
+            });
+            if (flagRes.ok && flagRes.complete) {
+              const rec = reconcileServerFlags({
+                messages: workingMessages,
+                state: serverSyncRef.current,
+                account: acc,
+                mailboxPath: mailbox.path,
+                checkedUids: cachedUids,
+                serverStates: flagRes.states,
+                removeMissing: true,
+              });
+              if (rec.updatedCount > 0 || rec.removedCount > 0 || rec.state !== serverSyncRef.current) {
+                workingMessages = rec.messages;
+                if (rec.removedIds.length > 0) {
+                  for (const id of rec.removedIds) existingIds.delete(id);
+                  localMailboxCount = Math.max(0, localMailboxCount - rec.removedCount);
+                  const removedSet = new Set(rec.removedIds);
+                  setSelectedMailId((cur) => (cur && removedSet.has(cur) ? null : cur));
+                }
+                setMessages(workingMessages);
+                persistServerSync(rec.state);
+                totalFlagUpdated += rec.updatedCount;
+                totalFlagRemoved += rec.removedCount;
+              }
+            } else if (!flagRes.ok && flagRes.status === 'auth_failed') {
+              authFailed = true;
+              firstError = firstError || `${acc.displayName}: ${flagRes.message}`;
+              setAccounts((prev) =>
+                prev.map((a) => (a.id === acc.id ? {...a, authStatus: 'failed'} : a))
+              );
+              break;
+            }
           }
 
           // When excluding already-cached UIDs on refresh, always start at offset 0 of the
@@ -2217,7 +2693,14 @@ export default function App() {
                   isStarred: false,
                   hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
                   hasExternalImages: parsed.hasExternalImages,
-                  attachments: [],
+                  bodyTruncated: Boolean(parsed.bodyTruncated),
+                  rawSizeBytes: parsed.rawSizeBytes,
+                  attachments: mapParsedAttachments(
+                    msgId,
+                    mailbox.path,
+                    parsed.uid,
+                    parsed.attachments
+                  ),
                 };
               } else {
                 const classification = classifyMessage(
@@ -2313,7 +2796,14 @@ export default function App() {
                     : {}),
                   hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
                   hasExternalImages: parsed.hasExternalImages,
-                  attachments: [],
+                  bodyTruncated: Boolean(parsed.bodyTruncated),
+                  rawSizeBytes: parsed.rawSizeBytes,
+                  attachments: mapParsedAttachments(
+                    msgId,
+                    mailbox.path,
+                    parsed.uid,
+                    parsed.attachments
+                  ),
                 };
               }
 
@@ -2525,23 +3015,40 @@ export default function App() {
       }
     }
 
+    const totalServerChanges = totalFlagUpdated + totalFlagRemoved;
+    const changesSummary =
+      totalServerChanges > 0
+        ? [
+            totalFlagUpdated > 0 ? `${totalFlagUpdated} aktualisiert` : '',
+            totalFlagRemoved > 0 ? `${totalFlagRemoved} entfernt` : '',
+          ]
+            .filter(Boolean)
+            .join(', ')
+        : '';
+
     if (matchedMailboxes === 0 && (options?.folderOnly || options?.mailboxPath)) {
-      showToast({
-        title: `${scopeLabel} wird nicht synchronisiert`,
-        description: 'Aktiviere diesen Ordner unter „Konten → Ordner“, um ihn abzurufen.',
-        tone: 'info',
-      });
+      if (!options?.silent) {
+        showToast({
+          title: `${scopeLabel} wird nicht synchronisiert`,
+          description: 'Aktiviere diesen Ordner unter „Konten → Ordner“, um ihn abzurufen.',
+          tone: 'info',
+        });
+      }
     } else if (syncedCount === 0 && firstError) {
-      showToast({
-        title: 'Synchronisierung fehlgeschlagen',
-        description: firstError,
-        tone: 'warning',
-      });
+      if (!options?.silent) {
+        showToast({
+          title: 'Synchronisierung fehlgeschlagen',
+          description: firstError,
+          tone: 'warning',
+        });
+      }
     } else if (allNewMsgs.length > 0) {
       showToast({
         title: options?.loadMore
           ? `${allNewMsgs.length} ältere ${allNewMsgs.length === 1 ? 'E-Mail' : 'E-Mails'} geladen`
-          : `${allNewMsgs.length} neue ${allNewMsgs.length === 1 ? 'E-Mail' : 'E-Mails'} abgerufen`,
+          : changesSummary
+            ? `${allNewMsgs.length} neue ${allNewMsgs.length === 1 ? 'E-Mail' : 'E-Mails'} · ${changesSummary}`
+            : `${allNewMsgs.length} neue ${allNewMsgs.length === 1 ? 'E-Mail' : 'E-Mails'} abgerufen`,
         description:
           firstError ||
           (options?.mailboxPath || (options?.folderOnly && options.folderOnly !== 'inbox')
@@ -2550,7 +3057,12 @@ export default function App() {
               ? `Synchronisiert (${totalInboxKnown} im Posteingang · TLS 1.2+).`
               : 'Verschlüsselt über TLS 1.2+ synchronisiert.'),
       });
-    } else {
+    } else if (totalServerChanges > 0) {
+      showToast({
+        title: `${changesSummary} (Server-Abgleich)`,
+        description: firstError || `${scopeLabel} in beide Richtungen abgeglichen.`,
+      });
+    } else if (!options?.silent) {
       showToast({
         title:
           options?.mailboxPath || (options?.folderOnly && options.folderOnly !== 'inbox')
@@ -2562,6 +3074,116 @@ export default function App() {
       });
     }
   };
+
+  syncAccountsRef.current = syncAccounts;
+
+  // Automatic quiet inbox fetch + two-way sync on app open and when returning to the foreground.
+  useEffect(() => {
+    if (!vaultReady) return;
+    const triggerAutoSync = () => {
+      if (
+        !shouldAutoSyncOnOpen({
+          vaultReady,
+          enabledAccountCount: accountsRef.current.filter((a) => a.enabled).length,
+          isSyncing: syncInFlightRef.current,
+          online: typeof navigator === 'undefined' ? true : navigator.onLine,
+          lastAutoSyncAtMs: lastAutoSyncAtRef.current,
+        })
+      ) {
+        return;
+      }
+      void syncAccountsRef.current?.(accountsRef.current, {
+        folderOnly: 'inbox',
+        label: 'Posteingang',
+        silent: true,
+      });
+    };
+
+    let timer: number | undefined;
+    if (!autoSyncStartedRef.current) {
+      autoSyncStartedRef.current = true;
+      timer = window.setTimeout(triggerAutoSync, 350);
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerAutoSync();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [vaultReady]);
+
+  // Android native JobScheduler background sync + Web/Desktop open-app interval polling.
+  useEffect(() => {
+    if (!vaultReady) return;
+    const enabled = Boolean(settings.backgroundSyncEnabled);
+    const intervalMinutes = settings.backgroundSyncMinutes ?? 15;
+
+    if (Capacitor.isNativePlatform()) {
+      let cancelled = false;
+      void (async () => {
+        const credsList: Array<{
+          id: string;
+          displayName: string;
+          host: string;
+          port: number;
+          username: string;
+          password: string;
+        }> = [];
+        if (enabled) {
+          for (const acc of accounts) {
+            if (!acc.enabled) continue;
+            const creds = await loadAccountCredentials(acc.id);
+            if (!creds) continue;
+            credsList.push({
+              id: acc.id,
+              displayName: acc.displayName,
+              host: acc.imapHost,
+              port: acc.imapPort,
+              username: creds.username,
+              password: creds.password,
+            });
+          }
+        }
+        if (cancelled) return;
+        await configureBackgroundSync({
+          enabled: enabled && credsList.length > 0,
+          intervalMinutes,
+          accounts: credsList,
+        });
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (!enabled) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (
+        !shouldAutoSyncOnOpen({
+          vaultReady,
+          enabledAccountCount: accountsRef.current.filter((a) => a.enabled).length,
+          isSyncing: syncInFlightRef.current,
+          online: typeof navigator === 'undefined' ? true : navigator.onLine,
+          lastAutoSyncAtMs: lastAutoSyncAtRef.current,
+          minIntervalMs: Math.max(60_000, intervalMinutes * 60_000 - 5_000),
+        })
+      ) {
+        return;
+      }
+      void syncAccountsRef.current?.(accountsRef.current, {
+        folderOnly: 'inbox',
+        label: 'Posteingang',
+        silent: true,
+      });
+    }, intervalMinutes * 60_000);
+    return () => window.clearInterval(timer);
+  }, [vaultReady, settings.backgroundSyncEnabled, settings.backgroundSyncMinutes, accounts]);
 
   const handleSyncAll = async () => {
     await syncAccounts(accounts);
@@ -3609,6 +4231,23 @@ export default function App() {
                       <X className="h-4 w-4" />
                     </button>
                   )}
+                  {searchQuery.trim().length >= 2 && (
+                    <button
+                      type="button"
+                      disabled={serverSearchBusy}
+                      onClick={() => void handleServerSearch()}
+                      title="Auf dem Mailserver suchen"
+                      aria-label="Auf dem Server suchen"
+                      className="min-h-[32px] px-2.5 inline-flex items-center gap-1 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] text-[11px] font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      {serverSearchBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Search className="h-3 w-3" />
+                      )}
+                      <span className="hidden sm:inline">Server</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setFilterPanelOpen((o) => !o)}
@@ -3943,7 +4582,7 @@ export default function App() {
                         className="shrink-0 min-h-[40px] px-3 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center gap-1.5 text-sm font-semibold cursor-pointer"
                       >
                         <SlidersHorizontal className="h-4 w-4" />
-                        Anwenden
+                        Aufräumen
                       </button>
                       </div>
                       {viewFilterOpen && (
@@ -4371,53 +5010,58 @@ export default function App() {
                       <div className="sticky top-0 z-10 px-4 py-1.5 bg-[var(--md-surface)] border-b border-[var(--md-outline)] text-[11.5px] font-semibold text-[var(--md-text-muted)]">
                         {group.label}
                       </div>
-                      {group.items.map((msg) => (
-                        <MailRow
-                          key={msg.id}
-                          message={msg}
-                          account={
-                            activeAccountId === 'all'
-                              ? accountMap.get(msg.accountId)
-                              : undefined
-                          }
-                          isSelected={msg.id === selectedMailId}
-                          isChecked={selectedIds.has(msg.id)}
-                          selectionMode={selectedIds.size > 0}
-                          showAvatar={settings.showAvatars}
-                          showCategoryReason={settings.showCategoryReason}
-                          compact={settings.compactDensity}
-                          density={resolveListDensity(settings)}
-                          previewLines={resolvePreviewLines(settings)}
-                          isVip={Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip)}
-                          swipeRight={settings.swipeRight}
-                          swipeLeft={settings.swipeLeft}
-                          onSelect={handleSelectMail}
-                          onToggleCheck={handleToggleCheck}
-                          onToggleStar={handleToggleStar}
-                          onToggleRead={handleToggleRead}
-                          onArchive={handleArchive}
-                          onDelete={handleDelete}
-                          onMoveCategory={handleRowMoveCategory}
-                          onSnooze={handleRowSnooze}
-                          onSetSenderDisposition={handleSetSenderDisposition}
-                        />
-                      ))}
+                      {group.items.map((msg) => {
+                        const threadMeta = threadMetaById.get(msg.id);
+                        return (
+                          <MailRow
+                            key={msg.id}
+                            message={msg}
+                            account={
+                              activeAccountId === 'all'
+                                ? accountMap.get(msg.accountId)
+                                : undefined
+                            }
+                            isSelected={msg.id === selectedMailId}
+                            isChecked={selectedIds.has(msg.id)}
+                            selectionMode={selectedIds.size > 0}
+                            showAvatar={settings.showAvatars}
+                            showCategoryReason={settings.showCategoryReason}
+                            compact={settings.compactDensity}
+                            density={resolveListDensity(settings)}
+                            previewLines={resolvePreviewLines(settings)}
+                            isVip={Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip)}
+                            threadCount={threadMeta?.count}
+                            threadUnreadCount={threadMeta?.unreadCount}
+                            swipeRight={settings.swipeRight}
+                            swipeLeft={settings.swipeLeft}
+                            onSelect={handleSelectMail}
+                            onToggleCheck={handleToggleCheck}
+                            onToggleStar={handleToggleStar}
+                            onToggleRead={handleToggleRead}
+                            onArchive={handleArchive}
+                            onDelete={handleDelete}
+                            onMoveCategory={handleRowMoveCategory}
+                            onSnooze={handleRowSnooze}
+                            onSetSenderDisposition={handleSetSenderDisposition}
+                          />
+                        );
+                      })}
                     </div>
                   ))
                 )}
-                {visibleMessages.length > visibleLimit && (
+                {threadDisplayCount > visibleLimit && (
                   <div className="py-4 px-4 flex justify-center">
                     <button
                       type="button"
                       onClick={() => setVisibleLimit((prev) => prev + 50)}
                       className="min-h-[38px] px-4 rounded-full bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-xs font-medium text-[var(--md-text-secondary)] cursor-pointer tabular-nums"
                     >
-                      Weitere {Math.min(50, visibleMessages.length - visibleLimit)} von{' '}
-                      {visibleMessages.length - visibleLimit} Nachrichten laden
+                      Weitere {Math.min(50, threadDisplayCount - visibleLimit)} von{' '}
+                      {threadDisplayCount - visibleLimit} Nachrichten laden
                     </button>
                   </div>
                 )}
-                {visibleMessages.length <= visibleLimit && serverRemainingForFolder > 0 && (
+                {threadDisplayCount <= visibleLimit && serverRemainingForFolder > 0 && (
                   <div className="py-4 px-4 flex justify-center">
                     <button
                       type="button"
@@ -4446,6 +5090,10 @@ export default function App() {
                   ? Boolean(senderMap.get(selectedMessage.fromEmail.toLowerCase())?.isVip)
                   : false
               }
+              threadMessages={selectedThreadMessages}
+              canReplyAll={canReplyAll}
+              isLoadingFull={isLoadingFull}
+              downloadingAttachmentId={downloadingAttachmentId}
               blockExternalImages={settings.blockExternalImages}
               localAssistantEnabled={settings.localAssistantEnabled}
               isDarkMode={isDarkActive}
@@ -4472,22 +5120,12 @@ export default function App() {
               }
               onReply={(mode) => {
                 if (!selectedMessage) return;
-                openCompose({
-                  accountId: selectedMessage.accountId,
-                  to: mode === 'reply' ? selectedMessage.fromEmail : '',
-                  subject:
-                    mode === 'reply'
-                      ? selectedMessage.subject.startsWith('Re:')
-                        ? selectedMessage.subject
-                        : `Re: ${selectedMessage.subject}`
-                      : `Fwd: ${selectedMessage.subject}`,
-                  body:
-                    mode === 'forward'
-                      ? `\n\n--- Weitergeleitete Nachricht ---\nVon: ${selectedMessage.fromName} <${selectedMessage.fromEmail}>\nBetreff: ${selectedMessage.subject}\n\n${selectedMessage.body}`
-                      : '',
-                });
+                const acc = accountMap.get(selectedMessage.accountId);
+                openCompose(buildReplyComposeDraft(selectedMessage, acc, mode));
               }}
               onQuickReply={handleQuickReply}
+              onLoadFullMessage={() => void handleLoadFullMessage()}
+              onDownloadAttachment={(att) => void handleDownloadAttachment(att)}
             />
           </>
         ) : section === 'rules' ? (
@@ -4654,6 +5292,7 @@ export default function App() {
         open={composeOpen}
         accounts={accounts}
         templates={settings.templates}
+        contacts={contacts}
         initialDraft={composeDraft}
         onClose={() => setComposeOpen(false)}
         onSend={handleSendMail}

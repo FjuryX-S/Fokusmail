@@ -25,6 +25,80 @@ export function sanitizeKeywordList(raw: unknown, maxCount = 12): string[] {
   return out;
 }
 
+export const MAX_SYNC_FLAG_UIDS = 500;
+
+/** Sanitizes an untrusted array of IMAP UIDs, keeping only strictly numeric 1-10 digit tokens. */
+export function sanitizeUidList(raw: unknown, maxCount = MAX_SYNC_FLAG_UIDS): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!/^\d{1,10}$/.test(trimmed)) continue;
+    if (seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+    if (out.length >= maxCount) break;
+  }
+  return out;
+}
+
+export const MAX_OUTGOING_ATTACHMENTS = 10;
+export const MAX_SINGLE_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_TOTAL_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+const SAFE_MIME_TYPE_REGEX = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,63}$/i;
+
+export interface OutgoingAttachmentPayload {
+  name: string;
+  mimeType: string;
+  contentBase64: string;
+}
+
+/** Sanitizes a user search string for safe IMAP UID SEARCH queries (no control chars/injection). */
+export function sanitizeSearchQuery(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw
+    .replace(/[\r\n\0-\x1f\x7f"\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length < 2 || cleaned.length > 120) return null;
+  return cleaned;
+}
+
+/** Validates untrusted outgoing attachments for SMTP multipart/mixed sending. */
+export function sanitizeOutgoingAttachments(raw: unknown): OutgoingAttachmentPayload[] | null {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) return null;
+  if (raw.length === 0) return [];
+  if (raw.length > MAX_OUTGOING_ATTACHMENTS) return null;
+
+  const out: OutgoingAttachmentPayload[] = [];
+  let totalBytes = 0;
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') return null;
+    const o = item as Record<string, unknown>;
+    if (typeof o.name !== 'string' || typeof o.contentBase64 !== 'string') return null;
+    const baseName = o.name.split(/[\\/]/).pop() ?? '';
+    const safeName = baseName.replace(/[\r\n\0-\x1f\x7f"<>|:*?]/g, '_').trim();
+    if (!safeName || safeName.length > 140) return null;
+
+    const rawMime = typeof o.mimeType === 'string' ? o.mimeType.trim().toLowerCase() : '';
+    const safeMime = SAFE_MIME_TYPE_REGEX.test(rawMime) ? rawMime : 'application/octet-stream';
+
+    const cleanB64 = o.contentBase64.replace(/\s+/g, '');
+    if (!cleanB64 || !/^[A-Za-z0-9+/=]+$/.test(cleanB64)) return null;
+    const approxBytes = Math.floor((cleanB64.length * 3) / 4);
+    if (approxBytes > MAX_SINGLE_ATTACHMENT_BYTES) return null;
+    totalBytes += approxBytes;
+    if (totalBytes > MAX_TOTAL_ATTACHMENT_BYTES) return null;
+
+    out.push({name: safeName, mimeType: safeMime, contentBase64: cleanB64});
+  }
+  return out;
+}
+
 export type ServerAction =
   | {
       op: 'flags';

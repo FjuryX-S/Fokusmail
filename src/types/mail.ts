@@ -188,6 +188,12 @@ export interface Attachment {
   sizeLabel: string;
   mimeType: string;
   previewText?: string;
+  /** Real IMAP MIME part index (0-based among attachments) for lazy downloading. */
+  partIndex?: number;
+  sizeBytes?: number;
+  mailboxPath?: string;
+  uid?: string;
+  downloadBase64?: string;
 }
 
 export interface ThreadMessage {
@@ -246,6 +252,10 @@ export interface MailMessage {
   isReplyThread?: boolean;
   attachments: Attachment[];
   thread?: ThreadMessage[];
+  /** True when the fetched body hit the mobile peek cap and can be loaded in full on demand. */
+  bodyTruncated?: boolean;
+  /** Approximate raw MIME size reported by the IMAP server (bytes). */
+  rawSizeBytes?: number;
 }
 
 export type RuleConditionField =
@@ -375,6 +385,12 @@ export interface AppSettings {
   undoSendSeconds?: number;
   /** Reusable quick-insert text templates for composing and replying. */
   templates?: MailTemplate[];
+  /** Periodic background inbox check (Android JobScheduler / desktop open-app poll). */
+  backgroundSyncEnabled?: boolean;
+  /** Interval in minutes for periodic background checks (15, 30 or 60). */
+  backgroundSyncMinutes?: 15 | 30 | 60;
+  /** Group real emails sharing the same normalized subject into conversations. */
+  threadConversations?: boolean;
 }
 
 export interface ToastNotice {

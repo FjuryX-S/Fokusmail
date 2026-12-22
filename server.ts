@@ -6,7 +6,7 @@ import tls from 'node:tls';
 import {fileURLToPath} from 'node:url';
 import express, {type NextFunction, type Request, type Response} from 'express';
 import {parseImapListLine, type ListedFolder} from './src/lib/imapList.ts';
-import {sanitizeActions, isValidMailboxPath, parseCapabilities, buildActionCommands, parseCopyUid, looksLikeNotFound, type ServerAction, type ServerActionResult} from './src/lib/imapActions.ts';
+import {sanitizeActions, sanitizeUidList, sanitizeSearchQuery, sanitizeOutgoingAttachments, isValidMailboxPath, parseCapabilities, buildActionCommands, parseCopyUid, looksLikeNotFound, type OutgoingAttachmentPayload, type ServerAction, type ServerActionResult} from './src/lib/imapActions.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_PORT = Number(process.env.PORT) || 3000;
@@ -168,6 +168,8 @@ export interface RawFetchedMail {
   keywords?: string[];
   rawHeaders: string;
   rawBody: string;
+  truncated?: boolean;
+  rawSizeBytes?: number;
 }
 
 const SYSTEM_IMAP_FLAGS = new Set([
@@ -230,6 +232,15 @@ function encodeMimeHeader(value: string): string {
   return `=?UTF-8?B?${Buffer.from(clean, 'utf8').toString('base64')}?=`;
 }
 
+function wrapBase64Lines(b64: string): string {
+  const clean = b64.replace(/\s+/g, '');
+  const lines: string[] = [];
+  for (let i = 0; i < clean.length; i += 76) {
+    lines.push(clean.slice(i, i + 76));
+  }
+  return lines.join('\r\n');
+}
+
 function buildRfc5322Message(params: {
   fromEmail: string;
   fromName: string;
@@ -239,6 +250,7 @@ function buildRfc5322Message(params: {
   autoSubmitted?: boolean;
   subject: string;
   body: string;
+  attachments?: OutgoingAttachmentPayload[];
 }): string {
   const domain = params.fromEmail.split('@')[1] || 'fokusmail.local';
   const safeName = params.fromName.replace(/[\r\n\0"]/g, '').trim();
@@ -248,19 +260,26 @@ function buildRfc5322Message(params: {
       : `From: ${encodeMimeHeader(safeName)} <${params.fromEmail}>`
     : `From: <${params.fromEmail}>`;
 
+  const ccFormatted = params.cc
+    ? params.cc
+        .split(/[;,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((addr) => `<${addr}>`)
+        .join(', ')
+    : '';
+
   // Note: Bcc is strictly sent via SMTP RCPT TO and NEVER written into RFC 5322 headers.
-  const headers = [
+  const baseHeaders = [
     fromLine,
     `To: <${params.toEmail}>`,
-    ...(params.cc ? [`Cc: <${params.cc}>`] : []),
+    ...(ccFormatted ? [`Cc: ${ccFormatted}`] : []),
     ...(params.replyTo ? [`Reply-To: <${params.replyTo}>`] : []),
     ...(params.autoSubmitted ? ['Auto-Submitted: auto-replied', 'Precedence: bulk'] : []),
     `Subject: ${encodeMimeHeader(params.subject)}`,
     `Date: ${new Date().toUTCString()}`,
     `Message-ID: <${crypto.randomUUID()}@${domain}>`,
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: 8bit',
   ];
 
   // Normalize line endings and apply SMTP dot-stuffing per RFC 5321 §4.5.2
@@ -271,7 +290,36 @@ function buildRfc5322Message(params: {
     .map((line) => (line.startsWith('.') ? `.${line}` : line))
     .join('\r\n');
 
-  return `${headers.join('\r\n')}\r\n\r\n${normalizedBody}`;
+  const attachments = params.attachments ?? [];
+  if (attachments.length === 0) {
+    return `${[
+      ...baseHeaders,
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: 8bit',
+    ].join('\r\n')}\r\n\r\n${normalizedBody}`;
+  }
+
+  const boundary = `=_FokusMail_${crypto.randomBytes(12).toString('hex')}`;
+  const parts: string[] = [
+    `--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n${normalizedBody}`,
+  ];
+  for (const att of attachments) {
+    const encodedName = isAsciiString(att.name)
+      ? `"${att.name.replace(/"/g, '_')}"`
+      : `"${encodeMimeHeader(att.name)}"`;
+    const rfc5987 = encodeURIComponent(att.name);
+    parts.push(
+      `--${boundary}\r\n` +
+        `Content-Type: ${att.mimeType}; name=${encodedName}\r\n` +
+        `Content-Disposition: attachment; filename=${encodedName}; filename*=UTF-8''${rfc5987}\r\n` +
+        `Content-Transfer-Encoding: base64\r\n\r\n` +
+        wrapBase64Lines(att.contentBase64)
+    );
+  }
+  return `${[
+    ...baseHeaders,
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+  ].join('\r\n')}\r\n\r\n${parts.join('\r\n')}\r\n--${boundary}--`;
 }
 
 /**
@@ -312,6 +360,8 @@ async function fetchImapOverTls(
 
     const flushCurrentItem = () => {
       if (inItem && curUid) {
+        const bodyLenBytes = Buffer.byteLength(curBody, 'utf8');
+        const safeCap = Math.max(16_384, Math.min(262_144, bodyBytes));
         items.push({
           uid: curUid,
           isRead: curIsRead,
@@ -319,6 +369,7 @@ async function fetchImapOverTls(
           ...(curKeywords.length > 0 ? {keywords: curKeywords} : {}),
           rawHeaders: curHeaders,
           rawBody: curBody,
+          ...(bodyLenBytes >= safeCap - 512 ? {truncated: true} : {}),
         });
       }
       inItem = false;
@@ -830,11 +881,562 @@ async function createImapFolderOverTls(
   });
 }
 
+interface ImapSyncFlagItem {
+  uid: string;
+  isRead: boolean;
+  isStarred: boolean;
+  keywords: string[];
+}
+
+interface ImapSyncFlagsOutcome {
+  ok: boolean;
+  code: string;
+  message: string;
+  complete: boolean;
+  states: ImapSyncFlagItem[];
+}
+
+/**
+ * Fetches only UID + FLAGS for an explicit list of cached UIDs using read-only EXAMINE.
+ * Minimal bandwidth (~30 bytes per mail) and never alters server state.
+ */
+async function syncImapFlagsOverTls(
+  resolvedIp: string,
+  servername: string,
+  port: number,
+  username: string,
+  password: string,
+  mailbox: string,
+  uids: string[]
+): Promise<ImapSyncFlagsOutcome> {
+  if (uids.length === 0) {
+    return {ok: true, code: 'OK', message: 'Keine UIDs zu prüfen.', complete: true, states: []};
+  }
+  return new Promise<ImapSyncFlagsOutcome>((resolve) => {
+    let settled = false;
+    let buffer = '';
+    let stage: 'greeting' | 'login' | 'examine' | 'fetch' = 'greeting';
+    const states: ImapSyncFlagItem[] = [];
+    const requested = new Set(uids);
+    const seen = new Set<string>();
+    const uidSet = uids.join(',');
+
+    const finish = (outcome: ImapSyncFlagsOutcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        if (!socket.destroyed) {
+          socket.write('A99 LOGOUT\r\n');
+          socket.end();
+        }
+      } catch {
+        // ignore close errors
+      }
+      setTimeout(() => {
+        if (!socket.destroyed) socket.destroy();
+      }, 150);
+      resolve(outcome);
+    };
+
+    const socket = tls.connect({
+      host: resolvedIp,
+      port,
+      servername,
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+    });
+
+    const timer = setTimeout(() => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim Flag-Abgleich.', complete: false, states: []});
+    }, 20_000);
+
+    socket.on('data', (chunk: Buffer) => {
+      if (settled) return;
+      buffer += chunk.toString('utf8');
+      if (buffer.length > 1_000_000) {
+        finish({ok: false, code: 'CONNECT_FAILED', message: 'Unerwartete Antwortgröße des IMAP-Servers.', complete: false, states: []});
+        return;
+      }
+      let idx: number;
+      while ((idx = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, idx).replace(/\r$/, '');
+        buffer = buffer.slice(idx + 1);
+
+        if (stage === 'greeting') {
+          if (/^\*\s+(OK|PREAUTH)\b/i.test(line)) {
+            stage = 'login';
+            socket.write(`A1 LOGIN ${escapeImapQuoted(username)} ${escapeImapQuoted(password)}\r\n`);
+          } else if (/^\*\s+BYE\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Der IMAP-Server hat die Verbindung abgelehnt.', complete: false, states: []});
+            return;
+          }
+        } else if (stage === 'login') {
+          if (/^A1\s+OK\b/i.test(line)) {
+            stage = 'examine';
+            socket.write(`A2 EXAMINE ${escapeImapQuoted(mailbox)}\r\n`);
+          } else if (/^A1\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'AUTH_FAILED', message: 'Anmeldung abgelehnt. Bitte prüfe deine gespeicherten Zugangsdaten.', complete: false, states: []});
+            return;
+          }
+        } else if (stage === 'examine') {
+          if (/^A2\s+OK\b/i.test(line)) {
+            stage = 'fetch';
+            socket.write(`A3 UID FETCH ${uidSet} (UID FLAGS)\r\n`);
+          } else if (/^A2\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'MAILBOX_NOT_FOUND', message: 'Ordner auf dem Server nicht gefunden.', complete: false, states: []});
+            return;
+          }
+        } else if (stage === 'fetch') {
+          if (/^\*\s+\d+\s+FETCH\b/i.test(line)) {
+            const uidMatch = /\bUID\s+(\d+)\b/i.exec(line);
+            if (uidMatch && requested.has(uidMatch[1]) && !seen.has(uidMatch[1])) {
+              seen.add(uidMatch[1]);
+              const parsed = parseFetchFlags(line);
+              states.push({
+                uid: uidMatch[1],
+                isRead: parsed.isRead,
+                isStarred: parsed.isStarred,
+                keywords: parsed.keywords,
+              });
+            }
+          } else if (/^A3\s+OK\b/i.test(line)) {
+            finish({ok: true, code: 'OK', message: 'Status abgeglichen.', complete: true, states});
+            return;
+          } else if (/^A3\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Flag-Abgleich vom Server abgelehnt.', complete: false, states: []});
+            return;
+          }
+        }
+      }
+    });
+
+    socket.on('error', () => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Verbindung zum IMAP-Server fehlgeschlagen.', complete: false, states: []});
+    });
+
+    socket.on('end', () => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Der IMAP-Server hat die Verbindung unerwartet beendet.', complete: false, states: []});
+    });
+  });
+}
+
 interface ImapActionsOutcome {
   ok: boolean;
   code: string;
   message: string;
   results: ServerActionResult[];
+}
+
+/**
+ * Fetches ONE complete message (up to 4 MB) read-only for expanding truncated mails
+ * and downloading real MIME attachments.
+ */
+async function fetchSingleImapMessageOverTls(
+  resolvedIp: string,
+  servername: string,
+  port: number,
+  username: string,
+  password: string,
+  mailbox: string,
+  uid: string
+): Promise<{ok: boolean; code: string; message: string; item?: RawFetchedMail}> {
+  const MAX_FULL_BODY_BYTES = 4_194_304;
+  return new Promise((resolve) => {
+    let settled = false;
+    let rawBuf = Buffer.alloc(0);
+    let stage: 'greeting' | 'login' | 'examine' | 'fetch' = 'greeting';
+    let curHeaders = '';
+    let curBody = '';
+    let curIsRead = false;
+    let curIsStarred = false;
+    let curKeywords: string[] = [];
+    let curSize: number | undefined;
+    let inItem = false;
+    let waitingLiteralBytes = 0;
+    let waitingLiteralTarget: 'headers' | 'body' | 'discard' = 'discard';
+    let pendingTarget: 'headers' | 'body' | 'discard' = 'discard';
+
+    const finish = (outcome: {ok: boolean; code: string; message: string; item?: RawFetchedMail}) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        if (!socket.destroyed) {
+          socket.write('Z99 LOGOUT\r\n');
+          socket.end();
+        }
+      } catch {
+        // ignore close errors
+      }
+      setTimeout(() => {
+        if (!socket.destroyed) socket.destroy();
+      }, 150);
+      resolve(outcome);
+    };
+
+    const socket = tls.connect({
+      host: resolvedIp,
+      port,
+      servername,
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+    });
+
+    const timer = setTimeout(() => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim vollständigen Laden.'});
+    }, 30_000);
+
+    const processBuffer = () => {
+      while (!settled) {
+        if (waitingLiteralBytes > 0) {
+          if (rawBuf.length < waitingLiteralBytes) return;
+          const literalBuf = rawBuf.subarray(0, waitingLiteralBytes);
+          let literalChunk: string;
+          try {
+            literalChunk = new TextDecoder('utf-8', {fatal: true}).decode(literalBuf);
+          } catch {
+            literalChunk = new TextDecoder('windows-1252').decode(literalBuf);
+          }
+          rawBuf = rawBuf.subarray(waitingLiteralBytes);
+          waitingLiteralBytes = 0;
+          if (waitingLiteralTarget === 'headers') curHeaders += literalChunk;
+          else if (waitingLiteralTarget === 'body') curBody += literalChunk;
+          waitingLiteralTarget = 'discard';
+          continue;
+        }
+        const nlIdx = rawBuf.indexOf('\r\n');
+        if (nlIdx === -1) return;
+        const line = rawBuf.subarray(0, nlIdx).toString('utf8');
+        rawBuf = rawBuf.subarray(nlIdx + 2);
+
+        if (stage === 'fetch') {
+          if (/^M4\s+OK\b/i.test(line)) {
+            if (!inItem) {
+              finish({ok: false, code: 'NOT_FOUND', message: 'Nachricht wurde auf dem Server nicht gefunden.'});
+            } else {
+              finish({
+                ok: true,
+                code: 'OK',
+                message: 'Nachricht vollständig geladen.',
+                item: {
+                  uid,
+                  isRead: curIsRead,
+                  isStarred: curIsStarred,
+                  ...(curKeywords.length > 0 ? {keywords: curKeywords} : {}),
+                  rawHeaders: curHeaders,
+                  rawBody: curBody,
+                  ...(curSize !== undefined ? {rawSizeBytes: curSize} : {}),
+                },
+              });
+            }
+            return;
+          }
+          if (/^M4\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Nachricht konnte nicht geladen werden.'});
+            return;
+          }
+          if (/^\*\s+\d+\s+FETCH\s*\(/i.test(line)) inItem = true;
+          if (inItem) {
+            if (/\bFLAGS\s*\(/i.test(line)) {
+              const pf = parseFetchFlags(line);
+              if (pf.isRead) curIsRead = true;
+              if (pf.isStarred) curIsStarred = true;
+              if (pf.keywords.length > 0) curKeywords = pf.keywords;
+            }
+            const sizeMatch = /\bRFC822\.SIZE\s+(\d+)\b/i.exec(line);
+            if (sizeMatch) curSize = Number(sizeMatch[1]);
+          }
+        }
+
+        const litMatch = /\{(\d+)\}$/.exec(line);
+        if (litMatch) {
+          const byteLen = Number(litMatch[1]);
+          if (Number.isInteger(byteLen) && byteLen > 0 && byteLen <= MAX_FULL_BODY_BYTES + 262_144) {
+            const upper = line.toUpperCase();
+            if (upper.includes('BODY[HEADER')) waitingLiteralTarget = 'headers';
+            else if (upper.includes('BODY[TEXT]')) waitingLiteralTarget = 'body';
+            else waitingLiteralTarget = pendingTarget;
+            pendingTarget = 'discard';
+            waitingLiteralBytes = byteLen;
+            continue;
+          }
+        }
+
+        if (stage === 'greeting') {
+          if (/^\*\s+(OK|PREAUTH)\b/i.test(line)) {
+            stage = 'login';
+            socket.write(`M1 LOGIN ${escapeImapQuoted(username)} ${escapeImapQuoted(password)}\r\n`);
+          } else if (/^\*\s+BYE\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'IMAP-Server hat die Verbindung abgelehnt.'});
+            return;
+          }
+        } else if (stage === 'login') {
+          if (/^M1\s+OK\b/i.test(line)) {
+            stage = 'examine';
+            socket.write(`M2 EXAMINE ${escapeImapQuoted(mailbox)}\r\n`);
+          } else if (/^M1\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'AUTH_FAILED', message: 'Anmeldung abgelehnt.'});
+            return;
+          }
+        } else if (stage === 'examine') {
+          if (/^M2\s+OK\b/i.test(line)) {
+            stage = 'fetch';
+            socket.write(
+              `M4 UID FETCH ${uid} (UID FLAGS RFC822.SIZE BODY.PEEK[HEADER] BODY.PEEK[TEXT]<0.${MAX_FULL_BODY_BYTES}>)\r\n`
+            );
+          } else if (/^M2\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Ordner konnte nicht geöffnet werden.'});
+            return;
+          }
+        } else if (stage === 'fetch') {
+          const upper = line.toUpperCase();
+          if (upper.includes('BODY[HEADER')) pendingTarget = 'headers';
+          if (upper.includes('BODY[TEXT]')) pendingTarget = 'body';
+        }
+      }
+    };
+
+    socket.on('data', (chunk: Buffer) => {
+      if (settled) return;
+      if (rawBuf.length + chunk.length > 6_000_000) {
+        finish({ok: false, code: 'CONNECT_FAILED', message: 'Nachricht überschreitet das Größenlimit.'});
+        return;
+      }
+      rawBuf = Buffer.concat([rawBuf, chunk]);
+      processBuffer();
+    });
+    socket.on('error', () => finish({ok: false, code: 'CONNECT_FAILED', message: 'Verbindung fehlgeschlagen.'}));
+    socket.on('end', () => finish({ok: false, code: 'CONNECT_FAILED', message: 'Verbindung unerwartet beendet.'}));
+  });
+}
+
+/**
+ * Performs read-only server-side IMAP UID SEARCH (FROM / SUBJECT / BODY) and fetches summaries
+ * for up to `limit` newest matches.
+ */
+async function searchImapOverTls(
+  resolvedIp: string,
+  servername: string,
+  port: number,
+  username: string,
+  password: string,
+  mailbox: string,
+  query: string,
+  limit = 30
+): Promise<{ok: boolean; code: string; message: string; totalMatches: number; items: RawFetchedMail[]}> {
+  const safeLimit = Math.max(1, Math.min(50, limit));
+  return new Promise((resolve) => {
+    let settled = false;
+    let rawBuf = Buffer.alloc(0);
+    let stage: 'greeting' | 'login' | 'examine' | 'search_utf8' | 'search_ascii' | 'fetching' = 'greeting';
+    const allUids: string[] = [];
+    const items: RawFetchedMail[] = [];
+    let inItem = false;
+    let curUid = '';
+    let curIsRead = false;
+    let curIsStarred = false;
+    let curKeywords: string[] = [];
+    let curHeaders = '';
+    let curBody = '';
+    let waitingLiteralBytes = 0;
+    let waitingLiteralTarget: 'headers' | 'body' | 'discard' = 'discard';
+    let pendingTarget: 'headers' | 'body' | 'discard' = 'discard';
+
+    const flushCurrentItem = () => {
+      if (inItem && curUid) {
+        items.push({
+          uid: curUid,
+          isRead: curIsRead,
+          isStarred: curIsStarred,
+          ...(curKeywords.length > 0 ? {keywords: curKeywords} : {}),
+          rawHeaders: curHeaders,
+          rawBody: curBody,
+          ...(Buffer.byteLength(curBody, 'utf8') >= 130_000 ? {truncated: true} : {}),
+        });
+      }
+      inItem = false;
+      curUid = '';
+      curIsRead = false;
+      curIsStarred = false;
+      curKeywords = [];
+      curHeaders = '';
+      curBody = '';
+      pendingTarget = 'discard';
+    };
+
+    const finish = (outcome: {ok: boolean; code: string; message: string; totalMatches: number; items: RawFetchedMail[]}) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        if (!socket.destroyed) {
+          socket.write('Z99 LOGOUT\r\n');
+          socket.end();
+        }
+      } catch {
+        // ignore close errors
+      }
+      setTimeout(() => {
+        if (!socket.destroyed) socket.destroy();
+      }, 150);
+      resolve(outcome);
+    };
+
+    const startFetchMatches = () => {
+      const uniqueDesc = [...new Set(allUids)].sort((a, b) => Number(b) - Number(a));
+      const picked = uniqueDesc.slice(0, safeLimit);
+      if (picked.length === 0) {
+        finish({ok: true, code: 'OK', message: 'Keine Treffer auf dem Server.', totalMatches: 0, items: []});
+        return;
+      }
+      stage = 'fetching';
+      socket.write(
+        `Q5 UID FETCH ${picked.join(',')} (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0.131072>)\r\n`
+      );
+    };
+
+    const qQuoted = escapeImapQuoted(query);
+    const socket = tls.connect({
+      host: resolvedIp,
+      port,
+      servername,
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+    });
+    const timer = setTimeout(() => {
+      flushCurrentItem();
+      finish({ok: items.length > 0, code: items.length > 0 ? 'OK' : 'CONNECT_FAILED', message: 'Zeitüberschreitung bei der Server-Suche.', totalMatches: allUids.length, items});
+    }, 25_000);
+
+    const processBuffer = () => {
+      while (!settled) {
+        if (waitingLiteralBytes > 0) {
+          if (rawBuf.length < waitingLiteralBytes) return;
+          const literalBuf = rawBuf.subarray(0, waitingLiteralBytes);
+          let literalChunk: string;
+          try {
+            literalChunk = new TextDecoder('utf-8', {fatal: true}).decode(literalBuf);
+          } catch {
+            literalChunk = new TextDecoder('windows-1252').decode(literalBuf);
+          }
+          rawBuf = rawBuf.subarray(waitingLiteralBytes);
+          waitingLiteralBytes = 0;
+          if (inItem) {
+            if (waitingLiteralTarget === 'headers') curHeaders += literalChunk;
+            else if (waitingLiteralTarget === 'body') curBody += literalChunk;
+          }
+          waitingLiteralTarget = 'discard';
+          continue;
+        }
+        const nlIdx = rawBuf.indexOf('\r\n');
+        if (nlIdx === -1) return;
+        const line = rawBuf.subarray(0, nlIdx).toString('utf8');
+        rawBuf = rawBuf.subarray(nlIdx + 2);
+
+        if (stage === 'fetching') {
+          if (/^Q5\s+(OK|NO|BAD)\b/i.test(line)) {
+            flushCurrentItem();
+            finish({
+              ok: true,
+              code: 'OK',
+              message: `${items.length} Treffer gefunden.`,
+              totalMatches: new Set(allUids).size,
+              items,
+            });
+            return;
+          }
+          if (/^\*\s+\d+\s+FETCH\s*\(/i.test(line)) {
+            flushCurrentItem();
+            inItem = true;
+          }
+          if (inItem) {
+            const uidMatch = /\bUID\s+(\d+)\b/i.exec(line);
+            if (uidMatch) curUid = uidMatch[1];
+            if (/\bFLAGS\s*\(/i.test(line)) {
+              const pf = parseFetchFlags(line);
+              if (pf.isRead) curIsRead = true;
+              if (pf.isStarred) curIsStarred = true;
+              if (pf.keywords.length > 0) curKeywords = pf.keywords;
+            }
+          }
+        }
+
+        const litMatch = /\{(\d+)\}$/.exec(line);
+        if (litMatch) {
+          const byteLen = Number(litMatch[1]);
+          if (Number.isInteger(byteLen) && byteLen > 0 && byteLen <= 524_288) {
+            const upper = line.toUpperCase();
+            if (upper.includes('BODY[HEADER')) waitingLiteralTarget = 'headers';
+            else if (upper.includes('BODY[TEXT]')) waitingLiteralTarget = 'body';
+            else waitingLiteralTarget = pendingTarget;
+            pendingTarget = 'discard';
+            waitingLiteralBytes = byteLen;
+            continue;
+          }
+        }
+
+        if (stage === 'greeting') {
+          if (/^\*\s+(OK|PREAUTH)\b/i.test(line)) {
+            stage = 'login';
+            socket.write(`Q1 LOGIN ${escapeImapQuoted(username)} ${escapeImapQuoted(password)}\r\n`);
+          } else if (/^\*\s+BYE\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'IMAP-Server hat abgelehnt.', totalMatches: 0, items: []});
+            return;
+          }
+        } else if (stage === 'login') {
+          if (/^Q1\s+OK\b/i.test(line)) {
+            stage = 'examine';
+            socket.write(`Q2 EXAMINE ${escapeImapQuoted(mailbox)}\r\n`);
+          } else if (/^Q1\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'AUTH_FAILED', message: 'Anmeldung abgelehnt.', totalMatches: 0, items: []});
+            return;
+          }
+        } else if (stage === 'examine') {
+          if (/^Q2\s+OK\b/i.test(line)) {
+            stage = 'search_utf8';
+            socket.write(`Q3 UID SEARCH CHARSET UTF-8 OR OR FROM ${qQuoted} SUBJECT ${qQuoted} BODY ${qQuoted}\r\n`);
+          } else if (/^Q2\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Ordner nicht gefunden.', totalMatches: 0, items: []});
+            return;
+          }
+        } else if (stage === 'search_utf8') {
+          if (/^\*\s+SEARCH\b/i.test(line)) {
+            allUids.push(...(line.slice(8).match(/\b\d+\b/g) || []));
+          } else if (/^Q3\s+OK\b/i.test(line)) {
+            startFetchMatches();
+          } else if (/^Q3\s+(NO|BAD)\b/i.test(line)) {
+            allUids.length = 0;
+            stage = 'search_ascii';
+            socket.write(`Q4 UID SEARCH OR FROM ${qQuoted} SUBJECT ${qQuoted}\r\n`);
+          }
+        } else if (stage === 'search_ascii') {
+          if (/^\*\s+SEARCH\b/i.test(line)) {
+            allUids.push(...(line.slice(8).match(/\b\d+\b/g) || []));
+          } else if (/^Q4\s+(OK|NO|BAD)\b/i.test(line)) {
+            startFetchMatches();
+          }
+        } else if (stage === 'fetching') {
+          const upper = line.toUpperCase();
+          if (upper.includes('BODY[HEADER')) pendingTarget = 'headers';
+          if (upper.includes('BODY[TEXT]')) pendingTarget = 'body';
+        }
+      }
+    };
+
+    socket.on('data', (chunk: Buffer) => {
+      if (settled) return;
+      if (rawBuf.length + chunk.length > 15_000_000) {
+        flushCurrentItem();
+        finish({ok: items.length > 0, code: 'OK', message: 'Trefferliste begrenzt.', totalMatches: allUids.length, items});
+        return;
+      }
+      rawBuf = Buffer.concat([rawBuf, chunk]);
+      processBuffer();
+    });
+    socket.on('error', () => finish({ok: false, code: 'CONNECT_FAILED', message: 'Verbindung fehlgeschlagen.', totalMatches: 0, items: []}));
+    socket.on('end', () => finish({ok: false, code: 'CONNECT_FAILED', message: 'Verbindung beendet.', totalMatches: 0, items: []}));
+  });
 }
 
 /**
@@ -984,6 +1586,7 @@ async function sendSmtpOverTls(params: {
   autoSubmitted?: boolean;
   subject: string;
   body: string;
+  attachments?: OutgoingAttachmentPayload[];
 }): Promise<ImapCheckOutcome> {
   return new Promise<ImapCheckOutcome>((resolve) => {
     let settled = false;
@@ -996,11 +1599,14 @@ async function sendSmtpOverTls(params: {
       | 'ehlo_tls'
       | 'auth'
       | 'mail_from'
-      | 'rcpt_to'
-      | 'rcpt_cc'
-      | 'rcpt_bcc'
+      | 'rcpt_queue'
       | 'data_cmd'
       | 'data_body' = 'greeting';
+    const rcptQueue: string[] = [
+      params.toEmail,
+      ...params.cc.split(/[;,]+/).map((s) => s.trim()).filter(Boolean),
+      ...(params.bcc ? params.bcc.split(/[;,]+/).map((s) => s.trim()).filter(Boolean) : []),
+    ];
     let activeSocket: net.Socket | tls.TLSSocket;
 
     const finish = (outcome: ImapCheckOutcome) => {
@@ -1125,42 +1731,25 @@ async function sendSmtpOverTls(params: {
               finish({ok: false, code: 'CONNECT_FAILED', message: 'Absenderadresse wurde vom SMTP-Server abgelehnt.'});
               return;
             }
-            stage = 'rcpt_to';
-            sock.write(`RCPT TO:<${params.toEmail}>\r\n`);
-          } else if (stage === 'rcpt_to') {
-            if (code !== 250 && code !== 251) {
-              finish({ok: false, code: 'CONNECT_FAILED', message: 'Empfängeradresse wurde vom SMTP-Server abgelehnt.'});
+            const firstRcpt = rcptQueue.shift();
+            if (!firstRcpt) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'Keine gültige Empfängeradresse.'});
               return;
             }
-            if (params.cc) {
-              stage = 'rcpt_cc';
-              sock.write(`RCPT TO:<${params.cc}>\r\n`);
-            } else if (params.bcc) {
-              stage = 'rcpt_bcc';
-              sock.write(`RCPT TO:<${params.bcc}>\r\n`);
+            stage = 'rcpt_queue';
+            sock.write(`RCPT TO:<${firstRcpt}>\r\n`);
+          } else if (stage === 'rcpt_queue') {
+            if (code !== 250 && code !== 251) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'Eine Empfängeradresse wurde vom SMTP-Server abgelehnt.'});
+              return;
+            }
+            const nextRcpt = rcptQueue.shift();
+            if (nextRcpt) {
+              sock.write(`RCPT TO:<${nextRcpt}>\r\n`);
             } else {
               stage = 'data_cmd';
               sock.write('DATA\r\n');
             }
-          } else if (stage === 'rcpt_cc') {
-            if (code !== 250 && code !== 251) {
-              finish({ok: false, code: 'CONNECT_FAILED', message: 'Kopie-Adresse (Cc) wurde vom SMTP-Server abgelehnt.'});
-              return;
-            }
-            if (params.bcc) {
-              stage = 'rcpt_bcc';
-              sock.write(`RCPT TO:<${params.bcc}>\r\n`);
-            } else {
-              stage = 'data_cmd';
-              sock.write('DATA\r\n');
-            }
-          } else if (stage === 'rcpt_bcc') {
-            if (code !== 250 && code !== 251) {
-              finish({ok: false, code: 'CONNECT_FAILED', message: 'Blindkopie-Adresse (Bcc) wurde vom SMTP-Server abgelehnt.'});
-              return;
-            }
-            stage = 'data_cmd';
-            sock.write('DATA\r\n');
           } else if (stage === 'data_cmd') {
             if (code !== 354) {
               finish({ok: false, code: 'CONNECT_FAILED', message: 'SMTP-Server hat den Datenversand abgelehnt.'});
@@ -1176,6 +1765,7 @@ async function sendSmtpOverTls(params: {
               autoSubmitted: params.autoSubmitted,
               subject: params.subject,
               body: params.body,
+              attachments: params.attachments,
             });
             sock.write(`${message}\r\n.\r\n`);
           } else if (stage === 'data_body') {
@@ -1644,8 +2234,8 @@ async function createApp(options?: StartServerOptions) {
     next();
   });
 
-  // Allow larger message payload strictly on /api/smtp/send and UID exclusion lists on /api/imap/fetch; keep 4kb limit everywhere else.
-  app.use('/api/smtp/send', express.json({limit: '256kb'}));
+  // Allow larger message payload strictly on /api/smtp/send (attachments) and UID exclusion lists on /api/imap/fetch.
+  app.use('/api/smtp/send', express.json({limit: '22mb'}));
   app.use('/api/imap/fetch', express.json({limit: '32kb'}));
   app.use(express.json({limit: '4kb'}));
   app.use((err: Error, _req: Request, res: Response, next: NextFunction) => {
@@ -2094,6 +2684,161 @@ async function createApp(options?: StartServerOptions) {
     res.status(httpStatus).json({ok: false, code: result.code, message: result.message, results: []});
   });
 
+  app.post('/api/imap/sync-flags', async (req: Request, res: Response) => {
+    if (!isSameOrigin(req)) {
+      res.status(403).json({ok: false, code: 'FORBIDDEN', message: 'Ungültige Anfragequelle.'});
+      return;
+    }
+
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (isRateLimited(clientIp, 'fetch', FETCH_RATE_MAX_REQUESTS)) {
+      res.status(429).json({ok: false, code: 'RATE_LIMIT', message: 'Zu viele Anfragen. Bitte warte eine Minute.'});
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const imapHost = typeof body.imapHost === 'string' ? body.imapHost.trim().toLowerCase() : '';
+    const imapPort = Number(body.imapPort);
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const mailbox = typeof body.mailbox === 'string' && body.mailbox.trim() ? body.mailbox.trim() : 'INBOX';
+    const uids = sanitizeUidList(body.uids);
+
+    if (!imapHost || isBlockedHostname(imapHost) || CONTROL_CHAR_REGEX.test(imapHost)) {
+      res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger oder blockierter IMAP-Server-Hostname.'});
+      return;
+    }
+    if (!Number.isInteger(imapPort) || !ALLOWED_IMAP_TLS_PORTS.has(imapPort)) {
+      res.status(400).json({ok: false, code: 'INVALID_PORT', message: 'Es wird nur IMAP SSL/TLS über Port 993 unterstützt.'});
+      return;
+    }
+    if (!username || username.length > 254 || CONTROL_CHAR_REGEX.test(username) || !password || password.length > 256 || CONTROL_CHAR_REGEX.test(password)) {
+      res.status(400).json({ok: false, code: 'INVALID_CREDENTIALS', message: 'Ungültige IMAP-Anmeldedaten.'});
+      return;
+    }
+    if (!isValidMailboxPath(mailbox)) {
+      res.status(400).json({ok: false, code: 'INVALID_MAILBOX', message: 'Ungültiger Ordnername.'});
+      return;
+    }
+    if (uids.length === 0) {
+      res.status(400).json({ok: false, code: 'INVALID_UIDS', message: 'Keine gültigen Nachrichten-UIDs übergeben.'});
+      return;
+    }
+
+    const dnsResult = await resolvePublicMailHost(imapHost);
+    if (!dnsResult.ok) {
+      res.status(400).json({ok: false, code: dnsResult.code, message: dnsResult.message});
+      return;
+    }
+
+    const result = await syncImapFlagsOverTls(dnsResult.ip, imapHost, imapPort, username, password, mailbox, uids);
+    if (result.ok) {
+      res.status(200).json({
+        ok: true,
+        code: 'OK',
+        message: result.message,
+        complete: result.complete,
+        states: result.states,
+      });
+      return;
+    }
+    const httpStatus = result.code === 'AUTH_FAILED' ? 401 : 502;
+    res.status(httpStatus).json({ok: false, code: result.code, message: result.message, complete: false, states: []});
+  });
+
+  app.post('/api/imap/fetch-message', async (req: Request, res: Response) => {
+    if (!isSameOrigin(req)) {
+      res.status(403).json({ok: false, code: 'FORBIDDEN', message: 'Ungültige Anfragequelle.'});
+      return;
+    }
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (isRateLimited(clientIp, 'fetch', FETCH_RATE_MAX_REQUESTS)) {
+      res.status(429).json({ok: false, code: 'RATE_LIMIT', message: 'Zu viele Anfragen. Bitte kurz warten.'});
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const imapHost = typeof body.imapHost === 'string' ? body.imapHost.trim().toLowerCase() : '';
+    const imapPort = Number(body.imapPort);
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const mailbox = typeof body.mailbox === 'string' && body.mailbox.trim() ? body.mailbox.trim() : 'INBOX';
+    const uid = typeof body.uid === 'string' ? body.uid.trim() : '';
+    if (!imapHost || isBlockedHostname(imapHost) || CONTROL_CHAR_REGEX.test(imapHost)) {
+      res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger IMAP-Server.'});
+      return;
+    }
+    if (!Number.isInteger(imapPort) || !ALLOWED_IMAP_TLS_PORTS.has(imapPort)) {
+      res.status(400).json({ok: false, code: 'INVALID_PORT', message: 'Nur Port 993 unterstützt.'});
+      return;
+    }
+    if (!username || username.length > 254 || CONTROL_CHAR_REGEX.test(username) || !password || password.length > 256 || CONTROL_CHAR_REGEX.test(password)) {
+      res.status(400).json({ok: false, code: 'INVALID_CREDENTIALS', message: 'Ungültige Anmeldedaten.'});
+      return;
+    }
+    if (!isValidMailboxPath(mailbox) || !/^\d{1,10}$/.test(uid)) {
+      res.status(400).json({ok: false, code: 'INVALID_REQUEST', message: 'Ungültiger Ordner oder UID.'});
+      return;
+    }
+    const dnsResult = await resolvePublicMailHost(imapHost);
+    if (!dnsResult.ok) {
+      res.status(400).json({ok: false, code: dnsResult.code, message: dnsResult.message});
+      return;
+    }
+    const result = await fetchSingleImapMessageOverTls(dnsResult.ip, imapHost, imapPort, username, password, mailbox, uid);
+    if (result.ok && result.item) {
+      res.status(200).json({ok: true, code: 'OK', message: result.message, item: result.item});
+      return;
+    }
+    res.status(result.code === 'AUTH_FAILED' ? 401 : 502).json({ok: false, code: result.code, message: result.message});
+  });
+
+  app.post('/api/imap/search', async (req: Request, res: Response) => {
+    if (!isSameOrigin(req)) {
+      res.status(403).json({ok: false, code: 'FORBIDDEN', message: 'Ungültige Anfragequelle.'});
+      return;
+    }
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (isRateLimited(clientIp, 'fetch', FETCH_RATE_MAX_REQUESTS)) {
+      res.status(429).json({ok: false, code: 'RATE_LIMIT', message: 'Zu viele Anfragen. Bitte kurz warten.'});
+      return;
+    }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const imapHost = typeof body.imapHost === 'string' ? body.imapHost.trim().toLowerCase() : '';
+    const imapPort = Number(body.imapPort);
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const mailbox = typeof body.mailbox === 'string' && body.mailbox.trim() ? body.mailbox.trim() : 'INBOX';
+    const query = sanitizeSearchQuery(body.query);
+    const limit = Number.isFinite(Number(body.limit)) ? Math.max(1, Math.min(50, Number(body.limit))) : 30;
+    if (!imapHost || isBlockedHostname(imapHost) || CONTROL_CHAR_REGEX.test(imapHost)) {
+      res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger IMAP-Server.'});
+      return;
+    }
+    if (!Number.isInteger(imapPort) || !ALLOWED_IMAP_TLS_PORTS.has(imapPort)) {
+      res.status(400).json({ok: false, code: 'INVALID_PORT', message: 'Nur Port 993 unterstützt.'});
+      return;
+    }
+    if (!username || username.length > 254 || CONTROL_CHAR_REGEX.test(username) || !password || password.length > 256 || CONTROL_CHAR_REGEX.test(password)) {
+      res.status(400).json({ok: false, code: 'INVALID_CREDENTIALS', message: 'Ungültige Anmeldedaten.'});
+      return;
+    }
+    if (!isValidMailboxPath(mailbox) || !query) {
+      res.status(400).json({ok: false, code: 'INVALID_QUERY', message: 'Suchbegriff muss 2–120 Zeichen lang sein.'});
+      return;
+    }
+    const dnsResult = await resolvePublicMailHost(imapHost);
+    if (!dnsResult.ok) {
+      res.status(400).json({ok: false, code: dnsResult.code, message: dnsResult.message});
+      return;
+    }
+    const result = await searchImapOverTls(dnsResult.ip, imapHost, imapPort, username, password, mailbox, query, limit);
+    if (result.ok) {
+      res.status(200).json(result);
+      return;
+    }
+    res.status(result.code === 'AUTH_FAILED' ? 401 : 502).json(result);
+  });
+
   app.post('/api/smtp/send', async (req: Request, res: Response) => {
     if (!isSameOrigin(req)) {
       res.status(403).json({ok: false, code: 'FORBIDDEN', message: 'Ungültige Anfragequelle.'});
@@ -2141,11 +2886,19 @@ async function createApp(options?: StartServerOptions) {
       res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Absender- oder Empfängeradresse.'});
       return;
     }
-    if (cc && (!EMAIL_REGEX.test(cc) || CONTROL_CHAR_REGEX.test(cc))) {
+    const ccList = cc
+      .split(/[;,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (ccList.some((a) => !EMAIL_REGEX.test(a) || CONTROL_CHAR_REGEX.test(a))) {
       res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Kopie-Adresse (Cc).'});
       return;
     }
-    if (bcc && (!EMAIL_REGEX.test(bcc) || CONTROL_CHAR_REGEX.test(bcc))) {
+    const bccList = bcc
+      .split(/[;,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (bccList.some((a) => !EMAIL_REGEX.test(a) || CONTROL_CHAR_REGEX.test(a))) {
       res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Blindkopie-Adresse (Bcc).'});
       return;
     }
@@ -2155,6 +2908,11 @@ async function createApp(options?: StartServerOptions) {
     }
     if (!subject) {
       res.status(400).json({ok: false, code: 'INVALID_SUBJECT', message: 'Bitte gib einen Betreff ein.'});
+      return;
+    }
+    const attachments = sanitizeOutgoingAttachments(reqBody.attachments);
+    if (attachments === null) {
+      res.status(400).json({ok: false, code: 'INVALID_ATTACHMENTS', message: 'Ungültige oder zu große Anhänge.'});
       return;
     }
 
@@ -2173,12 +2931,13 @@ async function createApp(options?: StartServerOptions) {
       fromEmail,
       fromName,
       toEmail,
-      cc,
-      bcc: bcc || undefined,
+      cc: ccList.join(', '),
+      bcc: bccList.length > 0 ? bccList.join(', ') : undefined,
       replyTo: replyTo || undefined,
       autoSubmitted,
       subject,
       body: mailBody,
+      attachments,
     });
 
     if (result.ok) {

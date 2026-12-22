@@ -11,6 +11,8 @@ interface FokusMailNativeRawItem {
   keywords?: string[];
   rawHeaders: string;
   rawBody: string;
+  truncated?: boolean;
+  rawSizeBytes?: number;
 }
 
 interface FokusMailNativeFolder {
@@ -66,6 +68,14 @@ interface FokusMailNativeAPI {
     mailbox: string;
     actions: ServerAction[];
   }): Promise<FokusMailNativeResult & {results?: unknown}>;
+  syncFlags(options: {
+    host: string;
+    port: number;
+    username: string;
+    password: string;
+    mailbox: string;
+    uids: string[];
+  }): Promise<FokusMailNativeResult & {complete?: boolean; states?: unknown}>;
   fetchInbox(options: {
     host: string;
     port: number;
@@ -91,6 +101,36 @@ interface FokusMailNativeAPI {
     autoSubmitted?: boolean;
     subject: string;
     body: string;
+    attachments?: Array<{name: string; mimeType: string; contentBase64: string}>;
+  }): Promise<FokusMailNativeResult>;
+  fetchMessage(options: {
+    host: string;
+    port: number;
+    username: string;
+    password: string;
+    mailbox: string;
+    uid: string;
+  }): Promise<FokusMailNativeResult & {item?: FokusMailNativeRawItem}>;
+  searchMailbox(options: {
+    host: string;
+    port: number;
+    username: string;
+    password: string;
+    mailbox: string;
+    query: string;
+    limit?: number;
+  }): Promise<FokusMailNativeResult & {totalMatches?: number}>;
+  configureBackgroundSync(options: {
+    enabled: boolean;
+    intervalMinutes: number;
+    accounts: Array<{
+      id: string;
+      displayName: string;
+      host: string;
+      port: number;
+      username: string;
+      password: string;
+    }>;
   }): Promise<FokusMailNativeResult>;
   setSystemBarTheme(options: {isDark: boolean}): Promise<void>;
   getSystemPermissionsStatus(): Promise<{
@@ -176,6 +216,15 @@ export interface SmtpVerifyRequest {
   password: string;
 }
 
+export interface ParsedMailAttachment {
+  partIndex: number;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  sizeLabel: string;
+  contentBase64?: string;
+}
+
 export interface ParsedIncomingMail {
   uid: string;
   fromName: string;
@@ -191,6 +240,9 @@ export interface ParsedIncomingMail {
   keywords?: string[];
   hasUnsubscribeHeader: boolean;
   hasExternalImages: boolean;
+  attachments?: ParsedMailAttachment[];
+  bodyTruncated?: boolean;
+  rawSizeBytes?: number;
 }
 
 export interface FetchInboxResponse {
@@ -202,6 +254,12 @@ export interface FetchInboxResponse {
   hasMore?: boolean;
   nextOffset?: number;
   messages: ParsedIncomingMail[];
+}
+
+export interface SendMailAttachment {
+  name: string;
+  mimeType: string;
+  contentBase64: string;
 }
 
 export interface SendMailRequest {
@@ -218,6 +276,7 @@ export interface SendMailRequest {
   autoSubmitted?: boolean;
   subject: string;
   body: string;
+  attachments?: SendMailAttachment[];
 }
 
 export interface SendMailResponse {
@@ -452,10 +511,70 @@ const ALLOWED_INLINE_IMAGE_TYPES = new Set([
   'image/webp',
 ]);
 
+function formatAttachmentSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0).replace('.', ',')} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+function extractHeaderParam(raw: string | undefined, paramName: string): string | undefined {
+  if (!raw) return undefined;
+  // Support both filename="foo.pdf" and RFC 5987 filename*=UTF-8''foo%20bar.pdf
+  const extRe = new RegExp(`${paramName}\\*\\s*=\\s*([^;\\r\\n]+)`, 'i');
+  const extMatch = extRe.exec(raw);
+  if (extMatch) {
+    const val = extMatch[1].trim().replace(/^["']|["']$/g, '');
+    const encParts = val.split("''");
+    if (encParts.length === 2) {
+      try {
+        return decodeURIComponent(encParts[1]).trim();
+      } catch {
+        return encParts[1].trim();
+      }
+    }
+  }
+  const simpleRe = new RegExp(`${paramName}\\s*=\\s*(?:"([^"]+)"|'([^']+)'|([^;\\s\\r\\n]+))`, 'i');
+  const m = simpleRe.exec(raw);
+  const found = m ? (m[1] || m[2] || m[3] || '').trim() : '';
+  return found ? decodeMimeWords(found).trim() : undefined;
+}
+
+function encodeUtf8ToBase64(text: string): string {
+  try {
+    const bytes = new TextEncoder().encode(text);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+  } catch {
+    return '';
+  }
+}
+
+function parseAddressListEmails(raw: string): string {
+  if (!raw.trim()) return '';
+  const decoded = decodeMimeWords(raw);
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const part of decoded.split(',')) {
+    const addr = parseAddressHeader(part).email.trim();
+    if (!addr || !addr.includes('@')) continue;
+    const lower = addr.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    out.push(addr);
+  }
+  return out.join(', ');
+}
+
 interface MimeAccumulator {
   plain: string;
   html: string;
   inlineImages: Map<string, string>;
+  attachments: ParsedMailAttachment[];
+  includeAttachmentData: boolean;
 }
 
 function collectMimeParts(
@@ -466,9 +585,11 @@ function collectMimeParts(
 ): void {
   if (!rawBody || depth > 6) return;
 
-  const ct = parseContentTypeHeader(headers.get('content-type') || '');
+  const ctRaw = headers.get('content-type') || '';
+  const ct = parseContentTypeHeader(ctRaw);
   const cte = headers.get('content-transfer-encoding') || '';
-  const disposition = (headers.get('content-disposition') || '').toLowerCase();
+  const dispRaw = headers.get('content-disposition') || '';
+  const disposition = dispRaw.toLowerCase();
 
   // Explicit multipart with boundary (from header or fallback scan inside rawBody)
   const boundary =
@@ -500,8 +621,59 @@ function collectMimeParts(
     }
   }
 
-  // Skip non-inline attachments
-  if (disposition.startsWith('attachment')) return;
+  const filename =
+    extractHeaderParam(dispRaw, 'filename') || extractHeaderParam(ctRaw, 'name');
+  const isAttachmentDisposition = disposition.startsWith('attachment');
+  const isInlineCidImage =
+    ALLOWED_INLINE_IMAGE_TYPES.has(ct.mimeType) &&
+    headers.has('content-id') &&
+    !isAttachmentDisposition;
+
+  // Record explicit attachments or named non-body parts
+  if (
+    isAttachmentDisposition ||
+    (filename && !isInlineCidImage && ct.mimeType !== 'text/html')
+  ) {
+    const cleanName = (filename || `anhang-${acc.attachments.length + 1}`)
+      .split(/[\\/]/)
+      .pop()
+      ?.replace(/[\r\n\0-\x1f\x7f]/g, '_')
+      .trim() || `anhang-${acc.attachments.length + 1}`;
+    const encLower = cte.trim().toLowerCase();
+    let contentBase64: string | undefined;
+    let sizeBytes = 0;
+
+    if (encLower.includes('base64')) {
+      const cleanB64 = rawBody.replace(/\s+/g, '').replace(/[^A-Za-z0-9+/=]/g, '');
+      sizeBytes = Math.max(0, Math.floor((cleanB64.length * 3) / 4));
+      if (acc.includeAttachmentData && cleanB64.length > 0 && cleanB64.length <= 5_600_000) {
+        contentBase64 = cleanB64;
+      }
+    } else if (encLower.includes('quoted-printable')) {
+      const decoded = decodeQuotedPrintableBytes(rawBody, ct.charset);
+      sizeBytes = new TextEncoder().encode(decoded).length;
+      if (acc.includeAttachmentData && sizeBytes <= 4_200_000) {
+        contentBase64 = encodeUtf8ToBase64(decoded);
+      }
+    } else {
+      sizeBytes = new TextEncoder().encode(rawBody).length;
+      if (acc.includeAttachmentData && sizeBytes <= 4_200_000) {
+        contentBase64 = encodeUtf8ToBase64(rawBody);
+      }
+    }
+
+    if (acc.attachments.length < 25) {
+      acc.attachments.push({
+        partIndex: acc.attachments.length,
+        name: cleanName,
+        mimeType: ct.mimeType || 'application/octet-stream',
+        sizeBytes,
+        sizeLabel: formatAttachmentSize(sizeBytes),
+        ...(contentBase64 ? {contentBase64} : {}),
+      });
+    }
+    return;
+  }
 
   // Inline cid: images (small safe raster images only)
   if (ALLOWED_INLINE_IMAGE_TYPES.has(ct.mimeType) && cte.toLowerCase().includes('base64')) {
@@ -543,17 +715,26 @@ function collectMimeParts(
   }
 }
 
-function extractMimeContent(
+export function extractMimeContent(
   topHeaders: Map<string, string>,
-  rawBody: string
-): {text: string; html?: string; hasExternalImages: boolean} {
-  if (!rawBody) return {text: '', hasExternalImages: false};
-  const bounded = rawBody.length > 320_000 ? rawBody.slice(0, 320_000) : rawBody;
+  rawBody: string,
+  options?: {maxRawChars?: number; includeAttachmentData?: boolean; maxTextChars?: number}
+): {
+  text: string;
+  html?: string;
+  hasExternalImages: boolean;
+  attachments: ParsedMailAttachment[];
+} {
+  if (!rawBody) return {text: '', hasExternalImages: false, attachments: []};
+  const maxRaw = options?.maxRawChars ?? 320_000;
+  const bounded = rawBody.length > maxRaw ? rawBody.slice(0, maxRaw) : rawBody;
 
   const acc: MimeAccumulator = {
     plain: '',
     html: '',
     inlineImages: new Map<string, string>(),
+    attachments: [],
+    includeAttachmentData: Boolean(options?.includeAttachmentData),
   };
 
   collectMimeParts(topHeaders, bounded, acc, 0);
@@ -576,21 +757,26 @@ function extractMimeContent(
     /url\(\s*["']?https?:\/\//i.test(htmlOut);
 
   const textOut = (acc.plain || (htmlOut ? stripHtmlToText(htmlOut) : '')).trim();
-  const safeHtmlOut = htmlOut ? htmlOut.slice(0, 220_000) : undefined;
+  const safeHtmlOut = htmlOut ? htmlOut.slice(0, options?.includeAttachmentData ? 600_000 : 220_000) : undefined;
+  const maxText = options?.maxTextChars ?? 12_000;
 
   return {
-    text: textOut.slice(0, 12_000),
+    text: textOut.slice(0, maxText),
     html: safeHtmlOut,
     hasExternalImages,
+    attachments: acc.attachments,
   };
 }
 
-function parseRawFetchedMessage(item: FokusMailNativeRawItem): ParsedIncomingMail {
+function parseRawFetchedMessage(
+  item: FokusMailNativeRawItem,
+  options?: {full?: boolean}
+): ParsedIncomingMail {
   const headers = unfoldHeaders(item.rawHeaders || '');
   const from = parseAddressHeader(headers.get('from') || '');
-  const to = parseAddressHeader(headers.get('to') || '');
-  const ccRaw = headers.get('cc');
-  const cc = ccRaw ? parseAddressHeader(ccRaw).email : undefined;
+  const toList = parseAddressListEmails(headers.get('to') || '');
+  const toSingle = parseAddressHeader(headers.get('to') || '');
+  const ccList = parseAddressListEmails(headers.get('cc') || '');
   const subject = decodeMimeWords(headers.get('subject') || '').trim() || '(Ohne Betreff)';
   const dateHeader = headers.get('date') || '';
   const parsedDate = Date.parse(dateHeader);
@@ -598,14 +784,22 @@ function parseRawFetchedMessage(item: FokusMailNativeRawItem): ParsedIncomingMai
     ? new Date(parsedDate).toISOString()
     : new Date().toISOString();
   const hasUnsubscribeHeader = headers.has('list-unsubscribe');
-  const {text, html, hasExternalImages} = extractMimeContent(headers, item.rawBody || '');
+  const rawBody = item.rawBody || '';
+  const {text, html, hasExternalImages, attachments} = extractMimeContent(headers, rawBody, {
+    maxRawChars: options?.full ? 4_500_000 : 320_000,
+    includeAttachmentData: Boolean(options?.full),
+    maxTextChars: options?.full ? 120_000 : 12_000,
+  });
+  const bodyTruncated = Boolean(
+    !options?.full && (item.truncated || rawBody.length >= 250_000)
+  );
 
   return {
     uid: item.uid,
     fromName: from.name,
     fromEmail: from.email,
-    toEmail: to.email,
-    cc: cc || undefined,
+    toEmail: toList || toSingle.email,
+    cc: ccList || undefined,
     subject,
     body: text || '(Kein darstellbarer Textinhalt)',
     bodyHtml: html,
@@ -615,6 +809,9 @@ function parseRawFetchedMessage(item: FokusMailNativeRawItem): ParsedIncomingMai
     ...(Array.isArray(item.keywords) && item.keywords.length > 0 ? {keywords: item.keywords} : {}),
     hasUnsubscribeHeader,
     hasExternalImages,
+    ...(attachments.length > 0 ? {attachments} : {}),
+    ...(bodyTruncated ? {bodyTruncated: true} : {}),
+    ...(typeof item.rawSizeBytes === 'number' ? {rawSizeBytes: item.rawSizeBytes} : {}),
   };
 }
 
@@ -903,7 +1100,7 @@ export async function fetchRealInbox(
           totalUids: typeof res.totalUids === 'number' ? res.totalUids : undefined,
           hasMore: Boolean(res.hasMore),
           nextOffset: typeof res.nextOffset === 'number' ? res.nextOffset : undefined,
-          messages: rawItems.map(parseRawFetchedMessage),
+          messages: rawItems.map((item) => parseRawFetchedMessage(item)),
         };
       }
       return {
@@ -983,7 +1180,7 @@ export async function fetchRealInbox(
         totalUids: typeof data.totalUids === 'number' ? data.totalUids : undefined,
         hasMore: Boolean(data.hasMore),
         nextOffset: typeof data.nextOffset === 'number' ? data.nextOffset : undefined,
-        messages: rawItems.map(parseRawFetchedMessage),
+        messages: rawItems.map((item) => parseRawFetchedMessage(item)),
       };
     }
 
@@ -1165,6 +1362,7 @@ export async function sendRealMail(req: SendMailRequest): Promise<SendMailRespon
         ...(req.autoSubmitted ? {autoSubmitted: true} : {}),
         subject: req.subject,
         body: req.body,
+        ...(req.attachments && req.attachments.length > 0 ? {attachments: req.attachments} : {}),
       });
       if (res.ok) {
         return {
@@ -1371,6 +1569,133 @@ export async function applyServerActions(
   }
 }
 
+export interface SyncMailboxFlagsItem {
+  uid: string;
+  isRead: boolean;
+  isStarred: boolean;
+  keywords: string[];
+}
+
+export interface SyncMailboxFlagsResponse {
+  ok: boolean;
+  status: 'ok' | 'auth_failed' | 'server_error' | 'offline_no_server';
+  complete: boolean;
+  message: string;
+  states: SyncMailboxFlagsItem[];
+}
+
+function normalizeFlagStates(raw: unknown): SyncMailboxFlagsItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SyncMailboxFlagsItem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const o = item as Record<string, unknown>;
+    if (typeof o.uid !== 'string' || !/^\d{1,10}$/.test(o.uid)) continue;
+    const keywords = Array.isArray(o.keywords)
+      ? o.keywords.filter((k): k is string => typeof k === 'string')
+      : [];
+    out.push({
+      uid: o.uid,
+      isRead: Boolean(o.isRead),
+      isStarred: Boolean(o.isStarred),
+      keywords,
+    });
+  }
+  return out;
+}
+
+/**
+ * Queries current read/star/keyword flags and UID existence for cached mails in ONE mailbox
+ * using read-only IMAP EXAMINE + UID FETCH (UID FLAGS). Zero bodies transferred.
+ */
+export async function syncMailboxFlags(
+  req: ImapVerifyRequest & {mailbox: string; uids: string[]}
+): Promise<SyncMailboxFlagsResponse> {
+  if (req.uids.length === 0) {
+    return {ok: true, status: 'ok', complete: true, message: '', states: []};
+  }
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const res = await FokusMailNative.syncFlags({
+        host: req.imapHost,
+        port: req.imapPort,
+        username: req.username,
+        password: req.password,
+        mailbox: req.mailbox,
+        uids: req.uids,
+      });
+      if (res.ok) {
+        return {
+          ok: true,
+          status: 'ok',
+          complete: Boolean(res.complete),
+          message: res.message || '',
+          states: normalizeFlagStates(res.states),
+        };
+      }
+      return {
+        ok: false,
+        status: mapNativeStatus(res.code),
+        complete: false,
+        message: res.message || 'Status-Abgleich fehlgeschlagen.',
+        states: [],
+      };
+    } catch {
+      return {ok: false, status: 'server_error', complete: false, message: 'Status-Abgleich fehlgeschlagen.', states: []};
+    }
+  }
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 25_000);
+  try {
+    const res = await fetch('/api/imap/sync-flags', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Requested-With': 'FokusMail'},
+      body: JSON.stringify({
+        imapHost: req.imapHost,
+        imapPort: req.imapPort,
+        username: req.username,
+        password: req.password,
+        mailbox: req.mailbox,
+        uids: req.uids,
+      }),
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {ok: false, status: 'offline_no_server', complete: false, message: 'Kein Mail-Sync-Server erreichbar.', states: []};
+    }
+    const data = (await res.json()) as {
+      ok?: boolean;
+      code?: string;
+      message?: string;
+      complete?: boolean;
+      states?: unknown;
+    };
+    if (res.ok && data.ok) {
+      return {
+        ok: true,
+        status: 'ok',
+        complete: Boolean(data.complete),
+        message: data.message || '',
+        states: normalizeFlagStates(data.states),
+      };
+    }
+    return {
+      ok: false,
+      status: res.status === 401 ? 'auth_failed' : 'server_error',
+      complete: false,
+      message: data.message || 'Status-Abgleich fehlgeschlagen.',
+      states: [],
+    };
+  } catch {
+    return {ok: false, status: 'offline_no_server', complete: false, message: 'Status-Abgleich fehlgeschlagen.', states: []};
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 export interface CreateMailboxResponse {
   ok: boolean;
   status: 'ok' | 'auth_failed' | 'server_error' | 'offline_no_server';
@@ -1455,5 +1780,216 @@ export async function createMailbox(
     return {ok: false, status: 'offline_no_server', message: 'Ordner konnte nicht angelegt werden.'};
   } finally {
     window.clearTimeout(timeout);
+  }
+}
+
+export interface FetchFullMessageResponse {
+  ok: boolean;
+  status: 'ok' | 'auth_failed' | 'server_error' | 'offline_no_server';
+  message: string;
+  mail?: ParsedIncomingMail;
+}
+
+/**
+ * Loads one complete email (up to 4 MB) including full body, HTML, and decoded attachment bytes
+ * for downloading attachments or expanding truncated messages.
+ */
+export async function fetchFullMessage(
+  req: ImapVerifyRequest & {mailbox: string; uid: string}
+): Promise<FetchFullMessageResponse> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const res = await FokusMailNative.fetchMessage({
+        host: req.imapHost,
+        port: req.imapPort,
+        username: req.username,
+        password: req.password,
+        mailbox: req.mailbox,
+        uid: req.uid,
+      });
+      if (res.ok && res.item) {
+        return {
+          ok: true,
+          status: 'ok',
+          message: res.message || 'Nachricht vollständig geladen.',
+          mail: parseRawFetchedMessage(res.item, {full: true}),
+        };
+      }
+      return {
+        ok: false,
+        status: mapNativeStatus(res.code),
+        message: res.message || 'Nachricht konnte nicht vollständig geladen werden.',
+      };
+    } catch {
+      return {
+        ok: false,
+        status: 'server_error',
+        message: 'Fehler beim vollständigen Laden der Nachricht.',
+      };
+    }
+  }
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 35_000);
+  try {
+    const res = await fetch('/api/imap/fetch-message', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Requested-With': 'FokusMail'},
+      body: JSON.stringify({
+        imapHost: req.imapHost,
+        imapPort: req.imapPort,
+        username: req.username,
+        password: req.password,
+        mailbox: req.mailbox,
+        uid: req.uid,
+      }),
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {ok: false, status: 'offline_no_server', message: 'Kein Mail-Sync-Server erreichbar.'};
+    }
+    const data = (await res.json()) as {
+      ok?: boolean;
+      code?: string;
+      message?: string;
+      item?: FokusMailNativeRawItem;
+    };
+    if (res.ok && data.ok && data.item) {
+      return {
+        ok: true,
+        status: 'ok',
+        message: data.message || 'Nachricht vollständig geladen.',
+        mail: parseRawFetchedMessage(data.item, {full: true}),
+      };
+    }
+    return {
+      ok: false,
+      status: res.status === 401 ? 'auth_failed' : 'server_error',
+      message: data.message || 'Nachricht konnte nicht vollständig geladen werden.',
+    };
+  } catch {
+    return {ok: false, status: 'offline_no_server', message: 'Vollständiges Laden fehlgeschlagen.'};
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+export interface ServerSearchResponse {
+  ok: boolean;
+  status: 'ok' | 'auth_failed' | 'server_error' | 'offline_no_server';
+  message: string;
+  totalMatches?: number;
+  messages: ParsedIncomingMail[];
+}
+
+/** Searches one IMAP mailbox on the server (From, Subject, Body) using read-only EXAMINE. */
+export async function searchServerMailbox(
+  req: ImapVerifyRequest & {mailbox: string; query: string; limit?: number}
+): Promise<ServerSearchResponse> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const res = await FokusMailNative.searchMailbox({
+        host: req.imapHost,
+        port: req.imapPort,
+        username: req.username,
+        password: req.password,
+        mailbox: req.mailbox,
+        query: req.query,
+        limit: req.limit ?? 30,
+      });
+      if (res.ok) {
+        const rawItems = Array.isArray(res.items) ? res.items : [];
+        return {
+          ok: true,
+          status: 'ok',
+          message: res.message || '',
+          totalMatches: typeof res.totalMatches === 'number' ? res.totalMatches : rawItems.length,
+          messages: rawItems.map((it) => parseRawFetchedMessage(it)),
+        };
+      }
+      return {
+        ok: false,
+        status: mapNativeStatus(res.code),
+        message: res.message || 'Server-Suche fehlgeschlagen.',
+        messages: [],
+      };
+    } catch {
+      return {ok: false, status: 'server_error', message: 'Server-Suche fehlgeschlagen.', messages: []};
+    }
+  }
+
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 30_000);
+  try {
+    const res = await fetch('/api/imap/search', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Requested-With': 'FokusMail'},
+      body: JSON.stringify({
+        imapHost: req.imapHost,
+        imapPort: req.imapPort,
+        username: req.username,
+        password: req.password,
+        mailbox: req.mailbox,
+        query: req.query,
+        limit: req.limit ?? 30,
+      }),
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {ok: false, status: 'offline_no_server', message: 'Kein Mail-Sync-Server erreichbar.', messages: []};
+    }
+    const data = (await res.json()) as {
+      ok?: boolean;
+      code?: string;
+      message?: string;
+      totalMatches?: number;
+      items?: FokusMailNativeRawItem[];
+    };
+    if (res.ok && data.ok) {
+      const rawItems = Array.isArray(data.items) ? data.items : [];
+      return {
+        ok: true,
+        status: 'ok',
+        message: data.message || '',
+        totalMatches: typeof data.totalMatches === 'number' ? data.totalMatches : rawItems.length,
+        messages: rawItems.map((it) => parseRawFetchedMessage(it)),
+      };
+    }
+    return {
+      ok: false,
+      status: res.status === 401 ? 'auth_failed' : 'server_error',
+      message: data.message || 'Server-Suche fehlgeschlagen.',
+      messages: [],
+    };
+  } catch {
+    return {ok: false, status: 'offline_no_server', message: 'Server-Suche fehlgeschlagen.', messages: []};
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+/** Configures Android JobScheduler background inbox checks with Keystore-encrypted credentials. */
+export async function configureBackgroundSync(options: {
+  enabled: boolean;
+  intervalMinutes: number;
+  accounts: Array<{
+    id: string;
+    displayName: string;
+    host: string;
+    port: number;
+    username: string;
+    password: string;
+  }>;
+}): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await FokusMailNative.configureBackgroundSync(options);
+    return Boolean(res.ok);
+  } catch {
+    return false;
   }
 }

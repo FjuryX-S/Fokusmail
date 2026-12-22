@@ -409,6 +409,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               checked={settings.showCategoryReason}
               onChange={(v) => onUpdate({showCategoryReason: v})}
             />
+            <ToggleRow
+              title="Unterhaltungen gruppieren"
+              description="Fasst zusammengehörige Nachrichten desselben Kontos mit gleichem Betreff als Gesprächsfaden zusammen."
+              checked={settings.threadConversations !== false}
+              onChange={(v) => onUpdate({threadConversations: v})}
+            />
           </div>
         </section>
 
@@ -652,6 +658,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div className="pt-2 border-t border-[var(--md-outline)] divide-y divide-[var(--md-outline)]">
+            <ToggleRow
+              title="Automatischer Abruf im Hintergrund"
+              description={
+                systemPermissions.isNativeAndroid
+                  ? 'Prüft den Posteingang per Android-JobScheduler regelmäßig auf neue ungelesene Mails und benachrichtigt direkt.'
+                  : 'Prüft aktive Konten regelmäßig automatisch, solange die App geöffnet ist.'
+              }
+              checked={Boolean(settings.backgroundSyncEnabled)}
+              onChange={(v) => onUpdate({backgroundSyncEnabled: v})}
+            />
+            {settings.backgroundSyncEnabled && (
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs text-[var(--md-text-secondary)]">
+                <span>Prüfintervall</span>
+                <select
+                  value={settings.backgroundSyncMinutes ?? 15}
+                  onChange={(e) =>
+                    onUpdate({
+                      backgroundSyncMinutes: Number(e.target.value) as 15 | 30 | 60,
+                    })
+                  }
+                  className="min-h-[38px] rounded-2xl bg-[var(--md-surface-subtle)] px-3 text-xs font-medium text-[var(--md-text)] tabular-nums focus:outline-none cursor-pointer"
+                >
+                  <option value={15} className="bg-[var(--md-surface)]">
+                    Alle 15 Minuten
+                  </option>
+                  <option value={30} className="bg-[var(--md-surface)]">
+                    Alle 30 Minuten
+                  </option>
+                  <option value={60} className="bg-[var(--md-surface)]">
+                    Stündlich (60 Min.)
+                  </option>
+                </select>
+              </div>
+            )}
             <ToggleRow
               title="Nachrichtenvorschau anzeigen"
               description="Zeigt Absender und Betreff auf dem Sperrbildschirm."

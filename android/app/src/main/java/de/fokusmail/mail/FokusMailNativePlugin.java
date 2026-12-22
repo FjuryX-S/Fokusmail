@@ -2,8 +2,12 @@ package de.fokusmail.mail;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -38,14 +42,19 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.net.URLEncoder;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.HttpsURLConnection;
@@ -777,6 +786,172 @@ public class FokusMailNativePlugin extends Plugin {
         });
     }
 
+    /**
+     * Read-only IMAP flag/existence check for already loaded UIDs (two-way sync).
+     * Expects {host, port, username, password, mailbox, uids: string[]}.
+     */
+    @PluginMethod
+    public void syncFlags(final PluginCall call) {
+        final String host = trimLower(call.getString("host", ""));
+        final int port = call.getInt("port", 993);
+        final String username = safeTrim(call.getString("username", ""));
+        final String password = call.getString("password", "");
+        String mailboxRaw = safeTrim(call.getString("mailbox", "INBOX"));
+        final String mailbox = mailboxRaw.isEmpty() ? "INBOX" : mailboxRaw;
+        final JSArray rawUids = call.getArray("uids");
+
+        if (!isValidPublicHostname(host)) {
+            resolveError(call, "INVALID_HOST", "Ungültiger oder blockierter IMAP-Server-Hostname.");
+            return;
+        }
+        if (port != 993) {
+            resolveError(call, "INVALID_PORT", "Es wird nur IMAP SSL/TLS über Port 993 unterstützt.");
+            return;
+        }
+        if (!isValidCredential(username, 254) || !isValidCredential(password, 256)) {
+            resolveError(call, "INVALID_CREDENTIALS", "Ungültige Anmeldedaten.");
+            return;
+        }
+        if (mailbox.isEmpty() || mailbox.length() > 255 || CONTROL_CHARS.matcher(mailbox).find()) {
+            resolveError(call, "INVALID_MAILBOX", "Ungültiger Ordnername.");
+            return;
+        }
+
+        final Set<String> uidSet = new LinkedHashSet<>();
+        if (rawUids != null) {
+            int maxScan = Math.min(rawUids.length(), 1000);
+            for (int i = 0; i < maxScan && uidSet.size() < 500; i++) {
+                String uid = rawUids.optString(i, "").trim();
+                if (UID_PATTERN.matcher(uid).matches()) {
+                    uidSet.add(uid);
+                }
+            }
+        }
+        if (uidSet.isEmpty()) {
+            JSObject emptyRet = new JSObject();
+            emptyRet.put("ok", true);
+            emptyRet.put("code", "OK");
+            emptyRet.put("complete", true);
+            emptyRet.put("message", "Keine Nachrichten zu prüfen.");
+            emptyRet.put("states", new JSArray());
+            call.resolve(emptyRet);
+            return;
+        }
+
+        final List<String> uidList = new ArrayList<>(uidSet);
+
+        executor.execute(() -> {
+            SSLSocket socket = null;
+            try {
+                InetAddress targetIp = resolvePublicIp(host);
+                socket = createVerifiedTlsSocket(targetIp, host, port);
+                BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
+                OutputStream out = socket.getOutputStream();
+
+                if (readLineCrlf(in) == null) {
+                    resolveError(call, "CONNECT_FAILED", "Keine Antwort vom IMAP-Server.");
+                    return;
+                }
+
+                sendCommand(out, "S1 LOGIN " + escapeImapQuoted(username) + " " + escapeImapQuoted(password));
+                ImapCommandResult loginRes = readImapUntilTagKeepTagged(in, "S1");
+                if (!loginRes.ok) {
+                    resolveError(call, "AUTH_FAILED", "Anmeldung abgelehnt. Bitte prüfe deine gespeicherten Zugangsdaten.");
+                    return;
+                }
+
+                sendCommand(out, "S2 EXAMINE " + escapeImapQuoted(mailbox));
+                ImapCommandResult exRes = readImapUntilTagKeepTagged(in, "S2");
+                if (!exRes.ok) {
+                    resolveError(call, "MAILBOX_NOT_FOUND", "Der Ordner wurde auf dem Server nicht gefunden.");
+                    return;
+                }
+
+                JSArray states = new JSArray();
+                Set<String> seenUids = new HashSet<>();
+                int tagNum = 3;
+                final int chunkSize = 200;
+                for (int start = 0; start < uidList.size(); start += chunkSize) {
+                    int end = Math.min(uidList.size(), start + chunkSize);
+                    StringBuilder joined = new StringBuilder();
+                    for (int i = start; i < end; i++) {
+                        if (i > start) joined.append(',');
+                        joined.append(uidList.get(i));
+                    }
+                    String tag = "S" + (tagNum++);
+                    sendCommand(out, tag + " UID FETCH " + joined + " (UID FLAGS)");
+                    ImapCommandResult fetchRes = readImapUntilTagKeepTagged(in, tag);
+                    if (!fetchRes.ok) {
+                        resolveError(call, "CONNECT_FAILED", "Statusabgleich fehlgeschlagen.");
+                        return;
+                    }
+                    for (String line : fetchRes.untaggedLines) {
+                        if (!FETCH_START_PATTERN.matcher(line).find()) continue;
+                        Matcher um = UID_ATTR_PATTERN.matcher(line);
+                        if (!um.find()) continue;
+                        String uid = um.group(1);
+                        if (!uidSet.contains(uid) || !seenUids.add(uid)) continue;
+
+                        boolean seen = false;
+                        boolean flagged = false;
+                        JSArray keywords = new JSArray();
+                        Matcher fm = FLAGS_ATTR_PATTERN.matcher(line);
+                        if (fm.find()) {
+                            String rawFlags = fm.group(1).trim();
+                            if (!rawFlags.isEmpty()) {
+                                String[] tokens = rawFlags.split("\\s+");
+                                int kwCount = 0;
+                                for (String tok : tokens) {
+                                    if (tok.isEmpty()) continue;
+                                    String lower = tok.toLowerCase(Locale.ROOT);
+                                    if (lower.equals("\\seen")) {
+                                        seen = true;
+                                    } else if (lower.equals("\\flagged")) {
+                                        flagged = true;
+                                    } else if (!isSystemImapFlag(lower) && kwCount < 16 && SAFE_KEYWORD_PATTERN.matcher(tok).matches()) {
+                                        keywords.put(tok);
+                                        kwCount++;
+                                    }
+                                }
+                            }
+                        }
+
+                        JSObject item = new JSObject();
+                        item.put("uid", uid);
+                        item.put("isRead", seen);
+                        item.put("isStarred", flagged);
+                        item.put("keywords", keywords);
+                        states.put(item);
+                    }
+                }
+
+                try {
+                    sendCommand(out, "Z99 LOGOUT");
+                } catch (IOException ignored) {
+                    // ignore logout write error
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("code", "OK");
+                ret.put("complete", true);
+                ret.put("message", "Status abgeglichen.");
+                ret.put("states", states);
+                call.resolve(ret);
+            } catch (BlockedHostException e) {
+                resolveError(call, "BLOCKED_IP", e.getMessage());
+            } catch (SSLHandshakeException | SSLPeerUnverifiedException e) {
+                resolveError(call, "CONNECT_FAILED", "TLS-Zertifikat des IMAP-Servers ist ungültig oder nicht vertrauenswürdig.");
+            } catch (IOException e) {
+                resolveError(call, "CONNECT_FAILED", "Verbindung zum IMAP-Server fehlgeschlagen.");
+            } catch (Exception e) {
+                resolveError(call, "CONNECT_FAILED", "Fehler beim Statusabgleich auf dem Server.");
+            } finally {
+                closeQuietly(socket);
+            }
+        });
+    }
+
     /** Like readImapUntilTag, but also hands the tagged line (e.g. "[COPYUID ...]") to the caller. */
     private ImapCommandResult readImapUntilTagKeepTagged(BufferedInputStream in, String tag) throws IOException {
         List<String> lines = new ArrayList<>();
@@ -987,6 +1162,7 @@ public class FokusMailNativePlugin extends Plugin {
         final boolean autoSubmitted = Boolean.TRUE.equals(call.getBoolean("autoSubmitted", false));
         final String subject = stripControlChars(call.getString("subject", ""));
         final String body = call.getString("body", "");
+        final JSArray rawAttachments = call.getArray("attachments", null);
 
         if (!isValidPublicHostname(host)) {
             resolveError(call, "INVALID_HOST", "Ungültiger oder blockierter SMTP-Server-Hostname.");
@@ -1004,13 +1180,29 @@ public class FokusMailNativePlugin extends Plugin {
             resolveError(call, "INVALID_ADDRESS", "Bitte gib gültige Absender- und Empfängeradressen ein.");
             return;
         }
-        if (!cc.isEmpty() && !isValidEmail(cc)) {
-            resolveError(call, "INVALID_ADDRESS", "Die Kopie-Adresse (Cc) ist ungültig.");
-            return;
+        final List<String> ccList = new ArrayList<>();
+        if (!cc.isEmpty()) {
+            for (String part : cc.split("[;,]+")) {
+                String addr = part.trim();
+                if (addr.isEmpty()) continue;
+                if (!isValidEmail(addr)) {
+                    resolveError(call, "INVALID_ADDRESS", "Eine Kopie-Adresse (Cc) ist ungültig.");
+                    return;
+                }
+                ccList.add(addr);
+            }
         }
-        if (!bcc.isEmpty() && !isValidEmail(bcc)) {
-            resolveError(call, "INVALID_ADDRESS", "Die Blindkopie-Adresse (Bcc) ist ungültig.");
-            return;
+        final List<String> bccList = new ArrayList<>();
+        if (!bcc.isEmpty()) {
+            for (String part : bcc.split("[;,]+")) {
+                String addr = part.trim();
+                if (addr.isEmpty()) continue;
+                if (!isValidEmail(addr)) {
+                    resolveError(call, "INVALID_ADDRESS", "Eine Blindkopie-Adresse (Bcc) ist ungültig.");
+                    return;
+                }
+                bccList.add(addr);
+            }
         }
         if (!replyTo.isEmpty() && !isValidEmail(replyTo)) {
             resolveError(call, "INVALID_ADDRESS", "Die Antwort-an-Adresse (Reply-To) ist ungültig.");
@@ -1019,6 +1211,41 @@ public class FokusMailNativePlugin extends Plugin {
         if (subject.isEmpty()) {
             resolveError(call, "INVALID_SUBJECT", "Bitte gib einen Betreff ein.");
             return;
+        }
+
+        final List<String[]> attachments = new ArrayList<>(); // {name, mimeType, cleanBase64}
+        if (rawAttachments != null && rawAttachments.length() > 0) {
+            if (rawAttachments.length() > 10) {
+                resolveError(call, "INVALID_ATTACHMENTS", "Maximal 10 Anhänge pro Nachricht erlaubt.");
+                return;
+            }
+            long totalBytes = 0;
+            for (int i = 0; i < rawAttachments.length(); i++) {
+                JSONObject att = rawAttachments.optJSONObject(i);
+                if (att == null) continue;
+                String nameRaw = att.optString("name", "").trim();
+                int slash = Math.max(nameRaw.lastIndexOf('/'), nameRaw.lastIndexOf('\\'));
+                if (slash >= 0) nameRaw = nameRaw.substring(slash + 1);
+                String safeName = CONTROL_CHARS.matcher(nameRaw).replaceAll("_").replace("\"", "_").trim();
+                if (safeName.isEmpty() || safeName.length() > 140) continue;
+                String mime = att.optString("mimeType", "application/octet-stream").trim().toLowerCase(Locale.ROOT);
+                if (!mime.matches("^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}/[a-z0-9][a-z0-9!#$&^_.+-]{0,63}$")) {
+                    mime = "application/octet-stream";
+                }
+                String b64 = att.optString("contentBase64", "").replaceAll("\\s+", "");
+                if (b64.isEmpty() || !b64.matches("^[A-Za-z0-9+/=]+$")) continue;
+                long approx = (b64.length() * 3L) / 4L;
+                if (approx > 10_485_760L) {
+                    resolveError(call, "INVALID_ATTACHMENTS", "Einzelne Datei ist zu groß (max. 10 MB).");
+                    return;
+                }
+                totalBytes += approx;
+                if (totalBytes > 15_728_640L) {
+                    resolveError(call, "INVALID_ATTACHMENTS", "Gesamtgröße der Anhänge überschreitet 15 MB.");
+                    return;
+                }
+                attachments.add(new String[] {safeName, mime, b64});
+            }
         }
 
         executor.execute(() -> {
@@ -1041,20 +1268,20 @@ public class FokusMailNativePlugin extends Plugin {
                     return;
                 }
 
-                if (!cc.isEmpty()) {
-                    sendCommand(session.out, "RCPT TO:<" + cc + ">");
+                for (String ccAddr : ccList) {
+                    sendCommand(session.out, "RCPT TO:<" + ccAddr + ">");
                     SmtpReply ccReply = readSmtpReply(session.in);
                     if (ccReply.code != 250 && ccReply.code != 251) {
-                        resolveError(call, "SEND_FAILED", "Kopie-Adresse (Cc) wurde vom SMTP-Server abgelehnt.");
+                        resolveError(call, "SEND_FAILED", "Eine Kopie-Adresse (Cc) wurde vom SMTP-Server abgelehnt.");
                         return;
                     }
                 }
 
-                if (!bcc.isEmpty()) {
-                    sendCommand(session.out, "RCPT TO:<" + bcc + ">");
+                for (String bccAddr : bccList) {
+                    sendCommand(session.out, "RCPT TO:<" + bccAddr + ">");
                     SmtpReply bccReply = readSmtpReply(session.in);
                     if (bccReply.code != 250 && bccReply.code != 251) {
-                        resolveError(call, "SEND_FAILED", "Blindkopie-Adresse (Bcc) wurde vom SMTP-Server abgelehnt.");
+                        resolveError(call, "SEND_FAILED", "Eine Blindkopie-Adresse (Bcc) wurde vom SMTP-Server abgelehnt.");
                         return;
                     }
                 }
@@ -1066,7 +1293,7 @@ public class FokusMailNativePlugin extends Plugin {
                     return;
                 }
 
-                String rfc5322 = buildRfc5322Message(fromEmail, fromName, toEmail, cc, replyTo, autoSubmitted, subject, body);
+                String rfc5322 = buildRfc5322Message(fromEmail, fromName, toEmail, ccList, replyTo, autoSubmitted, subject, body, attachments);
                 session.out.write(rfc5322.getBytes(StandardCharsets.UTF_8));
                 session.out.write("\r\n.\r\n".getBytes(StandardCharsets.US_ASCII));
                 session.out.flush();
@@ -1102,6 +1329,246 @@ public class FokusMailNativePlugin extends Plugin {
                 closeQuietly(socket);
             }
         });
+    }
+
+    @PluginMethod
+    public void fetchMessage(final PluginCall call) {
+        final String host = trimLower(call.getString("host", ""));
+        final int port = call.getInt("port", 993);
+        final String username = safeTrim(call.getString("username", ""));
+        final String password = call.getString("password", "");
+        String mailboxRaw = safeTrim(call.getString("mailbox", "INBOX"));
+        final String mailbox = mailboxRaw.isEmpty() ? "INBOX" : mailboxRaw;
+        final String uid = safeTrim(call.getString("uid", ""));
+
+        if (!isValidPublicHostname(host) || port != 993
+            || !isValidCredential(username, 254) || !isValidCredential(password, 256)
+            || mailbox.length() > 255 || CONTROL_CHARS.matcher(mailbox).find()
+            || !UID_PATTERN.matcher(uid).matches()) {
+            resolveError(call, "INVALID_REQUEST", "Ungültige Parameter zum Laden der Nachricht.");
+            return;
+        }
+
+        executor.execute(() -> {
+            SSLSocket socket = null;
+            try {
+                InetAddress targetIp = resolvePublicIp(host);
+                socket = createVerifiedTlsSocket(targetIp, host, port);
+                BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
+                OutputStream out = socket.getOutputStream();
+                if (readLineCrlf(in) == null) {
+                    resolveError(call, "CONNECT_FAILED", "Keine Antwort vom IMAP-Server.");
+                    return;
+                }
+                sendCommand(out, "M1 LOGIN " + escapeImapQuoted(username) + " " + escapeImapQuoted(password));
+                if (!readImapUntilTag(in, "M1").ok) {
+                    resolveError(call, "AUTH_FAILED", "Anmeldung abgelehnt.");
+                    return;
+                }
+                sendCommand(out, "M2 EXAMINE " + escapeImapQuoted(mailbox));
+                if (!readImapUntilTag(in, "M2").ok) {
+                    resolveError(call, "CONNECT_FAILED", "Ordner konnte nicht geöffnet werden.");
+                    return;
+                }
+                sendCommand(out, "M4 UID FETCH " + uid + " (UID FLAGS BODY.PEEK[HEADER] BODY.PEEK[TEXT]<0.4194304>)");
+                JSArray batch = readImapFetchBatch(in, "M4", 4_456_448);
+                try {
+                    sendCommand(out, "Z99 LOGOUT");
+                } catch (IOException ignored) {
+                    // ignore logout write error
+                }
+                if (batch.length() == 0) {
+                    resolveError(call, "NOT_FOUND", "Nachricht wurde auf dem Server nicht gefunden.");
+                    return;
+                }
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("code", "OK");
+                ret.put("message", "Nachricht vollständig geladen.");
+                ret.put("item", batch.getJSONObject(0));
+                call.resolve(ret);
+            } catch (Exception e) {
+                resolveError(call, "CONNECT_FAILED", "Nachricht konnte nicht vollständig geladen werden.");
+            } finally {
+                closeQuietly(socket);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void searchMailbox(final PluginCall call) {
+        final String host = trimLower(call.getString("host", ""));
+        final int port = call.getInt("port", 993);
+        final String username = safeTrim(call.getString("username", ""));
+        final String password = call.getString("password", "");
+        String mailboxRaw = safeTrim(call.getString("mailbox", "INBOX"));
+        final String mailbox = mailboxRaw.isEmpty() ? "INBOX" : mailboxRaw;
+        final String rawQuery = call.getString("query", "");
+        final String query = CONTROL_CHARS.matcher(rawQuery == null ? "" : rawQuery)
+            .replaceAll(" ")
+            .replace("\"", " ")
+            .replace("\\", " ")
+            .replaceAll("\\s+", " ")
+            .trim();
+        final int limit = Math.max(1, Math.min(50, call.getInt("limit", 30)));
+
+        if (!isValidPublicHostname(host) || port != 993
+            || !isValidCredential(username, 254) || !isValidCredential(password, 256)
+            || mailbox.length() > 255 || CONTROL_CHARS.matcher(mailbox).find()
+            || query.length() < 2 || query.length() > 120) {
+            resolveError(call, "INVALID_QUERY", "Suchbegriff muss 2–120 Zeichen lang sein.");
+            return;
+        }
+
+        executor.execute(() -> {
+            SSLSocket socket = null;
+            try {
+                InetAddress targetIp = resolvePublicIp(host);
+                socket = createVerifiedTlsSocket(targetIp, host, port);
+                BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
+                OutputStream out = socket.getOutputStream();
+                if (readLineCrlf(in) == null) {
+                    resolveError(call, "CONNECT_FAILED", "Keine Antwort vom IMAP-Server.");
+                    return;
+                }
+                sendCommand(out, "Q1 LOGIN " + escapeImapQuoted(username) + " " + escapeImapQuoted(password));
+                if (!readImapUntilTag(in, "Q1").ok) {
+                    resolveError(call, "AUTH_FAILED", "Anmeldung abgelehnt.");
+                    return;
+                }
+                sendCommand(out, "Q2 EXAMINE " + escapeImapQuoted(mailbox));
+                if (!readImapUntilTag(in, "Q2").ok) {
+                    resolveError(call, "CONNECT_FAILED", "Ordner nicht gefunden.");
+                    return;
+                }
+                String qQuoted = escapeImapQuoted(query);
+                sendCommand(out, "Q3 UID SEARCH CHARSET UTF-8 OR OR FROM " + qQuoted + " SUBJECT " + qQuoted + " BODY " + qQuoted);
+                ImapCommandResult sRes = readImapUntilTag(in, "Q3");
+                if (!sRes.ok) {
+                    sendCommand(out, "Q4 UID SEARCH OR FROM " + qQuoted + " SUBJECT " + qQuoted);
+                    sRes = readImapUntilTag(in, "Q4");
+                }
+                List<String> matched = new ArrayList<>();
+                Set<String> seen = new HashSet<>();
+                for (String line : sRes.untaggedLines) {
+                    if (line.toUpperCase(Locale.ROOT).startsWith("* SEARCH")) {
+                        Matcher m = UID_DIGITS_PATTERN.matcher(line.substring(8));
+                        while (m.find()) {
+                            String u = m.group(1);
+                            if (seen.add(u)) matched.add(u);
+                        }
+                    }
+                }
+                Collections.sort(matched, (a, b) -> Long.compare(Long.parseLong(b), Long.parseLong(a)));
+                int totalMatches = matched.size();
+                if (matched.isEmpty()) {
+                    try {
+                        sendCommand(out, "Z99 LOGOUT");
+                    } catch (IOException ignored) {
+                        // ignore
+                    }
+                    JSObject emptyRet = new JSObject();
+                    emptyRet.put("ok", true);
+                    emptyRet.put("code", "OK");
+                    emptyRet.put("totalMatches", 0);
+                    emptyRet.put("message", "Keine Treffer auf dem Server.");
+                    emptyRet.put("items", new JSArray());
+                    call.resolve(emptyRet);
+                    return;
+                }
+                StringBuilder uidJoined = new StringBuilder();
+                int take = Math.min(limit, matched.size());
+                for (int i = 0; i < take; i++) {
+                    if (i > 0) uidJoined.append(',');
+                    uidJoined.append(matched.get(i));
+                }
+                sendCommand(
+                    out,
+                    "Q5 UID FETCH " + uidJoined + " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0.131072>)"
+                );
+                JSArray items = readImapFetchBatch(in, "Q5", 262_144);
+                try {
+                    sendCommand(out, "Z99 LOGOUT");
+                } catch (IOException ignored) {
+                    // ignore
+                }
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("code", "OK");
+                ret.put("totalMatches", totalMatches);
+                ret.put("message", items.length() + " Treffer gefunden.");
+                ret.put("items", items);
+                call.resolve(ret);
+            } catch (Exception e) {
+                resolveError(call, "CONNECT_FAILED", "Server-Suche fehlgeschlagen.");
+            } finally {
+                closeQuietly(socket);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void configureBackgroundSync(final PluginCall call) {
+        final Context ctx = getContext();
+        if (ctx == null) {
+            resolveError(call, "NO_CONTEXT", "Kontext nicht verfügbar.");
+            return;
+        }
+        final boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        final int minutes = Math.max(15, Math.min(180, call.getInt("intervalMinutes", 30)));
+        final JSArray accounts = call.getArray("accounts", new JSArray());
+
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(FokusMailSyncJobService.PREFS_NAME, Context.MODE_PRIVATE);
+            JobScheduler scheduler = (JobScheduler) ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+
+            if (!enabled || accounts == null || accounts.length() == 0) {
+                prefs.edit()
+                    .putBoolean(FokusMailSyncJobService.KEY_ENABLED, false)
+                    .remove(FokusMailSyncJobService.KEY_ACCOUNTS_ENC)
+                    .apply();
+                if (scheduler != null) scheduler.cancel(FokusMailSyncJobService.JOB_ID);
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("code", "OK");
+                ret.put("message", "Hintergrund-Abruf deaktiviert.");
+                call.resolve(ret);
+                return;
+            }
+
+            JSONArray arr = new JSONArray();
+            for (int i = 0; i < accounts.length(); i++) {
+                JSONObject o = accounts.optJSONObject(i);
+                if (o != null) arr.put(o);
+            }
+            String enc = FokusMailSyncJobService.encryptWithKeystore(arr.toString());
+            if (enc == null) {
+                resolveError(call, "KEYSTORE_ERROR", "Verschlüsselung der Hintergrunddaten fehlgeschlagen.");
+                return;
+            }
+            prefs.edit()
+                .putBoolean(FokusMailSyncJobService.KEY_ENABLED, true)
+                .putString(FokusMailSyncJobService.KEY_ACCOUNTS_ENC, enc)
+                .apply();
+
+            if (scheduler != null) {
+                ComponentName service = new ComponentName(ctx, FokusMailSyncJobService.class);
+                JobInfo info = new JobInfo.Builder(FokusMailSyncJobService.JOB_ID, service)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(minutes * 60_000L)
+                    .setPersisted(true)
+                    .build();
+                scheduler.schedule(info);
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("code", "OK");
+            ret.put("message", "Hintergrund-Abruf aktiviert.");
+            call.resolve(ret);
+        } catch (Exception e) {
+            resolveError(call, "SCHEDULE_ERROR", "Hintergrund-Abruf konnte nicht geplant werden.");
+        }
     }
 
     private SmtpSession openAuthenticatedSmtp(String host, int port, String username, String password)
@@ -1325,6 +1792,10 @@ public class FokusMailNativePlugin extends Plugin {
     }
 
     private JSArray readImapFetchBatch(BufferedInputStream in, String tag) throws IOException {
+        return readImapFetchBatch(in, tag, 262_144);
+    }
+
+    private JSArray readImapFetchBatch(BufferedInputStream in, String tag, int maxLiteralBytes) throws IOException {
         String upperTag = tag.toUpperCase(Locale.ROOT);
         JSArray results = new JSArray();
         boolean inItem = false;
@@ -1428,7 +1899,7 @@ public class FokusMailNativePlugin extends Plugin {
             Matcher lit = LITERAL_LEN_PATTERN.matcher(line);
             if (lit.find()) {
                 int len = parseIntSafe(lit.group(1), 0);
-                if (len > 0 && len <= 262_144) {
+                if (len > 0 && len <= maxLiteralBytes) {
                     byte[] data = readExactBytes(in, len);
                     if (inItem) {
                         String text = decodeMailBytes(data);
@@ -1528,11 +1999,12 @@ public class FokusMailNativePlugin extends Plugin {
         String fromEmail,
         String fromName,
         String toEmail,
-        String cc,
+        List<String> ccList,
         String replyTo,
         boolean autoSubmitted,
         String subject,
-        String body
+        String body,
+        List<String[]> attachments
     ) {
         SimpleDateFormat sdf = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", Locale.US);
         sdf.setTimeZone(TimeZone.getDefault());
@@ -1552,8 +2024,13 @@ public class FokusMailNativePlugin extends Plugin {
             sb.append("From: <").append(fromEmail).append(">\r\n");
         }
         sb.append("To: <").append(toEmail).append(">\r\n");
-        if (!cc.isEmpty()) {
-            sb.append("Cc: <").append(cc).append(">\r\n");
+        if (ccList != null && !ccList.isEmpty()) {
+            sb.append("Cc: ");
+            for (int i = 0; i < ccList.size(); i++) {
+                if (i > 0) sb.append(", ");
+                sb.append('<').append(ccList.get(i)).append('>');
+            }
+            sb.append("\r\n");
         }
         if (replyTo != null && !replyTo.isEmpty()) {
             sb.append("Reply-To: <").append(replyTo).append(">\r\n");
@@ -1566,22 +2043,51 @@ public class FokusMailNativePlugin extends Plugin {
         sb.append("Date: ").append(dateHeader).append("\r\n");
         sb.append("Message-ID: <").append(UUID.randomUUID().toString()).append("@").append(domain).append(">\r\n");
         sb.append("MIME-Version: 1.0\r\n");
-        sb.append("Content-Type: text/plain; charset=UTF-8\r\n");
-        sb.append("Content-Transfer-Encoding: 8bit\r\n");
-        sb.append("\r\n");
 
+        StringBuilder normalizedBody = new StringBuilder();
         String normalized = body.replace("\r\n", "\n").replace("\r", "\n");
         String[] lines = normalized.split("\n", -1);
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i];
-            if (line.startsWith(".")) {
-                sb.append('.');
+            if (line.startsWith(".")) normalizedBody.append('.');
+            normalizedBody.append(line);
+            if (i < lines.length - 1) normalizedBody.append("\r\n");
+        }
+
+        if (attachments == null || attachments.isEmpty()) {
+            sb.append("Content-Type: text/plain; charset=UTF-8\r\n");
+            sb.append("Content-Transfer-Encoding: 8bit\r\n\r\n");
+            sb.append(normalizedBody);
+            return sb.toString();
+        }
+
+        String boundary = "=_FokusMail_" + UUID.randomUUID().toString().replace("-", "");
+        sb.append("Content-Type: multipart/mixed; boundary=\"").append(boundary).append("\"\r\n\r\n");
+        sb.append("--").append(boundary).append("\r\n");
+        sb.append("Content-Type: text/plain; charset=UTF-8\r\n");
+        sb.append("Content-Transfer-Encoding: 8bit\r\n\r\n");
+        sb.append(normalizedBody).append("\r\n");
+
+        for (String[] att : attachments) {
+            String name = att[0];
+            String mime = att[1];
+            String b64 = att[2];
+            String encName = isAscii(name) ? "\"" + name.replace("\"", "_") + "\"" : "\"" + encodeMimeHeader(name) + "\"";
+            String rfc5987 = name;
+            try {
+                rfc5987 = URLEncoder.encode(name, "UTF-8").replace("+", "%20");
+            } catch (Exception ignored) {
+                // keep fallback
             }
-            sb.append(line);
-            if (i < lines.length - 1) {
-                sb.append("\r\n");
+            sb.append("--").append(boundary).append("\r\n");
+            sb.append("Content-Type: ").append(mime).append("; name=").append(encName).append("\r\n");
+            sb.append("Content-Disposition: attachment; filename=").append(encName).append("; filename*=UTF-8''").append(rfc5987).append("\r\n");
+            sb.append("Content-Transfer-Encoding: base64\r\n\r\n");
+            for (int i = 0; i < b64.length(); i += 76) {
+                sb.append(b64, i, Math.min(b64.length(), i + 76)).append("\r\n");
             }
         }
+        sb.append("--").append(boundary).append("--");
         return sb.toString();
     }
 

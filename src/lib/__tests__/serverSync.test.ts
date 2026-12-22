@@ -2,13 +2,16 @@ import {describe, expect, it} from 'vitest';
 import type {MailAccount, MailFolder, MailMessage, SyncMailbox} from '../../types/mail';
 import {messageIdFor} from '../mailboxes';
 import {
+  AUTO_SYNC_OPEN_COOLDOWN_MS,
   EMPTY_SYNC_STATE,
   addDeleteIntent,
   applyBatchResults,
   destinationPath,
   locateMessage,
   planServerSync,
+  reconcileServerFlags,
   registerBaselines,
+  shouldAutoSyncOnOpen,
 } from '../serverSync';
 
 const mailboxes: SyncMailbox[] = [
@@ -369,6 +372,229 @@ describe('serverSorting sync', () => {
     const plan = planServerSync([msg('imap-acc1-1', {category: 'other'})], accs, s0, resolver);
     expect(plan.batches).toEqual([]);
     expect(plan.state.baseline['imap-acc1-1'].category).toBe('other');
+  });
+});
+
+describe('reconcileServerFlags', () => {
+  const sortingAcc = (mode: 'fokusmail' | 'thunderbird' | 'off' = 'fokusmail') =>
+    account({
+      serverSorting: {
+        keywordMode: mode,
+        moveOtherToFolder: false,
+        otherFolderPath: 'Sonstiges',
+      },
+    });
+
+  it('returns inputs untouched when checkedUids is empty', () => {
+    const msgs = [msg('imap-acc1-1')];
+    const s = registerBaselines(msgs, [sortingAcc()], EMPTY_SYNC_STATE);
+    const out = reconcileServerFlags({
+      messages: msgs,
+      state: s,
+      account: sortingAcc(),
+      mailboxPath: 'INBOX',
+      checkedUids: [],
+      serverStates: [],
+    });
+    expect(out.messages).toBe(msgs);
+    expect(out.state).toBe(s);
+    expect(out.updatedCount).toBe(0);
+    expect(out.removedCount).toBe(0);
+  });
+
+  it('updates read, star, serverKeywords and category from server flags', () => {
+    const acc = sortingAcc('thunderbird');
+    const msgs = [msg('imap-acc1-1', {isRead: false, isStarred: false, category: 'relevant'})];
+    const s = registerBaselines(msgs, [acc], EMPTY_SYNC_STATE);
+    const out = reconcileServerFlags({
+      messages: msgs,
+      state: s,
+      account: acc,
+      mailboxPath: 'INBOX',
+      checkedUids: ['1'],
+      serverStates: [{uid: '1', isRead: true, isStarred: true, keywords: ['$label5']}],
+    });
+    expect(out.updatedCount).toBe(1);
+    expect(out.removedCount).toBe(0);
+    expect(out.messages[0]).toMatchObject({
+      isRead: true,
+      isStarred: true,
+      category: 'other',
+      smartCategory: 'other',
+      categorySource: 'manual',
+      categoryReason: 'Server-Markierung (Thunderbird)',
+      serverKeywords: ['$label5'],
+    });
+    expect(out.state.baseline['imap-acc1-1']).toMatchObject({
+      isRead: true,
+      isStarred: true,
+      category: 'other',
+    });
+  });
+
+  it('removes messages missing from the server without creating delete intents', () => {
+    const acc = sortingAcc();
+    const msgs = [msg('imap-acc1-1'), msg('imap-acc1-2')];
+    const s = registerBaselines(msgs, [acc], EMPTY_SYNC_STATE);
+    const out = reconcileServerFlags({
+      messages: msgs,
+      state: s,
+      account: acc,
+      mailboxPath: 'INBOX',
+      checkedUids: ['1', '2'],
+      serverStates: [{uid: '2', isRead: false, isStarred: false, keywords: []}],
+      removeMissing: true,
+    });
+    expect(out.removedCount).toBe(1);
+    expect(out.removedIds).toEqual(['imap-acc1-1']);
+    expect(out.messages.map((m) => m.id)).toEqual(['imap-acc1-2']);
+    expect(out.state.baseline['imap-acc1-1']).toBeUndefined();
+    expect(out.state.deleteIntents).toEqual([]);
+  });
+
+  it('keeps missing messages when removeMissing is false', () => {
+    const acc = sortingAcc();
+    const msgs = [msg('imap-acc1-1')];
+    const s = registerBaselines(msgs, [acc], EMPTY_SYNC_STATE);
+    const out = reconcileServerFlags({
+      messages: msgs,
+      state: s,
+      account: acc,
+      mailboxPath: 'INBOX',
+      checkedUids: ['1'],
+      serverStates: [],
+      removeMissing: false,
+    });
+    expect(out.removedCount).toBe(0);
+    expect(out.messages).toHaveLength(1);
+  });
+
+  it('skips messages with un-flushed local edits (conflict guard)', () => {
+    const acc = sortingAcc();
+    const serverInitial = [msg('imap-acc1-1', {isRead: false, isStarred: false, category: 'relevant'})];
+    const s = registerBaselines(serverInitial, [acc], EMPTY_SYNC_STATE);
+    const locallyEdited = [msg('imap-acc1-1', {isRead: true, isStarred: false, category: 'relevant'})];
+    const out = reconcileServerFlags({
+      messages: locallyEdited,
+      state: s,
+      account: acc,
+      mailboxPath: 'INBOX',
+      checkedUids: ['1'],
+      serverStates: [{uid: '1', isRead: false, isStarred: true, keywords: ['$fokusmail_other']}],
+    });
+    expect(out.updatedCount).toBe(0);
+    expect(out.removedCount).toBe(0);
+    expect(out.messages[0]).toMatchObject({isRead: true, isStarred: false, category: 'relevant'});
+  });
+
+  it('ignores messages from other mailboxes and unchecked UIDs', () => {
+    const acc = sortingAcc();
+    const trashId = messageIdFor('acc1', 'Trash', '1');
+    const msgs = [
+      msg('imap-acc1-1', {isRead: false}),
+      msg('imap-acc1-2', {isRead: false}),
+      msg(trashId, {folder: 'trash', isRead: false}),
+    ];
+    const s = registerBaselines(msgs, [acc], EMPTY_SYNC_STATE);
+    const out = reconcileServerFlags({
+      messages: msgs,
+      state: s,
+      account: acc,
+      mailboxPath: 'INBOX',
+      checkedUids: ['1'],
+      serverStates: [{uid: '1', isRead: true, isStarred: false}],
+    });
+    expect(out.updatedCount).toBe(1);
+    expect(out.removedCount).toBe(0);
+    expect(out.messages.find((m) => m.id === 'imap-acc1-1')?.isRead).toBe(true);
+    expect(out.messages.find((m) => m.id === 'imap-acc1-2')?.isRead).toBe(false);
+    expect(out.messages.find((m) => m.id === trashId)?.isRead).toBe(false);
+  });
+
+  it('handles keyword-only changes without counting as user-visible update', () => {
+    const acc = sortingAcc('fokusmail');
+    const msgs = [msg('imap-acc1-1', {isRead: false, isStarred: false, category: 'relevant'})];
+    const s = registerBaselines(msgs, [acc], EMPTY_SYNC_STATE);
+    const out = reconcileServerFlags({
+      messages: msgs,
+      state: s,
+      account: acc,
+      mailboxPath: 'INBOX',
+      checkedUids: ['1'],
+      serverStates: [{uid: '1', isRead: false, isStarred: false, keywords: ['$fokusmail_other']}],
+    });
+    expect(out.updatedCount).toBe(1);
+    expect(out.messages[0]).toMatchObject({
+      category: 'other',
+      categoryReason: 'Server-Markierung',
+    });
+
+    const out2 = reconcileServerFlags({
+      messages: [msg('imap-acc1-1', {isRead: false, isStarred: false, category: 'relevant', serverKeywords: []})],
+      state: s,
+      account: acc,
+      mailboxPath: 'INBOX',
+      checkedUids: ['1'],
+      serverStates: [{uid: '1', isRead: false, isStarred: false, keywords: ['custom_tag']}],
+    });
+    expect(out2.updatedCount).toBe(0);
+    expect(out2.messages[0].serverKeywords).toEqual(['custom_tag']);
+  });
+});
+
+describe('shouldAutoSyncOnOpen', () => {
+  it('allows cold start and resume after cooldown', () => {
+    expect(
+      shouldAutoSyncOnOpen({
+        vaultReady: true,
+        enabledAccountCount: 1,
+        isSyncing: false,
+        online: true,
+        lastAutoSyncAtMs: 0,
+        nowMs: 1_000,
+      })
+    ).toBe(true);
+    expect(
+      shouldAutoSyncOnOpen({
+        vaultReady: true,
+        enabledAccountCount: 2,
+        isSyncing: false,
+        online: true,
+        lastAutoSyncAtMs: 1_000,
+        nowMs: 1_000 + AUTO_SYNC_OPEN_COOLDOWN_MS,
+      })
+    ).toBe(true);
+  });
+
+  it('blocks when vault not ready, no accounts, syncing, offline, or inside cooldown', () => {
+    expect(
+      shouldAutoSyncOnOpen({vaultReady: false, enabledAccountCount: 1, isSyncing: false, lastAutoSyncAtMs: 0})
+    ).toBe(false);
+    expect(
+      shouldAutoSyncOnOpen({vaultReady: true, enabledAccountCount: 0, isSyncing: false, lastAutoSyncAtMs: 0})
+    ).toBe(false);
+    expect(
+      shouldAutoSyncOnOpen({vaultReady: true, enabledAccountCount: 1, isSyncing: true, lastAutoSyncAtMs: 0})
+    ).toBe(false);
+    expect(
+      shouldAutoSyncOnOpen({
+        vaultReady: true,
+        enabledAccountCount: 1,
+        isSyncing: false,
+        online: false,
+        lastAutoSyncAtMs: 0,
+      })
+    ).toBe(false);
+    expect(
+      shouldAutoSyncOnOpen({
+        vaultReady: true,
+        enabledAccountCount: 1,
+        isSyncing: false,
+        online: true,
+        lastAutoSyncAtMs: 10_000,
+        nowMs: 10_000 + AUTO_SYNC_OPEN_COOLDOWN_MS - 1,
+      })
+    ).toBe(false);
   });
 });
 

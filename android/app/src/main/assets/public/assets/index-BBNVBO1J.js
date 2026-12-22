@@ -12294,7 +12294,7 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
 	return Component;
 }
 // node_modules/lucide-react/dist/esm/icons/archive.mjs
-var __iconData$70 = {
+var __iconData$73 = {
 	name: "archive",
 	size: 24,
 	node: [
@@ -12316,10 +12316,10 @@ var __iconData$70 = {
 		}]
 	]
 };
-__iconData$70.node;
-var Archive = createLucideIcon(__iconData$70);
+__iconData$73.node;
+var Archive = createLucideIcon(__iconData$73);
 // node_modules/lucide-react/dist/esm/icons/arrow-down.mjs
-var __iconData$69 = {
+var __iconData$72 = {
 	name: "arrow-down",
 	size: 24,
 	node: [["path", {
@@ -12330,10 +12330,10 @@ var __iconData$69 = {
 		key: "1idqje"
 	}]]
 };
-__iconData$69.node;
-var ArrowDown = createLucideIcon(__iconData$69);
+__iconData$72.node;
+var ArrowDown = createLucideIcon(__iconData$72);
 // node_modules/lucide-react/dist/esm/icons/arrow-left-right.mjs
-var __iconData$68 = {
+var __iconData$71 = {
 	name: "arrow-left-right",
 	size: 24,
 	node: [
@@ -12355,10 +12355,10 @@ var __iconData$68 = {
 		}]
 	]
 };
-__iconData$68.node;
-var ArrowLeftRight = createLucideIcon(__iconData$68);
+__iconData$71.node;
+var ArrowLeftRight = createLucideIcon(__iconData$71);
 // node_modules/lucide-react/dist/esm/icons/arrow-left.mjs
-var __iconData$67 = {
+var __iconData$70 = {
 	name: "arrow-left",
 	size: 24,
 	node: [["path", {
@@ -12369,10 +12369,10 @@ var __iconData$67 = {
 		key: "x3x0zl"
 	}]]
 };
-__iconData$67.node;
-var ArrowLeft = createLucideIcon(__iconData$67);
+__iconData$70.node;
+var ArrowLeft = createLucideIcon(__iconData$70);
 // node_modules/lucide-react/dist/esm/icons/arrow-up.mjs
-var __iconData$66 = {
+var __iconData$69 = {
 	name: "arrow-up",
 	size: 24,
 	node: [["path", {
@@ -12383,10 +12383,10 @@ var __iconData$66 = {
 		key: "x0mq9r"
 	}]]
 };
-__iconData$66.node;
-var ArrowUp = createLucideIcon(__iconData$66);
+__iconData$69.node;
+var ArrowUp = createLucideIcon(__iconData$69);
 // node_modules/lucide-react/dist/esm/icons/battery-charging.mjs
-var __iconData$65 = {
+var __iconData$68 = {
 	name: "battery-charging",
 	size: 24,
 	node: [
@@ -12408,10 +12408,10 @@ var __iconData$65 = {
 		}]
 	]
 };
-__iconData$65.node;
-var BatteryCharging = createLucideIcon(__iconData$65);
+__iconData$68.node;
+var BatteryCharging = createLucideIcon(__iconData$68);
 // node_modules/lucide-react/dist/esm/icons/bell-ring.mjs
-var __iconData$64 = {
+var __iconData$67 = {
 	name: "bell-ring",
 	size: 24,
 	node: [
@@ -12433,10 +12433,10 @@ var __iconData$64 = {
 		}]
 	]
 };
-__iconData$64.node;
-var BellRing = createLucideIcon(__iconData$64);
+__iconData$67.node;
+var BellRing = createLucideIcon(__iconData$67);
 // node_modules/lucide-react/dist/esm/icons/bell.mjs
-var __iconData$63 = {
+var __iconData$66 = {
 	name: "bell",
 	size: 24,
 	node: [["path", {
@@ -12447,10 +12447,10 @@ var __iconData$63 = {
 		key: "11g9vi"
 	}]]
 };
-__iconData$63.node;
-var Bell = createLucideIcon(__iconData$63);
+__iconData$66.node;
+var Bell = createLucideIcon(__iconData$66);
 // node_modules/lucide-react/dist/esm/icons/check-check.mjs
-var __iconData$62 = {
+var __iconData$65 = {
 	name: "check-check",
 	size: 24,
 	node: [["path", {
@@ -12461,10 +12461,10 @@ var __iconData$62 = {
 		key: "ke71qq"
 	}]]
 };
-__iconData$62.node;
-var CheckCheck = createLucideIcon(__iconData$62);
+__iconData$65.node;
+var CheckCheck = createLucideIcon(__iconData$65);
 // node_modules/lucide-react/dist/esm/icons/check.mjs
-var __iconData$61 = {
+var __iconData$64 = {
 	name: "check",
 	size: 24,
 	node: [["path", {
@@ -12472,10 +12472,10 @@ var __iconData$61 = {
 		key: "1gmf2c"
 	}]]
 };
-__iconData$61.node;
-var Check = createLucideIcon(__iconData$61);
+__iconData$64.node;
+var Check = createLucideIcon(__iconData$64);
 // node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
-var __iconData$60 = {
+var __iconData$63 = {
 	name: "chevron-down",
 	size: 24,
 	node: [["path", {
@@ -12483,10 +12483,21 @@ var __iconData$60 = {
 		key: "qrunsl"
 	}]]
 };
-__iconData$60.node;
-var ChevronDown = createLucideIcon(__iconData$60);
+__iconData$63.node;
+var ChevronDown = createLucideIcon(__iconData$63);
+// node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
+var __iconData$62 = {
+	name: "chevron-right",
+	size: 24,
+	node: [["path", {
+		d: "m9 18 6-6-6-6",
+		key: "mthhwq"
+	}]]
+};
+__iconData$62.node;
+var ChevronRight = createLucideIcon(__iconData$62);
 // node_modules/lucide-react/dist/esm/icons/chevron-up.mjs
-var __iconData$59 = {
+var __iconData$61 = {
 	name: "chevron-up",
 	size: 24,
 	node: [["path", {
@@ -12494,10 +12505,10 @@ var __iconData$59 = {
 		key: "153udz"
 	}]]
 };
-__iconData$59.node;
-var ChevronUp = createLucideIcon(__iconData$59);
+__iconData$61.node;
+var ChevronUp = createLucideIcon(__iconData$61);
 // node_modules/lucide-react/dist/esm/icons/circle-check.mjs
-var __iconData$58 = {
+var __iconData$60 = {
 	name: "circle-check",
 	size: 24,
 	node: [["circle", {
@@ -12511,10 +12522,10 @@ var __iconData$58 = {
 	}]],
 	aliases: ["check-circle-2"]
 };
-__iconData$58.node;
-var CircleCheck = createLucideIcon(__iconData$58);
+__iconData$60.node;
+var CircleCheck = createLucideIcon(__iconData$60);
 // node_modules/lucide-react/dist/esm/icons/circle-exclamation-point.mjs
-var __iconData$57 = {
+var __iconData$59 = {
 	name: "circle-exclamation-point",
 	size: 24,
 	node: [
@@ -12541,10 +12552,10 @@ var __iconData$57 = {
 	],
 	aliases: ["alert-circle", "circle-alert"]
 };
-__iconData$57.node;
-var CircleExclamationPoint = createLucideIcon(__iconData$57);
+__iconData$59.node;
+var CircleExclamationPoint = createLucideIcon(__iconData$59);
 // node_modules/lucide-react/dist/esm/icons/clock.mjs
-var __iconData$56 = {
+var __iconData$58 = {
 	name: "clock",
 	size: 24,
 	node: [["circle", {
@@ -12557,10 +12568,10 @@ var __iconData$56 = {
 		key: "mmk7yg"
 	}]]
 };
-__iconData$56.node;
-var Clock = createLucideIcon(__iconData$56);
+__iconData$58.node;
+var Clock = createLucideIcon(__iconData$58);
 // node_modules/lucide-react/dist/esm/icons/copy.mjs
-var __iconData$55 = {
+var __iconData$57 = {
 	name: "copy",
 	size: 24,
 	node: [["rect", {
@@ -12576,10 +12587,10 @@ var __iconData$55 = {
 		key: "zix9uf"
 	}]]
 };
-__iconData$55.node;
-var Copy = createLucideIcon(__iconData$55);
+__iconData$57.node;
+var Copy = createLucideIcon(__iconData$57);
 // node_modules/lucide-react/dist/esm/icons/download.mjs
-var __iconData$54 = {
+var __iconData$56 = {
 	name: "download",
 	size: 24,
 	node: [
@@ -12597,10 +12608,10 @@ var __iconData$54 = {
 		}]
 	]
 };
-__iconData$54.node;
-var Download = createLucideIcon(__iconData$54);
+__iconData$56.node;
+var Download = createLucideIcon(__iconData$56);
 // node_modules/lucide-react/dist/esm/icons/ellipsis-vertical.mjs
-var __iconData$53 = {
+var __iconData$55 = {
 	name: "ellipsis-vertical",
 	size: 24,
 	node: [
@@ -12625,10 +12636,10 @@ var __iconData$53 = {
 	],
 	aliases: ["more-vertical"]
 };
-__iconData$53.node;
-var EllipsisVertical = createLucideIcon(__iconData$53);
+__iconData$55.node;
+var EllipsisVertical = createLucideIcon(__iconData$55);
 // node_modules/lucide-react/dist/esm/icons/external-link.mjs
-var __iconData$52 = {
+var __iconData$54 = {
 	name: "external-link",
 	size: 24,
 	node: [
@@ -12646,10 +12657,10 @@ var __iconData$52 = {
 		}]
 	]
 };
-__iconData$52.node;
-var ExternalLink = createLucideIcon(__iconData$52);
+__iconData$54.node;
+var ExternalLink = createLucideIcon(__iconData$54);
 // node_modules/lucide-react/dist/esm/icons/eye-off.mjs
-var __iconData$51 = {
+var __iconData$53 = {
 	name: "eye-off",
 	size: 24,
 	node: [
@@ -12671,10 +12682,10 @@ var __iconData$51 = {
 		}]
 	]
 };
-__iconData$51.node;
-var EyeOff = createLucideIcon(__iconData$51);
+__iconData$53.node;
+var EyeOff = createLucideIcon(__iconData$53);
 // node_modules/lucide-react/dist/esm/icons/eye.mjs
-var __iconData$50 = {
+var __iconData$52 = {
 	name: "eye",
 	size: 24,
 	node: [["path", {
@@ -12687,10 +12698,10 @@ var __iconData$50 = {
 		key: "1v7zrd"
 	}]]
 };
-__iconData$50.node;
-var Eye = createLucideIcon(__iconData$50);
+__iconData$52.node;
+var Eye = createLucideIcon(__iconData$52);
 // node_modules/lucide-react/dist/esm/icons/file-pen.mjs
-var __iconData$49 = {
+var __iconData$51 = {
 	name: "file-pen",
 	size: 24,
 	node: [
@@ -12709,10 +12720,10 @@ var __iconData$49 = {
 	],
 	aliases: ["file-edit"]
 };
-__iconData$49.node;
-var FilePen = createLucideIcon(__iconData$49);
+__iconData$51.node;
+var FilePen = createLucideIcon(__iconData$51);
 // node_modules/lucide-react/dist/esm/icons/file-text.mjs
-var __iconData$48 = {
+var __iconData$50 = {
 	name: "file-text",
 	size: 24,
 	node: [
@@ -12738,10 +12749,10 @@ var __iconData$48 = {
 		}]
 	]
 };
-__iconData$48.node;
-var FileText = createLucideIcon(__iconData$48);
+__iconData$50.node;
+var FileText = createLucideIcon(__iconData$50);
 // node_modules/lucide-react/dist/esm/icons/folder-open.mjs
-var __iconData$47 = {
+var __iconData$49 = {
 	name: "folder-open",
 	size: 24,
 	node: [["path", {
@@ -12749,10 +12760,10 @@ var __iconData$47 = {
 		key: "usdka0"
 	}]]
 };
-__iconData$47.node;
-var FolderOpen = createLucideIcon(__iconData$47);
+__iconData$49.node;
+var FolderOpen = createLucideIcon(__iconData$49);
 // node_modules/lucide-react/dist/esm/icons/folder-plus.mjs
-var __iconData$46 = {
+var __iconData$48 = {
 	name: "folder-plus",
 	size: 24,
 	node: [
@@ -12770,10 +12781,10 @@ var __iconData$46 = {
 		}]
 	]
 };
-__iconData$46.node;
-var FolderPlus = createLucideIcon(__iconData$46);
+__iconData$48.node;
+var FolderPlus = createLucideIcon(__iconData$48);
 // node_modules/lucide-react/dist/esm/icons/folder.mjs
-var __iconData$45 = {
+var __iconData$47 = {
 	name: "folder",
 	size: 24,
 	node: [["path", {
@@ -12781,10 +12792,10 @@ var __iconData$45 = {
 		key: "1kt360"
 	}]]
 };
-__iconData$45.node;
-var Folder = createLucideIcon(__iconData$45);
+__iconData$47.node;
+var Folder = createLucideIcon(__iconData$47);
 // node_modules/lucide-react/dist/esm/icons/forward.mjs
-var __iconData$44 = {
+var __iconData$46 = {
 	name: "forward",
 	size: 24,
 	node: [["path", {
@@ -12795,10 +12806,10 @@ var __iconData$44 = {
 		key: "jmiej9"
 	}]]
 };
-__iconData$44.node;
-var Forward = createLucideIcon(__iconData$44);
+__iconData$46.node;
+var Forward = createLucideIcon(__iconData$46);
 // node_modules/lucide-react/dist/esm/icons/funnel.mjs
-var __iconData$43 = {
+var __iconData$45 = {
 	name: "funnel",
 	size: 24,
 	node: [["path", {
@@ -12807,10 +12818,10 @@ var __iconData$43 = {
 	}]],
 	aliases: ["filter"]
 };
-__iconData$43.node;
-var Funnel = createLucideIcon(__iconData$43);
+__iconData$45.node;
+var Funnel = createLucideIcon(__iconData$45);
 // node_modules/lucide-react/dist/esm/icons/inbox.mjs
-var __iconData$42 = {
+var __iconData$44 = {
 	name: "inbox",
 	size: 24,
 	node: [["polyline", {
@@ -12821,10 +12832,10 @@ var __iconData$42 = {
 		key: "1gpv7n"
 	}]]
 };
-__iconData$42.node;
-var Inbox = createLucideIcon(__iconData$42);
+__iconData$44.node;
+var Inbox = createLucideIcon(__iconData$44);
 // node_modules/lucide-react/dist/esm/icons/key-round.mjs
-var __iconData$41 = {
+var __iconData$43 = {
 	name: "key-round",
 	size: 24,
 	node: [["path", {
@@ -12838,10 +12849,10 @@ var __iconData$41 = {
 		key: "w0ekpg"
 	}]]
 };
-__iconData$41.node;
-var KeyRound = createLucideIcon(__iconData$41);
+__iconData$43.node;
+var KeyRound = createLucideIcon(__iconData$43);
 // node_modules/lucide-react/dist/esm/icons/laptop.mjs
-var __iconData$40 = {
+var __iconData$42 = {
 	name: "laptop",
 	size: 24,
 	node: [["path", {
@@ -12852,10 +12863,10 @@ var __iconData$40 = {
 		key: "14rxg9"
 	}]]
 };
-__iconData$40.node;
-var Laptop = createLucideIcon(__iconData$40);
+__iconData$42.node;
+var Laptop = createLucideIcon(__iconData$42);
 // node_modules/lucide-react/dist/esm/icons/layout-list.mjs
-var __iconData$39 = {
+var __iconData$41 = {
 	name: "layout-list",
 	size: 24,
 	node: [
@@ -12893,10 +12904,10 @@ var __iconData$39 = {
 		}]
 	]
 };
-__iconData$39.node;
-var LayoutList = createLucideIcon(__iconData$39);
+__iconData$41.node;
+var LayoutList = createLucideIcon(__iconData$41);
 // node_modules/lucide-react/dist/esm/icons/link-horizontal.mjs
-var __iconData$38 = {
+var __iconData$40 = {
 	name: "link-horizontal",
 	size: 24,
 	node: [
@@ -12918,10 +12929,10 @@ var __iconData$38 = {
 	],
 	aliases: ["link-2"]
 };
-__iconData$38.node;
-var LinkHorizontal = createLucideIcon(__iconData$38);
+__iconData$40.node;
+var LinkHorizontal = createLucideIcon(__iconData$40);
 // node_modules/lucide-react/dist/esm/icons/loader-circle.mjs
-var __iconData$37 = {
+var __iconData$39 = {
 	name: "loader-circle",
 	size: 24,
 	node: [["path", {
@@ -12930,10 +12941,10 @@ var __iconData$37 = {
 	}]],
 	aliases: ["loader-2"]
 };
-__iconData$37.node;
-var LoaderCircle = createLucideIcon(__iconData$37);
+__iconData$39.node;
+var LoaderCircle = createLucideIcon(__iconData$39);
 // node_modules/lucide-react/dist/esm/icons/lock.mjs
-var __iconData$36 = {
+var __iconData$38 = {
 	name: "lock",
 	size: 24,
 	node: [["rect", {
@@ -12949,10 +12960,10 @@ var __iconData$36 = {
 		key: "fwvmzm"
 	}]]
 };
-__iconData$36.node;
-var Lock = createLucideIcon(__iconData$36);
+__iconData$38.node;
+var Lock = createLucideIcon(__iconData$38);
 // node_modules/lucide-react/dist/esm/icons/mail-check.mjs
-var __iconData$35 = {
+var __iconData$37 = {
 	name: "mail-check",
 	size: 24,
 	node: [
@@ -12970,10 +12981,10 @@ var __iconData$35 = {
 		}]
 	]
 };
-__iconData$35.node;
-var MailCheck = createLucideIcon(__iconData$35);
+__iconData$37.node;
+var MailCheck = createLucideIcon(__iconData$37);
 // node_modules/lucide-react/dist/esm/icons/mail-open.mjs
-var __iconData$34 = {
+var __iconData$36 = {
 	name: "mail-open",
 	size: 24,
 	node: [["path", {
@@ -12984,10 +12995,10 @@ var __iconData$34 = {
 		key: "1qfld7"
 	}]]
 };
-__iconData$34.node;
-var MailOpen = createLucideIcon(__iconData$34);
+__iconData$36.node;
+var MailOpen = createLucideIcon(__iconData$36);
 // node_modules/lucide-react/dist/esm/icons/mail.mjs
-var __iconData$33 = {
+var __iconData$35 = {
 	name: "mail",
 	size: 24,
 	node: [["path", {
@@ -13002,10 +13013,10 @@ var __iconData$33 = {
 		key: "izxlao"
 	}]]
 };
-__iconData$33.node;
-var Mail = createLucideIcon(__iconData$33);
+__iconData$35.node;
+var Mail = createLucideIcon(__iconData$35);
 // node_modules/lucide-react/dist/esm/icons/maximize-2.mjs
-var __iconData$32 = {
+var __iconData$34 = {
 	name: "maximize-2",
 	size: 24,
 	node: [
@@ -13027,10 +13038,10 @@ var __iconData$32 = {
 		}]
 	]
 };
-__iconData$32.node;
-var Maximize2 = createLucideIcon(__iconData$32);
+__iconData$34.node;
+var Maximize2 = createLucideIcon(__iconData$34);
 // node_modules/lucide-react/dist/esm/icons/menu.mjs
-var __iconData$31 = {
+var __iconData$33 = {
 	name: "menu",
 	size: 24,
 	node: [
@@ -13048,10 +13059,10 @@ var __iconData$31 = {
 		}]
 	]
 };
-__iconData$31.node;
-var Menu = createLucideIcon(__iconData$31);
+__iconData$33.node;
+var Menu = createLucideIcon(__iconData$33);
 // node_modules/lucide-react/dist/esm/icons/moon.mjs
-var __iconData$30 = {
+var __iconData$32 = {
 	name: "moon",
 	size: 24,
 	node: [["path", {
@@ -13059,10 +13070,10 @@ var __iconData$30 = {
 		key: "kfwtm"
 	}]]
 };
-__iconData$30.node;
-var Moon = createLucideIcon(__iconData$30);
+__iconData$32.node;
+var Moon = createLucideIcon(__iconData$32);
 // node_modules/lucide-react/dist/esm/icons/palette.mjs
-var __iconData$29 = {
+var __iconData$31 = {
 	name: "palette",
 	size: 24,
 	node: [
@@ -13100,10 +13111,10 @@ var __iconData$29 = {
 		}]
 	]
 };
-__iconData$29.node;
-var Palette = createLucideIcon(__iconData$29);
+__iconData$31.node;
+var Palette = createLucideIcon(__iconData$31);
 // node_modules/lucide-react/dist/esm/icons/paperclip.mjs
-var __iconData$28 = {
+var __iconData$30 = {
 	name: "paperclip",
 	size: 24,
 	node: [["path", {
@@ -13111,10 +13122,10 @@ var __iconData$28 = {
 		key: "1miecu"
 	}]]
 };
-__iconData$28.node;
-var Paperclip = createLucideIcon(__iconData$28);
+__iconData$30.node;
+var Paperclip = createLucideIcon(__iconData$30);
 // node_modules/lucide-react/dist/esm/icons/play.mjs
-var __iconData$27 = {
+var __iconData$29 = {
 	name: "play",
 	size: 24,
 	node: [["path", {
@@ -13122,10 +13133,10 @@ var __iconData$27 = {
 		key: "10ikf1"
 	}]]
 };
-__iconData$27.node;
-var Play = createLucideIcon(__iconData$27);
+__iconData$29.node;
+var Play = createLucideIcon(__iconData$29);
 // node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData$26 = {
+var __iconData$28 = {
 	name: "plus",
 	size: 24,
 	node: [["path", {
@@ -13136,10 +13147,10 @@ var __iconData$26 = {
 		key: "s699le"
 	}]]
 };
-__iconData$26.node;
-var Plus = createLucideIcon(__iconData$26);
+__iconData$28.node;
+var Plus = createLucideIcon(__iconData$28);
 // node_modules/lucide-react/dist/esm/icons/receipt.mjs
-var __iconData$25 = {
+var __iconData$27 = {
 	name: "receipt",
 	size: 24,
 	node: [
@@ -13157,10 +13168,10 @@ var __iconData$25 = {
 		}]
 	]
 };
-__iconData$25.node;
-var Receipt = createLucideIcon(__iconData$25);
+__iconData$27.node;
+var Receipt = createLucideIcon(__iconData$27);
 // node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-var __iconData$24 = {
+var __iconData$26 = {
 	name: "refresh-cw",
 	size: 24,
 	node: [
@@ -13182,10 +13193,31 @@ var __iconData$24 = {
 		}]
 	]
 };
-__iconData$24.node;
-var RefreshCw = createLucideIcon(__iconData$24);
+__iconData$26.node;
+var RefreshCw = createLucideIcon(__iconData$26);
+// node_modules/lucide-react/dist/esm/icons/reply-all.mjs
+var __iconData$25 = {
+	name: "reply-all",
+	size: 24,
+	node: [
+		["path", {
+			d: "m12 17-5-5 5-5",
+			key: "1s3y5u"
+		}],
+		["path", {
+			d: "M22 18v-2a4 4 0 0 0-4-4H7",
+			key: "1fcyog"
+		}],
+		["path", {
+			d: "m7 17-5-5 5-5",
+			key: "1ed8i2"
+		}]
+	]
+};
+__iconData$25.node;
+var ReplyAll = createLucideIcon(__iconData$25);
 // node_modules/lucide-react/dist/esm/icons/reply.mjs
-var __iconData$23 = {
+var __iconData$24 = {
 	name: "reply",
 	size: 24,
 	node: [["path", {
@@ -13196,10 +13228,10 @@ var __iconData$23 = {
 		key: "nvlc11"
 	}]]
 };
-__iconData$23.node;
-var Reply = createLucideIcon(__iconData$23);
+__iconData$24.node;
+var Reply = createLucideIcon(__iconData$24);
 // node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
-var __iconData$22 = {
+var __iconData$23 = {
 	name: "rotate-ccw",
 	size: 24,
 	node: [["path", {
@@ -13210,10 +13242,10 @@ var __iconData$22 = {
 		key: "1xhq8a"
 	}]]
 };
-__iconData$22.node;
-var RotateCcw = createLucideIcon(__iconData$22);
+__iconData$23.node;
+var RotateCcw = createLucideIcon(__iconData$23);
 // node_modules/lucide-react/dist/esm/icons/save.mjs
-var __iconData$21 = {
+var __iconData$22 = {
 	name: "save",
 	size: 24,
 	node: [
@@ -13231,10 +13263,10 @@ var __iconData$21 = {
 		}]
 	]
 };
-__iconData$21.node;
-var Save = createLucideIcon(__iconData$21);
+__iconData$22.node;
+var Save = createLucideIcon(__iconData$22);
 // node_modules/lucide-react/dist/esm/icons/search.mjs
-var __iconData$20 = {
+var __iconData$21 = {
 	name: "search",
 	size: 24,
 	node: [["path", {
@@ -13247,10 +13279,10 @@ var __iconData$20 = {
 		key: "4ej97u"
 	}]]
 };
-__iconData$20.node;
-var Search = createLucideIcon(__iconData$20);
+__iconData$21.node;
+var Search = createLucideIcon(__iconData$21);
 // node_modules/lucide-react/dist/esm/icons/send.mjs
-var __iconData$19 = {
+var __iconData$20 = {
 	name: "send",
 	size: 24,
 	node: [["path", {
@@ -13261,10 +13293,10 @@ var __iconData$19 = {
 		key: "zlf921"
 	}]]
 };
-__iconData$19.node;
-var Send = createLucideIcon(__iconData$19);
+__iconData$20.node;
+var Send = createLucideIcon(__iconData$20);
 // node_modules/lucide-react/dist/esm/icons/settings.mjs
-var __iconData$18 = {
+var __iconData$19 = {
 	name: "settings",
 	size: 24,
 	node: [["path", {
@@ -13277,10 +13309,10 @@ var __iconData$18 = {
 		key: "1v7zrd"
 	}]]
 };
-__iconData$18.node;
-var Settings = createLucideIcon(__iconData$18);
+__iconData$19.node;
+var Settings = createLucideIcon(__iconData$19);
 // node_modules/lucide-react/dist/esm/icons/share.mjs
-var __iconData$17 = {
+var __iconData$18 = {
 	name: "share",
 	size: 24,
 	node: [
@@ -13298,10 +13330,10 @@ var __iconData$17 = {
 		}]
 	]
 };
-__iconData$17.node;
-var Share = createLucideIcon(__iconData$17);
+__iconData$18.node;
+var Share = createLucideIcon(__iconData$18);
 // node_modules/lucide-react/dist/esm/icons/shield-check.mjs
-var __iconData$16 = {
+var __iconData$17 = {
 	name: "shield-check",
 	size: 24,
 	node: [["path", {
@@ -13312,10 +13344,10 @@ var __iconData$16 = {
 		key: "dzmm74"
 	}]]
 };
-__iconData$16.node;
-var ShieldCheck = createLucideIcon(__iconData$16);
+__iconData$17.node;
+var ShieldCheck = createLucideIcon(__iconData$17);
 // node_modules/lucide-react/dist/esm/icons/shield-exclamation-point.mjs
-var __iconData$15 = {
+var __iconData$16 = {
 	name: "shield-exclamation-point",
 	size: 24,
 	node: [
@@ -13334,10 +13366,10 @@ var __iconData$15 = {
 	],
 	aliases: ["shield-alert"]
 };
-__iconData$15.node;
-var ShieldExclamationPoint = createLucideIcon(__iconData$15);
+__iconData$16.node;
+var ShieldExclamationPoint = createLucideIcon(__iconData$16);
 // node_modules/lucide-react/dist/esm/icons/sliders-horizontal.mjs
-var __iconData$14 = {
+var __iconData$15 = {
 	name: "sliders-horizontal",
 	size: 24,
 	node: [
@@ -13379,10 +13411,10 @@ var __iconData$14 = {
 		}]
 	]
 };
-__iconData$14.node;
-var SlidersHorizontal = createLucideIcon(__iconData$14);
+__iconData$15.node;
+var SlidersHorizontal = createLucideIcon(__iconData$15);
 // node_modules/lucide-react/dist/esm/icons/smartphone.mjs
-var __iconData$13 = {
+var __iconData$14 = {
 	name: "smartphone",
 	size: 24,
 	node: [["rect", {
@@ -13398,10 +13430,10 @@ var __iconData$13 = {
 		key: "mhygvu"
 	}]]
 };
-__iconData$13.node;
-var Smartphone = createLucideIcon(__iconData$13);
+__iconData$14.node;
+var Smartphone = createLucideIcon(__iconData$14);
 // node_modules/lucide-react/dist/esm/icons/sparkles.mjs
-var __iconData$12 = {
+var __iconData$13 = {
 	name: "sparkles",
 	size: 24,
 	node: [
@@ -13426,10 +13458,10 @@ var __iconData$12 = {
 	],
 	aliases: ["stars"]
 };
-__iconData$12.node;
-var Sparkles = createLucideIcon(__iconData$12);
+__iconData$13.node;
+var Sparkles = createLucideIcon(__iconData$13);
 // node_modules/lucide-react/dist/esm/icons/square-pen.mjs
-var __iconData$11 = {
+var __iconData$12 = {
 	name: "square-pen",
 	size: 24,
 	node: [["path", {
@@ -13445,8 +13477,29 @@ var __iconData$11 = {
 		"pen-square"
 	]
 };
+__iconData$12.node;
+var SquarePen = createLucideIcon(__iconData$12);
+// node_modules/lucide-react/dist/esm/icons/star-off.mjs
+var __iconData$11 = {
+	name: "star-off",
+	size: 24,
+	node: [
+		["path", {
+			d: "m10.344 4.688 1.181-2.393a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.237 3.152",
+			key: "19ctli"
+		}],
+		["path", {
+			d: "m17.945 17.945.43 2.505a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a8 8 0 0 0 .4-.099",
+			key: "ptqqvy"
+		}],
+		["path", {
+			d: "m2 2 20 20",
+			key: "1ooewy"
+		}]
+	]
+};
 __iconData$11.node;
-var SquarePen = createLucideIcon(__iconData$11);
+var StarOff = createLucideIcon(__iconData$11);
 // node_modules/lucide-react/dist/esm/icons/star.mjs
 var __iconData$10 = {
 	name: "star",
@@ -14333,11 +14386,59 @@ var ALLOWED_INLINE_IMAGE_TYPES = /* @__PURE__ */ new Set([
 	"image/gif",
 	"image/webp"
 ]);
+function formatAttachmentSize(bytes) {
+	if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+	if (bytes < 1024) return `${Math.round(bytes)} B`;
+	if (bytes < 1048576) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0).replace(".", ",")} KB`;
+	return `${(bytes / 1048576).toFixed(1).replace(".", ",")} MB`;
+}
+function extractHeaderParam(raw, paramName) {
+	if (!raw) return void 0;
+	const extMatch = new RegExp(`${paramName}\\*\\s*=\\s*([^;\\r\\n]+)`, "i").exec(raw);
+	if (extMatch) {
+		const encParts = extMatch[1].trim().replace(/^["']|["']$/g, "").split("''");
+		if (encParts.length === 2) try {
+			return decodeURIComponent(encParts[1]).trim();
+		} catch {
+			return encParts[1].trim();
+		}
+	}
+	const m = new RegExp(`${paramName}\\s*=\\s*(?:"([^"]+)"|'([^']+)'|([^;\\s\\r\\n]+))`, "i").exec(raw);
+	const found = m ? (m[1] || m[2] || m[3] || "").trim() : "";
+	return found ? decodeMimeWords(found).trim() : void 0;
+}
+function encodeUtf8ToBase64(text) {
+	try {
+		const bytes = new TextEncoder().encode(text);
+		let binary = "";
+		for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+		return btoa(binary);
+	} catch {
+		return "";
+	}
+}
+function parseAddressListEmails(raw) {
+	if (!raw.trim()) return "";
+	const decoded = decodeMimeWords(raw);
+	const out = [];
+	const seen = /* @__PURE__ */ new Set();
+	for (const part of decoded.split(",")) {
+		const addr = parseAddressHeader(part).email.trim();
+		if (!addr || !addr.includes("@")) continue;
+		const lower = addr.toLowerCase();
+		if (seen.has(lower)) continue;
+		seen.add(lower);
+		out.push(addr);
+	}
+	return out.join(", ");
+}
 function collectMimeParts(headers, rawBody, acc, depth) {
 	if (!rawBody || depth > 6) return;
-	const ct = parseContentTypeHeader(headers.get("content-type") || "");
+	const ctRaw = headers.get("content-type") || "";
+	const ct = parseContentTypeHeader(ctRaw);
 	const cte = headers.get("content-transfer-encoding") || "";
-	const disposition = (headers.get("content-disposition") || "").toLowerCase();
+	const dispRaw = headers.get("content-disposition") || "";
+	const disposition = dispRaw.toLowerCase();
 	const boundary = ct.boundary || (depth === 0 ? /boundary\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\s\r\n]+))/i.exec(rawBody.slice(0, 1200))?.slice(1).find(Boolean) : void 0);
 	if (ct.mimeType.startsWith("multipart/") || boundary) {
 		if (boundary) {
@@ -14357,7 +14458,36 @@ function collectMimeParts(headers, rawBody, acc, depth) {
 			return;
 		}
 	}
-	if (disposition.startsWith("attachment")) return;
+	const filename = extractHeaderParam(dispRaw, "filename") || extractHeaderParam(ctRaw, "name");
+	const isAttachmentDisposition = disposition.startsWith("attachment");
+	const isInlineCidImage = ALLOWED_INLINE_IMAGE_TYPES.has(ct.mimeType) && headers.has("content-id") && !isAttachmentDisposition;
+	if (isAttachmentDisposition || filename && !isInlineCidImage && ct.mimeType !== "text/html") {
+		const cleanName = (filename || `anhang-${acc.attachments.length + 1}`).split(/[\\/]/).pop()?.replace(/[\r\n\0-\x1f\x7f]/g, "_").trim() || `anhang-${acc.attachments.length + 1}`;
+		const encLower = cte.trim().toLowerCase();
+		let contentBase64;
+		let sizeBytes = 0;
+		if (encLower.includes("base64")) {
+			const cleanB64 = rawBody.replace(/\s+/g, "").replace(/[^A-Za-z0-9+/=]/g, "");
+			sizeBytes = Math.max(0, Math.floor(cleanB64.length * 3 / 4));
+			if (acc.includeAttachmentData && cleanB64.length > 0 && cleanB64.length <= 56e5) contentBase64 = cleanB64;
+		} else if (encLower.includes("quoted-printable")) {
+			const decoded = decodeQuotedPrintableBytes(rawBody, ct.charset);
+			sizeBytes = new TextEncoder().encode(decoded).length;
+			if (acc.includeAttachmentData && sizeBytes <= 42e5) contentBase64 = encodeUtf8ToBase64(decoded);
+		} else {
+			sizeBytes = new TextEncoder().encode(rawBody).length;
+			if (acc.includeAttachmentData && sizeBytes <= 42e5) contentBase64 = encodeUtf8ToBase64(rawBody);
+		}
+		if (acc.attachments.length < 25) acc.attachments.push({
+			partIndex: acc.attachments.length,
+			name: cleanName,
+			mimeType: ct.mimeType || "application/octet-stream",
+			sizeBytes,
+			sizeLabel: formatAttachmentSize(sizeBytes),
+			...contentBase64 ? { contentBase64 } : {}
+		});
+		return;
+	}
 	if (ALLOWED_INLINE_IMAGE_TYPES.has(ct.mimeType) && cte.toLowerCase().includes("base64")) {
 		const cidRaw = (headers.get("content-id") || "").trim().replace(/^<|>$/g, "");
 		const cleanB64 = rawBody.replace(/\s+/g, "");
@@ -14380,16 +14510,20 @@ function collectMimeParts(headers, rawBody, acc, depth) {
 		} else if (decoded && decoded.length > acc.plain.length) acc.plain = decoded;
 	}
 }
-function extractMimeContent(topHeaders, rawBody) {
+function extractMimeContent(topHeaders, rawBody, options) {
 	if (!rawBody) return {
 		text: "",
-		hasExternalImages: false
+		hasExternalImages: false,
+		attachments: []
 	};
-	const bounded = rawBody.length > 32e4 ? rawBody.slice(0, 32e4) : rawBody;
+	const maxRaw = options?.maxRawChars ?? 32e4;
+	const bounded = rawBody.length > maxRaw ? rawBody.slice(0, maxRaw) : rawBody;
 	const acc = {
 		plain: "",
 		html: "",
-		inlineImages: /* @__PURE__ */ new Map()
+		inlineImages: /* @__PURE__ */ new Map(),
+		attachments: [],
+		includeAttachmentData: Boolean(options?.includeAttachmentData)
 	};
 	collectMimeParts(topHeaders, bounded, acc, 0);
 	let htmlOut = acc.html ? stripDangerousTagsForStorage(acc.html) : "";
@@ -14399,31 +14533,39 @@ function extractMimeContent(topHeaders, rawBody) {
 	});
 	const hasExternalImages = /<img[^>]+src=["']?https?:\/\//i.test(htmlOut || bounded) || /url\(\s*["']?https?:\/\//i.test(htmlOut);
 	const textOut = (acc.plain || (htmlOut ? stripHtmlToText(htmlOut) : "")).trim();
-	const safeHtmlOut = htmlOut ? htmlOut.slice(0, 22e4) : void 0;
+	const safeHtmlOut = htmlOut ? htmlOut.slice(0, options?.includeAttachmentData ? 6e5 : 22e4) : void 0;
+	const maxText = options?.maxTextChars ?? 12e3;
 	return {
-		text: textOut.slice(0, 12e3),
+		text: textOut.slice(0, maxText),
 		html: safeHtmlOut,
-		hasExternalImages
+		hasExternalImages,
+		attachments: acc.attachments
 	};
 }
-function parseRawFetchedMessage(item) {
+function parseRawFetchedMessage(item, options) {
 	const headers = unfoldHeaders(item.rawHeaders || "");
 	const from = parseAddressHeader(headers.get("from") || "");
-	const to = parseAddressHeader(headers.get("to") || "");
-	const ccRaw = headers.get("cc");
-	const cc = ccRaw ? parseAddressHeader(ccRaw).email : void 0;
+	const toList = parseAddressListEmails(headers.get("to") || "");
+	const toSingle = parseAddressHeader(headers.get("to") || "");
+	const ccList = parseAddressListEmails(headers.get("cc") || "");
 	const subject = decodeMimeWords(headers.get("subject") || "").trim() || "(Ohne Betreff)";
 	const dateHeader = headers.get("date") || "";
 	const parsedDate = Date.parse(dateHeader);
 	const receivedAt = Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString() : (/* @__PURE__ */ new Date()).toISOString();
 	const hasUnsubscribeHeader = headers.has("list-unsubscribe");
-	const { text, html, hasExternalImages } = extractMimeContent(headers, item.rawBody || "");
+	const rawBody = item.rawBody || "";
+	const { text, html, hasExternalImages, attachments } = extractMimeContent(headers, rawBody, {
+		maxRawChars: options?.full ? 45e5 : 32e4,
+		includeAttachmentData: Boolean(options?.full),
+		maxTextChars: options?.full ? 12e4 : 12e3
+	});
+	const bodyTruncated = Boolean(!options?.full && (item.truncated || rawBody.length >= 25e4));
 	return {
 		uid: item.uid,
 		fromName: from.name,
 		fromEmail: from.email,
-		toEmail: to.email,
-		cc: cc || void 0,
+		toEmail: toList || toSingle.email,
+		cc: ccList || void 0,
 		subject,
 		body: text || "(Kein darstellbarer Textinhalt)",
 		bodyHtml: html,
@@ -14432,7 +14574,10 @@ function parseRawFetchedMessage(item) {
 		...item.isStarred ? { isStarred: true } : {},
 		...Array.isArray(item.keywords) && item.keywords.length > 0 ? { keywords: item.keywords } : {},
 		hasUnsubscribeHeader,
-		hasExternalImages
+		hasExternalImages,
+		...attachments.length > 0 ? { attachments } : {},
+		...bodyTruncated ? { bodyTruncated: true } : {},
+		...typeof item.rawSizeBytes === "number" ? { rawSizeBytes: item.rawSizeBytes } : {}
 	};
 }
 /**
@@ -14632,7 +14777,7 @@ async function fetchRealInbox(req) {
 				totalUids: typeof res.totalUids === "number" ? res.totalUids : void 0,
 				hasMore: Boolean(res.hasMore),
 				nextOffset: typeof res.nextOffset === "number" ? res.nextOffset : void 0,
-				messages: rawItems.map(parseRawFetchedMessage)
+				messages: rawItems.map((item) => parseRawFetchedMessage(item))
 			};
 		}
 		return {
@@ -14690,7 +14835,7 @@ async function fetchRealInbox(req) {
 				totalUids: typeof data.totalUids === "number" ? data.totalUids : void 0,
 				hasMore: Boolean(data.hasMore),
 				nextOffset: typeof data.nextOffset === "number" ? data.nextOffset : void 0,
-				messages: rawItems.map(parseRawFetchedMessage)
+				messages: rawItems.map((item) => parseRawFetchedMessage(item))
 			};
 		}
 		return {
@@ -14833,7 +14978,8 @@ async function sendRealMail(req) {
 			...req.replyTo ? { replyTo: req.replyTo } : {},
 			...req.autoSubmitted ? { autoSubmitted: true } : {},
 			subject: req.subject,
-			body: req.body
+			body: req.body,
+			...req.attachments && req.attachments.length > 0 ? { attachments: req.attachments } : {}
 		});
 		if (res.ok) return {
 			ok: true,
@@ -15022,6 +15168,121 @@ async function applyServerActions(req) {
 		window.clearTimeout(timeout);
 	}
 }
+function normalizeFlagStates(raw) {
+	if (!Array.isArray(raw)) return [];
+	const out = [];
+	for (const item of raw) {
+		if (!item || typeof item !== "object") continue;
+		const o = item;
+		if (typeof o.uid !== "string" || !/^\d{1,10}$/.test(o.uid)) continue;
+		const keywords = Array.isArray(o.keywords) ? o.keywords.filter((k) => typeof k === "string") : [];
+		out.push({
+			uid: o.uid,
+			isRead: Boolean(o.isRead),
+			isStarred: Boolean(o.isStarred),
+			keywords
+		});
+	}
+	return out;
+}
+/**
+* Queries current read/star/keyword flags and UID existence for cached mails in ONE mailbox
+* using read-only IMAP EXAMINE + UID FETCH (UID FLAGS). Zero bodies transferred.
+*/
+async function syncMailboxFlags(req) {
+	if (req.uids.length === 0) return {
+		ok: true,
+		status: "ok",
+		complete: true,
+		message: "",
+		states: []
+	};
+	if (Capacitor.isNativePlatform()) try {
+		const res = await FokusMailNative.syncFlags({
+			host: req.imapHost,
+			port: req.imapPort,
+			username: req.username,
+			password: req.password,
+			mailbox: req.mailbox,
+			uids: req.uids
+		});
+		if (res.ok) return {
+			ok: true,
+			status: "ok",
+			complete: Boolean(res.complete),
+			message: res.message || "",
+			states: normalizeFlagStates(res.states)
+		};
+		return {
+			ok: false,
+			status: mapNativeStatus(res.code),
+			complete: false,
+			message: res.message || "Status-Abgleich fehlgeschlagen.",
+			states: []
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "server_error",
+			complete: false,
+			message: "Status-Abgleich fehlgeschlagen.",
+			states: []
+		};
+	}
+	const controller = new AbortController();
+	const timeout = window.setTimeout(() => controller.abort(), 25e3);
+	try {
+		const res = await fetch("/api/imap/sync-flags", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-Requested-With": "FokusMail"
+			},
+			body: JSON.stringify({
+				imapHost: req.imapHost,
+				imapPort: req.imapPort,
+				username: req.username,
+				password: req.password,
+				mailbox: req.mailbox,
+				uids: req.uids
+			}),
+			signal: controller.signal,
+			cache: "no-store"
+		});
+		if (!(res.headers.get("content-type") || "").includes("application/json")) return {
+			ok: false,
+			status: "offline_no_server",
+			complete: false,
+			message: "Kein Mail-Sync-Server erreichbar.",
+			states: []
+		};
+		const data = await res.json();
+		if (res.ok && data.ok) return {
+			ok: true,
+			status: "ok",
+			complete: Boolean(data.complete),
+			message: data.message || "",
+			states: normalizeFlagStates(data.states)
+		};
+		return {
+			ok: false,
+			status: res.status === 401 ? "auth_failed" : "server_error",
+			complete: false,
+			message: data.message || "Status-Abgleich fehlgeschlagen.",
+			states: []
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "offline_no_server",
+			complete: false,
+			message: "Status-Abgleich fehlgeschlagen.",
+			states: []
+		};
+	} finally {
+		window.clearTimeout(timeout);
+	}
+}
 /**
 * Creates and subscribes a folder (e.g. "Sonstiges") on the IMAP server.
 * Treats an already existing folder gracefully as success.
@@ -15097,6 +15358,186 @@ async function createMailbox(req) {
 		};
 	} finally {
 		window.clearTimeout(timeout);
+	}
+}
+/**
+* Loads one complete email (up to 4 MB) including full body, HTML, and decoded attachment bytes
+* for downloading attachments or expanding truncated messages.
+*/
+async function fetchFullMessage(req) {
+	if (Capacitor.isNativePlatform()) try {
+		const res = await FokusMailNative.fetchMessage({
+			host: req.imapHost,
+			port: req.imapPort,
+			username: req.username,
+			password: req.password,
+			mailbox: req.mailbox,
+			uid: req.uid
+		});
+		if (res.ok && res.item) return {
+			ok: true,
+			status: "ok",
+			message: res.message || "Nachricht vollständig geladen.",
+			mail: parseRawFetchedMessage(res.item, { full: true })
+		};
+		return {
+			ok: false,
+			status: mapNativeStatus(res.code),
+			message: res.message || "Nachricht konnte nicht vollständig geladen werden."
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "server_error",
+			message: "Fehler beim vollständigen Laden der Nachricht."
+		};
+	}
+	const controller = new AbortController();
+	const timeout = window.setTimeout(() => controller.abort(), 35e3);
+	try {
+		const res = await fetch("/api/imap/fetch-message", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-Requested-With": "FokusMail"
+			},
+			body: JSON.stringify({
+				imapHost: req.imapHost,
+				imapPort: req.imapPort,
+				username: req.username,
+				password: req.password,
+				mailbox: req.mailbox,
+				uid: req.uid
+			}),
+			signal: controller.signal,
+			cache: "no-store"
+		});
+		if (!(res.headers.get("content-type") || "").includes("application/json")) return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Kein Mail-Sync-Server erreichbar."
+		};
+		const data = await res.json();
+		if (res.ok && data.ok && data.item) return {
+			ok: true,
+			status: "ok",
+			message: data.message || "Nachricht vollständig geladen.",
+			mail: parseRawFetchedMessage(data.item, { full: true })
+		};
+		return {
+			ok: false,
+			status: res.status === 401 ? "auth_failed" : "server_error",
+			message: data.message || "Nachricht konnte nicht vollständig geladen werden."
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Vollständiges Laden fehlgeschlagen."
+		};
+	} finally {
+		window.clearTimeout(timeout);
+	}
+}
+/** Searches one IMAP mailbox on the server (From, Subject, Body) using read-only EXAMINE. */
+async function searchServerMailbox(req) {
+	if (Capacitor.isNativePlatform()) try {
+		const res = await FokusMailNative.searchMailbox({
+			host: req.imapHost,
+			port: req.imapPort,
+			username: req.username,
+			password: req.password,
+			mailbox: req.mailbox,
+			query: req.query,
+			limit: req.limit ?? 30
+		});
+		if (res.ok) {
+			const rawItems = Array.isArray(res.items) ? res.items : [];
+			return {
+				ok: true,
+				status: "ok",
+				message: res.message || "",
+				totalMatches: typeof res.totalMatches === "number" ? res.totalMatches : rawItems.length,
+				messages: rawItems.map((it) => parseRawFetchedMessage(it))
+			};
+		}
+		return {
+			ok: false,
+			status: mapNativeStatus(res.code),
+			message: res.message || "Server-Suche fehlgeschlagen.",
+			messages: []
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "server_error",
+			message: "Server-Suche fehlgeschlagen.",
+			messages: []
+		};
+	}
+	const controller = new AbortController();
+	const timeout = window.setTimeout(() => controller.abort(), 3e4);
+	try {
+		const res = await fetch("/api/imap/search", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-Requested-With": "FokusMail"
+			},
+			body: JSON.stringify({
+				imapHost: req.imapHost,
+				imapPort: req.imapPort,
+				username: req.username,
+				password: req.password,
+				mailbox: req.mailbox,
+				query: req.query,
+				limit: req.limit ?? 30
+			}),
+			signal: controller.signal,
+			cache: "no-store"
+		});
+		if (!(res.headers.get("content-type") || "").includes("application/json")) return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Kein Mail-Sync-Server erreichbar.",
+			messages: []
+		};
+		const data = await res.json();
+		if (res.ok && data.ok) {
+			const rawItems = Array.isArray(data.items) ? data.items : [];
+			return {
+				ok: true,
+				status: "ok",
+				message: data.message || "",
+				totalMatches: typeof data.totalMatches === "number" ? data.totalMatches : rawItems.length,
+				messages: rawItems.map((it) => parseRawFetchedMessage(it))
+			};
+		}
+		return {
+			ok: false,
+			status: res.status === 401 ? "auth_failed" : "server_error",
+			message: data.message || "Server-Suche fehlgeschlagen.",
+			messages: []
+		};
+	} catch {
+		return {
+			ok: false,
+			status: "offline_no_server",
+			message: "Server-Suche fehlgeschlagen.",
+			messages: []
+		};
+	} finally {
+		window.clearTimeout(timeout);
+	}
+}
+/** Configures Android JobScheduler background inbox checks with Keystore-encrypted credentials. */
+async function configureBackgroundSync(options) {
+	if (!Capacitor.isNativePlatform()) return false;
+	try {
+		const res = await FokusMailNative.configureBackgroundSync(options);
+		return Boolean(res.ok);
+	} catch {
+		return false;
 	}
 }
 // src/lib/providers.ts
@@ -15370,6 +15811,131 @@ function validateImapPassword(raw) {
 	};
 	return { valid: true };
 }
+// node_modules/react/cjs/react-jsx-runtime.production.js
+/**
+* @license React
+* react-jsx-runtime.production.js
+*
+* Copyright (c) Meta Platforms, Inc. and affiliates.
+*
+* This source code is licensed under the MIT license found in the
+* LICENSE file in the root directory of this source tree.
+*/
+var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((exports) => {
+	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
+	function jsxProd(type, config, maybeKey) {
+		var key = null;
+		void 0 !== maybeKey && (key = "" + maybeKey);
+		void 0 !== config.key && (key = "" + config.key);
+		if ("key" in config) {
+			maybeKey = {};
+			for (var propName in config) "key" !== propName && (maybeKey[propName] = config[propName]);
+		} else maybeKey = config;
+		config = maybeKey.ref;
+		return {
+			$$typeof: REACT_ELEMENT_TYPE,
+			type,
+			key,
+			ref: void 0 !== config ? config : null,
+			props: maybeKey
+		};
+	}
+	exports.Fragment = Symbol.for("react.fragment");
+	exports.jsx = jsxProd;
+	exports.jsxs = jsxProd;
+}));
+// src/components/NewFolderForm.tsx
+var import_jsx_runtime = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
+	module.exports = require_react_jsx_runtime_production();
+})))();
+var NewFolderForm = ({ accounts, onCreate, onCreated }) => {
+	const [open, setOpen] = import_react.useState(false);
+	const [name, setName] = import_react.useState("");
+	const [accountId, setAccountId] = import_react.useState("");
+	const [busy, setBusy] = import_react.useState(false);
+	const [error, setError] = import_react.useState("");
+	if (accounts.length === 0) return null;
+	const selected = accounts.some((a) => a.id === accountId) ? accountId : accounts[0].id;
+	const submit = async () => {
+		if (busy) return;
+		setError("");
+		setBusy(true);
+		try {
+			const result = await onCreate(selected, name);
+			if (result.ok === false) {
+				setError(result.message);
+				return;
+			}
+			setName("");
+			setOpen(false);
+			onCreated?.(result.path);
+		} finally {
+			setBusy(false);
+		}
+	};
+	if (!open) return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+		type: "button",
+		onClick: () => setOpen(true),
+		className: "min-h-[40px] inline-flex items-center gap-2 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-4 text-xs font-semibold cursor-pointer",
+		children: [/* @__PURE__ */ import_jsx_runtime.jsx(FolderPlus, { className: "h-4 w-4" }), "Neuer Ordner"]
+	});
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "space-y-2",
+		children: [
+			accounts.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsx("select", {
+				value: selected,
+				onChange: (e) => setAccountId(e.target.value),
+				"aria-label": "Konto für den neuen Ordner",
+				className: "w-full min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)]",
+				children: accounts.map((a) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+					value: a.id,
+					className: "bg-[var(--md-surface)]",
+					children: a.displayName
+				}, a.id))
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex gap-2",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+						type: "text",
+						value: name,
+						autoFocus: true,
+						onChange: (e) => setName(e.target.value),
+						onKeyDown: (e) => {
+							if (e.key === "Enter") {
+								e.preventDefault();
+								submit();
+							}
+						},
+						placeholder: "Ordnername, z. B. Amazon",
+						"aria-label": "Ordnername",
+						className: "flex-1 min-w-0 min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => void submit(),
+						disabled: busy,
+						className: "min-h-[42px] shrink-0 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] px-4 text-xs font-semibold cursor-pointer disabled:opacity-60",
+						children: busy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin" }) : "Anlegen"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => {
+							setOpen(false);
+							setError("");
+						},
+						className: "min-h-[42px] shrink-0 px-2 text-xs font-semibold text-[var(--md-text-muted)] cursor-pointer",
+						children: "Abbrechen"
+					})
+				]
+			}),
+			error && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+				className: "text-xs text-rose-600",
+				children: error
+			})
+		]
+	});
+};
 // src/lib/mailboxes.ts
 var INBOX_PATH = "INBOX";
 function isInboxPath(path) {
@@ -15901,43 +16467,7 @@ function findLocalSentDuplicate(existing, incoming) {
 		return Number.isFinite(localTime) && Math.abs(localTime - time) <= SENT_DUPLICATE_WINDOW_MS;
 	})?.id;
 }
-// node_modules/react/cjs/react-jsx-runtime.production.js
-/**
-* @license React
-* react-jsx-runtime.production.js
-*
-* Copyright (c) Meta Platforms, Inc. and affiliates.
-*
-* This source code is licensed under the MIT license found in the
-* LICENSE file in the root directory of this source tree.
-*/
-var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var REACT_ELEMENT_TYPE = Symbol.for("react.transitional.element");
-	function jsxProd(type, config, maybeKey) {
-		var key = null;
-		void 0 !== maybeKey && (key = "" + maybeKey);
-		void 0 !== config.key && (key = "" + config.key);
-		if ("key" in config) {
-			maybeKey = {};
-			for (var propName in config) "key" !== propName && (maybeKey[propName] = config[propName]);
-		} else maybeKey = config;
-		config = maybeKey.ref;
-		return {
-			$$typeof: REACT_ELEMENT_TYPE,
-			type,
-			key,
-			ref: void 0 !== config ? config : null,
-			props: maybeKey
-		};
-	}
-	exports.Fragment = Symbol.for("react.fragment");
-	exports.jsx = jsxProd;
-	exports.jsxs = jsxProd;
-}));
 // src/components/MailboxSettings.tsx
-var import_jsx_runtime = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = require_react_jsx_runtime_production();
-})))();
 var SYNC_DEPTH_OPTIONS = [
 	{
 		id: "compact",
@@ -15964,7 +16494,7 @@ var ROLE_LABELS = {
 	archive: "Archiv",
 	other: "Eigener Ordner"
 };
-var MailboxSettings = ({ account, onSave, onChangeSyncDepth }) => {
+var MailboxSettings = ({ account, onSave, onChangeSyncDepth, onCreateFolder }) => {
 	const [open, setOpen] = import_react.useState(false);
 	const [loading, setLoading] = import_react.useState(false);
 	const [error, setError] = import_react.useState("");
@@ -16070,6 +16600,11 @@ var MailboxSettings = ({ account, onSave, onChangeSyncDepth }) => {
 					disabled: loading,
 					className: "min-h-[40px] inline-flex items-center gap-2 rounded-full bg-[var(--md-primary-container)] px-4 text-xs font-semibold text-[var(--md-on-primary-container)] hover:opacity-90 disabled:opacity-60 cursor-pointer",
 					children: [loading ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "h-3.5 w-3.5" }), saved || draft ? "Ordnerliste aktualisieren" : "Ordner vom Server laden"]
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx(NewFolderForm, {
+					accounts: [account],
+					onCreate: onCreateFolder,
+					onCreated: () => setDraft(null)
 				}),
 				error && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					role: "alert",
@@ -16583,6 +17118,36 @@ function detectMissingAttachmentMention(subject, body) {
 	for (const item of ATTACHMENT_MENTION_PATTERNS) if (item.regex.test(combined)) return item.phrase;
 	return null;
 }
+/**
+* Parses and validates comma- or semicolon-separated recipient lists (used for Cc/Bcc).
+*/
+function parseRecipientList(raw) {
+	const trimmed = raw.trim();
+	if (!trimmed) return {
+		valid: true,
+		addresses: []
+	};
+	const parts = trimmed.split(/[;,]+/).map((p) => p.trim()).filter(Boolean);
+	const addresses = [];
+	const seen = /* @__PURE__ */ new Set();
+	for (const part of parts) {
+		const check = validateEmailAddress(part);
+		if (!check.valid) return {
+			valid: false,
+			addresses: [],
+			invalidAddress: part
+		};
+		const lower = check.value.toLowerCase();
+		if (!seen.has(lower)) {
+			seen.add(lower);
+			addresses.push(check.value);
+		}
+	}
+	return {
+		valid: true,
+		addresses
+	};
+}
 // src/components/AccountSignatureSettings.tsx
 var AccountSignatureSettings = ({ account, onUpdateAccount }) => {
 	const [open, setOpen] = import_react.useState(false);
@@ -16770,7 +17335,7 @@ function getAuthBadge(acc) {
 		tone: "none"
 	};
 }
-var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount, onSaveMailboxes }) => {
+var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount, onSaveMailboxes, onCreateFolder }) => {
 	const [showAdd, setShowAdd] = import_react.useState(false);
 	const [authMode, setAuthMode] = import_react.useState("password");
 	const [providerId, setProviderId] = import_react.useState("gmail");
@@ -16793,6 +17358,8 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount, 
 	const [smtpWarning, setSmtpWarning] = import_react.useState("");
 	const [offlineFallbackReady, setOfflineFallbackReady] = import_react.useState(false);
 	const [offlineMessage, setOfflineMessage] = import_react.useState("");
+	const [selectedAccountId, setSelectedAccountId] = import_react.useState(null);
+	const [detailTab, setDetailTab] = import_react.useState("overview");
 	const [loginAccount, setLoginAccount] = import_react.useState(null);
 	const [loginUser, setLoginUser] = import_react.useState("");
 	const [loginPass, setLoginPass] = import_react.useState("");
@@ -16802,6 +17369,7 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount, 
 	const [loginBusy, setLoginBusy] = import_react.useState(false);
 	useBackLayer(showAdd, () => setShowAdd(false));
 	useBackLayer(loginAccount !== null, () => setLoginAccount(null));
+	useBackLayer(selectedAccountId !== null && !showAdd && !loginAccount, () => setSelectedAccountId(null));
 	const [loginError, setLoginError] = import_react.useState("");
 	const [loginSuccess, setLoginSuccess] = import_react.useState("");
 	const [loginOfflineReady, setLoginOfflineReady] = import_react.useState(false);
@@ -17109,10 +17677,220 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount, 
 	};
 	const activeProvider = getProviderById(providerId);
 	const showAppPasswordSpaceHint = (providerId === "gmail" || providerId === "icloud" || providerId === "yahoo") && /\s/.test(password);
+	const selectedAccount = selectedAccountId ? accounts.find((a) => a.id === selectedAccountId) ?? null : null;
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex-1 overflow-y-auto mail-scroll bg-[var(--md-bg)] px-4 sm:px-8 py-6 pb-24 lg:pb-10 anim-fade-up",
 		children: [
-			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			selectedAccount ? (() => {
+				const p = getProviderById(selectedAccount.providerId);
+				const badge = getAuthBadge(selectedAccount);
+				return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "max-w-4xl mx-auto space-y-5",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => setSelectedAccountId(null),
+							className: "inline-flex items-center gap-1.5 text-sm font-medium text-[var(--md-primary)] hover:underline cursor-pointer",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeft, { className: "h-4 w-4" }), "Alle Konten"]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] p-5 flex flex-wrap items-center justify-between gap-4",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-3.5 min-w-0",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "h-12 w-12 rounded-2xl flex items-center justify-center text-white font-bold text-sm shrink-0",
+									style: { backgroundColor: selectedAccount.color || p.accentHex },
+									children: p.shortName.slice(0, 2).toUpperCase()
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "min-w-0",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
+										className: "text-xl font-bold text-[var(--md-text)] truncate",
+										children: selectedAccount.displayName
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "text-sm text-[var(--md-text-secondary)] truncate",
+										children: [
+											selectedAccount.email,
+											" · ",
+											p.shortName
+										]
+									})]
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: `inline-flex items-center gap-1.5 text-xs font-semibold ${badge.tone === "ok" ? "text-emerald-700 dark:text-emerald-300" : badge.tone === "local" ? "text-sky-700 dark:text-sky-300" : badge.tone === "fail" ? "text-rose-700 dark:text-rose-300" : "text-[var(--md-text-muted)]"}`,
+								children: [badge.tone === "ok" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "h-4 w-4" }) : badge.tone === "fail" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleExclamationPoint, { className: "h-4 w-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "h-3.5 w-3.5" }), badge.label]
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							role: "tablist",
+							"aria-label": "Kontobereiche",
+							className: "flex flex-wrap gap-1.5 rounded-2xl bg-[var(--md-surface-subtle)] p-1 border border-[var(--md-outline)]",
+							children: [
+								{
+									id: "overview",
+									label: "Übersicht & Server"
+								},
+								{
+									id: "folders",
+									label: "Ordner"
+								},
+								{
+									id: "sorting",
+									label: "Sortierung"
+								},
+								{
+									id: "signature",
+									label: "Signatur"
+								}
+							].map((tab) => {
+								const active = detailTab === tab.id;
+								return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									role: "tab",
+									"aria-selected": active,
+									onClick: () => setDetailTab(tab.id),
+									className: `min-h-[38px] px-4 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer whitespace-nowrap ${active ? "bg-[var(--md-surface)] text-[var(--md-primary)] shadow-sm" : "text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+									children: tab.label
+								}, tab.id);
+							})
+						}),
+						detailTab === "overview" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] p-5 sm:p-6 space-y-5",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4",
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "text-[var(--md-text-muted)]",
+												children: "Empfang (IMAP)"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "mt-1 font-mono text-sm font-semibold text-[var(--md-text)]",
+												children: [
+													selectedAccount.imapHost,
+													":",
+													selectedAccount.imapPort
+												]
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "mt-1 text-[var(--md-text-muted)]",
+												children: selectedAccount.encryption
+											})
+										]
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4",
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "text-[var(--md-text-muted)]",
+												children: "Versand (SMTP)"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "mt-1 font-mono text-sm font-semibold text-[var(--md-text)]",
+												children: [
+													selectedAccount.smtpHost,
+													":",
+													selectedAccount.smtpPort
+												]
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "mt-1 text-[var(--md-text-muted)]",
+												children: selectedAccount.smtpPort === 465 ? "SSL/TLS" : "STARTTLS"
+											})
+										]
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "pt-2 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-4",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "text-sm font-medium text-[var(--md-text)]",
+										children: "Konto aktiv"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "text-xs text-[var(--md-text-muted)]",
+										children: "Pausierte Konten werden beim Abrufen übersprungen."
+									})] }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										role: "switch",
+										"aria-checked": selectedAccount.enabled,
+										onClick: () => onUpdateAccount(selectedAccount.id, { enabled: !selectedAccount.enabled }),
+										className: `relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${selectedAccount.enabled ? "bg-[var(--md-primary)]" : "bg-[var(--md-surface-container-high)]"}`,
+										children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${selectedAccount.enabled ? "translate-x-6" : "translate-x-1"}` })
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "pt-2 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-4",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "text-sm font-medium text-[var(--md-text)]",
+										children: "Synchronisierung"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "text-xs text-[var(--md-text-muted)]",
+										children: "Intervall für dieses Konto."
+									})] }), /* @__PURE__ */ import_jsx_runtime.jsx("select", {
+										value: selectedAccount.syncInterval,
+										onChange: (e) => onUpdateAccount(selectedAccount.id, { syncInterval: e.target.value }),
+										"aria-label": "Synchronisierung",
+										className: "min-h-[40px] rounded-full bg-[var(--md-surface-subtle)] px-4 text-xs font-medium text-[var(--md-text)] focus:outline-none cursor-pointer",
+										children: Object.keys(SYNC_LABELS).map((k) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+											value: k,
+											className: "bg-[var(--md-surface)]",
+											children: SYNC_LABELS[k]
+										}, k))
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "pt-4 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-3",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex flex-wrap items-center gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => openLoginModal(selectedAccount),
+											className: "min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-4 text-xs font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(KeyRound, { className: "h-3.5 w-3.5" }), selectedAccount.authStatus === "verified" ? "Login prüfen" : "Anmelden"]
+										}), selectedAccount.hasStoredCredentials && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => void handleClearCredentials(selectedAccount),
+											className: "min-h-[40px] px-4 rounded-full border border-[var(--md-outline-strong)] text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer",
+											children: "Zugangsdaten löschen"
+										})]
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => {
+											onDeleteAccount(selectedAccount.id);
+											setSelectedAccountId(null);
+										},
+										className: "min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full bg-rose-50 dark:bg-rose-950/40 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/70 cursor-pointer",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-3.5 w-3.5" }), "Konto entfernen"]
+									})]
+								})
+							]
+						}),
+						detailTab === "folders" && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] overflow-hidden",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(MailboxSettings, {
+								account: selectedAccount,
+								onSave: (mailboxes) => onSaveMailboxes(selectedAccount.id, mailboxes),
+								onCreateFolder,
+								onChangeSyncDepth: (syncDepth) => onUpdateAccount(selectedAccount.id, { syncDepth })
+							})
+						}),
+						detailTab === "sorting" && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] overflow-hidden",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(AccountServerSortingSettings, {
+								account: selectedAccount,
+								onUpdateAccount: (patch) => onUpdateAccount(selectedAccount.id, patch),
+								onSaveMailboxes: (mailboxes) => onSaveMailboxes(selectedAccount.id, mailboxes)
+							})
+						}),
+						detailTab === "signature" && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] overflow-hidden",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(AccountSignatureSettings, {
+								account: selectedAccount,
+								onUpdateAccount: (patch) => onUpdateAccount(selectedAccount.id, patch)
+							})
+						})
+					]
+				});
+			})() : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "max-w-4xl mx-auto space-y-6",
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -17122,7 +17900,7 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount, 
 							children: "E-Mail-Konten"
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
 							className: "mt-1 text-sm text-[var(--md-text-muted)]",
-							children: "Kompatibel mit Gmail, Outlook, iCloud, GMX, WEB.DE, T-Online, Posteo, Yahoo und jedem IMAP/SMTP-Server."
+							children: "Wähle ein Konto für Ordner, Sortierung, Signatur und Servereinstellungen."
 						})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 							type: "button",
 							onClick: () => {
@@ -17134,114 +17912,60 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount, 
 						})]
 					}),
 					/* @__PURE__ */ import_jsx_runtime.jsx("section", {
-						className: "space-y-3",
+						className: "space-y-2.5",
 						children: accounts.map((acc) => {
 							const p = getProviderById(acc.providerId);
 							const badge = getAuthBadge(acc);
-							return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] overflow-hidden",
-								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-										className: "p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "flex items-start gap-3.5 min-w-0",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-												className: "h-11 w-11 rounded-2xl flex items-center justify-center text-white font-bold text-sm shrink-0",
-												style: { backgroundColor: acc.color || p.accentHex },
-												children: p.shortName.slice(0, 2).toUpperCase()
-											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-												className: "min-w-0",
+							return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => {
+									setDetailTab("overview");
+									setSelectedAccountId(acc.id);
+								},
+								className: "w-full text-left rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] hover:bg-[var(--md-surface-subtle)] transition p-4 sm:p-5 flex items-center justify-between gap-4 cursor-pointer",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center gap-3.5 min-w-0",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "h-11 w-11 rounded-2xl flex items-center justify-center text-white font-bold text-sm shrink-0",
+										style: { backgroundColor: acc.color || p.accentHex },
+										children: p.shortName.slice(0, 2).toUpperCase()
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "min-w-0",
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "flex flex-wrap items-center gap-x-2 gap-y-0.5",
 												children: [
-													/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-														className: "flex flex-wrap items-center gap-x-2 gap-y-1",
-														children: [
-															/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-																className: "text-[15px] font-semibold text-[var(--md-text)] truncate",
-																children: acc.displayName
-															}),
-															/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-																className: "text-xs text-[var(--md-text-muted)]",
-																children: p.shortName
-															}),
-															/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-																className: `inline-flex items-center gap-1 text-[11px] font-medium ${badge.tone === "ok" ? "text-emerald-700 dark:text-emerald-300" : badge.tone === "local" ? "text-sky-700 dark:text-sky-300" : badge.tone === "fail" ? "text-rose-700 dark:text-rose-300" : "text-[var(--md-text-muted)]"}`,
-																children: [badge.tone === "ok" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "h-3.5 w-3.5" }) : badge.tone === "fail" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleExclamationPoint, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "h-3 w-3" }), badge.label]
-															})
-														]
+													/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+														className: "text-[15px] font-semibold text-[var(--md-text)] truncate",
+														children: acc.displayName
 													}),
-													/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-														className: "text-sm text-[var(--md-text-secondary)] truncate",
-														children: acc.email
+													/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+														className: `inline-flex items-center gap-1 text-[11px] font-medium ${badge.tone === "ok" ? "text-emerald-700 dark:text-emerald-300" : badge.tone === "local" ? "text-sky-700 dark:text-sky-300" : badge.tone === "fail" ? "text-rose-700 dark:text-rose-300" : "text-[var(--md-text-muted)]"}`,
+														children: [badge.tone === "ok" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "h-3.5 w-3.5" }) : badge.tone === "fail" ? /* @__PURE__ */ import_jsx_runtime.jsx(CircleExclamationPoint, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Lock, { className: "h-3 w-3" }), badge.label]
 													}),
-													/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-														className: "mt-1 text-xs text-[var(--md-text-muted)] font-mono tabular-nums",
-														children: [
-															acc.imapHost,
-															":",
-															acc.imapPort,
-															" · ",
-															acc.smtpHost,
-															":",
-															acc.smtpPort,
-															typeof acc.inboxTotal === "number" ? ` · ${acc.inboxTotal} Mails (${acc.inboxUnseen ?? 0} neu)` : ""
-														]
+													!acc.enabled && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: "text-[11px] font-medium text-[var(--md-text-muted)]",
+														children: "· Pausiert"
 													})
 												]
-											})]
-										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "flex flex-wrap items-center gap-2 sm:shrink-0",
-											children: [
-												/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-													type: "button",
-													onClick: () => openLoginModal(acc),
-													className: "min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-3.5 text-xs font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap",
-													children: [/* @__PURE__ */ import_jsx_runtime.jsx(KeyRound, { className: "h-3.5 w-3.5" }), acc.authStatus === "verified" ? "Login prüfen" : "Anmelden"]
-												}),
-												/* @__PURE__ */ import_jsx_runtime.jsx("select", {
-													value: acc.syncInterval,
-													onChange: (e) => onUpdateAccount(acc.id, { syncInterval: e.target.value }),
-													"aria-label": "Synchronisierung",
-													className: "min-h-[38px] rounded-full bg-[var(--md-surface-subtle)] px-3 text-xs font-medium text-[var(--md-text)] focus:outline-none cursor-pointer",
-													children: Object.keys(SYNC_LABELS).map((k) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
-														value: k,
-														className: "bg-[var(--md-surface)]",
-														children: SYNC_LABELS[k]
-													}, k))
-												}),
-												/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-													type: "button",
-													role: "switch",
-													"aria-checked": acc.enabled,
-													onClick: () => onUpdateAccount(acc.id, { enabled: !acc.enabled }),
-													title: acc.enabled ? "Konto pausieren" : "Konto aktivieren",
-													className: `relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${acc.enabled ? "bg-[var(--md-primary)]" : "bg-[var(--md-surface-container-high)]"}`,
-													children: /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: `block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${acc.enabled ? "translate-x-6" : "translate-x-1"}` })
-												}),
-												/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-													type: "button",
-													onClick: () => onDeleteAccount(acc.id),
-													className: "min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer",
-													"aria-label": "Konto entfernen",
-													children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-4 w-4" })
-												})
-											]
-										})]
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx(MailboxSettings, {
-										account: acc,
-										onSave: (mailboxes) => onSaveMailboxes(acc.id, mailboxes),
-										onChangeSyncDepth: (syncDepth) => onUpdateAccount(acc.id, { syncDepth })
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx(AccountServerSortingSettings, {
-										account: acc,
-										onUpdateAccount: (patch) => onUpdateAccount(acc.id, patch),
-										onSaveMailboxes: (mailboxes) => onSaveMailboxes(acc.id, mailboxes)
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx(AccountSignatureSettings, {
-										account: acc,
-										onUpdateAccount: (patch) => onUpdateAccount(acc.id, patch)
-									})
-								]
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+												className: "text-sm text-[var(--md-text-secondary)] truncate",
+												children: acc.email
+											}),
+											typeof acc.inboxTotal === "number" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "mt-0.5 text-xs text-[var(--md-text-muted)] tabular-nums",
+												children: [
+													acc.inboxTotal,
+													" Mails (",
+													acc.inboxUnseen ?? 0,
+													" neu) · ",
+													SYNC_LABELS[acc.syncInterval]
+												]
+											})
+										]
+									})]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx(ChevronRight, { className: "h-5 w-5 text-[var(--md-text-muted)] shrink-0" })]
 							}, acc.id);
 						})
 					}),
@@ -17752,8 +18476,298 @@ var AccountsView = ({ accounts, onAddAccount, onUpdateAccount, onDeleteAccount, 
 		]
 	});
 };
+// src/lib/format.ts
+function formatMailTime(iso) {
+	const date = new Date(iso);
+	const now = /* @__PURE__ */ new Date();
+	if (date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()) return date.toLocaleTimeString("de-DE", {
+		hour: "2-digit",
+		minute: "2-digit"
+	});
+	const yesterday = new Date(now);
+	yesterday.setDate(now.getDate() - 1);
+	if (date.getFullYear() === yesterday.getFullYear() && date.getMonth() === yesterday.getMonth() && date.getDate() === yesterday.getDate()) return "Gestern";
+	if (Math.floor((now.getTime() - date.getTime()) / 864e5) < 7) return date.toLocaleDateString("de-DE", { weekday: "short" });
+	return date.toLocaleDateString("de-DE", {
+		day: "2-digit",
+		month: "short"
+	});
+}
+function formatFullDateTime(iso) {
+	return new Date(iso).toLocaleString("de-DE", {
+		weekday: "short",
+		day: "2-digit",
+		month: "long",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit"
+	});
+}
+function getDateGroupLabel(iso) {
+	const date = new Date(iso);
+	const now = /* @__PURE__ */ new Date();
+	const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+	const startOfYesterday = startOfToday - 864e5;
+	const startOfWeek = startOfToday - 5184e5;
+	const t = date.getTime();
+	if (t >= startOfToday) return "Heute";
+	if (t >= startOfYesterday) return "Gestern";
+	if (t >= startOfWeek) return "Diese Woche";
+	return "Älter";
+}
+function getInitials(name) {
+	const parts = name.replace(/^(Dr\.|Prof\.|Hr\.|Fr\.)\s*/i, "").trim().split(/\s+/).filter(Boolean);
+	if (parts.length === 0) return "?";
+	if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+	return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+var AVATAR_TONES = [
+	"bg-[#dce8f8] text-[#144374] dark:bg-[#1e3a59] dark:text-[#b9d7f8]",
+	"bg-[#d9ede2] text-[#194d34] dark:bg-[#1c3d2d] dark:text-[#b4e4cb]",
+	"bg-[#f5e4d4] text-[#6d3910] dark:bg-[#442c18] dark:text-[#f2cba9]",
+	"bg-[#e6e0f5] text-[#432d79] dark:bg-[#2f254a] dark:text-[#cfc2f3]",
+	"bg-[#d7edf0] text-[#114b53] dark:bg-[#193b40] dark:text-[#a8dde4]",
+	"bg-[#f3dfe3] text-[#6c2535] dark:bg-[#422029] dark:text-[#f0bac7]"
+];
+function getAvatarTone(seed) {
+	let hash = 0;
+	for (let i = 0; i < seed.length; i++) hash = hash * 31 + seed.charCodeAt(i) | 0;
+	return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
+}
+var MAX_SINGLE_ATTACHMENT_BYTES = 0xa00000;
+var MAX_TOTAL_ATTACHMENT_BYTES = 0xf00000;
+/** Formats raw byte count into a compact German size label. */
+function formatBytesLabel(bytes) {
+	if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+	if (bytes < 1024) return `${Math.round(bytes)} B`;
+	if (bytes < 1048576) return `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0).replace(".", ",")} KB`;
+	return `${(bytes / 1048576).toFixed(1).replace(".", ",")} MB`;
+}
+/** Strips path separators, quotes, and control characters from attachment filenames. */
+function sanitizeAttachmentFilename(raw) {
+	const cleaned = (raw.split(/[\\/]/).pop() ?? "anhang").replace(/[\r\n\0-\x1f\x7f"<>|:*?]/g, "_").trim();
+	if (!cleaned) return "anhang";
+	return cleaned.length > 140 ? cleaned.slice(0, 140) : cleaned;
+}
+function collectAddressTokens(raw) {
+	if (!raw) return [];
+	const parts = raw.split(/[;,]+/);
+	const out = [];
+	for (const part of parts) {
+		const trimmed = part.trim();
+		if (!trimmed) continue;
+		const angle = /<([^<>]+)>/.exec(trimmed);
+		const email = (angle ? angle[1] : trimmed).trim();
+		if (email && email.includes("@")) {
+			const check = parseRecipientList(email);
+			if (check.valid && check.addresses.length > 0) out.push(...check.addresses);
+		}
+	}
+	return out;
+}
+/** Computes the CC list for "Allen antworten", excluding self and the original sender. */
+function computeReplyAllCc(message, accountEmail) {
+	const selfLower = accountEmail.trim().toLowerCase();
+	const senderLower = message.fromEmail.trim().toLowerCase();
+	const seen = /* @__PURE__ */ new Set();
+	const ccList = [];
+	for (const addr of [...collectAddressTokens(message.toEmail), ...collectAddressTokens(message.cc)]) {
+		const lower = addr.toLowerCase();
+		if (!lower || lower === selfLower || lower === senderLower || seen.has(lower)) continue;
+		seen.add(lower);
+		ccList.push(addr);
+	}
+	return ccList;
+}
+/** Returns true when a message has additional recipients beyond self & sender. */
+function hasReplyAllRecipients(message, accountEmail) {
+	return computeReplyAllCc(message, accountEmail).length > 0;
+}
+/** Builds clean prefilled compose fields for Reply, Reply All, or Forward. */
+function buildReplyComposeDraft(message, account, mode) {
+	const accountId = account?.id || message.accountId;
+	const selfEmail = account?.email || "";
+	const quoted = message.body.split("\n").map((line) => `> ${line}`).join("\n");
+	if (mode === "forward") return {
+		accountId,
+		to: "",
+		cc: "",
+		subject: /^(fwd|wg):/i.test(message.subject.trim()) ? message.subject.trim() : `Fwd: ${message.subject.trim()}`,
+		body: `\n\n---------- Weitergeleitete Nachricht ----------\nVon: ${message.fromName} <${message.fromEmail}>\nDatum: ${formatFullDateTime(message.receivedAt)}\nBetreff: ${message.subject}\n\n${message.body}`
+	};
+	const cleanSubj = /^(re|aw):/i.test(message.subject.trim()) ? message.subject.trim() : `Re: ${message.subject.trim()}`;
+	const cc = mode === "replyAll" ? computeReplyAllCc(message, selfEmail).join(", ") : "";
+	return {
+		accountId,
+		to: message.fromEmail,
+		cc,
+		subject: cleanSubj,
+		body: `\n\nAm ${formatFullDateTime(message.receivedAt)} schrieb ${message.fromName}:\n${quoted}`
+	};
+}
+var SKIP_CONTACT_RE = /^(no-?reply|noreply|do-?not-?reply|mailer-daemon|postmaster|bounce)@/i;
+/** Builds a deduplicated, recency- & frequency-ranked contact list from local messages. */
+function extractContacts(messages, accounts) {
+	const ownEmails = new Set(accounts.map((a) => a.email.trim().toLowerCase()).filter(Boolean));
+	const map = /* @__PURE__ */ new Map();
+	const upsert = (rawEmail, rawName, ts, isSentTarget) => {
+		const email = rawEmail.trim().toLowerCase();
+		if (!email || !email.includes("@") || ownEmails.has(email)) return;
+		if (!isSentTarget && SKIP_CONTACT_RE.test(email)) return;
+		const cleanName = rawName.trim();
+		const existing = map.get(email);
+		if (existing) {
+			existing.count += 1;
+			if (ts > existing.lastAt) existing.lastAt = ts;
+			if ((!existing.name || existing.name === email.split("@")[0]) && cleanName && cleanName !== email) existing.name = cleanName;
+		} else map.set(email, {
+			email,
+			name: cleanName && cleanName !== email ? cleanName : email.split("@")[0],
+			count: 1,
+			lastAt: ts
+		});
+	};
+	for (const m of messages) {
+		const ts = Date.parse(m.receivedAt) || 0;
+		const isSent = m.folder === "sent";
+		if (!isSent) upsert(m.fromEmail, m.fromName, ts, false);
+		for (const addr of collectAddressTokens(m.toEmail)) upsert(addr, "", ts, isSent);
+		for (const addr of collectAddressTokens(m.cc)) upsert(addr, "", ts, isSent);
+	}
+	return [...map.values()].sort((a, b) => {
+		if (b.count !== a.count) return b.count - a.count;
+		return b.lastAt - a.lastAt;
+	});
+}
+/** Filters contacts matching the active recipient token (after the last comma/semicolon). */
+function filterContactSuggestions(contacts, rawInput, limit = 6) {
+	const parts = rawInput.split(/[;,]/);
+	const currentToken = (parts[parts.length - 1] ?? "").trim().toLowerCase();
+	if (!currentToken) return [];
+	const alreadyEntered = new Set(parts.slice(0, -1).map((p) => p.trim().toLowerCase()).filter(Boolean));
+	const out = [];
+	for (const c of contacts) {
+		if (alreadyEntered.has(c.email)) continue;
+		if (c.email === currentToken) continue;
+		if (c.email.includes(currentToken) || c.name.toLowerCase().includes(currentToken)) {
+			out.push(c);
+			if (out.length >= limit) break;
+		}
+	}
+	return out;
+}
+/** Replaces the last recipient token in a comma-separated input with the chosen email. */
+function applyContactSuggestion(rawInput, email) {
+	const idx = Math.max(rawInput.lastIndexOf(","), rawInput.lastIndexOf(";"));
+	if (idx === -1) return email;
+	return `${rawInput.slice(0, idx + 1).trimEnd()} ${email}`;
+}
+/** Checks outgoing attachment count and byte limits (returns German error text or null). */
+function validateOutgoingAttachmentLimits(existing, addedSizeBytes) {
+	if (existing.length + 1 > 10) return `Maximal 10 Anhänge pro Nachricht erlaubt.`;
+	if (addedSizeBytes > 0xa00000) return `Einzelne Dateien dürfen höchstens ${formatBytesLabel(MAX_SINGLE_ATTACHMENT_BYTES)} groß sein.`;
+	if (existing.reduce((sum, a) => sum + a.sizeBytes, 0) + addedSizeBytes > 0xf00000) return `Gesamtgröße aller Anhänge darf höchstens ${formatBytesLabel(MAX_TOTAL_ATTACHMENT_BYTES)} betragen.`;
+	return null;
+}
+// src/components/ContactAutocompleteInput.tsx
+/**
+* Text input for recipient fields (An/Cc/Bcc) with live keyboard- & mouse-friendly
+* contact autocomplete drawn from previously seen/sent messages.
+*/
+var ContactAutocompleteInput = ({ id, value, contacts, placeholder, autoFocus, onChange }) => {
+	const [focused, setFocused] = import_react.useState(false);
+	const [activeIndex, setActiveIndex] = import_react.useState(0);
+	const suggestions = import_react.useMemo(() => focused && contacts.length > 0 ? filterContactSuggestions(contacts, value, 6) : [], [
+		focused,
+		contacts,
+		value
+	]);
+	const open = suggestions.length > 0;
+	const clampedIndex = open ? Math.min(activeIndex, suggestions.length - 1) : 0;
+	const commitSuggestion = (email) => {
+		onChange(applyContactSuggestion(value, email));
+		setActiveIndex(0);
+	};
+	const handleKeyDown = (e) => {
+		if (!open) return;
+		if (e.key === "ArrowDown") {
+			e.preventDefault();
+			setActiveIndex((i) => (i + 1) % suggestions.length);
+		} else if (e.key === "ArrowUp") {
+			e.preventDefault();
+			setActiveIndex((i) => (i - 1 + suggestions.length) % suggestions.length);
+		} else if ((e.key === "Enter" || e.key === "Tab") && suggestions[clampedIndex]) {
+			e.preventDefault();
+			commitSuggestion(suggestions[clampedIndex].email);
+		} else if (e.key === "Escape") setFocused(false);
+	};
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "relative flex-1 min-w-0",
+		children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+			id,
+			type: "text",
+			inputMode: "email",
+			autoComplete: "off",
+			spellCheck: false,
+			value,
+			autoFocus,
+			onFocus: () => {
+				setFocused(true);
+				setActiveIndex(0);
+			},
+			onBlur: () => {
+				window.setTimeout(() => setFocused(false), 120);
+			},
+			onKeyDown: handleKeyDown,
+			onChange: (e) => {
+				onChange(e.target.value);
+				setFocused(true);
+				setActiveIndex(0);
+			},
+			placeholder,
+			"aria-autocomplete": "list",
+			"aria-expanded": open,
+			className: "w-full bg-transparent text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+		}), open && /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
+			role: "listbox",
+			className: "absolute left-0 right-0 top-full z-40 mt-2 max-h-56 overflow-y-auto rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-xl p-1",
+			children: suggestions.map((c, idx) => {
+				const active = idx === clampedIndex;
+				return /* @__PURE__ */ import_jsx_runtime.jsxs("li", {
+					role: "option",
+					"aria-selected": active,
+					onMouseDown: (e) => {
+						e.preventDefault();
+						commitSuggestion(c.email);
+					},
+					onMouseEnter: () => setActiveIndex(idx),
+					className: `flex flex-col px-3 py-2 rounded-xl cursor-pointer transition-colors ${active ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]" : "text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "text-xs font-semibold truncate",
+						children: c.name
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: `text-[11px] truncate ${active ? "opacity-85" : "text-[var(--md-text-muted)]"}`,
+						children: c.email
+					})]
+				}, c.email);
+			})
+		})]
+	});
+};
 // src/components/ComposeModal.tsx
-var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, onSaveDraft }) => {
+function readFileAsBase64(file) {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => {
+			const result = typeof reader.result === "string" ? reader.result : "";
+			const comma = result.indexOf(",");
+			resolve(comma >= 0 ? result.slice(comma + 1) : result);
+		};
+		reader.onerror = () => reject(/* @__PURE__ */ new Error("Datei konnte nicht gelesen werden."));
+		reader.readAsDataURL(file);
+	});
+}
+var ComposeModal = ({ open, accounts, templates, contacts = [], initialDraft, onClose, onSend, onSaveDraft }) => {
 	const [accountId, setAccountId] = import_react.useState(initialDraft.accountId);
 	const [to, setTo] = import_react.useState(initialDraft.to);
 	const [cc, setCc] = import_react.useState(initialDraft.cc);
@@ -17763,9 +18777,11 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 	const [subject, setSubject] = import_react.useState(initialDraft.subject);
 	const [body, setBody] = import_react.useState(initialDraft.body);
 	const [includeSignature, setIncludeSignature] = import_react.useState(initialDraft.includeSignature !== false);
+	const [attachments, setAttachments] = import_react.useState(initialDraft.attachments || []);
 	const [showTemplates, setShowTemplates] = import_react.useState(false);
 	const [attachmentWarning, setAttachmentWarning] = import_react.useState(null);
 	const [error, setError] = import_react.useState("");
+	const fileInputRef = import_react.useRef(null);
 	import_react.useEffect(() => {
 		if (open) {
 			setAccountId(initialDraft.accountId || accounts[0]?.id || "");
@@ -17777,6 +18793,7 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 			setSubject(initialDraft.subject);
 			setBody(initialDraft.body);
 			setIncludeSignature(initialDraft.includeSignature !== false);
+			setAttachments(initialDraft.attachments || []);
 			setShowTemplates(false);
 			setAttachmentWarning(null);
 			setError("");
@@ -17789,6 +18806,37 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 	if (!open) return null;
 	const activeAccount = accounts.find((a) => a.id === accountId) ?? accounts[0];
 	const availableTemplates = templates && templates.length > 0 ? templates : DEFAULT_MAIL_TEMPLATES;
+	const handleFilesSelected = async (e) => {
+		const files = Array.from(e.target.files || []);
+		e.target.value = "";
+		if (files.length === 0) return;
+		setError("");
+		const nextList = [...attachments];
+		for (const file of files) {
+			const limitErr = validateOutgoingAttachmentLimits(nextList, file.size);
+			if (limitErr) {
+				setError(limitErr);
+				break;
+			}
+			try {
+				const contentBase64 = await readFileAsBase64(file);
+				nextList.push({
+					id: `out-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+					name: sanitizeAttachmentFilename(file.name),
+					mimeType: file.type || "application/octet-stream",
+					sizeBytes: file.size,
+					contentBase64
+				});
+			} catch {
+				setError(`„${file.name}“ konnte nicht gelesen werden.`);
+			}
+		}
+		setAttachments(nextList);
+		if (nextList.length > 0 && attachmentWarning) setAttachmentWarning(null);
+	};
+	const handleRemoveAttachment = (id) => {
+		setAttachments((prev) => prev.filter((item) => item.id !== id));
+	};
 	const validateAndBuild = () => {
 		const toCheck = validateEmailAddress(to);
 		if (!toCheck.valid) {
@@ -17797,21 +18845,21 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 		}
 		let cleanCc = "";
 		if (cc.trim()) {
-			const ccCheck = validateEmailAddress(cc);
+			const ccCheck = parseRecipientList(cc);
 			if (!ccCheck.valid) {
-				setError("Bitte gib eine gültige Kopie-Adresse (Cc) ein.");
+				setError(ccCheck.invalidAddress ? `Ungültige Kopie-Adresse (Cc): ${ccCheck.invalidAddress}` : "Bitte gib gültige Kopie-Adressen (Cc) ein.");
 				return null;
 			}
-			cleanCc = ccCheck.value;
+			cleanCc = ccCheck.addresses.join(", ");
 		}
 		let cleanBcc = "";
 		if (bcc.trim()) {
-			const bccCheck = validateEmailAddress(bcc);
+			const bccCheck = parseRecipientList(bcc);
 			if (!bccCheck.valid) {
-				setError("Bitte gib eine gültige Blindkopie-Adresse (Bcc) ein.");
+				setError(bccCheck.invalidAddress ? `Ungültige Blindkopie-Adresse (Bcc): ${bccCheck.invalidAddress}` : "Bitte gib gültige Blindkopie-Adressen (Bcc) ein.");
 				return null;
 			}
-			cleanBcc = bccCheck.value;
+			cleanBcc = bccCheck.addresses.join(", ");
 		}
 		const cleanSubject = stripControlChars(subject);
 		if (!cleanSubject) {
@@ -17826,14 +18874,15 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 			subject: cleanSubject,
 			body,
 			includeSignature,
-			draftId: initialDraft.draftId
+			draftId: initialDraft.draftId,
+			attachments: attachments.length > 0 ? attachments : void 0
 		};
 	};
 	const handleSubmit = (e) => {
 		e.preventDefault();
 		const draft = validateAndBuild();
 		if (!draft) return;
-		const mentionedPhrase = detectMissingAttachmentMention(draft.subject, draft.body);
+		const mentionedPhrase = attachments.length === 0 ? detectMissingAttachmentMention(draft.subject, draft.body) : null;
 		if (mentionedPhrase && !attachmentWarning) {
 			setAttachmentWarning(mentionedPhrase);
 			return;
@@ -17856,7 +18905,8 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 			subject: stripControlChars(subject) || "(Ohne Betreff)",
 			body,
 			includeSignature,
-			draftId: initialDraft.draftId
+			draftId: initialDraft.draftId,
+			attachments: attachments.length > 0 ? attachments : void 0
 		});
 	};
 	const handleInsertTemplate = (tpl) => {
@@ -17867,6 +18917,7 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 		setShowTemplates(false);
 		setAttachmentWarning(null);
 	};
+	const totalAttachmentBytes = attachments.reduce((sum, a) => sum + a.sizeBytes, 0);
 	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 		className: "fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/45 pt-[env(safe-area-inset-top)] sm:p-6",
 		onClick: onClose,
@@ -17969,17 +19020,16 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 									className: "w-12 text-xs font-medium text-[var(--md-text-muted)] shrink-0",
 									children: "An"
 								}),
-								/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+								/* @__PURE__ */ import_jsx_runtime.jsx(ContactAutocompleteInput, {
 									id: "compose-to",
-									type: "email",
 									value: to,
-									onChange: (e) => {
-										setTo(e.target.value);
-										if (error) setError("");
-									},
+									contacts,
+									autoFocus: true,
 									placeholder: "name@beispiel.de",
-									className: "flex-1 bg-transparent text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none",
-									autoFocus: true
+									onChange: (val) => {
+										setTo(val);
+										if (error) setError("");
+									}
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "flex items-center gap-2 shrink-0",
@@ -18003,13 +19053,15 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 								htmlFor: "compose-cc",
 								className: "w-12 text-xs font-medium text-[var(--md-text-muted)] shrink-0",
 								children: "Cc"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+							}), /* @__PURE__ */ import_jsx_runtime.jsx(ContactAutocompleteInput, {
 								id: "compose-cc",
-								type: "email",
 								value: cc,
-								onChange: (e) => setCc(e.target.value),
-								placeholder: "weitere@beispiel.de",
-								className: "flex-1 bg-transparent text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+								contacts,
+								placeholder: "weitere@beispiel.de, …",
+								onChange: (val) => {
+									setCc(val);
+									if (error) setError("");
+								}
 							})]
 						}),
 						showBcc && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -18018,13 +19070,15 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 								htmlFor: "compose-bcc",
 								className: "w-12 text-xs font-medium text-[var(--md-text-muted)] shrink-0",
 								children: "Bcc"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+							}), /* @__PURE__ */ import_jsx_runtime.jsx(ContactAutocompleteInput, {
 								id: "compose-bcc",
-								type: "email",
 								value: bcc,
-								onChange: (e) => setBcc(e.target.value),
-								placeholder: "verdeckte@beispiel.de",
-								className: "flex-1 bg-transparent text-sm text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+								contacts,
+								placeholder: "verdeckte@beispiel.de, …",
+								onChange: (val) => {
+									setBcc(val);
+									if (error) setError("");
+								}
 							})]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -18084,6 +19138,30 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 							placeholder: "Nachricht schreiben…",
 							className: "w-full min-h-[220px] sm:min-h-[240px] resize-none bg-transparent px-5 py-4 text-[15px] leading-relaxed text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
 						}),
+						attachments.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "mx-5 mb-4 flex flex-wrap gap-2",
+							children: attachments.map((att) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "inline-flex items-center gap-2 rounded-full bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] pl-3 pr-1.5 py-1 text-xs text-[var(--md-text)] max-w-full",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx(Paperclip, { className: "h-3.5 w-3.5 text-[var(--md-primary)] shrink-0" }),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "truncate max-w-[180px] font-medium",
+										children: att.name
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-[11px] text-[var(--md-text-muted)] tabular-nums shrink-0",
+										children: formatBytesLabel(att.sizeBytes)
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => handleRemoveAttachment(att.id),
+										"aria-label": `${att.name} entfernen`,
+										className: "h-5 w-5 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-text)] cursor-pointer shrink-0",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-3 w-3" })
+									})
+								]
+							}, att.id))
+						}),
 						activeAccount?.signature?.trim() && includeSignature && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "mx-5 mb-4 rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--md-text-muted)] whitespace-pre-line border border-[var(--md-outline)]",
 							children: [
@@ -18096,9 +19174,35 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "px-5 py-2.5 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-text-muted)] bg-[var(--md-surface-subtle)]/50",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-						className: "inline-flex items-center gap-1.5",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Paperclip, { className: "h-3.5 w-3.5" }), "Nur Text in dieser Version"]
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-center gap-2",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+								ref: fileInputRef,
+								type: "file",
+								multiple: true,
+								onChange: (e) => void handleFilesSelected(e),
+								className: "hidden"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => fileInputRef.current?.click(),
+								disabled: attachments.length >= 10,
+								className: "min-h-[34px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-surface)] border border-[var(--md-outline)] px-3 font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-container-high)] disabled:opacity-45 cursor-pointer",
+								title: `Max. 10 Dateien, je bis ${formatBytesLabel(MAX_SINGLE_ATTACHMENT_BYTES)}`,
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Paperclip, { className: "h-3.5 w-3.5 text-[var(--md-primary)]" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Datei anhängen" })]
+							}),
+							attachments.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+								className: "tabular-nums text-[11px]",
+								children: [
+									attachments.length,
+									"/",
+									10,
+									" · ",
+									formatBytesLabel(totalAttachmentBytes)
+								]
+							})
+						]
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
 						className: "inline-flex items-center gap-2 cursor-pointer select-none",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
@@ -18113,6 +19217,46 @@ var ComposeModal = ({ open, accounts, templates, initialDraft, onClose, onSend, 
 		})
 	});
 };
+// src/lib/serverFolders.ts
+/** Target of a rule folder for one account; null when the account has no such folder. */
+function serverFolderFor(account, path) {
+	if (!path) return null;
+	const box = account?.mailboxes?.find((b) => b.path === path);
+	return box ? {
+		path: box.path,
+		folder: box.target
+	} : null;
+}
+/** Selectable own folders of all accounts (each path once). */
+function ownFolderOptions(accounts) {
+	const byPath = /* @__PURE__ */ new Map();
+	for (const account of accounts) for (const box of account.mailboxes ?? []) if (box.role === "other" && !byPath.has(box.path)) byPath.set(box.path, box.name);
+	return [...byPath].map(([path, name]) => ({
+		path,
+		name
+	})).sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+/** Modified UTF-7 (RFC 3501 5.1.3), the encoding IMAP uses for non-ASCII folder names. */
+function encodeImapUtf7(input) {
+	return input.replace(/&|[^\x20-\x7e]+/g, (run) => {
+		if (run === "&") return "&-";
+		let bytes = "";
+		for (let i = 0; i < run.length; i += 1) {
+			const code = run.charCodeAt(i);
+			bytes += String.fromCharCode(code >> 8, code & 255);
+		}
+		return `&${btoa(bytes).replace(/=+$/, "").replace(/\//g, ",")}-`;
+	});
+}
+/** Validates a folder name typed by the user and returns the server path. */
+function newFolderPath(raw) {
+	const name = raw.trim().replace(/^\/+|\/+$/g, "");
+	if (!name) return { error: "Bitte gib einen Ordnernamen ein." };
+	if (name.length > 100) return { error: "Der Ordnername ist zu lang." };
+	if (/[\x00-\x1f\x7f*%]/.test(name)) return { error: "Der Ordnername enthält unzulässige Zeichen." };
+	if (name.toUpperCase() === "INBOX") return { error: "Dieser Name ist für den Posteingang reserviert." };
+	return { path: encodeImapUtf7(name) };
+}
 // src/lib/categorizer.ts
 var SMART_CATEGORY_LABELS = {
 	relevant: "Relevant",
@@ -18464,8 +19608,13 @@ function applyRulesToMessages(messages, rules, sensitivity, senderProfiles = [],
 			let nextRead = msg.isRead;
 			let nextStarred = msg.isStarred;
 			let nextLabels = msg.labels ? [...msg.labels] : [];
+			let moveTo = msg.moveTo;
 			if (options?.applyFolderActions && res.appliedActions) {
-				if (res.appliedActions.targetFolder && msg.folder === "inbox") nextFolder = res.appliedActions.targetFolder;
+				const own = msg.folder === "inbox" ? serverFolderFor(options.accounts?.find((a) => a.id === msg.accountId), res.appliedActions.serverFolder) : null;
+				if (own) {
+					moveTo = own;
+					nextFolder = own.folder;
+				} else if (res.appliedActions.targetFolder && msg.folder === "inbox") nextFolder = res.appliedActions.targetFolder;
 				else if (res.appliedActions.archive && msg.folder === "inbox") nextFolder = "archive";
 				if (res.appliedActions.markRead) nextRead = true;
 				if (res.appliedActions.markStarred) nextStarred = true;
@@ -18474,6 +19623,7 @@ function applyRulesToMessages(messages, rules, sensitivity, senderProfiles = [],
 			return {
 				...msg,
 				folder: nextFolder,
+				...moveTo ? { moveTo } : {},
 				category: res.category,
 				smartCategory: res.smartCategory,
 				categoryScore: res.score,
@@ -18493,64 +19643,6 @@ function applyRulesToMessages(messages, rules, sensitivity, senderProfiles = [],
 			hitCount: hitMap.get(r.id) || 0
 		}))
 	};
-}
-// src/lib/format.ts
-function formatMailTime(iso) {
-	const date = new Date(iso);
-	const now = /* @__PURE__ */ new Date();
-	if (date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()) return date.toLocaleTimeString("de-DE", {
-		hour: "2-digit",
-		minute: "2-digit"
-	});
-	const yesterday = new Date(now);
-	yesterday.setDate(now.getDate() - 1);
-	if (date.getFullYear() === yesterday.getFullYear() && date.getMonth() === yesterday.getMonth() && date.getDate() === yesterday.getDate()) return "Gestern";
-	if (Math.floor((now.getTime() - date.getTime()) / 864e5) < 7) return date.toLocaleDateString("de-DE", { weekday: "short" });
-	return date.toLocaleDateString("de-DE", {
-		day: "2-digit",
-		month: "short"
-	});
-}
-function formatFullDateTime(iso) {
-	return new Date(iso).toLocaleString("de-DE", {
-		weekday: "short",
-		day: "2-digit",
-		month: "long",
-		year: "numeric",
-		hour: "2-digit",
-		minute: "2-digit"
-	});
-}
-function getDateGroupLabel(iso) {
-	const date = new Date(iso);
-	const now = /* @__PURE__ */ new Date();
-	const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-	const startOfYesterday = startOfToday - 864e5;
-	const startOfWeek = startOfToday - 5184e5;
-	const t = date.getTime();
-	if (t >= startOfToday) return "Heute";
-	if (t >= startOfYesterday) return "Gestern";
-	if (t >= startOfWeek) return "Diese Woche";
-	return "Älter";
-}
-function getInitials(name) {
-	const parts = name.replace(/^(Dr\.|Prof\.|Hr\.|Fr\.)\s*/i, "").trim().split(/\s+/).filter(Boolean);
-	if (parts.length === 0) return "?";
-	if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-	return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-var AVATAR_TONES = [
-	"bg-[#dce8f8] text-[#144374] dark:bg-[#1e3a59] dark:text-[#b9d7f8]",
-	"bg-[#d9ede2] text-[#194d34] dark:bg-[#1c3d2d] dark:text-[#b4e4cb]",
-	"bg-[#f5e4d4] text-[#6d3910] dark:bg-[#442c18] dark:text-[#f2cba9]",
-	"bg-[#e6e0f5] text-[#432d79] dark:bg-[#2f254a] dark:text-[#cfc2f3]",
-	"bg-[#d7edf0] text-[#114b53] dark:bg-[#193b40] dark:text-[#a8dde4]",
-	"bg-[#f3dfe3] text-[#6c2535] dark:bg-[#422029] dark:text-[#f0bac7]"
-];
-function getAvatarTone(seed) {
-	let hash = 0;
-	for (let i = 0; i < seed.length; i++) hash = hash * 31 + seed.charCodeAt(i) | 0;
-	return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
 }
 // src/lib/intelligence.ts
 var RISKY_EXTENSIONS = [
@@ -19174,7 +20266,7 @@ function getSwipeMeta(action, category) {
 		default: return null;
 	}
 }
-var MailRow = import_react.memo(({ message, account, isSelected, isChecked, selectionMode, showAvatar, showCategoryReason, compact, density, previewLines, isVip, swipeRight, swipeLeft, onSelect, onToggleCheck, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory, onSnooze, onSetSenderDisposition }) => {
+var MailRow = import_react.memo(({ message, account, isSelected, isChecked, selectionMode, showAvatar, showCategoryReason, compact, density, previewLines, isVip, threadCount, threadUnreadCount, swipeRight, swipeLeft, onSelect, onToggleCheck, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory, onSnooze, onSetSenderDisposition }) => {
 	const [swipeDir, setSwipeDir] = import_react.useState("none");
 	const [menuOpen, setMenuOpen] = import_react.useState(false);
 	useBackLayer(menuOpen, () => setMenuOpen(false));
@@ -19182,6 +20274,20 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 	const foregroundRef = import_react.useRef(null);
 	const swipeOffsetRef = import_react.useRef(0);
 	const swipeDirRef = import_react.useRef("none");
+	/** True while the latest press came from a finger (long press selects, right click opens the menu). */
+	const touchPressRef = import_react.useRef(false);
+	const longPressTimerRef = import_react.useRef(null);
+	/** Swallows the click that may follow a long press. */
+	const longPressedRef = import_react.useRef(false);
+	const pressOriginRef = import_react.useRef({
+		x: 0,
+		y: 0
+	});
+	const cancelLongPress = () => {
+		if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current);
+		longPressTimerRef.current = null;
+	};
+	import_react.useEffect(() => cancelLongPress, []);
 	const phishing = { level: detectQuickPhishingLevel(message) };
 	const applySwipeTransform = (dx, immediate) => {
 		swipeOffsetRef.current = dx;
@@ -19205,6 +20311,25 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 		else if (action === "snooze") onSnooze(message.id);
 	};
 	const handleTouchStart = (e) => {
+		longPressedRef.current = false;
+		cancelLongPress();
+		const first = e.touches[0];
+		const pressX = first.clientX;
+		const pressY = first.clientY;
+		pressOriginRef.current = {
+			x: pressX,
+			y: pressY
+		};
+		longPressTimerRef.current = window.setTimeout(() => {
+			longPressTimerRef.current = null;
+			longPressedRef.current = true;
+			startRef.current = null;
+			applySwipeTransform(0, false);
+			if (!isChecked) {
+				navigator.vibrate?.(20);
+				onToggleCheck(message.id);
+			}
+		}, 450);
 		if (selectionMode || menuOpen || swipeRight === "none" && swipeLeft === "none") return;
 		const t = e.touches[0];
 		startRef.current = {
@@ -19215,6 +20340,9 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 		};
 	};
 	const handleTouchMove = (e) => {
+		const origin = pressOriginRef.current;
+		const touch = e.touches[0];
+		if (Math.abs(touch.clientX - origin.x) > 8 || Math.abs(touch.clientY - origin.y) > 8) cancelLongPress();
 		const start = startRef.current;
 		if (!start) return;
 		const t = e.touches[0];
@@ -19230,7 +20358,9 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 		if (dx < 0 && swipeLeft === "none") return;
 		applySwipeTransform(Math.max(-130, Math.min(130, dx)), true);
 	};
-	const handleTouchEnd = () => {
+	const handleTouchEnd = (e) => {
+		cancelLongPress();
+		if (longPressedRef.current && e.cancelable) e.preventDefault();
 		const start = startRef.current;
 		startRef.current = null;
 		const finalOffset = swipeOffsetRef.current;
@@ -19262,15 +20392,25 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 				ref: foregroundRef,
 				role: "button",
 				tabIndex: 0,
-				draggable: !selectionMode,
+				draggable: !selectionMode && !window.matchMedia?.("(pointer: coarse)").matches,
 				onDragStart: (e) => {
 					e.dataTransfer.setData("text/plain", message.id);
 					e.dataTransfer.effectAllowed = "move";
 				},
-				onClick: () => selectionMode ? onToggleCheck(message.id) : onSelect(message),
+				onClick: () => {
+					if (longPressedRef.current) {
+						longPressedRef.current = false;
+						return;
+					}
+					if (selectionMode) onToggleCheck(message.id);
+					else onSelect(message);
+				},
 				onContextMenu: (e) => {
 					e.preventDefault();
-					setMenuOpen(true);
+					if (!touchPressRef.current) setMenuOpen(true);
+				},
+				onPointerDown: (e) => {
+					touchPressRef.current = e.pointerType === "touch";
 				},
 				onKeyDown: (e) => {
 					if (e.key === "Enter" || e.key === " ") {
@@ -19320,6 +20460,11 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 										className: `truncate text-[13px] leading-tight ${message.isRead ? "font-normal text-[var(--md-text-secondary)]" : "font-semibold text-[var(--md-text)]"}`,
 										children: message.folder === "sent" ? `An: ${message.toEmail}` : message.fromName
+									}),
+									threadCount && threadCount > 1 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										title: `${threadCount} Nachrichten in dieser Unterhaltung`,
+										className: `shrink-0 rounded-full px-1.5 py-0 text-[10px] font-semibold tabular-nums leading-4 ${threadUnreadCount && threadUnreadCount > 0 ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]" : "bg-[var(--md-surface-container-high)] text-[var(--md-text-muted)]"}`,
+										children: threadCount
 									}),
 									isVip && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 										className: "shrink-0 text-[10px] font-semibold text-amber-700 dark:text-amber-400",
@@ -19442,6 +20587,11 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 										className: "mr-1.5 inline-block h-2 w-2 rounded-full bg-[var(--md-unread-bar)] align-middle"
 									}),
 									message.folder === "sent" ? `An: ${message.toEmail}` : message.fromName,
+									threadCount && threadCount > 1 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										title: `${threadCount} Nachrichten in dieser Unterhaltung`,
+										className: `ml-1.5 inline-flex items-center justify-center rounded-full px-1.5 align-middle text-[10.5px] font-semibold tabular-nums leading-4 ${threadUnreadCount && threadUnreadCount > 0 ? "bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]" : "bg-[var(--md-surface-container-high)] text-[var(--md-text-muted)]"}`,
+										children: threadCount
+									}),
 									isVip && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 										className: "ml-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400",
 										children: "VIP"
@@ -19872,7 +21022,26 @@ function planServerSync(messages, accounts, state, resolveDest) {
 			isStarred: msg.isStarred,
 			category: msg.category
 		};
-		if (msg.folder !== entry.folder) {
+		const filed = msg.moveTo && msg.moveTo.folder === msg.folder ? msg.moveTo : null;
+		if (filed && entry.uid !== null) {
+			if (samePath(filed.path, entry.path)) entry = {
+				...entry,
+				folder: msg.folder
+			};
+			else push(entry, {
+				msgId: msg.id,
+				kind: "move",
+				action: {
+					op: "move",
+					uid: entry.uid,
+					dest: filed.path
+				},
+				sent: {
+					folder: msg.folder,
+					dest: filed.path
+				}
+			});
+		} else if (msg.folder !== entry.folder) {
 			const dest = resolveDest(loc.account, msg.folder);
 			if (dest === void 0) {} else if (dest === null || entry.uid === null || samePath(dest, entry.path)) entry = {
 				...entry,
@@ -20041,6 +21210,373 @@ function registerBaselines(messages, accounts, state) {
 		...state,
 		baseline: next
 	} : state;
+}
+/**
+* Reconciles cached messages of ONE mailbox with the latest server flags/keywords/UIDs.
+* Skips any message with an un-flushed local edit (differs from baseline) so offline
+* user changes are never overwritten by stale server state.
+*/
+function reconcileServerFlags(params) {
+	const { messages, state, account, mailboxPath, checkedUids, serverStates } = params;
+	const removeMissing = params.removeMissing !== false;
+	if (checkedUids.length === 0) return {
+		messages,
+		state,
+		updatedCount: 0,
+		removedCount: 0,
+		removedIds: []
+	};
+	const checkedSet = new Set(checkedUids);
+	const serverByUid = /* @__PURE__ */ new Map();
+	for (const s of serverStates) if (checkedSet.has(s.uid)) serverByUid.set(s.uid, s);
+	const effectiveSorting = getEffectiveServerSorting(account.serverSorting);
+	let updatedCount = 0;
+	let removedCount = 0;
+	const removedIds = [];
+	let nextBaseline = null;
+	let changed = false;
+	const nextMessages = [];
+	for (const msg of messages) {
+		if (!messageBelongsToMailbox(msg.id, account.id, mailboxPath)) {
+			nextMessages.push(msg);
+			continue;
+		}
+		const uid = msg.id.slice(msg.id.lastIndexOf(isInboxPath(mailboxPath) ? "-" : "~") + 1);
+		if (!checkedSet.has(uid)) {
+			nextMessages.push(msg);
+			continue;
+		}
+		const base = state.baseline[msg.id];
+		if (Boolean(base && (msg.isRead !== base.isRead || msg.isStarred !== base.isStarred || msg.folder !== base.folder || base.category !== void 0 && msg.category !== base.category))) {
+			nextMessages.push(msg);
+			continue;
+		}
+		const server = serverByUid.get(uid);
+		if (!server) {
+			if (removeMissing) {
+				changed = true;
+				removedCount += 1;
+				removedIds.push(msg.id);
+				if (state.baseline[msg.id]) {
+					if (!nextBaseline) nextBaseline = { ...state.baseline };
+					delete nextBaseline[msg.id];
+				}
+				continue;
+			}
+			nextMessages.push(msg);
+			continue;
+		}
+		const serverCat = msg.folder === "inbox" ? detectCategoryFromKeywords(server.keywords, effectiveSorting.keywordMode) : null;
+		const nextRead = server.isRead;
+		const nextStarred = server.isStarred;
+		const nextCat = serverCat ?? msg.category;
+		const readChanged = msg.isRead !== nextRead;
+		const starChanged = msg.isStarred !== nextStarred;
+		const catChanged = serverCat !== null && msg.category !== serverCat;
+		const kwChanged = server.keywords !== void 0 && JSON.stringify(msg.serverKeywords ?? []) !== JSON.stringify(server.keywords);
+		if (readChanged || starChanged || catChanged || kwChanged) {
+			changed = true;
+			if (readChanged || starChanged || catChanged) updatedCount += 1;
+			const updatedMsg = {
+				...msg,
+				isRead: nextRead,
+				isStarred: nextStarred,
+				...catChanged ? {
+					category: nextCat,
+					smartCategory: nextCat,
+					categorySource: "manual",
+					categoryReason: effectiveSorting.keywordMode === "thunderbird" ? "Server-Markierung (Thunderbird)" : "Server-Markierung"
+				} : {},
+				...server.keywords !== void 0 ? { serverKeywords: server.keywords } : {}
+			};
+			nextMessages.push(updatedMsg);
+		} else nextMessages.push(msg);
+		if (!base || base.isRead !== nextRead || base.isStarred !== nextStarred || base.category !== nextCat) {
+			if (!nextBaseline) nextBaseline = { ...state.baseline };
+			nextBaseline[msg.id] = {
+				accountId: account.id,
+				path: mailboxPath,
+				uid,
+				folder: msg.folder,
+				isRead: nextRead,
+				isStarred: nextStarred,
+				category: nextCat
+			};
+		}
+	}
+	return {
+		messages: changed ? nextMessages : messages,
+		state: nextBaseline ? {
+			...state,
+			baseline: nextBaseline
+		} : state,
+		updatedCount,
+		removedCount,
+		removedIds
+	};
+}
+/** Guards automatic sync on app open / foreground resume against offline or duplicate runs. */
+function shouldAutoSyncOnOpen(params) {
+	if (!params.vaultReady || params.enabledAccountCount <= 0 || params.isSyncing) return false;
+	if (params.online === false) return false;
+	const now = params.nowMs ?? Date.now();
+	const minInterval = params.minIntervalMs ?? 6e4;
+	if (params.lastAutoSyncAtMs > 0 && now - params.lastAutoSyncAtMs < minInterval) return false;
+	return true;
+}
+// src/lib/threads.ts
+var REPLY_PREFIX_RE = /^(?:\s*(?:re|aw|antw|antwort|fwd|fw|wg|tr|r)\s*(?:\[\d+\])?\s*:\s*)+/i;
+var LEADING_TAG_RE = /^\s*\[[^\[\]]{1,24}\]\s*/;
+/**
+* Strips repeated reply/forward prefixes and normalizes whitespace & casing so
+* related emails can be grouped into conversations without server threading headers.
+*/
+function normalizeThreadSubject(rawSubject) {
+	let s = rawSubject.trim();
+	for (let i = 0; i < 6; i += 1) {
+		const prev = s;
+		s = s.replace(REPLY_PREFIX_RE, "").trim();
+		if (s.startsWith("[") && LEADING_TAG_RE.test(s)) s = s.replace(LEADING_TAG_RE, "").trim();
+		if (s === prev) break;
+	}
+	return s.replace(/\s+/g, " ").trim().toLowerCase();
+}
+var GENERIC_SUBJECTS = /* @__PURE__ */ new Set([
+	"",
+	"(ohne betreff)",
+	"ohne betreff",
+	"hallo",
+	"hi",
+	"test",
+	"info",
+	"frage",
+	"rechnung",
+	"newsletter",
+	"update",
+	"erinnerung"
+]);
+/** Computes a stable conversation key for a message, or null if it should stay standalone. */
+function getThreadKey(message) {
+	const norm = normalizeThreadSubject(message.subject);
+	if (norm.length < 4 || GENERIC_SUBJECTS.has(norm)) return null;
+	return `${message.accountId}::${norm}`;
+}
+/**
+* Groups visible messages sharing the same account and normalized subject into
+* conversation threads while preserving the original list sort order.
+*/
+function groupMessagesIntoThreads(messages) {
+	const groups = [];
+	const byKey = /* @__PURE__ */ new Map();
+	for (const msg of messages) {
+		const key = getThreadKey(msg);
+		if (!key) {
+			groups.push({
+				key: `solo::${msg.id}`,
+				accountId: msg.accountId,
+				subject: msg.subject,
+				latest: msg,
+				messages: [msg],
+				olderMessages: [],
+				totalCount: 1,
+				unreadCount: msg.isRead ? 0 : 1,
+				hasAttachments: msg.attachments.length > 0,
+				hasStarred: msg.isStarred
+			});
+			continue;
+		}
+		const existing = byKey.get(key);
+		if (!existing) {
+			const group = {
+				key,
+				accountId: msg.accountId,
+				subject: msg.subject,
+				latest: msg,
+				messages: [msg],
+				olderMessages: [],
+				totalCount: 1,
+				unreadCount: msg.isRead ? 0 : 1,
+				hasAttachments: msg.attachments.length > 0,
+				hasStarred: msg.isStarred
+			};
+			byKey.set(key, group);
+			groups.push(group);
+		} else {
+			existing.messages.push(msg);
+			existing.totalCount += 1;
+			if (!msg.isRead) existing.unreadCount += 1;
+			if (msg.attachments.length > 0) existing.hasAttachments = true;
+			if (msg.isStarred) existing.hasStarred = true;
+		}
+	}
+	for (const g of groups) if (g.messages.length > 1) {
+		g.messages.sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt));
+		g.latest = g.messages[0];
+		g.olderMessages = g.messages.slice(1).reverse();
+	}
+	return groups;
+}
+/**
+* Returns other messages from the same conversation across ALL folders (e.g.
+* including your own sent replies) sorted chronologically oldest-first.
+*/
+function getRelatedThreadMessages(target, allMessages) {
+	const key = getThreadKey(target);
+	if (!key) return [];
+	const related = allMessages.filter((m) => m.id !== target.id && m.folder !== "trash" && m.folder !== "spam" && getThreadKey(m) === key);
+	related.sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt));
+	return related;
+}
+// src/lib/filterViews.ts
+/** Topic views that added little next to "Relevant"; still available in the settings. */
+var RETIRED_DEFAULT_VIEWS = [
+	"priority",
+	"newsletter",
+	"events",
+	"orders"
+];
+/** One-time cleanup of stored settings; later choices of the user are kept. */
+function simplifyStoredViews(visibleViews, revision) {
+	return {
+		visibleViews: (revision ?? 0) >= 1 ? visibleViews : visibleViews.filter((v) => !RETIRED_DEFAULT_VIEWS.includes(v)),
+		viewsRevision: 1
+	};
+}
+/** Empty views are hidden, except the one currently open. */
+function viewsWithContent(views, counts, active) {
+	return views.filter((v) => v === active || (counts[v] || 0) > 0);
+}
+// src/lib/bulkActions.ts
+function change(m, action) {
+	switch (action) {
+		case "read": return {
+			...m,
+			isRead: true
+		};
+		case "unread": return {
+			...m,
+			isRead: false
+		};
+		case "star": return {
+			...m,
+			isStarred: true
+		};
+		case "unstar": return {
+			...m,
+			isStarred: false
+		};
+		case "archive": return {
+			...m,
+			folder: "archive",
+			snoozedUntil: void 0
+		};
+		case "delete": return {
+			...m,
+			folder: "trash",
+			snoozedUntil: void 0
+		};
+		case "spam": return {
+			...m,
+			folder: "spam",
+			snoozedUntil: void 0
+		};
+		case "inbox": return {
+			...m,
+			folder: "inbox",
+			snoozedUntil: void 0
+		};
+		case "relevant":
+		case "other": return {
+			...m,
+			category: action,
+			smartCategory: action,
+			categorySource: "manual",
+			categoryReason: "Mehrfachauswahl"
+		};
+	}
+}
+function applyBulkAction(messages, ids, action) {
+	return messages.map((m) => ids.has(m.id) ? change(m, action) : m);
+}
+/** Undo: puts the remembered versions back, leaving all other mails as they are now. */
+function restoreMessages(current, before) {
+	const previous = new Map(before.map((m) => [m.id, m]));
+	return current.map((m) => previous.get(m.id) ?? m);
+}
+// src/lib/learnedFilters.ts
+/** categoryReason values written by the app when the USER moved a mail. */
+var USER_MOVE_REASONS = /* @__PURE__ */ new Set(["Manuell verschoben", "Mehrfachauswahl"]);
+/** Own folder of a matching domain rule, so that a learned sender rule does not hide it. */
+function domainFolder(rules, sender) {
+	const domain = sender.split("@")[1] ?? "";
+	return rules.find((r) => {
+		const pattern = r.pattern.toLowerCase();
+		return r.enabled && r.matchType === "domain" && r.actions?.serverFolder && (domain === pattern || domain.endsWith(`.${pattern}`));
+	})?.actions?.serverFolder;
+}
+function deriveSenderRules(messages, rules, now = Date.now()) {
+	const choices = /* @__PURE__ */ new Map();
+	for (const m of messages) {
+		if (m.folder === "sent" || m.folder === "drafts") continue;
+		if (m.categorySource !== "manual" || !USER_MOVE_REASONS.has(m.categoryReason)) continue;
+		const sender = m.fromEmail.trim().toLowerCase();
+		if (!sender) continue;
+		const entry = choices.get(sender) ?? {
+			name: m.fromName || sender,
+			targets: /* @__PURE__ */ new Set()
+		};
+		entry.targets.add(m.category);
+		choices.set(sender, entry);
+	}
+	let next = rules;
+	let added = 0;
+	let conflicts = 0;
+	for (const [sender, { name, targets }] of choices) {
+		if (targets.size > 1) {
+			conflicts += 1;
+			continue;
+		}
+		const target = [...targets][0];
+		const isSenderRule = (r) => r.matchType === "sender" && r.pattern.toLowerCase() === sender;
+		const existing = next.find(isSenderRule);
+		if (existing && existing.enabled && existing.targetCategory === target) continue;
+		added += 1;
+		next = [{
+			id: `rule-${now}-${added}`,
+			name: `Absender: ${name}`,
+			enabled: true,
+			matchMode: "all",
+			matchType: "sender",
+			pattern: sender,
+			targetCategory: target,
+			conditions: [{
+				id: `c-${now}-${added}`,
+				field: "sender",
+				operator: "equals",
+				value: sender
+			}],
+			actions: {
+				...existing?.actions,
+				smartCategory: target,
+				serverFolder: existing?.actions?.serverFolder ?? domainFolder(rules, sender)
+			},
+			createdAt: new Date(now).toISOString(),
+			hitCount: 0
+		}, ...next.filter((r) => !isSenderRule(r))];
+	}
+	return {
+		rules: next,
+		added,
+		conflicts
+	};
+}
+/** Number of mails whose tab or folder differs between two versions of the list. */
+function countMovedMessages(before, after) {
+	const previous = new Map(before.map((m) => [m.id, m]));
+	return after.reduce((sum, m) => {
+		const old = previous.get(m.id);
+		return old && (old.category !== m.category || old.folder !== m.folder) ? sum + 1 : sum;
+	}, 0);
 }
 // src/hooks/useOnlineStatus.ts
 function useOnlineStatus() {
@@ -23460,7 +24996,7 @@ function nextMondayMorning() {
 	d.setHours(8, 0, 0, 0);
 	return d.toISOString();
 }
-var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistantEnabled, isDarkMode = false, onBack, onToggleStar, onToggleRead, onArchive, onDelete, onRestore, onMoveCategory, onSetSenderDisposition, onSnooze, onScheduleFollowUp, onReply, onQuickReply }) => {
+var ReadingPane = ({ message, account, isVip, threadMessages = [], canReplyAll = false, isLoadingFull = false, downloadingAttachmentId = null, blockExternalImages, localAssistantEnabled, isDarkMode = false, onBack, onToggleStar, onToggleRead, onArchive, onDelete, onRestore, onMoveCategory, onSetSenderDisposition, onSnooze, onScheduleFollowUp, onReply, onQuickReply, onLoadFullMessage, onDownloadAttachment }) => {
 	const [replyText, setReplyText] = import_react.useState("");
 	const [showThread, setShowThread] = import_react.useState(false);
 	const [activeAttachment, setActiveAttachment] = import_react.useState(null);
@@ -24038,6 +25574,7 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 										children: [
 											"An ",
 											message.toEmail,
+											message.cc ? ` · Cc ${message.cc}` : "",
 											" · ",
 											formatFullDateTime(message.receivedAt)
 										]
@@ -24101,16 +25638,19 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 								]
 							})]
 						}),
-						message.thread && message.thread.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						(message.thread && message.thread.length > 0 || threadMessages.length > 0) && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "mt-5",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								onClick: () => setShowThread((v) => !v),
-								className: "inline-flex items-center gap-1.5 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer",
-								children: [showThread ? /* @__PURE__ */ import_jsx_runtime.jsx(ChevronUp, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: showThread ? "Vorherige Nachricht ausblenden" : `${message.thread.length} vorherige Nachricht anzeigen` })]
-							}), showThread && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							children: [(() => {
+								const totalPrior = (message.thread?.length ?? 0) + threadMessages.length;
+								return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: () => setShowThread((v) => !v),
+									className: "inline-flex items-center gap-1.5 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer",
+									children: [showThread ? /* @__PURE__ */ import_jsx_runtime.jsx(ChevronUp, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: showThread ? "Verlauf ausblenden" : `${totalPrior} weitere ${totalPrior === 1 ? "Nachricht" : "Nachrichten"} in dieser Unterhaltung` })]
+								});
+							})(), showThread && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 								className: "mt-3 space-y-3",
-								children: message.thread.map((item) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								children: [message.thread?.map((item) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4 text-sm text-[var(--md-text-secondary)]",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 										className: "flex items-center justify-between gap-2 text-xs text-[var(--md-text-muted)]",
@@ -24122,7 +25662,19 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 										className: "mt-2 whitespace-pre-line leading-relaxed",
 										children: item.body
 									})]
-								}, item.id))
+								}, item.id)), threadMessages.map((item) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "rounded-2xl bg-[var(--md-surface-subtle)] p-4 text-sm text-[var(--md-text-secondary)] border border-[var(--md-outline)]",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-text-muted)]",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "font-medium text-[var(--md-text)]",
+											children: item.folder === "sent" ? `Gesendet an ${item.toEmail}` : item.fromName
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: formatFullDateTime(item.receivedAt) })]
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "mt-2 whitespace-pre-line leading-relaxed line-clamp-12",
+										children: item.body
+									})]
+								}, item.id))]
 							})]
 						}),
 						renderedHtmlDoc && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -24168,6 +25720,16 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 								children: message.body
 							})]
 						}),
+						message.bodyTruncated && onLoadFullMessage && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mt-5 rounded-2xl bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--md-text-secondary)]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Diese Nachricht ist sehr groß und wurde beim Abruf gekürzt." }), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								disabled: isLoadingFull,
+								onClick: onLoadFullMessage,
+								className: "min-h-[34px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-3.5 font-semibold hover:opacity-90 disabled:opacity-60 cursor-pointer whitespace-nowrap",
+								children: isLoadingFull ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Lädt…" })] }) : /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Vollständig laden" })
+							})]
+						}),
 						message.attachments.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "mt-8 pt-5 border-t border-[var(--md-outline)]",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -24181,23 +25743,36 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 								className: "flex flex-wrap gap-3",
 								children: message.attachments.map((att) => {
 									const safety = isRiskyAttachment(att);
-									return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: () => setActiveAttachment(att),
-										className: "flex items-center gap-3 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] px-4 py-3 text-left transition cursor-pointer",
-										children: [safety.risky ? /* @__PURE__ */ import_jsx_runtime.jsx(ShieldExclamationPoint, { className: "h-5 w-5 text-amber-600 shrink-0" }) : /* @__PURE__ */ import_jsx_runtime.jsx(FileText, { className: "h-5 w-5 text-[var(--md-primary)] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "min-w-0",
-											children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-												className: "text-sm font-medium text-[var(--md-text)] truncate max-w-[200px]",
-												children: att.name
-											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-												className: "text-xs text-[var(--md-text-muted)] tabular-nums",
-												children: [
-													att.sizeLabel,
-													" · ",
-													safety.risky ? "Vorsicht prüfen" : "Vorschau öffnen"
-												]
+									const canDownload = Boolean(onDownloadAttachment) && (att.partIndex !== void 0 || Boolean(att.downloadBase64));
+									const isDownloading = downloadingAttachmentId === att.id;
+									return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-center gap-2 rounded-2xl bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] pl-3.5 pr-2 py-2.5 max-w-full",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => setActiveAttachment(att),
+											className: "flex items-center gap-2.5 text-left cursor-pointer min-w-0",
+											children: [safety.risky ? /* @__PURE__ */ import_jsx_runtime.jsx(ShieldExclamationPoint, { className: "h-5 w-5 text-amber-600 shrink-0" }) : /* @__PURE__ */ import_jsx_runtime.jsx(FileText, { className: "h-5 w-5 text-[var(--md-primary)] shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "min-w-0",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+													className: "text-sm font-medium text-[var(--md-text)] truncate max-w-[190px]",
+													children: att.name
+												}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+													className: "text-xs text-[var(--md-text-muted)] tabular-nums",
+													children: [
+														att.sizeLabel,
+														" · ",
+														safety.risky ? "Vorsicht prüfen" : "Details"
+													]
+												})]
 											})]
+										}), canDownload && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											disabled: isDownloading,
+											onClick: () => onDownloadAttachment?.(att),
+											"aria-label": `${att.name} herunterladen`,
+											title: "Herunterladen",
+											className: "h-9 w-9 shrink-0 flex items-center justify-center rounded-full bg-[var(--md-surface)] hover:bg-[var(--md-primary-container)] text-[var(--md-text-secondary)] hover:text-[var(--md-on-primary-container)] transition cursor-pointer disabled:opacity-50",
+											children: isDownloading ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-4 w-4" })
 										})]
 									}, att.id);
 								})
@@ -24205,17 +25780,26 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "mt-8 flex flex-wrap items-center gap-2.5",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								onClick: () => onReply("reply"),
-								className: "min-h-[42px] inline-flex items-center gap-2 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-5 text-sm font-medium hover:opacity-90 active:scale-[0.98] transition cursor-pointer",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Reply, { className: "h-4 w-4" }), "Antworten"]
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								onClick: () => onReply("forward"),
-								className: "min-h-[42px] inline-flex items-center gap-2 rounded-full border border-[var(--md-outline-strong)] text-[var(--md-text)] px-5 text-sm font-medium hover:bg-[var(--md-surface-subtle)] active:scale-[0.98] transition cursor-pointer",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Forward, { className: "h-4 w-4" }), "Weiterleiten"]
-							})]
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: () => onReply("reply"),
+									className: "min-h-[42px] inline-flex items-center gap-2 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-5 text-sm font-medium hover:opacity-90 active:scale-[0.98] transition cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Reply, { className: "h-4 w-4" }), "Antworten"]
+								}),
+								canReplyAll && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: () => onReply("replyAll"),
+									className: "min-h-[42px] inline-flex items-center gap-2 rounded-full border border-[var(--md-outline-strong)] text-[var(--md-text)] px-5 text-sm font-medium hover:bg-[var(--md-surface-subtle)] active:scale-[0.98] transition cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(ReplyAll, { className: "h-4 w-4" }), "Allen antworten"]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: () => onReply("forward"),
+									className: "min-h-[42px] inline-flex items-center gap-2 rounded-full border border-[var(--md-outline-strong)] text-[var(--md-text)] px-5 text-sm font-medium hover:bg-[var(--md-surface-subtle)] active:scale-[0.98] transition cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Forward, { className: "h-4 w-4" }), "Weiterleiten"]
+								})
+							]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("form", {
 							onSubmit: handleSendQuickReply,
@@ -24363,11 +25947,20 @@ var ReadingPane = ({ message, account, isVip, blockExternalImages, localAssistan
 							className: "mt-4 rounded-2xl bg-[var(--md-surface-subtle)] p-4 text-sm text-[var(--md-text-secondary)] whitespace-pre-line font-mono leading-relaxed",
 							children: activeAttachment.previewText || "Keine Textvorschau für diese Datei verfügbar."
 						}),
-						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-							type: "button",
-							onClick: () => setActiveAttachment(null),
-							className: "mt-5 w-full min-h-[44px] rounded-full bg-[var(--md-primary-container)] text-sm font-medium text-[var(--md-on-primary-container)] cursor-pointer",
-							children: "Schließen"
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mt-5 flex items-center gap-2.5",
+							children: [onDownloadAttachment && (activeAttachment.partIndex !== void 0 || Boolean(activeAttachment.downloadBase64)) && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								disabled: downloadingAttachmentId === activeAttachment.id,
+								onClick: () => onDownloadAttachment(activeAttachment),
+								className: "flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-[var(--md-primary)] text-sm font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] disabled:opacity-60 cursor-pointer",
+								children: downloadingAttachmentId === activeAttachment.id ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-4 w-4 animate-spin" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Lädt…" })] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Herunterladen" })] })
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => setActiveAttachment(null),
+								className: "flex-1 min-h-[44px] rounded-full bg-[var(--md-primary-container)] text-sm font-medium text-[var(--md-on-primary-container)] cursor-pointer",
+								children: "Schließen"
+							})]
 						})
 					]
 				})
@@ -24524,7 +26117,7 @@ var BOOLEAN_FIELDS = /* @__PURE__ */ new Set([
 	"isNewsletter",
 	"isVip"
 ]);
-var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInboxEnabled, relevantCount, otherCount, onChangeSensitivity, onToggleFocusedInbox, onAddRule, onToggleRule, onDeleteRule, onApplyAllRules, onAcceptSuggestion, onDismissSuggestion, onUpdateSenderDisposition }) => {
+var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInboxEnabled, relevantCount, otherCount, onChangeSensitivity, onToggleFocusedInbox, onAddRule, onToggleRule, onDeleteRule, onApplyAllRules, onAcceptSuggestion, onDismissSuggestion, onUpdateSenderDisposition, accounts, onCreateFolder }) => {
 	const [ruleName, setRuleName] = import_react.useState("");
 	const [matchMode, setMatchMode] = import_react.useState("all");
 	const [conditions, setConditions] = import_react.useState([{
@@ -24535,6 +26128,8 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 	}]);
 	const [targetSmart, setTargetSmart] = import_react.useState("orders");
 	const [targetFolder, setTargetFolder] = import_react.useState("");
+	const [serverFolder, setServerFolder] = import_react.useState("");
+	const ownFolders = import_react.useMemo(() => ownFolderOptions(accounts), [accounts]);
 	const [markRead, setMarkRead] = import_react.useState(false);
 	const [markStarred, setMarkStarred] = import_react.useState(false);
 	const [actionLabel, setActionLabel] = import_react.useState("");
@@ -24600,6 +26195,7 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 			actions: {
 				smartCategory: targetSmart,
 				targetFolder: targetFolder || void 0,
+				serverFolder: serverFolder || void 0,
 				markRead: markRead || void 0,
 				markStarred: markStarred || void 0,
 				label: actionLabel.trim() || void 0
@@ -24613,6 +26209,7 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 			value: ""
 		}]);
 		setTargetFolder("");
+		setServerFolder("");
 		setMarkRead(false);
 		setMarkStarred(false);
 		setActionLabel("");
@@ -24914,8 +26511,14 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 													}, k))
 												}),
 												/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
-													value: targetFolder,
-													onChange: (e) => setTargetFolder(e.target.value),
+													value: serverFolder ? `own:${serverFolder}` : targetFolder,
+													"aria-label": "Zielordner",
+													onChange: (e) => {
+														const value = e.target.value;
+														const own = value.startsWith("own:");
+														setServerFolder(own ? value.slice(4) : "");
+														setTargetFolder(own ? "" : value);
+													},
 													className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none",
 													children: [
 														/* @__PURE__ */ import_jsx_runtime.jsx("option", {
@@ -24937,6 +26540,14 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 															value: "spam",
 															className: "bg-[var(--md-surface)]",
 															children: "In Spam"
+														}),
+														ownFolders.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("optgroup", {
+															label: "Eigene Ordner im Postfach",
+															children: ownFolders.map((f) => /* @__PURE__ */ import_jsx_runtime.jsxs("option", {
+																value: `own:${f.path}`,
+																className: "bg-[var(--md-surface)]",
+																children: ["Ordner: ", f.name]
+															}, f.path))
 														})
 													]
 												}),
@@ -24948,6 +26559,14 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 													className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-xs text-[var(--md-text)] focus:outline-none"
 												})
 											]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx(NewFolderForm, {
+											accounts,
+											onCreate: onCreateFolder,
+											onCreated: (path) => {
+												setServerFolder(path);
+												setTargetFolder("");
+											}
 										}),
 										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 											className: "flex flex-wrap items-center justify-between gap-3",
@@ -25273,17 +26892,14 @@ var DEFAULT_SETTINGS = {
 	followUpDays: 3,
 	visibleViews: [
 		"relevant",
-		"priority",
 		"other",
 		"needs_reply",
-		"orders",
-		"events",
-		"newsletter",
 		"attachments",
 		"snoozed",
 		"follow_ups"
 	],
-	viewOrder: DEFAULT_VIEW_ORDER
+	viewOrder: DEFAULT_VIEW_ORDER,
+	viewsRevision: 1
 };
 minsAgo(2), minsAgo(1), minsAgo(11);
 var INITIAL_SENDERS = [{
@@ -25991,17 +27607,26 @@ var SettingsView = ({ settings, notificationPermission, systemPermissions, onUpd
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "pt-2 border-t border-[var(--md-outline)] divide-y divide-[var(--md-outline)]",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
-								title: "Kontakt-Avatare anzeigen",
-								description: "Rundes Initialen-Symbol links neben jeder Nachricht.",
-								checked: settings.showAvatars,
-								onChange: (v) => onUpdate({ showAvatars: v })
-							}), /* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
-								title: "Sortiergrund in der Liste zeigen",
-								description: "Zeigt dezent an, warum eine Mail in einer Kategorie liegt.",
-								checked: settings.showCategoryReason,
-								onChange: (v) => onUpdate({ showCategoryReason: v })
-							})]
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
+									title: "Kontakt-Avatare anzeigen",
+									description: "Rundes Initialen-Symbol links neben jeder Nachricht.",
+									checked: settings.showAvatars,
+									onChange: (v) => onUpdate({ showAvatars: v })
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
+									title: "Sortiergrund in der Liste zeigen",
+									description: "Zeigt dezent an, warum eine Mail in einer Kategorie liegt.",
+									checked: settings.showCategoryReason,
+									onChange: (v) => onUpdate({ showCategoryReason: v })
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
+									title: "Unterhaltungen gruppieren",
+									description: "Fasst zusammengehörige Nachrichten desselben Kontos mit gleichem Betreff als Gesprächsfaden zusammen.",
+									checked: settings.threadConversations !== false,
+									onChange: (v) => onUpdate({ threadConversations: v })
+								})
+							]
 						})
 					]
 				}),
@@ -26224,6 +27849,37 @@ var SettingsView = ({ settings, notificationPermission, systemPermissions, onUpd
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "pt-2 border-t border-[var(--md-outline)] divide-y divide-[var(--md-outline)]",
 							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
+									title: "Automatischer Abruf im Hintergrund",
+									description: systemPermissions.isNativeAndroid ? "Prüft den Posteingang per Android-JobScheduler regelmäßig auf neue ungelesene Mails und benachrichtigt direkt." : "Prüft aktive Konten regelmäßig automatisch, solange die App geöffnet ist.",
+									checked: Boolean(settings.backgroundSyncEnabled),
+									onChange: (v) => onUpdate({ backgroundSyncEnabled: v })
+								}),
+								settings.backgroundSyncEnabled && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex flex-wrap items-center justify-between gap-3 py-3 text-xs text-[var(--md-text-secondary)]",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Prüfintervall" }), /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+										value: settings.backgroundSyncMinutes ?? 15,
+										onChange: (e) => onUpdate({ backgroundSyncMinutes: Number(e.target.value) }),
+										className: "min-h-[38px] rounded-2xl bg-[var(--md-surface-subtle)] px-3 text-xs font-medium text-[var(--md-text)] tabular-nums focus:outline-none cursor-pointer",
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+												value: 15,
+												className: "bg-[var(--md-surface)]",
+												children: "Alle 15 Minuten"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+												value: 30,
+												className: "bg-[var(--md-surface)]",
+												children: "Alle 30 Minuten"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+												value: 60,
+												className: "bg-[var(--md-surface)]",
+												children: "Stündlich (60 Min.)"
+											})
+										]
+									})]
+								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx(ToggleRow, {
 									title: "Nachrichtenvorschau anzeigen",
 									description: "Zeigt Absender und Betreff auf dem Sperrbildschirm.",
@@ -26554,7 +28210,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-D7pkycAx.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-Cuv8rjnK.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokusmail_mail";
 var channelInitialized = false;
@@ -26857,6 +28513,8 @@ var FOLDER_ITEMS = [
 var VIEW_LABELS = new Map(ALL_SMART_VIEWS.map((v) => [v.id, v.label]));
 var PRIMARY_TAB_VIEWS = /* @__PURE__ */ new Set(["relevant", "other"]);
 var IS_BUILT_APP = true;
+/** Minimum time the start animation stays on screen. */
+var BOOT_MIN_VISIBLE_MS = 2500;
 var DEFAULT_ACCOUNTS = [];
 var DEFAULT_MESSAGES = [];
 var DEFAULT_RULES = [];
@@ -26874,6 +28532,7 @@ function getMsgTimestamp(m) {
 }
 function App() {
 	const [vaultReady, setVaultReady] = import_react.useState(false);
+	const [bootFailed, setBootFailed] = import_react.useState(false);
 	const [accounts, setAccounts] = import_react.useState(DEFAULT_ACCOUNTS);
 	const [messages, setMessages] = import_react.useState(DEFAULT_MESSAGES);
 	const [rules, setRules] = import_react.useState(DEFAULT_RULES);
@@ -26902,6 +28561,9 @@ function App() {
 	const [dragOverFolder, setDragOverFolder] = import_react.useState(null);
 	const [mobileDrawerOpen, setMobileDrawerOpen] = import_react.useState(false);
 	const [isSyncing, setIsSyncing] = import_react.useState(false);
+	const [isLoadingFull, setIsLoadingFull] = import_react.useState(false);
+	const [downloadingAttachmentId, setDownloadingAttachmentId] = import_react.useState(null);
+	const [serverSearchBusy, setServerSearchBusy] = import_react.useState(false);
 	const [syncProgress, setSyncProgress] = import_react.useState(null);
 	const [visibleLimit, setVisibleLimit] = import_react.useState(50);
 	const [selectedHtmlBody, setSelectedHtmlBody] = import_react.useState(null);
@@ -26928,6 +28590,9 @@ function App() {
 	const messagesSaveTimerRef = import_react.useRef(null);
 	const searchInputRef = import_react.useRef(null);
 	const syncInFlightRef = import_react.useRef(false);
+	const lastAutoSyncAtRef = import_react.useRef(0);
+	const autoSyncStartedRef = import_react.useRef(false);
+	const syncAccountsRef = import_react.useRef(null);
 	const notifiedIdsRef = import_react.useRef(/* @__PURE__ */ new Set());
 	const pendingSendTimerRef = import_react.useRef(null);
 	const serverSyncRef = import_react.useRef(EMPTY_SYNC_STATE);
@@ -26962,8 +28627,8 @@ function App() {
 			const loadedSettings = savedSettings ? {
 				...DEFAULT_SETTINGS,
 				...savedSettings,
-				visibleViews: savedSettings.visibleViews && savedSettings.visibleViews.length > 0 ? savedSettings.visibleViews : DEFAULT_SETTINGS.visibleViews,
-				viewOrder: savedSettings.viewOrder && savedSettings.viewOrder.length > 0 ? savedSettings.viewOrder : DEFAULT_SETTINGS.viewOrder
+				viewOrder: savedSettings.viewOrder && savedSettings.viewOrder.length > 0 ? savedSettings.viewOrder : DEFAULT_SETTINGS.viewOrder,
+				...simplifyStoredViews(savedSettings.visibleViews && savedSettings.visibleViews.length > 0 ? savedSettings.visibleViews : DEFAULT_SETTINGS.visibleViews, savedSettings.viewsRevision)
 			} : DEFAULT_SETTINGS;
 			const loadedRules = savedRules ?? DEFAULT_RULES;
 			const loadedSenders = savedSenders ?? DEFAULT_SENDERS;
@@ -26991,11 +28656,31 @@ function App() {
 			setMessages(lightMsgs);
 			if (savedSuggestions) setSuggestions(savedSuggestions);
 			setVaultReady(true);
-		}));
+		})).catch(() => {
+			if (active) setBootFailed(true);
+		});
 		return () => {
 			active = false;
 		};
 	}, []);
+	import_react.useEffect(() => {
+		const boot = document.getElementById("boot");
+		if (!boot) return;
+		if (bootFailed) {
+			boot.classList.add("boot-failed");
+			document.getElementById("boot-retry")?.addEventListener("click", () => window.location.reload());
+		} else if (vaultReady) {
+			let removeTimer;
+			const fadeTimer = window.setTimeout(() => {
+				boot.classList.add("boot-out");
+				removeTimer = window.setTimeout(() => boot.remove(), 300);
+			}, Math.max(0, BOOT_MIN_VISIBLE_MS - performance.now()));
+			return () => {
+				window.clearTimeout(fadeTimer);
+				window.clearTimeout(removeTimer);
+			};
+		}
+	}, [vaultReady, bootFailed]);
 	import_react.useEffect(() => {
 		if (!vaultReady) return;
 		saveEncrypted(STORAGE_KEYS.accounts, accounts);
@@ -27246,7 +28931,10 @@ function App() {
 		return () => window.clearInterval(timer);
 	}, [vaultReady, showToast]);
 	const reapplyRules = import_react.useCallback((nextMsgs, nextRules, sensitivity, nextSenders, applyFolderActions = false) => {
-		const res = applyRulesToMessages(nextMsgs, nextRules, sensitivity, nextSenders, { applyFolderActions });
+		const res = applyRulesToMessages(nextMsgs, nextRules, sensitivity, nextSenders, {
+			applyFolderActions,
+			accounts: accountsRef.current
+		});
 		setMessages(res.messages);
 		setRules(res.rules);
 	}, []);
@@ -27470,9 +29158,18 @@ function App() {
 		searchQuery,
 		hasActiveFilters
 	]);
-	const groupedMessages = import_react.useMemo(() => {
+	const { groupedMessages, threadMetaById, threadDisplayCount } = import_react.useMemo(() => {
+		const meta = /* @__PURE__ */ new Map();
+		let orderedList = visibleMessages;
+		if (settings.threadConversations !== false) orderedList = groupMessagesIntoThreads(visibleMessages).map((g) => {
+			if (g.totalCount > 1) meta.set(g.latest.id, {
+				count: g.totalCount,
+				unreadCount: g.unreadCount
+			});
+			return g.latest;
+		});
 		const groups = [];
-		const slice = visibleMessages.slice(0, visibleLimit);
+		const slice = orderedList.slice(0, visibleLimit);
 		for (const msg of slice) {
 			const label = getDateGroupLabel(msg.receivedAt);
 			const last = groups[groups.length - 1];
@@ -27482,9 +29179,28 @@ function App() {
 				items: [msg]
 			});
 		}
-		return groups;
-	}, [visibleMessages, visibleLimit]);
+		return {
+			groupedMessages: groups,
+			threadMetaById: meta,
+			threadDisplayCount: orderedList.length
+		};
+	}, [
+		visibleMessages,
+		visibleLimit,
+		settings.threadConversations
+	]);
+	const contacts = import_react.useMemo(() => extractContacts(messages, accounts), [messages, accounts]);
 	const rawSelectedMessage = import_react.useMemo(() => messages.find((m) => m.id === selectedMailId) || null, [messages, selectedMailId]);
+	const selectedThreadMessages = import_react.useMemo(() => rawSelectedMessage && settings.threadConversations !== false ? getRelatedThreadMessages(rawSelectedMessage, messages) : [], [
+		rawSelectedMessage,
+		messages,
+		settings.threadConversations
+	]);
+	const canReplyAll = import_react.useMemo(() => {
+		if (!rawSelectedMessage) return false;
+		const acc = accountMap.get(rawSelectedMessage.accountId);
+		return hasReplyAllRecipients(rawSelectedMessage, acc?.email || "");
+	}, [rawSelectedMessage, accountMap]);
 	import_react.useEffect(() => {
 		if (!rawSelectedMessage || rawSelectedMessage.bodyHtml || !rawSelectedMessage.hasHtmlBody) return;
 		let active = true;
@@ -27827,48 +29543,37 @@ function App() {
 	const clearSelection = () => setSelectedIds(/* @__PURE__ */ new Set());
 	const handleBulkAction = (action) => {
 		if (selectedIds.size === 0) return;
-		const count = selectedIds.size;
-		setMessages((prev) => prev.map((m) => {
-			if (!selectedIds.has(m.id)) return m;
-			switch (action) {
-				case "read": return {
-					...m,
-					isRead: true
-				};
-				case "star": return {
-					...m,
-					isStarred: true
-				};
-				case "archive": return {
-					...m,
-					folder: "archive",
-					snoozedUntil: void 0
-				};
-				case "delete": return {
-					...m,
-					folder: "trash",
-					snoozedUntil: void 0
-				};
-				case "relevant": return {
-					...m,
-					category: "relevant",
-					smartCategory: "relevant",
-					categorySource: "manual",
-					categoryReason: "Mehrfachauswahl"
-				};
-				case "other": return {
-					...m,
-					category: "other",
-					smartCategory: "other",
-					categorySource: "manual",
-					categoryReason: "Mehrfachauswahl"
-				};
-				default: return m;
-			}
-		}));
-		if (selectedMailId && selectedIds.has(selectedMailId) && (action === "archive" || action === "delete")) setSelectedMailId(null);
+		const ids = selectedIds;
+		const before = messages.filter((m) => ids.has(m.id));
+		setMessages((prev) => applyBulkAction(prev, ids, action));
+		const leavesList = [
+			"archive",
+			"delete",
+			"spam",
+			"inbox"
+		].includes(action);
+		if (selectedMailId && ids.has(selectedMailId) && leavesList) setSelectedMailId(null);
 		clearSelection();
-		showToast({ title: `${count} Nachrichten aktualisiert` });
+		showToast({
+			title: `${before.length} Nachrichten aktualisiert`,
+			actionLabel: "Rückgängig",
+			onAction: () => {
+				setMessages((prev) => restoreMessages(prev, before));
+				setToast(null);
+			}
+		});
+	};
+	/** Permanently deletes the selection (only offered inside the trash). */
+	const handleBulkDeleteForever = () => {
+		const ids = selectedIds;
+		if (ids.size === 0) return;
+		if (!window.confirm(`${ids.size} Nachrichten endgültig löschen? Das lässt sich nicht rückgängig machen.`)) return;
+		for (const id of ids) serverSyncRef.current = addDeleteIntent(serverSyncRef.current, id);
+		saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current);
+		setMessages((prev) => prev.filter((m) => !ids.has(m.id)));
+		if (selectedMailId && ids.has(selectedMailId)) setSelectedMailId(null);
+		clearSelection();
+		showToast({ title: `${ids.size} Nachrichten endgültig gelöscht` });
 	};
 	const openCompose = import_react.useCallback((draft) => {
 		if (accounts.length === 0) {
@@ -27884,9 +29589,11 @@ function App() {
 			accountId: draft?.accountId || fallbackAcc,
 			to: draft?.to || "",
 			cc: draft?.cc || "",
+			bcc: draft?.bcc || void 0,
 			subject: draft?.subject || "",
 			body: draft?.body || "",
-			draftId: draft?.draftId
+			draftId: draft?.draftId,
+			attachments: draft?.attachments
 		});
 		setComposeOpen(true);
 	}, [
@@ -27923,7 +29630,12 @@ function App() {
 				bcc: draft.bcc || void 0,
 				replyTo: acc.replyTo || void 0,
 				subject: draft.subject,
-				body: fullBody
+				body: fullBody,
+				attachments: draft.attachments?.map((a) => ({
+					name: a.name,
+					mimeType: a.mimeType,
+					contentBase64: a.contentBase64
+				}))
 			});
 			if (!sendRes.ok) {
 				showToast({
@@ -27945,6 +29657,14 @@ function App() {
 			setComposeOpen(true);
 			return;
 		}
+		const savedAttachments = (draft.attachments || []).map((a) => ({
+			id: a.id,
+			name: a.name,
+			mimeType: a.mimeType,
+			sizeBytes: a.sizeBytes,
+			sizeLabel: formatBytesLabel(a.sizeBytes),
+			downloadBase64: a.contentBase64
+		}));
 		const newMsg = {
 			id: `sent-${Date.now()}`,
 			accountId: acc.id,
@@ -27968,7 +29688,7 @@ function App() {
 			categorySource: "manual",
 			isRead: true,
 			isStarred: false,
-			attachments: []
+			attachments: savedAttachments
 		};
 		const recipientLower = draft.to.toLowerCase().trim();
 		setMessages((prev) => [newMsg, ...prev.filter((m) => draft.draftId ? m.id !== draft.draftId : true).map((m) => m.fromEmail.toLowerCase() === recipientLower && m.folder === "inbox" && m.needsReply ? {
@@ -28119,6 +29839,281 @@ function App() {
 			description: `An ${selectedMessage.fromName}`
 		});
 	};
+	const mapParsedAttachments = (msgId, mailboxPath, uid, items) => (items || []).map((att) => ({
+		id: `${msgId}-att-${att.partIndex}`,
+		name: att.name,
+		mimeType: att.mimeType,
+		sizeLabel: att.sizeLabel,
+		sizeBytes: att.sizeBytes,
+		partIndex: att.partIndex,
+		mailboxPath,
+		uid,
+		...att.contentBase64 ? { downloadBase64: att.contentBase64 } : {}
+	}));
+	const triggerBlobDownload = (base64, filename, mimeType) => {
+		const cleanB64 = base64.replace(/\s+/g, "");
+		const binary = atob(cleanB64);
+		const bytes = new Uint8Array(binary.length);
+		for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+		const blob = new Blob([bytes], { type: mimeType || "application/octet-stream" });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement("a");
+		a.href = url;
+		a.download = filename || "anhang";
+		a.rel = "noopener";
+		document.body.appendChild(a);
+		a.click();
+		a.remove();
+		window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+	};
+	const handleLoadFullMessage = async () => {
+		if (!selectedMessage || isLoadingFull) return;
+		const loc = locateMessage(selectedMessage.id, accounts);
+		if (!loc) {
+			showToast({
+				title: "Nachricht kann nicht nachgeladen werden",
+				description: "Keine Server-Zuordnung gefunden.",
+				tone: "warning"
+			});
+			return;
+		}
+		const creds = await loadAccountCredentials(loc.account.id);
+		if (!creds) {
+			showToast({
+				title: "Anmeldung erforderlich",
+				description: "Bitte hinterlege unter „Konten“ deine IMAP-Zugangsdaten.",
+				tone: "warning"
+			});
+			return;
+		}
+		setIsLoadingFull(true);
+		try {
+			const res = await fetchFullMessage({
+				imapHost: loc.account.imapHost,
+				imapPort: loc.account.imapPort,
+				username: creds.username,
+				password: creds.password,
+				mailbox: loc.path,
+				uid: loc.uid
+			});
+			if (!res.ok || !res.mail) {
+				showToast({
+					title: "Vollständiges Laden fehlgeschlagen",
+					description: res.message,
+					tone: "warning"
+				});
+				return;
+			}
+			const full = res.mail;
+			const mappedAtts = mapParsedAttachments(selectedMessage.id, loc.path, loc.uid, full.attachments);
+			if (full.bodyHtml) {
+				saveEncryptedHtmlBatch([{
+					id: selectedMessage.id,
+					html: full.bodyHtml
+				}]);
+				setSelectedHtmlBody({
+					id: selectedMessage.id,
+					html: full.bodyHtml
+				});
+			}
+			setMessages((prev) => prev.map((m) => m.id === selectedMessage.id ? {
+				...m,
+				body: full.body,
+				preview: full.body.replace(/\s+/g, " ").slice(0, 100),
+				hasHtmlBody: Boolean(full.bodyHtml || m.hasHtmlBody),
+				bodyTruncated: Boolean(full.bodyTruncated),
+				rawSizeBytes: full.rawSizeBytes,
+				attachments: mappedAtts.length > 0 ? mappedAtts : m.attachments
+			} : m));
+			showToast({
+				title: full.bodyTruncated ? "Größtenteils geladen" : "Vollständig geladen",
+				description: mappedAtts.length > 0 ? `${mappedAtts.length} ${mappedAtts.length === 1 ? "Anhang" : "Anhänge"} verfügbar.` : void 0
+			});
+		} finally {
+			setIsLoadingFull(false);
+		}
+	};
+	const handleDownloadAttachment = async (att) => {
+		if (!selectedMessage || downloadingAttachmentId) return;
+		if (att.downloadBase64) {
+			triggerBlobDownload(att.downloadBase64, att.name, att.mimeType);
+			return;
+		}
+		const loc = locateMessage(selectedMessage.id, accounts);
+		const mailboxPath = att.mailboxPath || loc?.path;
+		const uid = att.uid || loc?.uid;
+		const acc = loc?.account || accountMap.get(selectedMessage.accountId);
+		if (!acc || !mailboxPath || !uid || att.partIndex === void 0) {
+			showToast({
+				title: "Anhang nicht verfügbar",
+				description: "Keine Server-Referenz für diesen Anhang gespeichert.",
+				tone: "warning"
+			});
+			return;
+		}
+		const creds = await loadAccountCredentials(acc.id);
+		if (!creds) {
+			showToast({
+				title: "Anmeldung erforderlich",
+				description: "Bitte hinterlege unter „Konten“ deine IMAP-Zugangsdaten.",
+				tone: "warning"
+			});
+			return;
+		}
+		setDownloadingAttachmentId(att.id);
+		try {
+			const res = await fetchFullMessage({
+				imapHost: acc.imapHost,
+				imapPort: acc.imapPort,
+				username: creds.username,
+				password: creds.password,
+				mailbox: mailboxPath,
+				uid
+			});
+			if (!res.ok || !res.mail) {
+				showToast({
+					title: "Download fehlgeschlagen",
+					description: res.message,
+					tone: "warning"
+				});
+				return;
+			}
+			const mappedAtts = mapParsedAttachments(selectedMessage.id, mailboxPath, uid, res.mail.attachments);
+			const found = mappedAtts.find((item) => item.partIndex === att.partIndex) || mappedAtts.find((item) => item.name === att.name);
+			if (!found?.downloadBase64) {
+				showToast({
+					title: "Anhang konnte nicht extrahiert werden",
+					description: res.mail.bodyTruncated ? "Die Mail überschreitet das Download-Limit." : "Der Anhang wurde nicht in der Nachricht gefunden.",
+					tone: "warning"
+				});
+				return;
+			}
+			setMessages((prev) => prev.map((m) => m.id === selectedMessage.id ? {
+				...m,
+				bodyTruncated: Boolean(res.mail?.bodyTruncated),
+				rawSizeBytes: res.mail?.rawSizeBytes,
+				attachments: mappedAtts
+			} : m));
+			triggerBlobDownload(found.downloadBase64, found.name, found.mimeType);
+			showToast({
+				title: "Anhang heruntergeladen",
+				description: found.name
+			});
+		} finally {
+			setDownloadingAttachmentId(null);
+		}
+	};
+	const handleServerSearch = async () => {
+		const query = searchQuery.trim();
+		if (query.length < 2 || serverSearchBusy) return;
+		const targets = activeAccountId === "all" ? accounts.filter((a) => a.enabled) : accounts.filter((a) => a.id === activeAccountId && a.enabled);
+		if (targets.length === 0) {
+			showToast({
+				title: "Kein aktives Konto",
+				description: "Aktiviere zuerst ein Konto unter „Konten“.",
+				tone: "warning"
+			});
+			return;
+		}
+		setServerSearchBusy(true);
+		try {
+			const existingIds = new Set(messages.map((m) => m.id));
+			const newFound = [];
+			const newHtml = [];
+			let checkedMailboxes = 0;
+			for (const acc of targets) {
+				const creds = await loadAccountCredentials(acc.id);
+				if (!creds) continue;
+				const targetMailbox = activeMailboxInfo && activeMailboxInfo.account.id === acc.id ? activeMailboxInfo.mailbox : getSyncMailboxes(acc.mailboxes).find((m) => m.target === activeFolder) || getSyncMailboxes(acc.mailboxes).find((m) => isInboxPath(m.path)) || {
+					path: "INBOX",
+					name: "Posteingang",
+					target: "inbox",
+					enabled: true,
+					role: "inbox"
+				};
+				checkedMailboxes += 1;
+				const res = await searchServerMailbox({
+					imapHost: acc.imapHost,
+					imapPort: acc.imapPort,
+					username: creds.username,
+					password: creds.password,
+					mailbox: targetMailbox.path,
+					query,
+					limit: 30
+				});
+				if (!res.ok) continue;
+				for (const parsed of res.messages) {
+					const msgId = messageIdFor(acc.id, targetMailbox.path, parsed.uid);
+					if (existingIds.has(msgId)) continue;
+					existingIds.add(msgId);
+					const toEmail = parsed.toEmail || acc.email;
+					const classification = classifyMessage({
+						fromEmail: parsed.fromEmail,
+						fromName: parsed.fromName,
+						toEmail,
+						subject: parsed.subject,
+						body: parsed.body,
+						hasUnsubscribeHeader: parsed.hasUnsubscribeHeader
+					}, rules, settings.sortingSensitivity, senderProfiles);
+					newFound.push({
+						id: msgId,
+						accountId: acc.id,
+						fromName: parsed.fromName,
+						fromEmail: parsed.fromEmail,
+						toEmail,
+						cc: parsed.cc,
+						subject: parsed.subject,
+						preview: parsed.body.replace(/\s+/g, " ").slice(0, 100),
+						body: parsed.body,
+						hasHtmlBody: Boolean(parsed.bodyHtml),
+						receivedAt: parsed.receivedAt,
+						folder: targetMailbox.target,
+						category: classification.category,
+						smartCategory: classification.smartCategory,
+						categoryScore: classification.score,
+						importance: classification.importance,
+						urgency: classification.urgency,
+						needsReply: classification.needsReply,
+						categoryReason: classification.reason,
+						scoreFactors: classification.factors,
+						categorySource: classification.source,
+						isRead: parsed.isRead,
+						isStarred: Boolean(parsed.isStarred),
+						hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
+						hasExternalImages: parsed.hasExternalImages,
+						bodyTruncated: Boolean(parsed.bodyTruncated),
+						rawSizeBytes: parsed.rawSizeBytes,
+						attachments: mapParsedAttachments(msgId, targetMailbox.path, parsed.uid, parsed.attachments)
+					});
+					if (parsed.bodyHtml) newHtml.push({
+						id: msgId,
+						html: parsed.bodyHtml
+					});
+				}
+			}
+			if (checkedMailboxes === 0) {
+				showToast({
+					title: "Keine Zugangsdaten hinterlegt",
+					description: "Melde dich zuerst unter „Konten“ an, um auf dem Server zu suchen.",
+					tone: "warning"
+				});
+				return;
+			}
+			if (newHtml.length > 0) saveEncryptedHtmlBatch(newHtml);
+			if (newFound.length > 0) {
+				setMessages((prev) => [...newFound, ...prev].sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt)));
+				showToast({
+					title: `${newFound.length} ${newFound.length === 1 ? "Treffer" : "Treffer"} vom Server geladen`,
+					description: `Suche: „${query}“`
+				});
+			} else showToast({
+				title: "Keine weiteren Treffer auf dem Server",
+				description: `Suche: „${query}“`
+			});
+		} finally {
+			setServerSearchBusy(false);
+		}
+	};
 	const handleRequestNotifications = async () => {
 		const nextStatus = await requestAppNotificationPermission();
 		setSystemPermissions(nextStatus);
@@ -28148,13 +30143,22 @@ function App() {
 	};
 	const handleSimulateIncoming = async () => {};
 	const handleAddRule = (input) => {
-		const nextRules = [{
+		const rule = {
 			...input,
 			id: `rule-${Date.now()}`,
 			createdAt: (/* @__PURE__ */ new Date()).toISOString(),
 			hitCount: 0
-		}, ...rules];
+		};
+		const nextRules = [rule, ...rules];
 		reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles, true);
+		const folder = rule.actions?.serverFolder;
+		if (folder) setAccounts((prev) => prev.map((a) => a.mailboxes?.some((b) => b.path === folder && !b.enabled) ? {
+			...a,
+			mailboxes: a.mailboxes.map((b) => b.path === folder ? {
+				...b,
+				enabled: true
+			} : b)
+		} : a));
 		showToast({ title: "Sortierregel gespeichert & angewendet" });
 	};
 	const handleToggleRule = (id) => {
@@ -28174,6 +30178,32 @@ function App() {
 		showToast({
 			title: "Alle Regeln neu ausgeführt",
 			description: "Kategorien, Trefferzähler und Ordner wurden aktualisiert."
+		});
+	};
+	/** "Aufräumen": mails of senders the user moved follow, then all rules run. */
+	const handleApplyFilters = () => {
+		const previousMessages = messages;
+		const previousRules = rules;
+		const learned = deriveSenderRules(messages, rules);
+		const res = applyRulesToMessages(messages, learned.rules, settings.sortingSensitivity, senderProfiles, {
+			applyFolderActions: true,
+			accounts
+		});
+		const moved = countMovedMessages(previousMessages, res.messages);
+		setMessages(res.messages);
+		setRules(res.rules);
+		setSelectedMailId(null);
+		showToast({
+			title: moved > 0 ? `${moved} Nachrichten verschoben` : "Alles ist schon einsortiert",
+			description: learned.conflicts > 0 ? "Absender mit Mails in beiden Reitern wurden ausgelassen." : learned.added > 0 ? `${learned.added} neue Absender-Regel(n) gespeichert.` : void 0,
+			...moved > 0 || learned.added > 0 ? {
+				actionLabel: "Rückgängig",
+				onAction: () => {
+					setMessages(previousMessages);
+					setRules(previousRules);
+					setToast(null);
+				}
+			} : {}
 		});
 	};
 	const handleAcceptSuggestion = (id) => {
@@ -28204,6 +30234,7 @@ function App() {
 			});
 		}
 		if (syncTargets.length === 0) {
+			if (options?.silent) return;
 			showToast({
 				title: accounts.length === 0 ? "Kein E-Mail-Konto eingerichtet" : "Keine Zugangsdaten gespeichert",
 				description: "Füge unter „Konten“ ein Postfach hinzu und aktiviere die sichere Speicherung.",
@@ -28212,14 +30243,19 @@ function App() {
 			});
 			return;
 		}
+		if (!options?.loadMore) {
+			await flushServerSync();
+			if (syncInFlightRef.current) return;
+		}
 		const scopeLabel = options?.label?.trim() || "Posteingang";
 		syncInFlightRef.current = true;
+		lastAutoSyncAtRef.current = Date.now();
 		setIsSyncing(true);
 		setSyncProgress({
 			loaded: 0,
 			mailboxName: options?.label
 		});
-		let workingMessages = [...messages];
+		let workingMessages = [...messagesRef.current];
 		const existingIds = new Set(workingMessages.map((m) => m.id));
 		const allNewMsgs = [];
 		const notificationCandidates = [];
@@ -28228,6 +30264,8 @@ function App() {
 		let totalInboxKnown = 0;
 		let hasTotalKnown = false;
 		let matchedMailboxes = 0;
+		let totalFlagUpdated = 0;
+		let totalFlagRemoved = 0;
 		const dataSaver = detectMobileDataSaver(settings.powerSaver);
 		try {
 			for (const { acc, username, password } of syncTargets) {
@@ -28264,6 +30302,48 @@ function App() {
 					const hasMailboxBaseline = !isInitialEmpty || prevMeta?.highestUid !== void 0;
 					let seenHighestUid = baselineHighestUid;
 					if (options?.loadMore && prevMeta && !prevMeta.hasMoreOnServer) continue;
+					if (!options?.loadMore && cachedUids.length > 0 && !authFailed) {
+						const flagRes = await syncMailboxFlags({
+							imapHost: acc.imapHost,
+							imapPort: acc.imapPort,
+							username,
+							password,
+							mailbox: mailbox.path,
+							uids: cachedUids
+						});
+						if (flagRes.ok && flagRes.complete) {
+							const rec = reconcileServerFlags({
+								messages: workingMessages,
+								state: serverSyncRef.current,
+								account: acc,
+								mailboxPath: mailbox.path,
+								checkedUids: cachedUids,
+								serverStates: flagRes.states,
+								removeMissing: true
+							});
+							if (rec.updatedCount > 0 || rec.removedCount > 0 || rec.state !== serverSyncRef.current) {
+								workingMessages = rec.messages;
+								if (rec.removedIds.length > 0) {
+									for (const id of rec.removedIds) existingIds.delete(id);
+									localMailboxCount = Math.max(0, localMailboxCount - rec.removedCount);
+									const removedSet = new Set(rec.removedIds);
+									setSelectedMailId((cur) => cur && removedSet.has(cur) ? null : cur);
+								}
+								setMessages(workingMessages);
+								persistServerSync(rec.state);
+								totalFlagUpdated += rec.updatedCount;
+								totalFlagRemoved += rec.removedCount;
+							}
+						} else if (!flagRes.ok && flagRes.status === "auth_failed") {
+							authFailed = true;
+							firstError = firstError || `${acc.displayName}: ${flagRes.message}`;
+							setAccounts((prev) => prev.map((a) => a.id === acc.id ? {
+								...a,
+								authStatus: "failed"
+							} : a));
+							break;
+						}
+					}
 					const useExcludeUids = !options?.loadMore && !options?.forceFull && cachedUids.length > 0;
 					const startOffset = options?.loadMore ? Math.max(prevMeta?.nextOffset ?? 0, localMailboxCount) : 0;
 					const stopAfterOffset = options?.loadMore ? startOffset + budget.loadMoreStep : budget.initialLimit;
@@ -28350,7 +30430,9 @@ function App() {
 									isStarred: false,
 									hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
 									hasExternalImages: parsed.hasExternalImages,
-									attachments: []
+									bodyTruncated: Boolean(parsed.bodyTruncated),
+									rawSizeBytes: parsed.rawSizeBytes,
+									attachments: mapParsedAttachments(msgId, mailbox.path, parsed.uid, parsed.attachments)
 								};
 							} else {
 								const classification = classifyMessage({
@@ -28365,7 +30447,9 @@ function App() {
 								const fromOtherServerFolder = matchesOtherFolder(mailbox.path, effectiveSorting);
 								const serverCategory = detectCategoryFromKeywords(parsed.keywords, effectiveSorting.keywordMode);
 								let initialFolder = fromOtherServerFolder ? "inbox" : mailbox.target;
-								if (!fromOtherServerFolder && mailbox.target === "inbox") {
+								const ownFolder = !fromOtherServerFolder && mailbox.target === "inbox" ? serverFolderFor(acc, classification.appliedActions?.serverFolder) : null;
+								if (ownFolder) initialFolder = ownFolder.folder;
+								else if (!fromOtherServerFolder && mailbox.target === "inbox") {
 									if (classification.appliedActions?.targetFolder) initialFolder = classification.appliedActions.targetFolder;
 									else if (classification.appliedActions?.archive) initialFolder = "archive";
 								}
@@ -28375,6 +30459,7 @@ function App() {
 								nextMessage = {
 									id: msgId,
 									accountId: acc.id,
+									...ownFolder ? { moveTo: ownFolder } : {},
 									fromName: parsed.fromName,
 									fromEmail: parsed.fromEmail,
 									toEmail,
@@ -28400,7 +30485,9 @@ function App() {
 									...parsed.keywords && parsed.keywords.length > 0 ? { serverKeywords: parsed.keywords } : {},
 									hasUnsubscribeHeader: parsed.hasUnsubscribeHeader,
 									hasExternalImages: parsed.hasExternalImages,
-									attachments: []
+									bodyTruncated: Boolean(parsed.bodyTruncated),
+									rawSizeBytes: parsed.rawSizeBytes,
+									attachments: mapParsedAttachments(msgId, mailbox.path, parsed.uid, parsed.attachments)
 								};
 							}
 							batchNewMsgs.push(nextMessage);
@@ -28547,25 +30634,120 @@ function App() {
 			}
 			if (pullIconRef.current) pullIconRef.current.style.transform = "";
 		}
-		if (matchedMailboxes === 0 && (options?.folderOnly || options?.mailboxPath)) showToast({
-			title: `${scopeLabel} wird nicht synchronisiert`,
-			description: "Aktiviere diesen Ordner unter „Konten → Ordner“, um ihn abzurufen.",
-			tone: "info"
-		});
-		else if (syncedCount === 0 && firstError) showToast({
-			title: "Synchronisierung fehlgeschlagen",
-			description: firstError,
-			tone: "warning"
-		});
-		else if (allNewMsgs.length > 0) showToast({
-			title: options?.loadMore ? `${allNewMsgs.length} ältere ${allNewMsgs.length === 1 ? "E-Mail" : "E-Mails"} geladen` : `${allNewMsgs.length} neue ${allNewMsgs.length === 1 ? "E-Mail" : "E-Mails"} abgerufen`,
+		const totalServerChanges = totalFlagUpdated + totalFlagRemoved;
+		const changesSummary = totalServerChanges > 0 ? [totalFlagUpdated > 0 ? `${totalFlagUpdated} aktualisiert` : "", totalFlagRemoved > 0 ? `${totalFlagRemoved} entfernt` : ""].filter(Boolean).join(", ") : "";
+		if (matchedMailboxes === 0 && (options?.folderOnly || options?.mailboxPath)) {
+			if (!options?.silent) showToast({
+				title: `${scopeLabel} wird nicht synchronisiert`,
+				description: "Aktiviere diesen Ordner unter „Konten → Ordner“, um ihn abzurufen.",
+				tone: "info"
+			});
+		} else if (syncedCount === 0 && firstError) {
+			if (!options?.silent) showToast({
+				title: "Synchronisierung fehlgeschlagen",
+				description: firstError,
+				tone: "warning"
+			});
+		} else if (allNewMsgs.length > 0) showToast({
+			title: options?.loadMore ? `${allNewMsgs.length} ältere ${allNewMsgs.length === 1 ? "E-Mail" : "E-Mails"} geladen` : changesSummary ? `${allNewMsgs.length} neue ${allNewMsgs.length === 1 ? "E-Mail" : "E-Mails"} · ${changesSummary}` : `${allNewMsgs.length} neue ${allNewMsgs.length === 1 ? "E-Mail" : "E-Mails"} abgerufen`,
 			description: firstError || (options?.mailboxPath || options?.folderOnly && options.folderOnly !== "inbox" ? `${scopeLabel} über TLS 1.2+ synchronisiert.` : hasTotalKnown ? `Synchronisiert (${totalInboxKnown} im Posteingang · TLS 1.2+).` : "Verschlüsselt über TLS 1.2+ synchronisiert.")
 		});
-		else showToast({
+		else if (totalServerChanges > 0) showToast({
+			title: `${changesSummary} (Server-Abgleich)`,
+			description: firstError || `${scopeLabel} in beide Richtungen abgeglichen.`
+		});
+		else if (!options?.silent) showToast({
 			title: options?.mailboxPath || options?.folderOnly && options.folderOnly !== "inbox" ? `${scopeLabel} ist aktuell` : hasTotalKnown ? `Vollständiger Posteingang ist aktuell (${totalInboxKnown})` : "Posteingang ist aktuell",
 			description: firstError || "Keine neuen Nachrichten vorhanden."
 		});
 	};
+	syncAccountsRef.current = syncAccounts;
+	import_react.useEffect(() => {
+		if (!vaultReady) return;
+		const triggerAutoSync = () => {
+			if (!shouldAutoSyncOnOpen({
+				vaultReady,
+				enabledAccountCount: accountsRef.current.filter((a) => a.enabled).length,
+				isSyncing: syncInFlightRef.current,
+				online: typeof navigator === "undefined" ? true : navigator.onLine,
+				lastAutoSyncAtMs: lastAutoSyncAtRef.current
+			})) return;
+			syncAccountsRef.current?.(accountsRef.current, {
+				folderOnly: "inbox",
+				label: "Posteingang",
+				silent: true
+			});
+		};
+		let timer;
+		if (!autoSyncStartedRef.current) {
+			autoSyncStartedRef.current = true;
+			timer = window.setTimeout(triggerAutoSync, 350);
+		}
+		const onVisibilityChange = () => {
+			if (document.visibilityState === "visible") triggerAutoSync();
+		};
+		document.addEventListener("visibilitychange", onVisibilityChange);
+		return () => {
+			if (timer !== void 0) window.clearTimeout(timer);
+			document.removeEventListener("visibilitychange", onVisibilityChange);
+		};
+	}, [vaultReady]);
+	import_react.useEffect(() => {
+		if (!vaultReady) return;
+		const enabled = Boolean(settings.backgroundSyncEnabled);
+		const intervalMinutes = settings.backgroundSyncMinutes ?? 15;
+		if (Capacitor.isNativePlatform()) {
+			let cancelled = false;
+			(async () => {
+				const credsList = [];
+				if (enabled) for (const acc of accounts) {
+					if (!acc.enabled) continue;
+					const creds = await loadAccountCredentials(acc.id);
+					if (!creds) continue;
+					credsList.push({
+						id: acc.id,
+						displayName: acc.displayName,
+						host: acc.imapHost,
+						port: acc.imapPort,
+						username: creds.username,
+						password: creds.password
+					});
+				}
+				if (cancelled) return;
+				await configureBackgroundSync({
+					enabled: enabled && credsList.length > 0,
+					intervalMinutes,
+					accounts: credsList
+				});
+			})();
+			return () => {
+				cancelled = true;
+			};
+		}
+		if (!enabled) return;
+		const timer = window.setInterval(() => {
+			if (document.visibilityState !== "visible") return;
+			if (!shouldAutoSyncOnOpen({
+				vaultReady,
+				enabledAccountCount: accountsRef.current.filter((a) => a.enabled).length,
+				isSyncing: syncInFlightRef.current,
+				online: typeof navigator === "undefined" ? true : navigator.onLine,
+				lastAutoSyncAtMs: lastAutoSyncAtRef.current,
+				minIntervalMs: Math.max(6e4, intervalMinutes * 6e4 - 5e3)
+			})) return;
+			syncAccountsRef.current?.(accountsRef.current, {
+				folderOnly: "inbox",
+				label: "Posteingang",
+				silent: true
+			});
+		}, intervalMinutes * 6e4);
+		return () => window.clearInterval(timer);
+	}, [
+		vaultReady,
+		settings.backgroundSyncEnabled,
+		settings.backgroundSyncMinutes,
+		accounts
+	]);
 	const handleSyncAll = async () => {
 		await syncAccounts(accounts);
 	};
@@ -28810,6 +30992,57 @@ function App() {
 			...patch
 		} : a));
 	};
+	/** Creates a folder on the server and adds it (enabled) to the account. */
+	const handleCreateFolder = async (accountId, name) => {
+		const account = accounts.find((a) => a.id === accountId);
+		const parsed = newFolderPath(name);
+		if ("error" in parsed) return {
+			ok: false,
+			message: parsed.error
+		};
+		const creds = account ? await loadAccountCredentials(account.id) : null;
+		if (!account || !creds) return {
+			ok: false,
+			message: "Keine Zugangsdaten gespeichert. Bitte melde dich beim Konto erneut an."
+		};
+		const login = {
+			imapHost: account.imapHost,
+			imapPort: account.imapPort,
+			username: creds.username,
+			password: creds.password
+		};
+		const created = await createMailbox({
+			...login,
+			mailbox: parsed.path
+		});
+		if (!created.ok) return {
+			ok: false,
+			message: created.message
+		};
+		const listed = await listMailboxes(login);
+		if (!listed.ok) return {
+			ok: false,
+			message: "Ordner angelegt, aber die Ordnerliste konnte nicht geladen werden."
+		};
+		const boxes = buildMailboxSettings(listed.mailboxes, account.mailboxes);
+		const box = boxes.find((b) => b.path === parsed.path) ?? boxes.find((b) => b.path.endsWith(`.${parsed.path}`) || b.path.endsWith(`/${parsed.path}`));
+		if (!box) return {
+			ok: false,
+			message: "Der neue Ordner wurde vom Server nicht zurückgemeldet."
+		};
+		setAccounts((prev) => prev.map((a) => a.id === accountId ? {
+			...a,
+			mailboxes: boxes.map((b) => b.path === box.path ? {
+				...b,
+				enabled: true
+			} : b),
+			mailboxesLoadedAt: (/* @__PURE__ */ new Date()).toISOString()
+		} : a));
+		return {
+			ok: true,
+			path: box.path
+		};
+	};
 	const handleSaveMailboxes = (id, mailboxes) => {
 		const target = accounts.find((a) => a.id === id);
 		if (!target) return;
@@ -29004,6 +31237,15 @@ function App() {
 	useBackLayer(filterPanelOpen, () => setFilterPanelOpen(false));
 	useBackLayer(viewFilterOpen, () => setViewFilterOpen(false));
 	useBackLayer(selectedIds.size > 0, () => setSelectedIds(/* @__PURE__ */ new Set()));
+	import_react.useEffect(() => {
+		setSelectedIds((prev) => prev.size > 0 ? /* @__PURE__ */ new Set() : prev);
+	}, [
+		activeFolder,
+		activeView,
+		activeAccountId,
+		activeMailbox,
+		searchQuery
+	]);
 	useBackLayer(selectedMailId !== null, () => setSelectedMailId(null));
 	useBackLayer(Boolean(searchQuery) || hasActiveFilters, () => {
 		setSearchQuery("");
@@ -29292,6 +31534,18 @@ function App() {
 											"aria-label": "Suche leeren",
 											children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-4 w-4" })
 										}),
+										searchQuery.trim().length >= 2 && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											disabled: serverSearchBusy,
+											onClick: () => void handleServerSearch(),
+											title: "Auf dem Mailserver suchen",
+											"aria-label": "Auf dem Server suchen",
+											className: "min-h-[32px] px-2.5 inline-flex items-center gap-1 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] text-[11px] font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap",
+											children: [serverSearchBusy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Search, { className: "h-3 w-3" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "hidden sm:inline",
+												children: "Server"
+											})]
+										}),
 										/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 											type: "button",
 											onClick: () => setFilterPanelOpen((o) => !o),
@@ -29443,55 +31697,84 @@ function App() {
 							]
 						}),
 						selectedIds.size > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "px-3 py-2 bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex flex-wrap items-center justify-between gap-2 text-xs font-medium shrink-0",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-								className: "tabular-nums font-semibold",
-								children: [selectedIds.size, " ausgewählt"]
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex items-center gap-1",
+							className: "px-2 py-2 bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] text-xs font-medium shrink-0",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center justify-between gap-2 px-1 pb-1",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: clearSelection,
+									"aria-label": "Auswahl beenden",
+									className: "flex items-center gap-2 py-1.5 font-semibold cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+										className: "tabular-nums",
+										children: [selectedIds.size, " ausgewählt"]
+									})]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => setSelectedIds(new Set(visibleMessages.map((m) => m.id))),
+									className: "px-3 py-1.5 rounded-full hover:bg-black/10 font-semibold cursor-pointer",
+									children: "Alle auswählen"
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "grid grid-cols-4 gap-1",
 								children: [
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => handleBulkAction("read"),
-										title: "Als gelesen markieren",
-										className: "p-1.5 rounded-full hover:bg-black/10 cursor-pointer",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(CheckCheck, { className: "h-4 w-4" })
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => handleBulkAction("star"),
-										title: "Markieren",
-										className: "p-1.5 rounded-full hover:bg-black/10 cursor-pointer",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(Star, { className: "h-4 w-4" })
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => handleBulkAction("archive"),
-										title: "Archivieren",
-										className: "p-1.5 rounded-full hover:bg-black/10 cursor-pointer",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(Archive, { className: "h-4 w-4" })
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => handleBulkAction(primaryActiveCat === "relevant" ? "other" : "relevant"),
-										title: "Relevant / Sonstiges wechseln",
-										className: "p-1.5 rounded-full hover:bg-black/10 cursor-pointer",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeftRight, { className: "h-4 w-4" })
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: () => handleBulkAction("delete"),
-										title: "Löschen",
-										className: "p-1.5 rounded-full hover:bg-black/10 cursor-pointer",
-										children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-4 w-4" })
-									}),
-									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-										type: "button",
-										onClick: clearSelection,
-										className: "ml-1 px-2 py-1 rounded-full hover:bg-black/10 font-semibold cursor-pointer",
-										children: "Fertig"
-									})
-								]
+									{
+										label: "Gelesen",
+										Icon: CheckCheck,
+										run: () => handleBulkAction("read")
+									},
+									{
+										label: "Ungelesen",
+										Icon: Mail,
+										run: () => handleBulkAction("unread")
+									},
+									{
+										label: "Stern",
+										Icon: Star,
+										run: () => handleBulkAction("star")
+									},
+									{
+										label: "Stern weg",
+										Icon: StarOff,
+										run: () => handleBulkAction("unstar")
+									},
+									activeFolder === "trash" || activeFolder === "spam" || activeFolder === "archive" ? {
+										label: "Posteingang",
+										Icon: Inbox,
+										run: () => handleBulkAction("inbox")
+									} : {
+										label: "Archiv",
+										Icon: Archive,
+										run: () => handleBulkAction("archive")
+									},
+									activeFolder === "spam" ? null : {
+										label: "Spam",
+										Icon: ShieldExclamationPoint,
+										run: () => handleBulkAction("spam")
+									},
+									activeFolder === "inbox" ? {
+										label: primaryActiveCat === "relevant" ? "Sonstiges" : "Relevant",
+										Icon: ArrowLeftRight,
+										run: () => handleBulkAction(primaryActiveCat === "relevant" ? "other" : "relevant")
+									} : null,
+									activeFolder === "trash" ? {
+										label: "Endgültig",
+										Icon: Trash,
+										run: handleBulkDeleteForever
+									} : {
+										label: "Löschen",
+										Icon: Trash,
+										run: () => handleBulkAction("delete")
+									}
+								].map((item) => item ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: item.run,
+									className: "min-h-[44px] rounded-2xl flex flex-col items-center justify-center gap-0.5 hover:bg-black/10 active:bg-black/15 cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(item.Icon, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-[11px] leading-tight",
+										children: item.label
+									})]
+								}, item.label) : null)
 							})]
 						}),
 						activeFolder === "inbox" && !activeMailbox && !searchQuery && !hasActiveFilters ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -29525,29 +31808,38 @@ function App() {
 										})
 									]
 								}),
-								orderedSecondaryViews.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-									type: "button",
-									onClick: () => setViewFilterOpen((o) => !o),
-									"aria-expanded": viewFilterOpen,
-									"aria-controls": "smart-view-panel",
-									className: "w-full min-h-[40px] px-3 rounded-2xl bg-[var(--md-surface-subtle)] flex items-center justify-between gap-2 text-sm cursor-pointer",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
-										className: "flex items-center gap-2 min-w-0",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "font-medium text-[var(--md-text-secondary)]",
-											children: "Filter"
-										}), !isFocusedTabSelected || !settings.focusedInboxEnabled ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "truncate rounded-full bg-[var(--md-primary-container)] px-2.5 py-0.5 text-xs font-semibold text-[var(--md-on-primary-container)]",
-											children: VIEW_LABELS.get(navView) || navView
-										}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-											className: "truncate text-xs text-[var(--md-text-muted)]",
-											children: "Alle Mails dieser Ansicht"
-										})]
-									}), /* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: `h-4 w-4 shrink-0 text-[var(--md-text-muted)] transition-transform duration-150 ${viewFilterOpen ? "rotate-180" : ""}` })]
-								}), viewFilterOpen && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex gap-2",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => setViewFilterOpen((o) => !o),
+										"aria-expanded": viewFilterOpen,
+										"aria-controls": "smart-view-panel",
+										className: "flex-1 min-w-0 min-h-[40px] px-3 rounded-2xl bg-[var(--md-surface-subtle)] flex items-center justify-between gap-2 text-sm cursor-pointer",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+											className: "flex items-center gap-2 min-w-0",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "font-medium text-[var(--md-text-secondary)]",
+												children: "Filter"
+											}), !isFocusedTabSelected || !settings.focusedInboxEnabled ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "truncate rounded-full bg-[var(--md-primary-container)] px-2.5 py-0.5 text-xs font-semibold text-[var(--md-on-primary-container)]",
+												children: VIEW_LABELS.get(navView) || navView
+											}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "truncate text-xs text-[var(--md-text-muted)]",
+												children: "Alle Mails dieser Ansicht"
+											})]
+										}), /* @__PURE__ */ import_jsx_runtime.jsx(ChevronDown, { className: `h-4 w-4 shrink-0 text-[var(--md-text-muted)] transition-transform duration-150 ${viewFilterOpen ? "rotate-180" : ""}` })]
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: handleApplyFilters,
+										title: "Gleiche Absender mitverschieben und Regeln anwenden",
+										className: "shrink-0 min-h-[40px] px-3 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center gap-1.5 text-sm font-semibold cursor-pointer",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(SlidersHorizontal, { className: "h-4 w-4" }), "Aufräumen"]
+									})]
+								}), viewFilterOpen && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									id: "smart-view-panel",
 									className: "mt-2 grid grid-cols-2 gap-1.5",
-									children: orderedSecondaryViews.map((viewId) => {
+									children: [viewsWithContent(orderedSecondaryViews, counts.viewCounts, navView).map((viewId) => {
 										const active = navView === viewId;
 										const cnt = counts.viewCounts[viewId] || 0;
 										return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
@@ -29566,7 +31858,30 @@ function App() {
 												children: cnt
 											})]
 										}, viewId);
-									})
+									}), customMailboxNavGroups.flatMap((group) => group.mailboxes.filter((box) => box.enabled && !matchesOtherFolder(box.path, getEffectiveServerSorting(group.account.serverSorting))).map((box) => {
+										const unread = customMailboxUnread.get(`${group.account.id}::${box.path}`) ?? 0;
+										return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											onClick: () => {
+												handleSelectMailbox(group.account.id, box);
+												setViewFilterOpen(false);
+											},
+											className: "min-h-[44px] px-3 py-2 rounded-2xl text-[13px] text-left flex items-center justify-between gap-2 cursor-pointer bg-[var(--md-surface-subtle)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)] font-medium",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+												className: "flex items-center gap-2 min-w-0",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx(Folder, { className: "h-4 w-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+													className: "leading-tight break-words min-w-0",
+													children: [box.name, customMailboxNavGroups.length > 1 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: "block text-[11px] text-[var(--md-text-muted)]",
+														children: group.account.displayName
+													})]
+												})]
+											}), unread > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "tabular-nums text-xs opacity-75 shrink-0",
+												children: unread
+											})]
+										}, `${group.account.id}::${box.path}`);
+									}))]
 								})] }),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "px-1 flex items-center justify-between gap-2 text-xs",
@@ -29851,31 +32166,36 @@ function App() {
 								}) : groupedMessages.map((group) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 									className: "sticky top-0 z-10 px-4 py-1.5 bg-[var(--md-surface)] border-b border-[var(--md-outline)] text-[11.5px] font-semibold text-[var(--md-text-muted)]",
 									children: group.label
-								}), group.items.map((msg) => /* @__PURE__ */ import_jsx_runtime.jsx(MailRow, {
-									message: msg,
-									account: activeAccountId === "all" ? accountMap.get(msg.accountId) : void 0,
-									isSelected: msg.id === selectedMailId,
-									isChecked: selectedIds.has(msg.id),
-									selectionMode: selectedIds.size > 0,
-									showAvatar: settings.showAvatars,
-									showCategoryReason: settings.showCategoryReason,
-									compact: settings.compactDensity,
-									density: resolveListDensity(settings),
-									previewLines: resolvePreviewLines(settings),
-									isVip: Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip),
-									swipeRight: settings.swipeRight,
-									swipeLeft: settings.swipeLeft,
-									onSelect: handleSelectMail,
-									onToggleCheck: handleToggleCheck,
-									onToggleStar: handleToggleStar,
-									onToggleRead: handleToggleRead,
-									onArchive: handleArchive,
-									onDelete: handleDelete,
-									onMoveCategory: handleRowMoveCategory,
-									onSnooze: handleRowSnooze,
-									onSetSenderDisposition: handleSetSenderDisposition
-								}, msg.id))] }, group.label)),
-								visibleMessages.length > visibleLimit && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								}), group.items.map((msg) => {
+									const threadMeta = threadMetaById.get(msg.id);
+									return /* @__PURE__ */ import_jsx_runtime.jsx(MailRow, {
+										message: msg,
+										account: activeAccountId === "all" ? accountMap.get(msg.accountId) : void 0,
+										isSelected: msg.id === selectedMailId,
+										isChecked: selectedIds.has(msg.id),
+										selectionMode: selectedIds.size > 0,
+										showAvatar: settings.showAvatars,
+										showCategoryReason: settings.showCategoryReason,
+										compact: settings.compactDensity,
+										density: resolveListDensity(settings),
+										previewLines: resolvePreviewLines(settings),
+										isVip: Boolean(senderMap.get(msg.fromEmail.toLowerCase())?.isVip),
+										threadCount: threadMeta?.count,
+										threadUnreadCount: threadMeta?.unreadCount,
+										swipeRight: settings.swipeRight,
+										swipeLeft: settings.swipeLeft,
+										onSelect: handleSelectMail,
+										onToggleCheck: handleToggleCheck,
+										onToggleStar: handleToggleStar,
+										onToggleRead: handleToggleRead,
+										onArchive: handleArchive,
+										onDelete: handleDelete,
+										onMoveCategory: handleRowMoveCategory,
+										onSnooze: handleRowSnooze,
+										onSetSenderDisposition: handleSetSenderDisposition
+									}, msg.id);
+								})] }, group.label)),
+								threadDisplayCount > visibleLimit && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 									className: "py-4 px-4 flex justify-center",
 									children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 										type: "button",
@@ -29883,15 +32203,15 @@ function App() {
 										className: "min-h-[38px] px-4 rounded-full bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-xs font-medium text-[var(--md-text-secondary)] cursor-pointer tabular-nums",
 										children: [
 											"Weitere ",
-											Math.min(50, visibleMessages.length - visibleLimit),
+											Math.min(50, threadDisplayCount - visibleLimit),
 											" von",
 											" ",
-											visibleMessages.length - visibleLimit,
+											threadDisplayCount - visibleLimit,
 											" Nachrichten laden"
 										]
 									})
 								}),
-								visibleMessages.length <= visibleLimit && serverRemainingForFolder > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								threadDisplayCount <= visibleLimit && serverRemainingForFolder > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 									className: "py-4 px-4 flex justify-center",
 									children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 										type: "button",
@@ -29913,6 +32233,10 @@ function App() {
 					message: selectedMessage,
 					account: selectedMessage ? accountMap.get(selectedMessage.accountId) : void 0,
 					isVip: selectedMessage ? Boolean(senderMap.get(selectedMessage.fromEmail.toLowerCase())?.isVip) : false,
+					threadMessages: selectedThreadMessages,
+					canReplyAll,
+					isLoadingFull,
+					downloadingAttachmentId,
 					blockExternalImages: settings.blockExternalImages,
 					localAssistantEnabled: settings.localAssistantEnabled,
 					isDarkMode: isDarkActive,
@@ -29928,15 +32252,15 @@ function App() {
 					onScheduleFollowUp: (iso) => selectedMessage && handleScheduleFollowUp(selectedMessage.id, iso),
 					onReply: (mode) => {
 						if (!selectedMessage) return;
-						openCompose({
-							accountId: selectedMessage.accountId,
-							to: mode === "reply" ? selectedMessage.fromEmail : "",
-							subject: mode === "reply" ? selectedMessage.subject.startsWith("Re:") ? selectedMessage.subject : `Re: ${selectedMessage.subject}` : `Fwd: ${selectedMessage.subject}`,
-							body: mode === "forward" ? `\n\n--- Weitergeleitete Nachricht ---\nVon: ${selectedMessage.fromName} <${selectedMessage.fromEmail}>\nBetreff: ${selectedMessage.subject}\n\n${selectedMessage.body}` : ""
-						});
+						const acc = accountMap.get(selectedMessage.accountId);
+						openCompose(buildReplyComposeDraft(selectedMessage, acc, mode));
 					},
-					onQuickReply: handleQuickReply
+					onQuickReply: handleQuickReply,
+					onLoadFullMessage: () => void handleLoadFullMessage(),
+					onDownloadAttachment: (att) => void handleDownloadAttachment(att)
 				})] }) : section === "rules" ? /* @__PURE__ */ import_jsx_runtime.jsx(RulesView, {
+					onCreateFolder: handleCreateFolder,
+					accounts,
 					rules,
 					senderProfiles,
 					suggestions,
@@ -29958,7 +32282,8 @@ function App() {
 					onAddAccount: handleAddAccount,
 					onUpdateAccount: handleUpdateAccount,
 					onDeleteAccount: handleDeleteAccount,
-					onSaveMailboxes: handleSaveMailboxes
+					onSaveMailboxes: handleSaveMailboxes,
+					onCreateFolder: handleCreateFolder
 				}) : /* @__PURE__ */ import_jsx_runtime.jsx(SettingsView, {
 					settings,
 					notificationPermission,
@@ -30056,6 +32381,7 @@ function App() {
 				open: composeOpen,
 				accounts,
 				templates: settings.templates,
+				contacts,
 				initialDraft: composeDraft,
 				onClose: () => setComposeOpen(false),
 				onSend: handleSendMail,

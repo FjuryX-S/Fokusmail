@@ -38,6 +38,8 @@ interface MailRowProps {
   density?: MailListDensity;
   previewLines?: MailPreviewLines;
   isVip?: boolean;
+  threadCount?: number;
+  threadUnreadCount?: number;
   swipeRight: SwipeAction;
   swipeLeft: SwipeAction;
   onSelect: (message: MailMessage) => void;
@@ -92,6 +94,8 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
   density,
   previewLines,
   isVip,
+  threadCount,
+  threadUnreadCount,
   swipeRight,
   swipeLeft,
   onSelect,
@@ -359,6 +363,18 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
                 >
                   {message.folder === 'sent' ? `An: ${message.toEmail}` : message.fromName}
                 </span>
+                {threadCount && threadCount > 1 && (
+                  <span
+                    title={`${threadCount} Nachrichten in dieser Unterhaltung`}
+                    className={`shrink-0 rounded-full px-1.5 py-0 text-[10px] font-semibold tabular-nums leading-4 ${
+                      threadUnreadCount && threadUnreadCount > 0
+                        ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+                        : 'bg-[var(--md-surface-container-high)] text-[var(--md-text-muted)]'
+                    }`}
+                  >
+                    {threadCount}
+                  </span>
+                )}
                 {isVip && (
                   <span className="shrink-0 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
                     VIP
@@ -515,6 +531,18 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
                   />
                 )}
                 {message.folder === 'sent' ? `An: ${message.toEmail}` : message.fromName}
+                {threadCount && threadCount > 1 && (
+                  <span
+                    title={`${threadCount} Nachrichten in dieser Unterhaltung`}
+                    className={`ml-1.5 inline-flex items-center justify-center rounded-full px-1.5 align-middle text-[10.5px] font-semibold tabular-nums leading-4 ${
+                      threadUnreadCount && threadUnreadCount > 0
+                        ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]'
+                        : 'bg-[var(--md-surface-container-high)] text-[var(--md-text-muted)]'
+                    }`}
+                  >
+                    {threadCount}
+                  </span>
+                )}
                 {isVip && (
                   <span className="ml-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
                     VIP

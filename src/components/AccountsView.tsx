@@ -2,8 +2,10 @@ import React, {useState} from 'react';
 import {useBackLayer} from '../hooks/useBackLayer';
 import {
   AlertCircle,
+  ArrowLeft,
   Check,
   CheckCircle2,
+  ChevronRight,
   Eye,
   EyeOff,
   KeyRound,
@@ -104,6 +106,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [offlineFallbackReady, setOfflineFallbackReady] = useState(false);
   const [offlineMessage, setOfflineMessage] = useState('');
 
+  // Selected account sub-page state
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<'overview' | 'folders' | 'sorting' | 'signature'>(
+    'overview'
+  );
+
   // Login / Re-auth modal for existing account
   const [loginAccount, setLoginAccount] = useState<MailAccount | null>(null);
   const [loginUser, setLoginUser] = useState('');
@@ -115,6 +123,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   useBackLayer(showAdd, () => setShowAdd(false));
   useBackLayer(loginAccount !== null, () => setLoginAccount(null));
+  useBackLayer(selectedAccountId !== null && !showAdd && !loginAccount, () =>
+    setSelectedAccountId(null)
+  );
   const [loginError, setLoginError] = useState('');
   const [loginSuccess, setLoginSuccess] = useState('');
   const [loginOfflineReady, setLoginOfflineReady] = useState(false);
@@ -477,14 +488,252 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     (providerId === 'gmail' || providerId === 'icloud' || providerId === 'yahoo') &&
     /\s/.test(password);
 
+  const selectedAccount = selectedAccountId
+    ? accounts.find((a) => a.id === selectedAccountId) ?? null
+    : null;
+
   return (
     <div className="flex-1 overflow-y-auto mail-scroll bg-[var(--md-bg)] px-4 sm:px-8 py-6 pb-24 lg:pb-10 anim-fade-up">
+      {selectedAccount ? (
+        (() => {
+          const p = getProviderById(selectedAccount.providerId);
+          const badge = getAuthBadge(selectedAccount);
+          const tabs: Array<{id: 'overview' | 'folders' | 'sorting' | 'signature'; label: string}> = [
+            {id: 'overview', label: 'Übersicht & Server'},
+            {id: 'folders', label: 'Ordner'},
+            {id: 'sorting', label: 'Sortierung'},
+            {id: 'signature', label: 'Signatur'},
+          ];
+          return (
+            <div className="max-w-4xl mx-auto space-y-5">
+              <button
+                type="button"
+                onClick={() => setSelectedAccountId(null)}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--md-primary)] hover:underline cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Alle Konten
+              </button>
+
+              <div className="rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div
+                    className="h-12 w-12 rounded-2xl flex items-center justify-center text-white font-bold text-sm shrink-0"
+                    style={{backgroundColor: selectedAccount.color || p.accentHex}}
+                  >
+                    {p.shortName.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <h1 className="text-xl font-bold text-[var(--md-text)] truncate">
+                      {selectedAccount.displayName}
+                    </h1>
+                    <div className="text-sm text-[var(--md-text-secondary)] truncate">
+                      {selectedAccount.email} · {p.shortName}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                    badge.tone === 'ok'
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : badge.tone === 'local'
+                        ? 'text-sky-700 dark:text-sky-300'
+                        : badge.tone === 'fail'
+                          ? 'text-rose-700 dark:text-rose-300'
+                          : 'text-[var(--md-text-muted)]'
+                  }`}
+                >
+                  {badge.tone === 'ok' ? (
+                    <CheckCircle2 className="h-4 w-4" />
+                  ) : badge.tone === 'fail' ? (
+                    <AlertCircle className="h-4 w-4" />
+                  ) : (
+                    <Lock className="h-3.5 w-3.5" />
+                  )}
+                  {badge.label}
+                </span>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Kontobereiche"
+                className="flex flex-wrap gap-1.5 rounded-2xl bg-[var(--md-surface-subtle)] p-1 border border-[var(--md-outline)]"
+              >
+                {tabs.map((tab) => {
+                  const active = detailTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setDetailTab(tab.id)}
+                      className={`min-h-[38px] px-4 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[var(--md-surface)] text-[var(--md-primary)] shadow-sm'
+                          : 'text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {detailTab === 'overview' && (
+                <div className="rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] p-5 sm:p-6 space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="rounded-2xl bg-[var(--md-surface-subtle)] p-4">
+                      <div className="text-[var(--md-text-muted)]">Empfang (IMAP)</div>
+                      <div className="mt-1 font-mono text-sm font-semibold text-[var(--md-text)]">
+                        {selectedAccount.imapHost}:{selectedAccount.imapPort}
+                      </div>
+                      <div className="mt-1 text-[var(--md-text-muted)]">
+                        {selectedAccount.encryption}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-[var(--md-surface-subtle)] p-4">
+                      <div className="text-[var(--md-text-muted)]">Versand (SMTP)</div>
+                      <div className="mt-1 font-mono text-sm font-semibold text-[var(--md-text)]">
+                        {selectedAccount.smtpHost}:{selectedAccount.smtpPort}
+                      </div>
+                      <div className="mt-1 text-[var(--md-text-muted)]">
+                        {selectedAccount.smtpPort === 465 ? 'SSL/TLS' : 'STARTTLS'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-medium text-[var(--md-text)]">Konto aktiv</div>
+                      <div className="text-xs text-[var(--md-text-muted)]">
+                        Pausierte Konten werden beim Abrufen übersprungen.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={selectedAccount.enabled}
+                      onClick={() =>
+                        onUpdateAccount(selectedAccount.id, {enabled: !selectedAccount.enabled})
+                      }
+                      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${
+                        selectedAccount.enabled
+                          ? 'bg-[var(--md-primary)]'
+                          : 'bg-[var(--md-surface-container-high)]'
+                      }`}
+                    >
+                      <span
+                        className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                          selectedAccount.enabled ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="pt-2 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-medium text-[var(--md-text)]">
+                        Synchronisierung
+                      </div>
+                      <div className="text-xs text-[var(--md-text-muted)]">
+                        Intervall für dieses Konto.
+                      </div>
+                    </div>
+                    <select
+                      value={selectedAccount.syncInterval}
+                      onChange={(e) =>
+                        onUpdateAccount(selectedAccount.id, {
+                          syncInterval: e.target.value as SyncInterval,
+                        })
+                      }
+                      aria-label="Synchronisierung"
+                      className="min-h-[40px] rounded-full bg-[var(--md-surface-subtle)] px-4 text-xs font-medium text-[var(--md-text)] focus:outline-none cursor-pointer"
+                    >
+                      {(Object.keys(SYNC_LABELS) as SyncInterval[]).map((k) => (
+                        <option key={k} value={k} className="bg-[var(--md-surface)]">
+                          {SYNC_LABELS[k]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pt-4 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openLoginModal(selectedAccount)}
+                        className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-4 text-xs font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                        {selectedAccount.authStatus === 'verified' ? 'Login prüfen' : 'Anmelden'}
+                      </button>
+                      {selectedAccount.hasStoredCredentials && (
+                        <button
+                          type="button"
+                          onClick={() => void handleClearCredentials(selectedAccount)}
+                          className="min-h-[40px] px-4 rounded-full border border-[var(--md-outline-strong)] text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+                        >
+                          Zugangsdaten löschen
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDeleteAccount(selectedAccount.id);
+                        setSelectedAccountId(null);
+                      }}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full bg-rose-50 dark:bg-rose-950/40 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/70 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Konto entfernen
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {detailTab === 'folders' && (
+                <div className="rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] overflow-hidden">
+                  <MailboxSettings
+                    account={selectedAccount}
+                    onSave={(mailboxes) => onSaveMailboxes(selectedAccount.id, mailboxes)}
+                    onCreateFolder={onCreateFolder}
+                    onChangeSyncDepth={(syncDepth) =>
+                      onUpdateAccount(selectedAccount.id, {syncDepth})
+                    }
+                  />
+                </div>
+              )}
+
+              {detailTab === 'sorting' && (
+                <div className="rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] overflow-hidden">
+                  <AccountServerSortingSettings
+                    account={selectedAccount}
+                    onUpdateAccount={(patch) => onUpdateAccount(selectedAccount.id, patch)}
+                    onSaveMailboxes={(mailboxes) => onSaveMailboxes(selectedAccount.id, mailboxes)}
+                  />
+                </div>
+              )}
+
+              {detailTab === 'signature' && (
+                <div className="rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] overflow-hidden">
+                  <AccountSignatureSettings
+                    account={selectedAccount}
+                    onUpdateAccount={(patch) => onUpdateAccount(selectedAccount.id, patch)}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })()
+      ) : (
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-[var(--md-text)]">E-Mail-Konten</h1>
             <p className="mt-1 text-sm text-[var(--md-text-muted)]">
-              Kompatibel mit Gmail, Outlook, iCloud, GMX, WEB.DE, T-Online, Posteo, Yahoo und jedem IMAP/SMTP-Server.
+              Wähle ein Konto für Ordner, Sortierung, Signatur und Servereinstellungen.
             </p>
           </div>
           <button
@@ -500,18 +749,22 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </button>
         </div>
 
-        {/* Connected accounts list */}
-        <section className="space-y-3">
+        {/* Connected accounts list (compact overview cards opening detail sub-page) */}
+        <section className="space-y-2.5">
           {accounts.map((acc) => {
             const p = getProviderById(acc.providerId);
             const badge = getAuthBadge(acc);
             return (
-              <div
+              <button
                 key={acc.id}
-                className="rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] overflow-hidden"
+                type="button"
+                onClick={() => {
+                  setDetailTab('overview');
+                  setSelectedAccountId(acc.id);
+                }}
+                className="w-full text-left rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline)] hover:bg-[var(--md-surface-subtle)] transition p-4 sm:p-5 flex items-center justify-between gap-4 cursor-pointer"
               >
-              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-start gap-3.5 min-w-0">
+                <div className="flex items-center gap-3.5 min-w-0">
                   <div
                     className="h-11 w-11 rounded-2xl flex items-center justify-center text-white font-bold text-sm shrink-0"
                     style={{backgroundColor: acc.color || p.accentHex}}
@@ -519,11 +772,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     {p.shortName.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <h2 className="text-[15px] font-semibold text-[var(--md-text)] truncate">
                         {acc.displayName}
                       </h2>
-                      <span className="text-xs text-[var(--md-text-muted)]">{p.shortName}</span>
                       <span
                         className={`inline-flex items-center gap-1 text-[11px] font-medium ${
                           badge.tone === 'ok'
@@ -544,89 +796,24 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         )}
                         {badge.label}
                       </span>
+                      {!acc.enabled && (
+                        <span className="text-[11px] font-medium text-[var(--md-text-muted)]">
+                          · Pausiert
+                        </span>
+                      )}
                     </div>
                     <div className="text-sm text-[var(--md-text-secondary)] truncate">
                       {acc.email}
                     </div>
-                    <div className="mt-1 text-xs text-[var(--md-text-muted)] font-mono tabular-nums">
-                      {acc.imapHost}:{acc.imapPort} · {acc.smtpHost}:{acc.smtpPort}
-                      {typeof acc.inboxTotal === 'number'
-                        ? ` · ${acc.inboxTotal} Mails (${acc.inboxUnseen ?? 0} neu)`
-                        : ''}
-                    </div>
+                    {typeof acc.inboxTotal === 'number' && (
+                      <div className="mt-0.5 text-xs text-[var(--md-text-muted)] tabular-nums">
+                        {acc.inboxTotal} Mails ({acc.inboxUnseen ?? 0} neu) · {SYNC_LABELS[acc.syncInterval]}
+                      </div>
+                    )}
                   </div>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => openLoginModal(acc)}
-                    className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-3.5 text-xs font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap"
-                  >
-                    <KeyRound className="h-3.5 w-3.5" />
-                    {acc.authStatus === 'verified' ? 'Login prüfen' : 'Anmelden'}
-                  </button>
-
-                  <select
-                    value={acc.syncInterval}
-                    onChange={(e) =>
-                      onUpdateAccount(acc.id, {syncInterval: e.target.value as SyncInterval})
-                    }
-                    aria-label="Synchronisierung"
-                    className="min-h-[38px] rounded-full bg-[var(--md-surface-subtle)] px-3 text-xs font-medium text-[var(--md-text)] focus:outline-none cursor-pointer"
-                  >
-                    {(Object.keys(SYNC_LABELS) as SyncInterval[]).map((k) => (
-                      <option key={k} value={k} className="bg-[var(--md-surface)]">
-                        {SYNC_LABELS[k]}
-                      </option>
-                    ))}
-                  </select>
-
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={acc.enabled}
-                    onClick={() => onUpdateAccount(acc.id, {enabled: !acc.enabled})}
-                    title={acc.enabled ? 'Konto pausieren' : 'Konto aktivieren'}
-                    className={`relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${
-                      acc.enabled
-                        ? 'bg-[var(--md-primary)]'
-                        : 'bg-[var(--md-surface-container-high)]'
-                    }`}
-                  >
-                    <span
-                      className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
-                        acc.enabled ? 'translate-x-6' : 'translate-x-1'
-                      }`}
-                    />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onDeleteAccount(acc.id)}
-                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer"
-                    aria-label="Konto entfernen"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-              <MailboxSettings
-                account={acc}
-                onSave={(mailboxes) => onSaveMailboxes(acc.id, mailboxes)}
-                onCreateFolder={onCreateFolder}
-                onChangeSyncDepth={(syncDepth) => onUpdateAccount(acc.id, {syncDepth})}
-              />
-              <AccountServerSortingSettings
-                account={acc}
-                onUpdateAccount={(patch) => onUpdateAccount(acc.id, patch)}
-                onSaveMailboxes={(mailboxes) => onSaveMailboxes(acc.id, mailboxes)}
-              />
-              <AccountSignatureSettings
-                account={acc}
-                onUpdateAccount={(patch) => onUpdateAccount(acc.id, patch)}
-              />
-              </div>
+                <ChevronRight className="h-5 w-5 text-[var(--md-text-muted)] shrink-0" />
+              </button>
             );
           })}
         </section>
@@ -679,6 +866,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </p>
         </div>
       </div>
+      )}
 
       {/* Add Account Sheet / Modal */}
       {showAdd && (

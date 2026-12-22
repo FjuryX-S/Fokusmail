@@ -7,6 +7,9 @@ const h = vi.hoisted(() => ({
     verifyImap: vi.fn(),
     verifySmtp: vi.fn(),
     fetchInbox: vi.fn(),
+    fetchMessage: vi.fn(),
+    searchMailbox: vi.fn(),
+    configureBackgroundSync: vi.fn(),
     listFolders: vi.fn(),
     applyActions: vi.fn(),
     sendMail: vi.fn(),
@@ -33,9 +36,12 @@ vi.mock('../secureStorage', () => ({
 }));
 
 import {
+  configureBackgroundSync,
   decodeMimeWords,
   applyServerActions,
   deleteAccountCredentials,
+  extractMimeContent,
+  fetchFullMessage,
   fetchRealInbox,
   getNativeSystemPermissionsStatus,
   listMailboxes,
@@ -43,6 +49,7 @@ import {
   openNativeBatterySettings,
   openNativeNotificationSettings,
   saveAccountCredentials,
+  searchServerMailbox,
   sendRealMail,
   setNativeSystemBarTheme,
   verifyImapLogin,
@@ -743,6 +750,98 @@ describe('Ordner (mailbox)', () => {
       h.native.listFolders.mockRejectedValueOnce(new Error('boom'));
       expect((await listMailboxes(imapReq)).status).toBe('server_error');
       expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Anhänge, Vollständig laden, Server-Suche & Hintergrund-Sync', () => {
+    it('extrahiert echte Anhänge inklusive RFC 5987 Dateinamen und Base64-Daten', () => {
+      const body = [
+        '--M',
+        'Content-Type: text/plain; charset=utf-8',
+        '',
+        'Hallo',
+        '--M',
+        'Content-Type: application/pdf',
+        "Content-Disposition: attachment; filename*=UTF-8''Rechnung%20M%C3%A4rz.pdf",
+        'Content-Transfer-Encoding: base64',
+        '',
+        'JVBERi0xLjQK',
+        '--M--',
+      ].join('\r\n');
+      const topHeaders = new Map([['content-type', 'multipart/mixed; boundary="M"']]);
+      const metaOnly = extractMimeContent(topHeaders, body);
+      expect(metaOnly.attachments).toHaveLength(1);
+      expect(metaOnly.attachments[0]).toMatchObject({
+        partIndex: 0,
+        name: 'Rechnung März.pdf',
+        mimeType: 'application/pdf',
+      });
+      expect(metaOnly.attachments[0].contentBase64).toBeUndefined();
+
+      const full = extractMimeContent(topHeaders, body, {includeAttachmentData: true});
+      expect(full.attachments[0].contentBase64).toBe('JVBERi0xLjQK');
+    });
+
+    it('fetchFullMessage nutzt Web-Endpunkt und parst Anhänge', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({
+          ok: true,
+          item: {
+            uid: '5',
+            isRead: true,
+            rawHeaders: 'From: a@example.com\r\nSubject: Gross\r\nContent-Type: text/plain\r\n',
+            rawBody: 'Voller Text',
+            truncated: false,
+            rawSizeBytes: 11,
+          },
+        })
+      );
+      const res = await fetchFullMessage({...imapReq, mailbox: 'INBOX', uid: '5'});
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/imap/fetch-message');
+      expect(res.ok).toBe(true);
+      expect(res.mail?.body).toBe('Voller Text');
+    });
+
+    it('searchServerMailbox liefert Treffer vom Web-Endpunkt', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({
+          ok: true,
+          totalMatches: 1,
+          items: [
+            {
+              uid: '42',
+              isRead: false,
+              rawHeaders: 'From: a@example.com\r\nSubject: Rechnung\r\n',
+              rawBody: 'Details',
+            },
+          ],
+        })
+      );
+      const res = await searchServerMailbox({
+        ...imapReq,
+        mailbox: 'INBOX',
+        query: 'Rechnung',
+      });
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/imap/search');
+      expect(res.ok).toBe(true);
+      expect(res.totalMatches).toBe(1);
+      expect(res.messages[0].uid).toBe('42');
+    });
+
+    it('configureBackgroundSync ist im Web ein No-Op und ruft nativ das Plugin', async () => {
+      expect(
+        await configureBackgroundSync({enabled: true, intervalMinutes: 15, accounts: []})
+      ).toBe(false);
+      h.isNative = true;
+      h.native.configureBackgroundSync.mockResolvedValueOnce({ok: true});
+      expect(
+        await configureBackgroundSync({enabled: true, intervalMinutes: 30, accounts: []})
+      ).toBe(true);
+      expect(h.native.configureBackgroundSync).toHaveBeenCalledWith({
+        enabled: true,
+        intervalMinutes: 30,
+        accounts: [],
+      });
     });
   });
 });

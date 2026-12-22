@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First frame of the loading animation in index.html: same envelope, same size, same position. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group android:translateX="69" android:translateY="112">
+        <path android:fillColor="#0E3B66"
+            android:pathData="M14,0 H136 Q150,0 150,14 V84 Q150,98 136,98 H14 Q0,98 0,84 V14 Q0,0 14,0 Z" />
+        <path android:fillColor="#154E85" android:pathData="M6,8 L75,-34 L144,8 Z" />
+        <path android:pathData="M0,14 L75,62 L150,14 V84 Q150,98 136,98 H14 Q0,98 0,84 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="14"
+                    android:endX="150" android:endY="98"
+                    android:startColor="#2A7FCD" android:endColor="#14568F" />
+            </aapt:attr>
+        </path>
+        <path android:strokeColor="#47FFFFFF" android:strokeWidth="2"
+            android:pathData="M5,94 L58,52 M145,94 L92,52" />
+        <path android:fillColor="#4AA3F0" android:pathData="M64,80 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round"
+            android:pathData="M70,80 l4,4 l7,-8" />
+    </group>
+</vector>

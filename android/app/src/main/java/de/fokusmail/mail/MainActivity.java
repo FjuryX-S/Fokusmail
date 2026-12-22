@@ -3,23 +3,50 @@ package de.fokusmail.mail;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.Window;
+import android.webkit.WebView;
+import androidx.core.splashscreen.SplashScreen;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
     private static final int LIGHT_BAR_COLOR = Color.parseColor("#FFFFFF");
     private static final int DARK_BAR_COLOR = Color.parseColor("#0F141B");
 
+    /** Longest time the system start screen waits for the web page. */
+    private static final long SPLASH_TIMEOUT_MS = 3000;
+
+    private volatile boolean pageVisible = false;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Keep the start image until the web page has drawn the same envelope (no blank frame in between).
+        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
+        splashScreen.setKeepOnScreenCondition(() -> !pageVisible);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> pageVisible = true, SPLASH_TIMEOUT_MS);
+
         registerPlugin(FokusMailNativePlugin.class);
         super.onCreate(savedInstanceState);
+
+        getBridge().addWebViewListener(new WebViewListener() {
+            @Override
+            public void onPageLoaded(WebView webView) {
+                webView.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                    @Override
+                    public void onComplete(long requestId) {
+                        pageVisible = true;
+                    }
+                });
+            }
+        });
 
         Window window = getWindow();
         // Consistent inset handling across Android 10–16+ (including mandatory Android 15 edge-to-edge).

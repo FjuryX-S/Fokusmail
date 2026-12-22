@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same tone as the loading animation in index.html, so the start looks seamless. -->
+    <color name="boot_background">#EEF5FD</color>
+</resources>

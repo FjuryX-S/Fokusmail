@@ -77,7 +77,6 @@ import {
 } from './lib/serverSorting';
 import {newFolderPath, serverFolderFor} from './lib/serverFolders';
 import {simplifyStoredViews, viewsWithContent} from './lib/filterViews';
-import {BootScreen} from './components/BootScreen';
 import {createMailbox} from './lib/imapClient';
 import type {CreateFolderResult} from './components/NewFolderForm';
 import {applyBulkAction, restoreMessages, type BulkAction} from './lib/bulkActions';
@@ -418,6 +417,20 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  // The loading animation lives in index.html (visible from the first frame); remove it when ready.
+  useEffect(() => {
+    const boot = document.getElementById('boot');
+    if (!boot) return;
+    if (bootFailed) {
+      boot.classList.add('boot-failed');
+      document.getElementById('boot-retry')?.addEventListener('click', () => window.location.reload());
+    } else if (vaultReady) {
+      boot.classList.add('boot-out');
+      const timer = window.setTimeout(() => boot.remove(), 300);
+      return () => window.clearTimeout(timer);
+    }
+  }, [vaultReady, bootFailed]);
 
   // Persist using AES-256-GCM encrypted storage (only after vault initialization)
   useEffect(() => {
@@ -3524,7 +3537,6 @@ export default function App() {
 
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-[var(--md-bg)] text-[var(--md-text)]">
-      {!vaultReady && <BootScreen failed={bootFailed} />}
       {/* Desktop Left Navigation Rail */}
       <aside className="hidden lg:flex w-[252px] shrink-0 flex-col bg-[var(--md-bg)] border-r border-[var(--md-outline)]">
         {renderNavContent()}

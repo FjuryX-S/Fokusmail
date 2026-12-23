@@ -4332,6 +4332,23 @@ export default function App() {
     () => switchFolder('inbox')
   );
 
+  // Android double-back-to-exit hint shown by MainActivity when no layer is open anymore.
+  useEffect(() => {
+    const win = window as Window & {__fokusMailShowExitHint?: () => void};
+    const handler = () => {
+      showToast({
+        title: 'Zum Beenden erneut zurück',
+        description: 'Nochmal zurück tippen oder wischen, um die App zu schließen.',
+      });
+    };
+    win.__fokusMailShowExitHint = handler;
+    return () => {
+      if (win.__fokusMailShowExitHint === handler) {
+        delete win.__fokusMailShowExitHint;
+      }
+    };
+  }, [showToast]);
+
   // Reusable navigation sidebar content (desktop + mobile drawer)
   const renderNavContent = (onAfterSelect?: () => void) => (
     <div className="flex flex-col h-full">

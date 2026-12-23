@@ -23106,6 +23106,7 @@ var ComposeModal = ({ open, accounts, templates, contacts = [], initialDraft, on
 	});
 };
 // src/lib/serverFolders.ts
+var import_react_dom = require_react_dom();
 /** Target of a rule folder for one account; null when the account has no such folder. */
 function serverFolderFor(account, path) {
 	if (!path) return null;
@@ -23144,6 +23145,334 @@ function newFolderPath(raw) {
 	if (/[\x00-\x1f\x7f*%]/.test(name)) return { error: "Der Ordnername enthält unzulässige Zeichen." };
 	if (name.toUpperCase() === "INBOX") return { error: "Dieser Name ist für den Posteingang reserviert." };
 	return { path: encodeImapUtf7(name) };
+}
+var REGEX_PRESET_GROUPS = [
+	"Finanzen",
+	"Pakete",
+	"Sicherheit",
+	"Newsletter",
+	"Betreff",
+	"Termine"
+];
+var REGEX_PRESETS = [
+	{
+		id: "invoice-de-en",
+		group: "Finanzen",
+		label: "Rechnung / Invoice / Beleg",
+		description: "Erkennt typische Rechnungs- und Zahlungshinweise",
+		pattern: "\\b(rechnung|invoice|quittung|beleg|gutschrift|mahnung|abrechnung)\\b",
+		recommendedField: "subject",
+		exampleMatch: "Ihre Rechnung Nr. 2026-0412"
+	},
+	{
+		id: "eur-amount",
+		group: "Finanzen",
+		label: "Betrag in € / EUR",
+		description: "Findet Preis- oder Rechnungsbeträge wie 49,90 €",
+		pattern: "\\b\\d{1,6}[.,]\\d{2}\\s*(?:€|eur\\b)",
+		recommendedField: "keyword",
+		exampleMatch: "Gesamtbetrag: 49,90 €"
+	},
+	{
+		id: "iban-sepa",
+		group: "Finanzen",
+		label: "IBAN / SEPA / Lastschrift",
+		description: "Bank- und Einzugsbenachrichtigungen",
+		pattern: "\\b(iban|sepa|lastschrift|überweisung|kontoauszug|abbuchung)\\b",
+		recommendedField: "keyword",
+		exampleMatch: "SEPA-Lastschriftankündigung"
+	},
+	{
+		id: "pdf-invoice-file",
+		group: "Finanzen",
+		label: "Rechnungs-PDF (Dateiname)",
+		description: "Anhänge wie rechnung_123.pdf oder invoice.pdf",
+		pattern: "(rechnung|invoice|beleg|quittung|receipt).*\\.pdf$",
+		recommendedField: "attachmentType",
+		exampleMatch: "Rechnung_2026-03.pdf"
+	},
+	{
+		id: "parcel-carriers",
+		group: "Pakete",
+		label: "Paketdienste (DHL, Hermes, …)",
+		description: "Versand- und Zustellmails gängiger Lieferdienste",
+		pattern: "\\b(dhl|dpd|hermes|gls|ups|fedex|packstation|sendungsverfolgung|zustellung)\\b",
+		recommendedField: "keyword",
+		exampleMatch: "Ihr DHL Paket kommt heute"
+	},
+	{
+		id: "order-number",
+		group: "Pakete",
+		label: "Bestell- / Auftragsnummer",
+		description: "Erkennt Bestell-, Auftrags- und Order-Nummern",
+		pattern: "\\b(bestell|auftrag|order|tracking)[\\s#:.-]*[a-z0-9-]{4,}\\b",
+		recommendedField: "subject",
+		exampleMatch: "Bestellnummer #405-9821"
+	},
+	{
+		id: "amazon-shipping",
+		group: "Pakete",
+		label: "Versandstatus",
+		description: "Bestätigungen für Versand, Lieferung oder Retoure",
+		pattern: "\\b(versandt|unterwegs|zugestellt|lieferdatum|retoure|rücksendung)\\b",
+		recommendedField: "subject",
+		exampleMatch: "Bestellung wurde versandt"
+	},
+	{
+		id: "otp-2fa",
+		group: "Sicherheit",
+		label: "2FA / Sicherheitscode",
+		description: "Einmalcodes, TANs und Verifizierungs-Mails",
+		pattern: "\\b(2fa|tan|otp|sicherheitscode|verifizierungscode|bestätigungscode|einmalpasswort)\\b",
+		recommendedField: "keyword",
+		exampleMatch: "Ihr Verifizierungscode lautet 482913"
+	},
+	{
+		id: "security-alert",
+		group: "Sicherheit",
+		label: "Login- / Sicherheitswarnung",
+		description: "Anmeldeversuche, Passwort-Resets und Warnungen",
+		pattern: "\\b(anmeldung|passwort|login|neues gerät|sicherheitswarnung|security alert)\\b",
+		recommendedField: "subject",
+		exampleMatch: "Neue Anmeldung auf Ihrem Konto"
+	},
+	{
+		id: "numeric-code-6",
+		group: "Sicherheit",
+		label: "6-stelliger Code im Betreff",
+		description: "Betreff mit isolierter 6-stelliger Zahl",
+		pattern: "(^|\\D)\\d{6}(\\D|$)",
+		recommendedField: "subject",
+		exampleMatch: "Code: 739104"
+	},
+	{
+		id: "noreply-sender",
+		group: "Newsletter",
+		label: "No-Reply / Newsletter-Absender",
+		description: "Typische automatisierte Versandadressen",
+		pattern: "^(no-?reply|newsletter|news|marketing|promo|offers|deals|digest|bounce)@",
+		recommendedField: "sender",
+		exampleMatch: "no-reply@beispiel.de"
+	},
+	{
+		id: "promo-words",
+		group: "Newsletter",
+		label: "Rabatt / Gutschein / Sale",
+		description: "Werbliche Aktionen und Prozent-Angebote",
+		pattern: "(?:\\b(?:rabatt|gutschein|sale|angebot|sonderaktion|flash sale|black friday)\\b|\\d{1,2}\\s*%)",
+		recommendedField: "subject",
+		exampleMatch: "Nur heute: 25 % Rabatt"
+	},
+	{
+		id: "promo-domains",
+		group: "Newsletter",
+		label: "Werbe-/Shop-Subdomains",
+		description: "Adressen mit .shop, .store, mail. oder news.",
+		pattern: "(@|\\.)(shop|store|deals|promo|news|newsletter|marketing)\\.",
+		recommendedField: "sender",
+		exampleMatch: "info@news.beispiel.de"
+	},
+	{
+		id: "header-list-id",
+		group: "Newsletter",
+		label: "Mailingliste (List-Id Header)",
+		description: "Erkennt automatische Listen-Header im Mailkopf",
+		pattern: "^list-id\\s*:",
+		recommendedField: "header",
+		exampleMatch: "List-Id: team.example.org"
+	},
+	{
+		id: "reply-forward-prefix",
+		group: "Betreff",
+		label: "Antwort / Weiterleitung (Re:/Fwd:)",
+		description: "Betreffs die mit Re:, AW:, WG: oder Fwd: beginnen",
+		pattern: "^(re|aw|wg|fwd?):\\s*",
+		recommendedField: "subject",
+		exampleMatch: "AW: Rückfrage zum Projekt"
+	},
+	{
+		id: "bracket-tag",
+		group: "Betreff",
+		label: "Tag in eckigen Klammern [Tag]",
+		description: "z. B. [GitHub], [Verein], [Support]",
+		pattern: "^\\[[^\\]]{1,30}\\]",
+		recommendedField: "subject",
+		exampleMatch: "[GitHub] Pull Request #42"
+	},
+	{
+		id: "ticket-id",
+		group: "Betreff",
+		label: "Ticket / Jira / PR-Nummer",
+		description: "Erkennt IDs wie PROJ-123, PR #42 oder Ticket #900",
+		pattern: "\\b([A-Z]{2,8}-\\d+|PR\\s*#\\d+|issue\\s*#\\d+|ticket[\\s#-]*\\d+)\\b",
+		recommendedField: "subject",
+		caseSensitive: false,
+		exampleMatch: "Updates für PROJ-204"
+	},
+	{
+		id: "caps-subject",
+		group: "Betreff",
+		label: "Mind. 8 Großbuchstaben in Folge",
+		description: "Filtert auffällige SCHREIENDE Betreffzeilen",
+		pattern: "[A-ZÄÖÜ]{8,}",
+		recommendedField: "subject",
+		caseSensitive: true,
+		exampleMatch: "DRINGENDE AKTION HEUTE"
+	},
+	{
+		id: "date-de",
+		group: "Termine",
+		label: "Deutsches Datum (TT.MM.JJJJ)",
+		description: "Erkennt Daten wie 24.12.2026 im Text oder Betreff",
+		pattern: "\\b(0?[1-9]|[12]\\d|3[01])\\.(0?[1-9]|1[0-2])\\.(20\\d{2})\\b",
+		recommendedField: "keyword",
+		exampleMatch: "Termin am 14.01.2027 um 10:00"
+	},
+	{
+		id: "deadline-urgent",
+		group: "Termine",
+		label: "Dringend / Frist / Deadline",
+		description: "Zeitkritische Bitten und Fristsetzungen",
+		pattern: "\\b(dringend|eilig|sofort|frist|deadline|bis heute|bis morgen|letzte erinnerung)\\b",
+		recommendedField: "keyword",
+		exampleMatch: "Bitte Rückmeldung bis morgen"
+	},
+	{
+		id: "meeting-invite",
+		group: "Termine",
+		label: "Meeting / Einladung / Call",
+		description: "Kalender- und Videocall-Nachrichten",
+		pattern: "\\b(termin|einladung|meeting|zoom|teams|google meet|besprechung|kalendereinladung)\\b",
+		recommendedField: "subject",
+		exampleMatch: "Einladung: Design-Review"
+	}
+];
+/**
+* Checks whether a regex pattern could trigger catastrophic backtracking (ReDoS).
+* This is intentionally conservative and blocks nested quantifiers like `(a+)+`,
+* `(\w*)*`, or `(a+|b+)+` as well as overly broad repeating alternation loops.
+*/
+function isSafeRegexPattern(source) {
+	if (source.length > 256) return {
+		safe: false,
+		reason: `Muster ist zu lang (max. 256 Zeichen).`
+	};
+	const noClasses = source.replace(/\\./g, "x").replace(/\[[^\]]*\]/g, "c");
+	const groupStack = [];
+	for (let i = 0; i < noClasses.length; i += 1) {
+		const ch = noClasses[i];
+		if (ch === "(") groupStack.push({ hasQuantifier: false });
+		else if (ch === ")") {
+			const closed = groupStack.pop();
+			const next = noClasses[i + 1];
+			const nextIsQuantifier = next === "+" || next === "*" || next === "{";
+			if (closed?.hasQuantifier && nextIsQuantifier) return {
+				safe: false,
+				reason: "Verschachtelte Quantifizierer (z. B. (a+)+) sind aus Sicherheitsgründen gesperrt."
+			};
+			if (closed?.hasQuantifier && groupStack.length > 0) groupStack[groupStack.length - 1].hasQuantifier = true;
+		} else if (ch === "+" || ch === "*" || ch === "{" && /^\{\d+,?\d*\}/.test(noClasses.slice(i))) {
+			if (groupStack.length > 0) groupStack[groupStack.length - 1].hasQuantifier = true;
+			const prev = noClasses[i - 1];
+			if (prev === "+" || prev === "*") return {
+				safe: false,
+				reason: "Direkt aufeinanderfolgende Quantifizierer sind nicht erlaubt."
+			};
+		}
+	}
+	if (/\\[1-9]/.test(source) && /[+*]|\{\d+,/.test(noClasses)) return {
+		safe: false,
+		reason: "Rückverweise mit Quantifizierern werden aus Sicherheitsgründen nicht unterstützt."
+	};
+	return { safe: true };
+}
+/** Parses optional `/pattern/flags` literal syntax, falling back to plain regex source. */
+function parseRegexInput(raw, caseSensitive) {
+	const trimmed = raw.trim();
+	const literalMatch = /^\/(.+)\/([a-z]*)$/is.exec(trimmed);
+	if (literalMatch) {
+		const source = literalMatch[1];
+		const allowed = /* @__PURE__ */ new Set();
+		for (const ch of literalMatch[2].toLowerCase()) if (ch === "i" || ch === "m" || ch === "s" || ch === "u") allowed.add(ch);
+		if (caseSensitive) allowed.delete("i");
+		return {
+			source,
+			flags: Array.from(allowed).sort().join("")
+		};
+	}
+	return {
+		source: trimmed,
+		flags: caseSensitive ? "m" : "im"
+	};
+}
+/** Compiles a user-supplied regex safely, returning either `regex` or a German `error`. */
+function compileRuleRegex(rawPattern, options) {
+	const trimmed = rawPattern.trim();
+	if (!trimmed) return {
+		regex: null,
+		error: "Bitte ein Regex-Muster eingeben.",
+		flags: ""
+	};
+	const { source, flags } = parseRegexInput(trimmed, Boolean(options?.caseSensitive));
+	const safety = isSafeRegexPattern(source);
+	if (!safety.safe) return {
+		regex: null,
+		error: safety.reason || "Unsicheres Regex-Muster.",
+		flags
+	};
+	try {
+		return {
+			regex: new RegExp(source, flags),
+			error: null,
+			flags
+		};
+	} catch (err) {
+		return {
+			regex: null,
+			error: `Ungültige Regex: ${(err instanceof Error ? err.message : "Syntaxfehler").replace(/^Invalid regular expression: /i, "")}`,
+			flags
+		};
+	}
+}
+/** Converts a simple wildcard pattern (`*` = any chars, `?` = single char) to a safe RegExp. */
+function wildcardToRegex(rawPattern, options) {
+	const trimmed = rawPattern.trim();
+	if (!trimmed) return {
+		regex: null,
+		error: "Bitte ein Platzhalter-Muster eingeben.",
+		flags: ""
+	};
+	if (trimmed.length > 256) return {
+		regex: null,
+		error: `Muster ist zu lang (max. 256 Zeichen).`,
+		flags: ""
+	};
+	const source = `^${trimmed.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`;
+	const flags = options?.caseSensitive ? "s" : "is";
+	try {
+		return {
+			regex: new RegExp(source, flags),
+			error: null,
+			flags
+		};
+	} catch {
+		return {
+			regex: null,
+			error: "Ungültiges Platzhalter-Muster.",
+			flags
+		};
+	}
+}
+/** Safe test helper for rules evaluation (never throws). */
+function testRulePattern(operator, rawPattern, target, options) {
+	const compiled = operator === "wildcard" ? wildcardToRegex(rawPattern, options) : compileRuleRegex(rawPattern, options);
+	if (!compiled.regex) return false;
+	try {
+		const hit = compiled.regex.test(target);
+		return operator === "notMatchesRegex" ? !hit : hit;
+	} catch {
+		return false;
+	}
 }
 // src/lib/categorizer.ts
 var SMART_CATEGORY_LABELS = {
@@ -23219,28 +23548,58 @@ function smartToPrimaryCategory(smart) {
 	return "relevant";
 }
 function evaluateCondition(cond, input, isVip) {
-	const val = cond.value.toLowerCase().trim();
-	const sender = input.fromEmail.toLowerCase();
+	const caseSensitive = Boolean(cond.caseSensitive);
+	const rawVal = cond.value.trim();
+	const val = caseSensitive ? rawVal : rawVal.toLowerCase();
+	const sender = input.fromEmail.trim();
+	const senderName = (input.fromName || "").trim();
 	const domain = extractDomain(sender);
-	const recipient = (input.toEmail || "").toLowerCase();
-	const haystack = `${input.subject}\n${input.body}`.toLowerCase();
-	const matchString = (target) => {
-		if (!val) return false;
-		if (cond.operator === "equals") return target === val;
-		if (cond.operator === "startsWith") return target.startsWith(val);
-		return target.includes(val);
+	const recipient = (input.toEmail || "").trim();
+	const subject = input.subject;
+	const body = input.body;
+	const haystack = `${subject}\n${body}`;
+	const rawHeaders = input.rawHeaders || "";
+	const matchString = (rawTarget) => {
+		if (!rawVal) return false;
+		if (cond.operator === "matchesRegex" || cond.operator === "notMatchesRegex" || cond.operator === "wildcard") return testRulePattern(cond.operator, rawVal, rawTarget, { caseSensitive });
+		const target = caseSensitive ? rawTarget : rawTarget.toLowerCase();
+		switch (cond.operator) {
+			case "equals": return target === val;
+			case "notEquals": return target !== val;
+			case "startsWith": return target.startsWith(val);
+			case "endsWith": return target.endsWith(val);
+			case "notContains": return !target.includes(val);
+			default: return target.includes(val);
+		}
 	};
+	const applyBool = (flag) => cond.operator === "isFalse" ? !flag : flag;
 	switch (cond.field) {
 		case "sender": return matchString(sender);
+		case "senderName": return matchString(senderName);
 		case "recipient": return matchString(recipient);
-		case "domain": return matchString(domain) || domain === val.replace(/^@/, "");
-		case "subject": return matchString(input.subject.toLowerCase());
-		case "body": return matchString(input.body.toLowerCase());
+		case "domain":
+			if (cond.operator === "equals" || cond.operator === "notEquals") {
+				const cleanedVal = val.replace(/^@/, "");
+				const eq = (caseSensitive ? domain : domain.toLowerCase()) === cleanedVal;
+				return cond.operator === "notEquals" ? !eq : eq;
+			}
+			return matchString(domain);
+		case "subject": return matchString(subject);
+		case "body": return matchString(body);
 		case "keyword": return matchString(haystack);
-		case "hasAttachment": return (input.attachments?.length ?? 0) > 0;
-		case "attachmentType": return (input.attachments || []).some((a) => a.name.toLowerCase().includes(val) || a.mimeType.toLowerCase().includes(val));
-		case "isNewsletter": return Boolean(input.hasUnsubscribeHeader || NEWSLETTER_SENDER_PATTERNS.some((rx) => rx.test(sender)));
-		case "isVip": return isVip;
+		case "header": return matchString(rawHeaders);
+		case "hasAttachment": return applyBool((input.attachments?.length ?? 0) > 0);
+		case "attachmentType": {
+			const list = input.attachments || [];
+			if (cond.operator === "notContains" || cond.operator === "notEquals" || cond.operator === "notMatchesRegex") {
+				if (list.length === 0) return false;
+				return list.every((a) => matchString(a.name) && matchString(a.mimeType));
+			}
+			return list.some((a) => matchString(a.name) || matchString(a.mimeType));
+		}
+		case "isNewsletter": return applyBool(Boolean(input.hasUnsubscribeHeader || NEWSLETTER_SENDER_PATTERNS.some((rx) => rx.test(sender.toLowerCase()))));
+		case "listUnsubscribe": return applyBool(Boolean(input.hasUnsubscribeHeader || input.listUnsubscribeUrl || input.listUnsubscribeMailto));
+		case "isVip": return applyBool(isVip);
 		default: return false;
 	}
 }
@@ -23481,7 +23840,10 @@ function applyRulesToMessages(messages, rules, sensitivity, senderProfiles = [],
 				toEmail: msg.toEmail,
 				subject: msg.subject,
 				body: msg.body,
+				rawHeaders: msg.rawHeaders,
 				hasUnsubscribeHeader: msg.hasUnsubscribeHeader,
+				listUnsubscribeUrl: msg.listUnsubscribeUrl,
+				listUnsubscribeMailto: msg.listUnsubscribeMailto,
 				isReplyThread: msg.isReplyThread,
 				attachments: msg.attachments
 			}, rules, sensitivity, senderProfiles);
@@ -24159,7 +24521,39 @@ function getSwipeMeta(action, category) {
 var MailRow = import_react.memo(({ message, account, isSelected, isChecked, selectionMode, showAvatar, showCategoryReason, compact, density, previewLines, isVip, threadCount, threadUnreadCount, swipeRight, swipeLeft, onSelect, onToggleCheck, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory, onMoveToFolder, onOpenMoveModal, onReply, onSnooze, onSetSenderDisposition }) => {
 	const [swipeDir, setSwipeDir] = import_react.useState("none");
 	const [menuOpen, setMenuOpen] = import_react.useState(false);
-	useBackLayer(menuOpen, () => setMenuOpen(false));
+	const [menuPage, setMenuPage] = import_react.useState("main");
+	const [menuAnchor, setMenuAnchor] = import_react.useState(null);
+	const menuButtonRef = import_react.useRef(null);
+	const closeMenu = () => {
+		setMenuOpen(false);
+		setMenuPage("main");
+	};
+	useBackLayer(menuOpen, () => {
+		if (menuPage === "sender") {
+			setMenuPage("main");
+			return;
+		}
+		closeMenu();
+	});
+	const openMenu = (e) => {
+		e.stopPropagation();
+		if (menuOpen) {
+			closeMenu();
+			return;
+		}
+		const rect = menuButtonRef.current?.getBoundingClientRect();
+		if (rect) {
+			const spaceBelow = window.innerHeight - rect.bottom;
+			const openUp = spaceBelow < 360 && rect.top > spaceBelow;
+			setMenuAnchor({
+				top: openUp ? rect.top - 6 : rect.bottom + 6,
+				right: Math.max(8, window.innerWidth - rect.right),
+				openUp
+			});
+		} else setMenuAnchor(null);
+		setMenuPage("main");
+		setMenuOpen(true);
+	};
 	const startRef = import_react.useRef(null);
 	const foregroundRef = import_react.useRef(null);
 	const swipeOffsetRef = import_react.useRef(0);
@@ -24621,11 +25015,9 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 										children: /* @__PURE__ */ import_jsx_runtime.jsx(Star, { className: `h-4 w-4 transition-colors ${message.isStarred ? "fill-amber-500 text-amber-500" : "text-[var(--md-text-muted)]"}` })
 									}),
 									/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										ref: menuButtonRef,
 										type: "button",
-										onClick: (e) => {
-											e.stopPropagation();
-											setMenuOpen((v) => !v);
-										},
+										onClick: openMenu,
 										"aria-label": "Weitere Aktionen",
 										className: `${isComfortableMode ? "min-h-[30px] min-w-[30px]" : "h-7 w-7"} -mr-1.5 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] cursor-pointer`,
 										children: /* @__PURE__ */ import_jsx_runtime.jsx(EllipsisVertical, { className: "h-4 w-4" })
@@ -24636,176 +25028,269 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 					]
 				})]
 			}),
-			menuOpen && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "fixed inset-0 z-40 bg-black/30 sm:bg-transparent",
+			menuOpen && typeof document !== "undefined" && import_react_dom.createPortal(/* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "fixed inset-0 z-50 bg-black/35 sm:bg-black/10",
 				onClick: (e) => {
 					e.stopPropagation();
-					setMenuOpen(false);
+					closeMenu();
 				}
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				onClick: (e) => e.stopPropagation(),
 				role: "menu",
 				"aria-label": "Nachrichten-Aktionen",
-				className: "fixed inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-auto sm:absolute sm:right-3 sm:top-10 z-50 w-full sm:w-72 max-h-[82vh] sm:max-h-[460px] overflow-y-auto mail-scroll rounded-t-[28px] sm:rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-2xl p-2 anim-scale-in",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "px-3 py-2 border-b border-[var(--md-outline)] mb-1",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "text-xs font-semibold text-[var(--md-text)] truncate",
-							children: message.subject || "(Kein Betreff)"
-						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "text-[11px] text-[var(--md-text-muted)] truncate",
-							children: message.fromEmail
+				style: menuAnchor && typeof window !== "undefined" && window.innerWidth >= 640 ? {
+					right: `${menuAnchor.right}px`,
+					...menuAnchor.openUp ? { bottom: `${Math.max(8, window.innerHeight - menuAnchor.top)}px` } : { top: `${Math.min(menuAnchor.top, Math.max(8, window.innerHeight - 400))}px` }
+				} : void 0,
+				className: "fixed inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-auto z-50 w-full sm:w-[304px] max-h-[82vh] overflow-y-auto mail-scroll rounded-t-[28px] sm:rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-2xl px-3 pb-4 pt-2 sm:p-3 anim-scale-in",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "sm:hidden w-10 h-1 rounded-full bg-[var(--md-outline-strong)] mx-auto mb-2.5" }), menuPage === "main" ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "space-y-2.5",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center gap-2.5 px-1",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx(Avatar, {
+									name: message.fromName || message.fromEmail,
+									size: "sm"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "min-w-0 flex-1",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "text-xs font-semibold text-[var(--md-text)] truncate",
+										children: message.fromName || message.fromEmail
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "text-[11px] text-[var(--md-text-muted)] truncate",
+										children: message.subject || "(Kein Betreff)"
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: closeMenu,
+									"aria-label": "Schließen",
+									className: "h-8 w-8 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] cursor-pointer shrink-0",
+									children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-4 w-4" })
+								})
+							]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "grid grid-cols-4 gap-1.5",
+							children: [
+								onReply && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									role: "menuitem",
+									onClick: () => {
+										onReply(message, "reply");
+										closeMenu();
+									},
+									className: "flex flex-col items-center justify-center gap-1 py-2.5 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-text)] transition-colors cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Reply, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-[10px] font-medium",
+										children: "Antwort"
+									})]
+								}),
+								onReply && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									role: "menuitem",
+									onClick: () => {
+										onReply(message, "forward");
+										closeMenu();
+									},
+									className: "flex flex-col items-center justify-center gap-1 py-2.5 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-text)] transition-colors cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Forward, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-[10px] font-medium",
+										children: "Weiterl."
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									role: "menuitem",
+									onClick: () => {
+										onToggleRead(message.id);
+										closeMenu();
+									},
+									className: `flex flex-col items-center justify-center gap-1 py-2.5 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-text)] transition-colors cursor-pointer ${!onReply ? "col-span-2" : ""}`,
+									children: [message.isRead ? /* @__PURE__ */ import_jsx_runtime.jsx(MailOpen, { className: "h-4 w-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(MailCheck, { className: "h-4 w-4" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-[10px] font-medium",
+										children: message.isRead ? "Ungelesen" : "Gelesen"
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									role: "menuitem",
+									onClick: () => {
+										onToggleStar(message.id);
+										closeMenu();
+									},
+									className: `flex flex-col items-center justify-center gap-1 py-2.5 rounded-2xl transition-colors cursor-pointer ${message.isStarred ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : "bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-text)]"} ${!onReply ? "col-span-2" : ""}`,
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Star, { className: `h-4 w-4 ${message.isStarred ? "fill-amber-500 text-amber-500" : ""}` }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-[10px] font-medium",
+										children: "Stern"
+									})]
+								})
+							]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "space-y-0.5",
+							children: [
+								onOpenMoveModal && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									role: "menuitem",
+									onClick: () => {
+										closeMenu();
+										onOpenMoveModal(message);
+									},
+									className: "w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left bg-[var(--md-primary-container)]/45 hover:bg-[var(--md-primary-container)]/75 text-[var(--md-text)] transition-colors cursor-pointer",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx(FolderInput, { className: "h-4 w-4 text-[var(--md-primary)] shrink-0" }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-sm font-semibold flex-1",
+											children: "Verschieben"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx(ChevronRight, { className: "h-4 w-4 text-[var(--md-text-muted)] shrink-0" })
+									]
+								}),
+								message.folder === "archive" || message.folder === "trash" || message.folder === "spam" ? onMoveToFolder && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									role: "menuitem",
+									onClick: () => {
+										onMoveToFolder(message.id, "inbox", "Posteingang");
+										closeMenu();
+									},
+									className: "w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Inbox, { className: "h-4 w-4 opacity-75 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-sm font-medium flex-1",
+										children: "In den Posteingang"
+									})]
+								}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									role: "menuitem",
+									onClick: () => {
+										onArchive(message.id);
+										closeMenu();
+									},
+									className: "w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Archive, { className: "h-4 w-4 opacity-75 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-sm font-medium flex-1",
+										children: "Archivieren"
+									})]
+								}),
+								message.folder === "inbox" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									role: "menuitem",
+									onClick: () => {
+										onMoveCategory(message.id, message.category);
+										closeMenu();
+									},
+									className: "w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeftRight, { className: "h-4 w-4 opacity-75 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+										className: "text-sm font-medium flex-1",
+										children: ["Nach ", message.category === "relevant" ? "Sonstiges" : "Relevant"]
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									role: "menuitem",
+									onClick: () => {
+										onSnooze(message.id);
+										closeMenu();
+									},
+									className: "w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx(Clock, { className: "h-4 w-4 opacity-75 shrink-0" }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-sm font-medium flex-1",
+											children: "Zurückstellen"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-[11px] text-[var(--md-text-muted)]",
+											children: "Morgen"
+										})
+									]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									role: "menuitem",
+									onClick: () => {
+										onToggleCheck(message.id);
+										closeMenu();
+									},
+									className: "w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(SquareCheckBig, { className: "h-4 w-4 opacity-75 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-sm font-medium flex-1",
+										children: isChecked ? "Auswahl aufheben" : "Auswählen"
+									})]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									role: "menuitem",
+									onClick: () => setMenuPage("sender"),
+									className: "w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx(SlidersHorizontal, { className: "h-4 w-4 opacity-75 shrink-0" }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-sm font-medium flex-1",
+											children: "Absender-Regeln"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx(ChevronRight, { className: "h-4 w-4 text-[var(--md-text-muted)] shrink-0" })
+									]
+								})
+							]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "grid grid-cols-2 gap-1.5 pt-1 border-t border-[var(--md-outline)]",
+							children: [message.folder !== "spam" && onMoveToFolder ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								role: "menuitem",
+								onClick: () => {
+									onMoveToFolder(message.id, "spam", "Spam");
+									closeMenu();
+								},
+								className: "flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-semibold text-[var(--md-text-secondary)] bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] transition-colors cursor-pointer",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldExclamationPoint, { className: "h-4 w-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Spam" })]
+							}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								role: "menuitem",
+								onClick: () => {
+									onDelete(message.id);
+									closeMenu();
+								},
+								className: "flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/35 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors cursor-pointer",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-4 w-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: message.folder === "trash" ? "Endgültig" : "Löschen" })]
+							})]
+						})
+					]
+				}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "space-y-1",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-center gap-2 pb-2 mb-1 border-b border-[var(--md-outline)]",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: () => setMenuPage("main"),
+							"aria-label": "Zurück",
+							className: "h-8 w-8 flex items-center justify-center rounded-full text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer shrink-0",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeft, { className: "h-4 w-4" })
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "min-w-0 flex-1",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-xs font-semibold text-[var(--md-text)]",
+								children: "Absender-Regeln"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-[11px] text-[var(--md-text-muted)] truncate",
+								children: message.fromEmail
+							})]
 						})]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-						className: "px-3 pt-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]",
-						children: "Verschieben"
-					}),
-					onOpenMoveModal && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							setMenuOpen(false);
-							onOpenMoveModal(message);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-semibold text-[var(--md-primary)] hover:bg-[var(--md-primary-container)]/60 cursor-pointer transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(FolderInput, { className: "h-4 w-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Verschieben nach …" })]
-					}),
-					message.folder === "archive" || message.folder === "trash" || message.folder === "spam" ? onMoveToFolder && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							onMoveToFolder(message.id, "inbox", "Posteingang");
-							setMenuOpen(false);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Inbox, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "In den Posteingang" })]
-					}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							onArchive(message.id);
-							setMenuOpen(false);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Archive, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Archivieren" })]
-					}),
-					message.folder === "inbox" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							onMoveCategory(message.id, message.category);
-							setMenuOpen(false);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeftRight, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
-							"Nach ",
-							message.category === "relevant" ? "Sonstiges" : "Relevant",
-							" verschieben"
-						] })]
-					}),
-					message.folder !== "spam" && onMoveToFolder && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							onMoveToFolder(message.id, "spam", "Spam");
-							setMenuOpen(false);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldExclamationPoint, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Als Spam melden" })]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							onDelete(message.id);
-							setMenuOpen(false);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-4 w-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: message.folder === "trash" ? "Endgültig löschen" : "In Papierkorb" })]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "my-1.5 border-t border-[var(--md-outline)]" }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-						className: "px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]",
-						children: "Nachricht"
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							onToggleCheck(message.id);
-							setMenuOpen(false);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(SquareCheckBig, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: isChecked ? "Auswahl aufheben" : "Auswählen" })]
-					}),
-					onReply && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							onReply(message, "reply");
-							setMenuOpen(false);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Reply, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Antworten" })]
-					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							onReply(message, "forward");
-							setMenuOpen(false);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Forward, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Weiterleiten" })]
-					})] }),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							onToggleRead(message.id);
-							setMenuOpen(false);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
-						children: [message.isRead ? /* @__PURE__ */ import_jsx_runtime.jsx(MailOpen, { className: "h-4 w-4 shrink-0 opacity-80" }) : /* @__PURE__ */ import_jsx_runtime.jsx(MailCheck, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: message.isRead ? "Als ungelesen markieren" : "Als gelesen markieren" })]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							onToggleStar(message.id);
-							setMenuOpen(false);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Star, { className: `h-4 w-4 shrink-0 ${message.isStarred ? "fill-amber-500 text-amber-500" : "opacity-80"}` }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: message.isStarred ? "Stern entfernen" : "Stern setzen" })]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-						type: "button",
-						role: "menuitem",
-						onClick: () => {
-							onSnooze(message.id);
-							setMenuOpen(false);
-						},
-						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Clock, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Auf morgen zurückstellen" })]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "my-1.5 border-t border-[var(--md-outline)]" }),
-					/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-						className: "px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]",
-						children: "Absender-Regel"
-					}),
-					[
+					}), [
 						{
 							disp: "vip",
-							label: "Als VIP-Absender markieren"
+							label: "Als VIP markieren"
 						},
 						{
 							disp: "relevant",
-							label: "Immer als Relevant behandeln"
+							label: "Immer als Relevant"
 						},
 						{
 							disp: "newsletter",
-							label: "Immer als Newsletter behandeln"
+							label: "Immer als Newsletter"
 						},
 						{
 							disp: "notifications",
@@ -24813,7 +25298,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 						},
 						{
 							disp: "other",
-							label: "Immer als Sonstiges behandeln"
+							label: "Immer als Sonstiges"
 						},
 						{
 							disp: "archive",
@@ -24828,13 +25313,13 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 						role: "menuitem",
 						onClick: () => {
 							onSetSenderDisposition(message.fromEmail, message.fromName, opt.disp);
-							setMenuOpen(false);
+							closeMenu();
 						},
-						className: `w-full text-left px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${opt.disp === "blocked" ? "text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40" : "text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
+						className: `w-full text-left px-3 py-2.5 rounded-2xl text-sm font-medium cursor-pointer transition-colors ${opt.disp === "blocked" ? "text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40" : "text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
 						children: opt.label
-					}, opt.disp))
-				]
-			})] })
+					}, opt.disp))]
+				})]
+			})] }), document.body)
 		]
 	});
 });
@@ -28825,7 +29310,7 @@ function detectRuleConflicts(rules) {
 	const ruleKey = (r) => {
 		if (r.conditions && r.conditions.length === 1) {
 			const c = r.conditions[0];
-			if (c.field === "sender" || c.field === "domain") return `${c.field}:${c.value.toLowerCase().replace(/^@/, "")}`;
+			if ((c.field === "sender" || c.field === "domain") && (c.operator === "equals" || c.operator === "contains")) return `${c.field}:${c.value.toLowerCase().replace(/^@/, "")}`;
 			return null;
 		}
 		if (r.matchType === "sender" || r.matchType === "domain") return `${r.matchType}:${r.pattern.toLowerCase().replace(/^@/, "")}`;
@@ -28867,21 +29352,81 @@ function detectPendingFollowUps(messages, defaultDays = 3) {
 // src/components/RulesView.tsx
 var FIELD_LABELS = {
 	sender: "Absender",
+	senderName: "Absendername",
 	recipient: "Empfänger",
 	domain: "Domain",
 	subject: "Betreff",
 	body: "Inhalt",
-	keyword: "Schlüsselwort",
+	keyword: "Betreff / Inhalt",
+	header: "Header",
 	hasAttachment: "Hat Anhang",
-	attachmentType: "Dateityp",
+	attachmentType: "Anhang / Dateityp",
 	isNewsletter: "Ist Newsletter",
+	listUnsubscribe: "Hat Abmelde-Link",
 	isVip: "Ist VIP"
+};
+var OPERATOR_LABELS = {
+	contains: "enthält",
+	notContains: "enthält nicht",
+	equals: "ist gleich",
+	notEquals: "ist nicht gleich",
+	startsWith: "beginnt mit",
+	endsWith: "endet mit",
+	wildcard: "Platzhalter (*, ?)",
+	matchesRegex: "Regex entspricht",
+	notMatchesRegex: "Regex entspricht nicht",
+	isTrue: "trifft zu",
+	isFalse: "trifft nicht zu"
 };
 var BOOLEAN_FIELDS = /* @__PURE__ */ new Set([
 	"hasAttachment",
 	"isNewsletter",
+	"listUnsubscribe",
 	"isVip"
 ]);
+var PATTERN_OPERATORS = /* @__PURE__ */ new Set([
+	"wildcard",
+	"matchesRegex",
+	"notMatchesRegex"
+]);
+function getConditionPlaceholder(field, op) {
+	if (op === "matchesRegex" || op === "notMatchesRegex") {
+		if (field === "domain") return "z. B. (^|\\.)shop\\.(de|com)$";
+		if (field === "sender") return "z. B. ^(noreply|news)@";
+		if (field === "header") return "z. B. ^list-id\\s*:.*github";
+		if (field === "attachmentType") return "z. B. (rechnung|beleg).*\\.pdf$";
+		return "z. B. \\b(rechnung|invoice|quittung)\\b";
+	}
+	if (op === "wildcard") {
+		if (field === "sender") return "z. B. noreply@*.shop";
+		if (field === "domain") return "z. B. *.amazon.*";
+		if (field === "attachmentType") return "z. B. *.pdf";
+		return "z. B. *Rechnung*";
+	}
+	if (field === "header") return "z. B. X-Spam-Flag: YES";
+	if (field === "attachmentType") return "z. B. .pdf oder image/png";
+	return "Wert eingeben…";
+}
+function getConditionValidationError(cond) {
+	if (BOOLEAN_FIELDS.has(cond.field)) return null;
+	if (!cond.value.trim()) return null;
+	if (cond.operator === "matchesRegex" || cond.operator === "notMatchesRegex") return compileRuleRegex(cond.value, { caseSensitive: cond.caseSensitive }).error;
+	if (cond.operator === "wildcard") return wildcardToRegex(cond.value, { caseSensitive: cond.caseSensitive }).error;
+	return null;
+}
+function getTestTargetForField(field, sample) {
+	const domain = sample.sender.includes("@") ? sample.sender.split("@")[1] || "" : "";
+	switch (field) {
+		case "sender": return sample.sender;
+		case "senderName": return sample.senderName;
+		case "domain": return domain;
+		case "subject": return sample.subject;
+		case "body": return sample.body;
+		case "keyword": return `${sample.subject}\n${sample.body}`;
+		case "attachmentType": return sample.attachment;
+		default: return "";
+	}
+}
 var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInboxEnabled, relevantCount, otherCount, onChangeSensitivity, onToggleFocusedInbox, onAddRule, onToggleRule, onDeleteRule, onApplyAllRules, onAcceptSuggestion, onDismissSuggestion, onUpdateSenderDisposition, accounts, onCreateFolder }) => {
 	const [ruleName, setRuleName] = import_react.useState("");
 	const [matchMode, setMatchMode] = import_react.useState("all");
@@ -28898,19 +29443,40 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 	const [markRead, setMarkRead] = import_react.useState(false);
 	const [markStarred, setMarkStarred] = import_react.useState(false);
 	const [actionLabel, setActionLabel] = import_react.useState("");
+	const [presetPickerOpen, setPresetPickerOpen] = import_react.useState(false);
+	const [activePresetGroup, setActivePresetGroup] = import_react.useState("Alle");
+	const [presetTargetId, setPresetTargetId] = import_react.useState(null);
 	const [testSender, setTestSender] = import_react.useState("angebote@beispiel-shop.de");
+	const [testSenderName, setTestSenderName] = import_react.useState("Beispiel Shop");
 	const [testSubject, setTestSubject] = import_react.useState("Nur heute: 25 % Rabatt im Winter-Sale");
 	const [testBody, setTestBody] = import_react.useState("Jetzt entdecken und mit unserem Gutschein sparen. Abmelden jederzeit.");
+	const [testAttachment, setTestAttachment] = import_react.useState("");
 	const conflicts = import_react.useMemo(() => detectRuleConflicts(rules), [rules]);
+	const conditionErrors = import_react.useMemo(() => {
+		const map = /* @__PURE__ */ new Map();
+		for (const c of conditions) {
+			const err = getConditionValidationError(c);
+			if (err) map.set(c.id, err);
+		}
+		return map;
+	}, [conditions]);
+	const hasInvalidCondition = conditionErrors.size > 0;
+	const filteredPresets = import_react.useMemo(() => activePresetGroup === "Alle" ? REGEX_PRESETS : REGEX_PRESETS.filter((p) => p.group === activePresetGroup), [activePresetGroup]);
 	const testResult = import_react.useMemo(() => classifyMessage({
 		fromEmail: testSender,
-		fromName: testSender.split("@")[0] || "Absender",
+		fromName: testSenderName || testSender.split("@")[0] || "Absender",
 		subject: testSubject,
-		body: testBody
+		body: testBody,
+		attachments: testAttachment.trim() ? [{
+			name: testAttachment.trim(),
+			mimeType: testAttachment.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream"
+		}] : []
 	}, rules, sensitivity, senderProfiles), [
 		testSender,
+		testSenderName,
 		testSubject,
 		testBody,
+		testAttachment,
 		rules,
 		sensitivity,
 		senderProfiles
@@ -28931,31 +29497,61 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 				...patch
 			};
 			if (patch.field && BOOLEAN_FIELDS.has(patch.field)) {
-				next.operator = "isTrue";
-				next.value = "true";
+				next.operator = next.operator === "isFalse" ? "isFalse" : "isTrue";
+				next.value = next.operator === "isFalse" ? "false" : "true";
+			} else if (patch.field && BOOLEAN_FIELDS.has(c.field) && !BOOLEAN_FIELDS.has(patch.field)) {
+				next.operator = "contains";
+				next.value = "";
 			}
+			if (patch.operator === "isTrue") next.value = "true";
+			if (patch.operator === "isFalse") next.value = "false";
 			return next;
 		}));
+	};
+	const applyRegexPreset = (preset) => {
+		const targetId = presetTargetId || conditions[0]?.id;
+		setConditions((prev) => {
+			if (targetId && prev.some((c) => c.id === targetId)) return prev.map((c) => c.id === targetId ? {
+				...c,
+				field: preset.recommendedField,
+				operator: "matchesRegex",
+				value: preset.pattern,
+				caseSensitive: Boolean(preset.caseSensitive)
+			} : c);
+			return [...prev, {
+				id: `nc-${Date.now()}`,
+				field: preset.recommendedField,
+				operator: "matchesRegex",
+				value: preset.pattern,
+				caseSensitive: Boolean(preset.caseSensitive)
+			}];
+		});
+		if (!ruleName.trim()) setRuleName(preset.label);
+		setPresetPickerOpen(false);
+		setPresetTargetId(null);
 	};
 	const removeCondition = (id) => {
 		setConditions((prev) => prev.length > 1 ? prev.filter((c) => c.id !== id) : prev);
 	};
 	const handleSubmit = (e) => {
 		e.preventDefault();
+		if (hasInvalidCondition) return;
 		const cleaned = conditions.filter((c) => BOOLEAN_FIELDS.has(c.field) || c.value.trim().length > 0);
 		if (cleaned.length === 0) return;
 		const first = cleaned[0];
 		const matchType = first.field === "sender" ? "sender" : first.field === "domain" ? "domain" : "keyword";
+		const firstValue = first.operator === "matchesRegex" || first.operator === "notMatchesRegex" ? first.value.trim() : first.value.trim().toLowerCase().replace(/^@/, "");
 		onAddRule({
 			name: ruleName.trim() || `${FIELD_LABELS[first.field]} → ${SMART_CATEGORY_LABELS[targetSmart]}`,
 			enabled: true,
 			matchMode,
 			matchType,
-			pattern: first.value.trim().toLowerCase().replace(/^@/, ""),
+			pattern: firstValue,
 			targetCategory: smartToPrimaryCategory(targetSmart),
 			conditions: cleaned.map((c) => ({
 				...c,
-				value: c.value.trim()
+				value: c.value.trim(),
+				...c.caseSensitive ? { caseSensitive: true } : {}
 			})),
 			actions: {
 				smartCategory: targetSmart,
@@ -28978,6 +29574,8 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 		setMarkRead(false);
 		setMarkStarred(false);
 		setActionLabel("");
+		setPresetPickerOpen(false);
+		setPresetTargetId(null);
 	};
 	const activeSuggestions = suggestions.filter((s) => !s.dismissed);
 	const managedSenders = senderProfiles.filter((p) => p.disposition !== "default" || p.isVip || p.isBlocked);
@@ -29191,69 +29789,271 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 									})]
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "space-y-2",
-									children: [conditions.map((cond) => {
-										const isBool = BOOLEAN_FIELDS.has(cond.field);
-										return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-											className: "grid grid-cols-12 gap-2 items-center",
+									className: "space-y-2.5",
+									children: [
+										conditions.map((cond) => {
+											const isBool = BOOLEAN_FIELDS.has(cond.field);
+											const isPatternOp = PATTERN_OPERATORS.has(cond.operator);
+											const error = conditionErrors.get(cond.id) || null;
+											let liveMatch = null;
+											if (isPatternOp && cond.value.trim() && !error && cond.field !== "header" && cond.field !== "recipient") {
+												const sampleTarget = getTestTargetForField(cond.field, {
+													sender: testSender,
+													senderName: testSenderName,
+													subject: testSubject,
+													body: testBody,
+													attachment: testAttachment
+												});
+												const compiled = cond.operator === "wildcard" ? wildcardToRegex(cond.value, { caseSensitive: cond.caseSensitive }) : compileRuleRegex(cond.value, { caseSensitive: cond.caseSensitive });
+												if (compiled.regex) {
+													const hit = compiled.regex.test(sampleTarget);
+													liveMatch = cond.operator === "notMatchesRegex" ? !hit : hit;
+												}
+											}
+											return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "space-y-1",
+												children: [
+													/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+														className: "grid grid-cols-12 gap-2 items-center",
+														children: [
+															/* @__PURE__ */ import_jsx_runtime.jsx("select", {
+																value: cond.field,
+																onChange: (e) => updateCondition(cond.id, { field: e.target.value }),
+																"aria-label": "Feld",
+																className: "col-span-5 sm:col-span-3 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none",
+																children: Object.keys(FIELD_LABELS).map((k) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																	value: k,
+																	className: "bg-[var(--md-surface)]",
+																	children: FIELD_LABELS[k]
+																}, k))
+															}),
+															!isBool ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
+																/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+																	value: cond.operator,
+																	onChange: (e) => updateCondition(cond.id, { operator: e.target.value }),
+																	"aria-label": "Operator",
+																	className: "col-span-6 sm:col-span-3 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none",
+																	children: [/* @__PURE__ */ import_jsx_runtime.jsxs("optgroup", {
+																		label: "Textvergleich",
+																		className: "bg-[var(--md-surface)]",
+																		children: [
+																			/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																				value: "contains",
+																				children: "enthält"
+																			}),
+																			/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																				value: "notContains",
+																				children: "enthält nicht"
+																			}),
+																			/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																				value: "equals",
+																				children: "ist gleich"
+																			}),
+																			/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																				value: "notEquals",
+																				children: "ist nicht gleich"
+																			}),
+																			/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																				value: "startsWith",
+																				children: "beginnt mit"
+																			}),
+																			/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																				value: "endsWith",
+																				children: "endet mit"
+																			})
+																		]
+																	}), /* @__PURE__ */ import_jsx_runtime.jsxs("optgroup", {
+																		label: "Muster & Regex",
+																		className: "bg-[var(--md-surface)]",
+																		children: [
+																			/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																				value: "wildcard",
+																				children: "Platzhalter (*, ?)"
+																			}),
+																			/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																				value: "matchesRegex",
+																				children: "Regex entspricht"
+																			}),
+																			/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																				value: "notMatchesRegex",
+																				children: "Regex entspricht nicht"
+																			})
+																		]
+																	})]
+																}),
+																/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+																	type: "button",
+																	onClick: () => removeCondition(cond.id),
+																	disabled: conditions.length === 1,
+																	className: "col-span-1 sm:hidden min-h-[36px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-30 cursor-pointer",
+																	"aria-label": "Bedingung entfernen",
+																	children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-3.5 w-3.5" })
+																}),
+																/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+																	className: "col-span-12 sm:col-span-5 flex items-center gap-1.5",
+																	children: [
+																		/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+																			type: "text",
+																			value: cond.value,
+																			onChange: (e) => updateCondition(cond.id, { value: e.target.value }),
+																			placeholder: getConditionPlaceholder(cond.field, cond.operator),
+																			className: `flex-1 min-w-0 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none ${isPatternOp ? "font-mono" : ""} ${error ? "ring-1 ring-rose-500" : ""}`
+																		}),
+																		/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+																			type: "button",
+																			onClick: () => updateCondition(cond.id, { caseSensitive: !cond.caseSensitive }),
+																			title: "Groß-/Kleinschreibung beachten",
+																			"aria-label": "Groß-/Kleinschreibung beachten",
+																			"aria-pressed": Boolean(cond.caseSensitive),
+																			className: `min-h-[40px] min-w-[36px] px-2 rounded-xl text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${cond.caseSensitive ? "bg-[var(--md-primary)] text-[var(--md-on-primary)]" : "bg-[var(--md-surface-subtle)] text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)]"}`,
+																			children: "Aa"
+																		}),
+																		(cond.operator === "matchesRegex" || cond.operator === "notMatchesRegex") && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+																			type: "button",
+																			onClick: () => {
+																				setPresetTargetId(cond.id);
+																				setPresetPickerOpen((v) => !v || presetTargetId !== cond.id);
+																			},
+																			title: "Regex-Vorlagen öffnen",
+																			"aria-label": "Regex-Vorlagen öffnen",
+																			className: "min-h-[40px] min-w-[36px] flex items-center justify-center rounded-xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] hover:opacity-90 cursor-pointer shrink-0",
+																			children: /* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-3.5 w-3.5" })
+																		})
+																	]
+																})
+															] }) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+																value: cond.operator === "isFalse" ? "isFalse" : "isTrue",
+																onChange: (e) => updateCondition(cond.id, { operator: e.target.value }),
+																"aria-label": "Zustand",
+																className: "col-span-6 sm:col-span-8 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none",
+																children: [/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																	value: "isTrue",
+																	className: "bg-[var(--md-surface)]",
+																	children: "trifft zu"
+																}), /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+																	value: "isFalse",
+																	className: "bg-[var(--md-surface)]",
+																	children: "trifft nicht zu"
+																})]
+															}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+																type: "button",
+																onClick: () => removeCondition(cond.id),
+																disabled: conditions.length === 1,
+																className: "col-span-1 sm:hidden min-h-[36px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-30 cursor-pointer",
+																"aria-label": "Bedingung entfernen",
+																children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-3.5 w-3.5" })
+															})] }),
+															/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+																type: "button",
+																onClick: () => removeCondition(cond.id),
+																disabled: conditions.length === 1,
+																className: "hidden sm:flex col-span-1 min-h-[36px] items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-30 cursor-pointer",
+																"aria-label": "Bedingung entfernen",
+																children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-3.5 w-3.5" })
+															})
+														]
+													}),
+													error && /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+														className: "text-[11px] text-rose-600 dark:text-rose-400 px-1",
+														children: error
+													}),
+													!error && isPatternOp && cond.value.trim() && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+														className: "flex flex-wrap items-center gap-2 px-1 text-[11px] text-[var(--md-text-muted)]",
+														children: [cond.operator !== "wildcard" && /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+															"Tipp: Auch mit ",
+															/* @__PURE__ */ import_jsx_runtime.jsx("code", {
+																className: "font-mono",
+																children: "/muster/i"
+															}),
+															" möglich"
+														] }), liveMatch !== null && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+															className: `font-medium ${liveMatch ? "text-emerald-700 dark:text-emerald-300" : "text-[var(--md-text-muted)]"}`,
+															children: liveMatch ? "✓ Trifft auf Testmail zu" : "· Kein Treffer in Testmail"
+														})]
+													})
+												]
+											}, cond.id);
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "flex flex-wrap items-center gap-4 pt-1",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+												type: "button",
+												onClick: addCondition,
+												className: "inline-flex items-center gap-1 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "h-3.5 w-3.5" }), "Weitere Bedingung hinzufügen"]
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+												type: "button",
+												onClick: () => {
+													setPresetTargetId(conditions[conditions.length - 1]?.id ?? null);
+													setPresetPickerOpen((v) => !v);
+												},
+												className: "inline-flex items-center gap-1.5 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer",
+												children: [
+													/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-3.5 w-3.5" }),
+													"Regex-Vorlagen (",
+													REGEX_PRESETS.length,
+													")"
+												]
+											})]
+										}),
+										presetPickerOpen && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "mt-2 rounded-2xl bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] p-3 space-y-3",
 											children: [
-												/* @__PURE__ */ import_jsx_runtime.jsx("select", {
-													value: cond.field,
-													onChange: (e) => updateCondition(cond.id, { field: e.target.value }),
-													className: "col-span-4 sm:col-span-3 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none",
-													children: Object.keys(FIELD_LABELS).map((k) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
-														value: k,
-														className: "bg-[var(--md-surface)]",
-														children: FIELD_LABELS[k]
-													}, k))
+												/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+													className: "flex items-center justify-between gap-2",
+													children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+														className: "text-xs font-semibold text-[var(--md-text)]",
+														children: "Regex-Vorlagen wählen"
+													}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+														type: "button",
+														onClick: () => setPresetPickerOpen(false),
+														"aria-label": "Vorlagen schließen",
+														className: "h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface)] cursor-pointer",
+														children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-3.5 w-3.5" })
+													})]
 												}),
-												!isBool ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("select", {
-													value: cond.operator,
-													onChange: (e) => updateCondition(cond.id, { operator: e.target.value }),
-													className: "col-span-4 sm:col-span-3 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none",
-													children: [
-														/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-															value: "contains",
-															className: "bg-[var(--md-surface)]",
-															children: "enthält"
-														}),
-														/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-															value: "equals",
-															className: "bg-[var(--md-surface)]",
-															children: "ist gleich"
-														}),
-														/* @__PURE__ */ import_jsx_runtime.jsx("option", {
-															value: "startsWith",
-															className: "bg-[var(--md-surface)]",
-															children: "beginnt mit"
-														})
-													]
-												}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-													type: "text",
-													value: cond.value,
-													onChange: (e) => updateCondition(cond.id, { value: e.target.value }),
-													placeholder: "Wert eingeben…",
-													className: "col-span-3 sm:col-span-5 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none"
-												})] }) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-													className: "col-span-7 sm:col-span-8 text-xs text-[var(--md-text-muted)] px-2",
-													children: "trifft zu"
+												/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+													className: "flex flex-wrap gap-1.5",
+													children: ["Alle", ...REGEX_PRESET_GROUPS].map((group) => {
+														return /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+															type: "button",
+															onClick: () => setActivePresetGroup(group),
+															className: `px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${activePresetGroup === group ? "bg-[var(--md-primary)] text-[var(--md-on-primary)]" : "bg-[var(--md-surface)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)]"}`,
+															children: group
+														}, group);
+													})
 												}),
-												/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-													type: "button",
-													onClick: () => removeCondition(cond.id),
-													disabled: conditions.length === 1,
-													className: "col-span-1 min-h-[36px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-30 cursor-pointer",
-													"aria-label": "Bedingung entfernen",
-													children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-3.5 w-3.5" })
+												/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+													className: "grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto mail-scroll pr-0.5",
+													children: filteredPresets.map((preset) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+														type: "button",
+														onClick: () => applyRegexPreset(preset),
+														className: "text-left rounded-2xl bg-[var(--md-surface)] hover:bg-[var(--md-primary-container)]/40 border border-[var(--md-outline)] p-3 transition-colors cursor-pointer space-y-1",
+														children: [
+															/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+																className: "flex items-center justify-between gap-2",
+																children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+																	className: "text-xs font-semibold text-[var(--md-text)]",
+																	children: preset.label
+																}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+																	className: "text-[10px] text-[var(--md-text-muted)] shrink-0",
+																	children: FIELD_LABELS[preset.recommendedField]
+																})]
+															}),
+															/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+																className: "text-[11px] text-[var(--md-text-muted)] leading-snug",
+																children: preset.description
+															}),
+															/* @__PURE__ */ import_jsx_runtime.jsx("code", {
+																className: "block text-[10px] font-mono text-[var(--md-primary)] truncate",
+																children: preset.pattern
+															})
+														]
+													}, preset.id))
 												})
 											]
-										}, cond.id);
-									}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-										type: "button",
-										onClick: addCondition,
-										className: "inline-flex items-center gap-1 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer pt-1",
-										children: [/* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "h-3.5 w-3.5" }), "Weitere Bedingung hinzufügen"]
-									})]
+										})
+									]
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "pt-3 border-t border-[var(--md-outline)] space-y-3",
@@ -29354,7 +30154,8 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 												})]
 											}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 												type: "submit",
-												className: "min-h-[42px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] px-5 text-xs font-semibold text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer",
+												disabled: hasInvalidCondition,
+												className: "min-h-[42px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] px-5 text-xs font-semibold text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] disabled:opacity-45 cursor-pointer",
 												children: [/* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "h-4 w-4" }), "Regel speichern"]
 											})]
 										})
@@ -29367,7 +30168,12 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 							children: rules.map((rule) => {
 								const enabled = rule.enabled ?? true;
 								const target = rule.actions?.smartCategory ? SMART_CATEGORY_LABELS[rule.actions.smartCategory] : rule.targetCategory === "relevant" ? "Relevant" : "Sonstiges";
-								const condSummary = rule.conditions && rule.conditions.length > 0 ? rule.conditions.map((c) => BOOLEAN_FIELDS.has(c.field) ? FIELD_LABELS[c.field] : `${FIELD_LABELS[c.field]} „${c.value}“`).join(rule.matchMode === "any" ? " ODER " : " UND ") : `${rule.matchType}: ${rule.pattern}`;
+								const condSummary = rule.conditions && rule.conditions.length > 0 ? rule.conditions.map((c) => {
+									if (BOOLEAN_FIELDS.has(c.field)) return `${FIELD_LABELS[c.field]} (${OPERATOR_LABELS[c.operator]})`;
+									const opLabel = OPERATOR_LABELS[c.operator] || c.operator;
+									const caseHint = c.caseSensitive ? " [Aa]" : "";
+									return `${FIELD_LABELS[c.field]} ${opLabel} „${c.value}“${caseHint}`;
+								}).join(rule.matchMode === "any" ? " ODER " : " UND ") : `${rule.matchType}: ${rule.pattern}`;
 								return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "py-3.5 flex items-center justify-between gap-3",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -29506,19 +30312,36 @@ var RulesView = ({ rules, senderProfiles, suggestions, sensitivity, focusedInbox
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
-								type: "text",
-								value: testSender,
-								onChange: (e) => setTestSender(e.target.value),
-								placeholder: "Absender-E-Mail",
-								className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none"
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
-								type: "text",
-								value: testSubject,
-								onChange: (e) => setTestSubject(e.target.value),
-								placeholder: "Betreff",
-								className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none"
-							})]
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									type: "text",
+									value: testSender,
+									onChange: (e) => setTestSender(e.target.value),
+									placeholder: "Absender-E-Mail",
+									className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									type: "text",
+									value: testSenderName,
+									onChange: (e) => setTestSenderName(e.target.value),
+									placeholder: "Absendername (optional)",
+									className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									type: "text",
+									value: testSubject,
+									onChange: (e) => setTestSubject(e.target.value),
+									placeholder: "Betreff",
+									className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									type: "text",
+									value: testAttachment,
+									onChange: (e) => setTestAttachment(e.target.value),
+									placeholder: "Anhang-Dateiname (optional, z. B. rechnung.pdf)",
+									className: "min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none"
+								})
+							]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
 							rows: 2,
@@ -31148,7 +31971,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-CFv6sDw6.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-DADCJkb9.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokusmail_mail";
 var channelInitialized = false;
@@ -34574,6 +35397,19 @@ function App() {
 	useBackLayer(section !== "mail", () => switchSection("mail"));
 	useBackLayer(activeMailbox !== null, () => setActiveMailbox(null));
 	useBackLayer(section === "mail" && !activeMailbox && (activeFolder !== "inbox" || activeView !== "relevant"), () => switchFolder("inbox"));
+	import_react.useEffect(() => {
+		const win = window;
+		const handler = () => {
+			showToast({
+				title: "Zum Beenden erneut zurück",
+				description: "Nochmal zurück tippen oder wischen, um die App zu schließen."
+			});
+		};
+		win.__fokusMailShowExitHint = handler;
+		return () => {
+			if (win.__fokusMailShowExitHint === handler) delete win.__fokusMailShowExitHint;
+		};
+	}, [showToast]);
 	const renderNavContent = (onAfterSelect) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "flex flex-col h-full",
 		children: [

@@ -11,6 +11,7 @@ import {
   MailAccount,
 } from '../types/mail';
 import {serverFolderFor} from './serverFolders';
+import {testRulePattern} from './ruleRegex';
 
 export interface ClassificationResult {
   category: MailCategory;
@@ -96,53 +97,101 @@ function evaluateCondition(
   cond: RuleCondition,
   input: {
     fromEmail: string;
+    fromName?: string;
     toEmail?: string;
     subject: string;
     body: string;
+    rawHeaders?: string;
     hasUnsubscribeHeader?: boolean;
+    listUnsubscribeUrl?: string;
+    listUnsubscribeMailto?: string;
     attachments?: Array<{name: string; mimeType: string}>;
   },
   isVip: boolean
 ): boolean {
-  const val = cond.value.toLowerCase().trim();
-  const sender = input.fromEmail.toLowerCase();
+  const caseSensitive = Boolean(cond.caseSensitive);
+  const rawVal = cond.value.trim();
+  const val = caseSensitive ? rawVal : rawVal.toLowerCase();
+  const sender = input.fromEmail.trim();
+  const senderName = (input.fromName || '').trim();
   const domain = extractDomain(sender);
-  const recipient = (input.toEmail || '').toLowerCase();
-  const haystack = `${input.subject}\n${input.body}`.toLowerCase();
+  const recipient = (input.toEmail || '').trim();
+  const subject = input.subject;
+  const body = input.body;
+  const haystack = `${subject}\n${body}`;
+  const rawHeaders = input.rawHeaders || '';
 
-  const matchString = (target: string): boolean => {
-    if (!val) return false;
-    if (cond.operator === 'equals') return target === val;
-    if (cond.operator === 'startsWith') return target.startsWith(val);
-    return target.includes(val);
+  const matchString = (rawTarget: string): boolean => {
+    if (!rawVal) return false;
+    if (cond.operator === 'matchesRegex' || cond.operator === 'notMatchesRegex' || cond.operator === 'wildcard') {
+      return testRulePattern(cond.operator, rawVal, rawTarget, {caseSensitive});
+    }
+    const target = caseSensitive ? rawTarget : rawTarget.toLowerCase();
+    switch (cond.operator) {
+      case 'equals':
+        return target === val;
+      case 'notEquals':
+        return target !== val;
+      case 'startsWith':
+        return target.startsWith(val);
+      case 'endsWith':
+        return target.endsWith(val);
+      case 'notContains':
+        return !target.includes(val);
+      case 'contains':
+      default:
+        return target.includes(val);
+    }
   };
+
+  const applyBool = (flag: boolean): boolean => (cond.operator === 'isFalse' ? !flag : flag);
 
   switch (cond.field) {
     case 'sender':
       return matchString(sender);
+    case 'senderName':
+      return matchString(senderName);
     case 'recipient':
       return matchString(recipient);
-    case 'domain':
-      return matchString(domain) || domain === val.replace(/^@/, '');
+    case 'domain': {
+      if (cond.operator === 'equals' || cond.operator === 'notEquals') {
+        const cleanedVal = val.replace(/^@/, '');
+        const eq = (caseSensitive ? domain : domain.toLowerCase()) === cleanedVal;
+        return cond.operator === 'notEquals' ? !eq : eq;
+      }
+      return matchString(domain);
+    }
     case 'subject':
-      return matchString(input.subject.toLowerCase());
+      return matchString(subject);
     case 'body':
-      return matchString(input.body.toLowerCase());
+      return matchString(body);
     case 'keyword':
       return matchString(haystack);
+    case 'header':
+      return matchString(rawHeaders);
     case 'hasAttachment':
-      return (input.attachments?.length ?? 0) > 0;
-    case 'attachmentType':
-      return (input.attachments || []).some(
-        (a) => a.name.toLowerCase().includes(val) || a.mimeType.toLowerCase().includes(val)
-      );
+      return applyBool((input.attachments?.length ?? 0) > 0);
+    case 'attachmentType': {
+      const list = input.attachments || [];
+      if (cond.operator === 'notContains' || cond.operator === 'notEquals' || cond.operator === 'notMatchesRegex') {
+        if (list.length === 0) return false;
+        return list.every((a) => matchString(a.name) && matchString(a.mimeType));
+      }
+      return list.some((a) => matchString(a.name) || matchString(a.mimeType));
+    }
     case 'isNewsletter':
-      return Boolean(
-        input.hasUnsubscribeHeader ||
-          NEWSLETTER_SENDER_PATTERNS.some((rx) => rx.test(sender))
+      return applyBool(
+        Boolean(
+          input.hasUnsubscribeHeader ||
+            NEWSLETTER_SENDER_PATTERNS.some((rx) => rx.test(sender.toLowerCase()))
+        )
+      );
+    case 'listUnsubscribe':
+      return applyBool(
+        Boolean(input.hasUnsubscribeHeader || input.listUnsubscribeUrl || input.listUnsubscribeMailto)
       );
     case 'isVip':
-      return isVip;
+      return applyBool(isVip);
     default:
       return false;
   }
@@ -152,10 +201,14 @@ function matchesRule(
   rule: SortingRule,
   input: {
     fromEmail: string;
+    fromName?: string;
     toEmail?: string;
     subject: string;
     body: string;
+    rawHeaders?: string;
     hasUnsubscribeHeader?: boolean;
+    listUnsubscribeUrl?: string;
+    listUnsubscribeMailto?: string;
     attachments?: Array<{name: string; mimeType: string}>;
   },
   isVip: boolean
@@ -192,7 +245,10 @@ export function classifyMessage(
     toEmail?: string;
     subject: string;
     body: string;
+    rawHeaders?: string;
     hasUnsubscribeHeader?: boolean;
+    listUnsubscribeUrl?: string;
+    listUnsubscribeMailto?: string;
     isReplyThread?: boolean;
     attachmentsCount?: number;
     attachments?: Array<{name: string; mimeType: string}>;
@@ -481,7 +537,10 @@ export function applyRulesToMessages(
         toEmail: msg.toEmail,
         subject: msg.subject,
         body: msg.body,
+        rawHeaders: msg.rawHeaders,
         hasUnsubscribeHeader: msg.hasUnsubscribeHeader,
+        listUnsubscribeUrl: msg.listUnsubscribeUrl,
+        listUnsubscribeMailto: msg.listUnsubscribeMailto,
         isReplyThread: msg.isReplyThread,
         attachments: msg.attachments,
       },

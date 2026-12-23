@@ -288,23 +288,39 @@ export interface MailMessage {
 
 export type RuleConditionField =
   | 'sender'
+  | 'senderName'
   | 'recipient'
   | 'domain'
   | 'subject'
   | 'body'
   | 'keyword'
+  | 'header'
   | 'hasAttachment'
   | 'attachmentType'
   | 'isNewsletter'
+  | 'listUnsubscribe'
   | 'isVip';
 
-export type RuleConditionOperator = 'contains' | 'equals' | 'startsWith' | 'isTrue';
+export type RuleConditionOperator =
+  | 'contains'
+  | 'notContains'
+  | 'equals'
+  | 'notEquals'
+  | 'startsWith'
+  | 'endsWith'
+  | 'wildcard'
+  | 'matchesRegex'
+  | 'notMatchesRegex'
+  | 'isTrue'
+  | 'isFalse';
 
 export interface RuleCondition {
   id: string;
   field: RuleConditionField;
   operator: RuleConditionOperator;
   value: string;
+  /** Optional: match case-sensitively (default false / insensitive). */
+  caseSensitive?: boolean;
 }
 
 export interface RuleActions {

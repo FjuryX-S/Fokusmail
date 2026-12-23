@@ -9,6 +9,7 @@ import android.os.Looper;
 import android.view.View;
 import android.view.Window;
 import android.webkit.WebView;
+import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.graphics.Insets;
@@ -25,9 +26,18 @@ public class MainActivity extends BridgeActivity {
 
     /** Longest time the system start screen waits for the web page. */
     private static final long SPLASH_TIMEOUT_MS = 3000;
+    /** Time window in which a second back gesture/press at the root screen closes the app. */
+    private static final long EXIT_CONFIRM_WINDOW_MS = 2500;
 
     private volatile boolean pageVisible = false;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private OnBackPressedCallback backCallback;
+    private boolean hasOpenLayers = false;
+    private final Runnable rearmExitConfirmation = () -> {
+        if (!hasOpenLayers && backCallback != null) {
+            backCallback.setEnabled(true);
+        }
+    };
 
     private static String[] notificationTarget;
     private static String[] incomingIntent;
@@ -102,21 +112,27 @@ public class MainActivity extends BridgeActivity {
             }
         });
 
-        // Standard Android back handling for both 3-button nav bar and edge-swipe gesture navigation
-        // (including Android 13+ predictive back when disabled at the root inbox screen).
-        backCallback = new OnBackPressedCallback(false) {
+        // Standard Android back handling for both 3-button nav bar and edge-swipe gesture navigation.
+        // At the root screen, the first back shows a confirmation hint and temporarily disables this
+        // callback so a second back within 2.5s triggers Android's native exit / predictive-back animation.
+        backCallback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 WebView webView = getBridge() != null ? getBridge().getWebView() : null;
                 if (webView == null) {
-                    exitViaSystemBack();
+                    armSecondBackToExit(null);
                     return;
                 }
                 webView.evaluateJavascript(
                     "(function(){ return window.__fokusMailHandleBack ? window.__fokusMailHandleBack() : false; })()",
                     value -> {
-                        if (!"true".equals(value)) {
-                            exitViaSystemBack();
+                        if ("true".equals(value)) {
+                            mainHandler.removeCallbacks(rearmExitConfirmation);
+                            if (backCallback != null) {
+                                backCallback.setEnabled(true);
+                            }
+                        } else {
+                            armSecondBackToExit(webView);
                         }
                     }
                 );
@@ -168,15 +184,49 @@ public class MainActivity extends BridgeActivity {
     }
 
     public void setCanGoBack(boolean canGoBack) {
+        hasOpenLayers = canGoBack;
+        mainHandler.removeCallbacks(rearmExitConfirmation);
         if (backCallback != null) {
-            backCallback.setEnabled(canGoBack);
+            backCallback.setEnabled(true);
         }
     }
 
-    private void exitViaSystemBack() {
+    private void armSecondBackToExit(WebView webView) {
+        if (webView != null) {
+            webView.evaluateJavascript(
+                "(function(){ if (window.__fokusMailShowExitHint) { window.__fokusMailShowExitHint(); return true; } return false; })()",
+                shown -> {
+                    if (!"true".equals(shown)) {
+                        Toast.makeText(
+                            MainActivity.this,
+                            "Zum Beenden erneut zurück",
+                            Toast.LENGTH_SHORT
+                        ).show();
+                    }
+                }
+            );
+        } else {
+            Toast.makeText(this, "Zum Beenden erneut zurück", Toast.LENGTH_SHORT).show();
+        }
+        mainHandler.removeCallbacks(rearmExitConfirmation);
         if (backCallback != null) {
             backCallback.setEnabled(false);
         }
-        getOnBackPressedDispatcher().onBackPressed();
+        mainHandler.postDelayed(rearmExitConfirmation, EXIT_CONFIRM_WINDOW_MS);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        mainHandler.removeCallbacks(rearmExitConfirmation);
+        if (backCallback != null) {
+            backCallback.setEnabled(true);
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        mainHandler.removeCallbacks(rearmExitConfirmation);
+        super.onDestroy();
     }
 }

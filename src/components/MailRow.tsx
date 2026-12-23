@@ -1,10 +1,13 @@
 import React, {useRef, useEffect, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {useBackLayer} from '../hooks/useBackLayer';
 import {
   Archive,
+  ArrowLeft,
   ArrowLeftRight,
   Check,
   CheckSquare,
+  ChevronRight,
   Clock,
   FolderInput,
   Forward,
@@ -15,8 +18,10 @@ import {
   Paperclip,
   Reply,
   ShieldAlert,
+  SlidersHorizontal,
   Star,
   Trash2,
+  X,
 } from 'lucide-react';
 import {SMART_CATEGORY_LABELS} from '../lib/categorizer';
 import {formatMailTime} from '../lib/format';
@@ -124,7 +129,41 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
 }) => {
   const [swipeDir, setSwipeDir] = useState<'none' | 'left' | 'right'>('none');
   const [menuOpen, setMenuOpen] = useState(false);
-  useBackLayer(menuOpen, () => setMenuOpen(false));
+  const [menuPage, setMenuPage] = useState<'main' | 'sender'>('main');
+  const [menuAnchor, setMenuAnchor] = useState<{top: number; right: number; openUp: boolean} | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setMenuPage('main');
+  };
+  useBackLayer(menuOpen, () => {
+    if (menuPage === 'sender') {
+      setMenuPage('main');
+      return;
+    }
+    closeMenu();
+  });
+  const openMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (menuOpen) {
+      closeMenu();
+      return;
+    }
+    const rect = menuButtonRef.current?.getBoundingClientRect();
+    if (rect) {
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const openUp = spaceBelow < 360 && rect.top > spaceBelow;
+      setMenuAnchor({
+        top: openUp ? rect.top - 6 : rect.bottom + 6,
+        right: Math.max(8, window.innerWidth - rect.right),
+        openUp,
+      });
+    } else {
+      setMenuAnchor(null);
+    }
+    setMenuPage('main');
+    setMenuOpen(true);
+  };
   const startRef = useRef<{x: number; y: number; locked: boolean; horizontal: boolean} | null>(null);
   const foregroundRef = useRef<HTMLDivElement | null>(null);
   const swipeOffsetRef = useRef(0);
@@ -736,11 +775,9 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
                 </button>
 
                 <button
+                  ref={menuButtonRef}
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setMenuOpen((v) => !v);
-                  }}
+                  onClick={openMenu}
                   aria-label="Weitere Aktionen"
                   className={`${isComfortableMode ? 'min-h-[30px] min-w-[30px]' : 'h-7 w-7'} -mr-1.5 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] cursor-pointer`}
                 >
@@ -752,243 +789,320 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
         )}
       </div>
 
-      {/* Message & Sender Action Menu (bottom sheet on mobile, popover on desktop) */}
-      {menuOpen && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-black/30 sm:bg-transparent"
-            onClick={(e) => {
-              e.stopPropagation();
-              setMenuOpen(false);
-            }}
-          />
-          <div
-            onClick={(e) => e.stopPropagation()}
-            role="menu"
-            aria-label="Nachrichten-Aktionen"
-            className="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-auto sm:absolute sm:right-3 sm:top-10 z-50 w-full sm:w-72 max-h-[82vh] sm:max-h-[460px] overflow-y-auto mail-scroll rounded-t-[28px] sm:rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-2xl p-2 anim-scale-in"
-          >
-            <div className="px-3 py-2 border-b border-[var(--md-outline)] mb-1">
-              <div className="text-xs font-semibold text-[var(--md-text)] truncate">
-                {message.subject || '(Kein Betreff)'}
-              </div>
-              <div className="text-[11px] text-[var(--md-text-muted)] truncate">
-                {message.fromEmail}
-              </div>
-            </div>
+      {/* Clean Material You Action Sheet (mobile bottom sheet / desktop anchored popover via portal) */}
+      {menuOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <>
+            <div
+              className="fixed inset-0 z-50 bg-black/35 sm:bg-black/10"
+              onClick={(e) => {
+                e.stopPropagation();
+                closeMenu();
+              }}
+            />
+            <div
+              onClick={(e) => e.stopPropagation()}
+              role="menu"
+              aria-label="Nachrichten-Aktionen"
+              style={
+                menuAnchor && typeof window !== 'undefined' && window.innerWidth >= 640
+                  ? {
+                      right: `${menuAnchor.right}px`,
+                      ...(menuAnchor.openUp
+                        ? {bottom: `${Math.max(8, window.innerHeight - menuAnchor.top)}px`}
+                        : {top: `${Math.min(menuAnchor.top, Math.max(8, window.innerHeight - 400))}px`}),
+                    }
+                  : undefined
+              }
+              className="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-auto z-50 w-full sm:w-[304px] max-h-[82vh] overflow-y-auto mail-scroll rounded-t-[28px] sm:rounded-3xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-2xl px-3 pb-4 pt-2 sm:p-3 anim-scale-in"
+            >
+              {/* Mobile drag handle */}
+              <div className="sm:hidden w-10 h-1 rounded-full bg-[var(--md-outline-strong)] mx-auto mb-2.5" />
 
-            {/* Quick move & filing */}
-            <div className="px-3 pt-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]">
-              Verschieben
-            </div>
-            {onOpenMoveModal && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenMoveModal(message);
-                }}
-                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-semibold text-[var(--md-primary)] hover:bg-[var(--md-primary-container)]/60 cursor-pointer transition-colors"
-              >
-                <FolderInput className="h-4 w-4 shrink-0" />
-                <span>Verschieben nach …</span>
-              </button>
-            )}
-            {message.folder === 'archive' || message.folder === 'trash' || message.folder === 'spam' ? (
-              onMoveToFolder && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onMoveToFolder(message.id, 'inbox', 'Posteingang');
-                    setMenuOpen(false);
-                  }}
-                  className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
-                >
-                  <Inbox className="h-4 w-4 shrink-0 opacity-80" />
-                  <span>In den Posteingang</span>
-                </button>
-              )
-            ) : (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onArchive(message.id);
-                  setMenuOpen(false);
-                }}
-                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
-              >
-                <Archive className="h-4 w-4 shrink-0 opacity-80" />
-                <span>Archivieren</span>
-              </button>
-            )}
-            {message.folder === 'inbox' && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onMoveCategory(message.id, message.category);
-                  setMenuOpen(false);
-                }}
-                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
-              >
-                <ArrowLeftRight className="h-4 w-4 shrink-0 opacity-80" />
-                <span>
-                  Nach {message.category === 'relevant' ? 'Sonstiges' : 'Relevant'} verschieben
-                </span>
-              </button>
-            )}
-            {message.folder !== 'spam' && onMoveToFolder && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onMoveToFolder(message.id, 'spam', 'Spam');
-                  setMenuOpen(false);
-                }}
-                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
-              >
-                <ShieldAlert className="h-4 w-4 shrink-0 opacity-80" />
-                <span>Als Spam melden</span>
-              </button>
-            )}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onDelete(message.id);
-                setMenuOpen(false);
-              }}
-              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
-            >
-              <Trash2 className="h-4 w-4 shrink-0" />
-              <span>{message.folder === 'trash' ? 'Endgültig löschen' : 'In Papierkorb'}</span>
-            </button>
+              {menuPage === 'main' ? (
+                <div className="space-y-2.5">
+                  {/* Compact header */}
+                  <div className="flex items-center gap-2.5 px-1">
+                    <Avatar name={message.fromName || message.fromEmail} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-[var(--md-text)] truncate">
+                        {message.fromName || message.fromEmail}
+                      </div>
+                      <div className="text-[11px] text-[var(--md-text-muted)] truncate">
+                        {message.subject || '(Kein Betreff)'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={closeMenu}
+                      aria-label="Schließen"
+                      className="h-8 w-8 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] cursor-pointer shrink-0"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
 
-            {/* Message actions */}
-            <div className="my-1.5 border-t border-[var(--md-outline)]" />
-            <div className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]">
-              Nachricht
-            </div>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onToggleCheck(message.id);
-                setMenuOpen(false);
-              }}
-              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
-            >
-              <CheckSquare className="h-4 w-4 shrink-0 opacity-80" />
-              <span>{isChecked ? 'Auswahl aufheben' : 'Auswählen'}</span>
-            </button>
-            {onReply && (
-              <>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onReply(message, 'reply');
-                    setMenuOpen(false);
-                  }}
-                  className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
-                >
-                  <Reply className="h-4 w-4 shrink-0 opacity-80" />
-                  <span>Antworten</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onReply(message, 'forward');
-                    setMenuOpen(false);
-                  }}
-                  className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
-                >
-                  <Forward className="h-4 w-4 shrink-0 opacity-80" />
-                  <span>Weiterleiten</span>
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onToggleRead(message.id);
-                setMenuOpen(false);
-              }}
-              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
-            >
-              {message.isRead ? (
-                <MailOpen className="h-4 w-4 shrink-0 opacity-80" />
+                  {/* Quick-action icon bar */}
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {onReply && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          onReply(message, 'reply');
+                          closeMenu();
+                        }}
+                        className="flex flex-col items-center justify-center gap-1 py-2.5 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-text)] transition-colors cursor-pointer"
+                      >
+                        <Reply className="h-4 w-4" />
+                        <span className="text-[10px] font-medium">Antwort</span>
+                      </button>
+                    )}
+                    {onReply && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          onReply(message, 'forward');
+                          closeMenu();
+                        }}
+                        className="flex flex-col items-center justify-center gap-1 py-2.5 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-text)] transition-colors cursor-pointer"
+                      >
+                        <Forward className="h-4 w-4" />
+                        <span className="text-[10px] font-medium">Weiterl.</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onToggleRead(message.id);
+                        closeMenu();
+                      }}
+                      className={`flex flex-col items-center justify-center gap-1 py-2.5 rounded-2xl bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-text)] transition-colors cursor-pointer ${
+                        !onReply ? 'col-span-2' : ''
+                      }`}
+                    >
+                      {message.isRead ? (
+                        <MailOpen className="h-4 w-4" />
+                      ) : (
+                        <MailCheck className="h-4 w-4" />
+                      )}
+                      <span className="text-[10px] font-medium">
+                        {message.isRead ? 'Ungelesen' : 'Gelesen'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onToggleStar(message.id);
+                        closeMenu();
+                      }}
+                      className={`flex flex-col items-center justify-center gap-1 py-2.5 rounded-2xl transition-colors cursor-pointer ${
+                        message.isStarred
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          : 'bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] text-[var(--md-text)]'
+                      } ${!onReply ? 'col-span-2' : ''}`}
+                    >
+                      <Star className={`h-4 w-4 ${message.isStarred ? 'fill-amber-500 text-amber-500' : ''}`} />
+                      <span className="text-[10px] font-medium">Stern</span>
+                    </button>
+                  </div>
+
+                  {/* Primary organization rows */}
+                  <div className="space-y-0.5">
+                    {onOpenMoveModal && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          closeMenu();
+                          onOpenMoveModal(message);
+                        }}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left bg-[var(--md-primary-container)]/45 hover:bg-[var(--md-primary-container)]/75 text-[var(--md-text)] transition-colors cursor-pointer"
+                      >
+                        <FolderInput className="h-4 w-4 text-[var(--md-primary)] shrink-0" />
+                        <span className="text-sm font-semibold flex-1">Verschieben</span>
+                        <ChevronRight className="h-4 w-4 text-[var(--md-text-muted)] shrink-0" />
+                      </button>
+                    )}
+
+                    {message.folder === 'archive' || message.folder === 'trash' || message.folder === 'spam' ? (
+                      onMoveToFolder && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onMoveToFolder(message.id, 'inbox', 'Posteingang');
+                            closeMenu();
+                          }}
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer"
+                        >
+                          <Inbox className="h-4 w-4 opacity-75 shrink-0" />
+                          <span className="text-sm font-medium flex-1">In den Posteingang</span>
+                        </button>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          onArchive(message.id);
+                          closeMenu();
+                        }}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer"
+                      >
+                        <Archive className="h-4 w-4 opacity-75 shrink-0" />
+                        <span className="text-sm font-medium flex-1">Archivieren</span>
+                      </button>
+                    )}
+
+                    {message.folder === 'inbox' && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          onMoveCategory(message.id, message.category);
+                          closeMenu();
+                        }}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer"
+                      >
+                        <ArrowLeftRight className="h-4 w-4 opacity-75 shrink-0" />
+                        <span className="text-sm font-medium flex-1">
+                          Nach {message.category === 'relevant' ? 'Sonstiges' : 'Relevant'}
+                        </span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onSnooze(message.id);
+                        closeMenu();
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer"
+                    >
+                      <Clock className="h-4 w-4 opacity-75 shrink-0" />
+                      <span className="text-sm font-medium flex-1">Zurückstellen</span>
+                      <span className="text-[11px] text-[var(--md-text-muted)]">Morgen</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onToggleCheck(message.id);
+                        closeMenu();
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer"
+                    >
+                      <CheckSquare className="h-4 w-4 opacity-75 shrink-0" />
+                      <span className="text-sm font-medium flex-1">
+                        {isChecked ? 'Auswahl aufheben' : 'Auswählen'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => setMenuPage('sender')}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] transition-colors cursor-pointer"
+                    >
+                      <SlidersHorizontal className="h-4 w-4 opacity-75 shrink-0" />
+                      <span className="text-sm font-medium flex-1">Absender-Regeln</span>
+                      <ChevronRight className="h-4 w-4 text-[var(--md-text-muted)] shrink-0" />
+                    </button>
+                  </div>
+
+                  {/* Separated destructive / spam footer */}
+                  <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-[var(--md-outline)]">
+                    {message.folder !== 'spam' && onMoveToFolder ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          onMoveToFolder(message.id, 'spam', 'Spam');
+                          closeMenu();
+                        }}
+                        className="flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-semibold text-[var(--md-text-secondary)] bg-[var(--md-surface-subtle)] hover:bg-[var(--md-surface-container-high)] transition-colors cursor-pointer"
+                      >
+                        <ShieldAlert className="h-4 w-4 shrink-0" />
+                        <span>Spam</span>
+                      </button>
+                    ) : (
+                      <div />
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onDelete(message.id);
+                        closeMenu();
+                      }}
+                      className="flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/35 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4 shrink-0" />
+                      <span>{message.folder === 'trash' ? 'Endgültig' : 'Löschen'}</span>
+                    </button>
+                  </div>
+                </div>
               ) : (
-                <MailCheck className="h-4 w-4 shrink-0 opacity-80" />
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 pb-2 mb-1 border-b border-[var(--md-outline)]">
+                    <button
+                      type="button"
+                      onClick={() => setMenuPage('main')}
+                      aria-label="Zurück"
+                      className="h-8 w-8 flex items-center justify-center rounded-full text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer shrink-0"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-[var(--md-text)]">
+                        Absender-Regeln
+                      </div>
+                      <div className="text-[11px] text-[var(--md-text-muted)] truncate">
+                        {message.fromEmail}
+                      </div>
+                    </div>
+                  </div>
+                  {(
+                    [
+                      {disp: 'vip', label: 'Als VIP markieren'},
+                      {disp: 'relevant', label: 'Immer als Relevant'},
+                      {disp: 'newsletter', label: 'Immer als Newsletter'},
+                      {disp: 'notifications', label: 'Immer als Benachrichtigung'},
+                      {disp: 'other', label: 'Immer als Sonstiges'},
+                      {disp: 'archive', label: 'Automatisch archivieren'},
+                      {disp: 'blocked', label: 'Absender blockieren (Spam)'},
+                    ] as Array<{disp: SenderDisposition; label: string}>
+                  ).map((opt) => (
+                    <button
+                      key={opt.disp}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onSetSenderDisposition(message.fromEmail, message.fromName, opt.disp);
+                        closeMenu();
+                      }}
+                      className={`w-full text-left px-3 py-2.5 rounded-2xl text-sm font-medium cursor-pointer transition-colors ${
+                        opt.disp === 'blocked'
+                          ? 'text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                          : 'text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               )}
-              <span>{message.isRead ? 'Als ungelesen markieren' : 'Als gelesen markieren'}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onToggleStar(message.id);
-                setMenuOpen(false);
-              }}
-              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
-            >
-              <Star className={`h-4 w-4 shrink-0 ${message.isStarred ? 'fill-amber-500 text-amber-500' : 'opacity-80'}`} />
-              <span>{message.isStarred ? 'Stern entfernen' : 'Stern setzen'}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onSnooze(message.id);
-                setMenuOpen(false);
-              }}
-              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
-            >
-              <Clock className="h-4 w-4 shrink-0 opacity-80" />
-              <span>Auf morgen zurückstellen</span>
-            </button>
-
-            {/* Sender rules */}
-            <div className="my-1.5 border-t border-[var(--md-outline)]" />
-            <div className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]">
-              Absender-Regel
             </div>
-            {(
-              [
-                {disp: 'vip', label: 'Als VIP-Absender markieren'},
-                {disp: 'relevant', label: 'Immer als Relevant behandeln'},
-                {disp: 'newsletter', label: 'Immer als Newsletter behandeln'},
-                {disp: 'notifications', label: 'Immer als Benachrichtigung'},
-                {disp: 'other', label: 'Immer als Sonstiges behandeln'},
-                {disp: 'archive', label: 'Automatisch archivieren'},
-                {disp: 'blocked', label: 'Absender blockieren (Spam)'},
-              ] as Array<{disp: SenderDisposition; label: string}>
-            ).map((opt) => (
-              <button
-                key={opt.disp}
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onSetSenderDisposition(message.fromEmail, message.fromName, opt.disp);
-                  setMenuOpen(false);
-                }}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
-                  opt.disp === 'blocked'
-                    ? 'text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40'
-                    : 'text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+          </>,
+          document.body
+        )}
     </div>
   );
 });

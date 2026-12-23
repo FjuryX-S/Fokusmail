@@ -5,11 +5,19 @@ import {
   Play,
   Plus,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import {classifyMessage, SMART_CATEGORY_LABELS, smartToPrimaryCategory} from '../lib/categorizer';
 import {detectRuleConflicts} from '../lib/learning';
+import {
+  compileRuleRegex,
+  REGEX_PRESET_GROUPS,
+  REGEX_PRESETS,
+  wildcardToRegex,
+  type RegexPreset,
+} from '../lib/ruleRegex';
 import {
   LearningSuggestion,
   MailFolder,
@@ -49,18 +57,110 @@ interface RulesViewProps {
 
 const FIELD_LABELS: Record<RuleConditionField, string> = {
   sender: 'Absender',
+  senderName: 'Absendername',
   recipient: 'Empfänger',
   domain: 'Domain',
   subject: 'Betreff',
   body: 'Inhalt',
-  keyword: 'Schlüsselwort',
+  keyword: 'Betreff / Inhalt',
+  header: 'Header',
   hasAttachment: 'Hat Anhang',
-  attachmentType: 'Dateityp',
+  attachmentType: 'Anhang / Dateityp',
   isNewsletter: 'Ist Newsletter',
+  listUnsubscribe: 'Hat Abmelde-Link',
   isVip: 'Ist VIP',
 };
 
-const BOOLEAN_FIELDS = new Set<RuleConditionField>(['hasAttachment', 'isNewsletter', 'isVip']);
+const OPERATOR_LABELS: Record<RuleConditionOperator, string> = {
+  contains: 'enthält',
+  notContains: 'enthält nicht',
+  equals: 'ist gleich',
+  notEquals: 'ist nicht gleich',
+  startsWith: 'beginnt mit',
+  endsWith: 'endet mit',
+  wildcard: 'Platzhalter (*, ?)',
+  matchesRegex: 'Regex entspricht',
+  notMatchesRegex: 'Regex entspricht nicht',
+  isTrue: 'trifft zu',
+  isFalse: 'trifft nicht zu',
+};
+
+const BOOLEAN_FIELDS = new Set<RuleConditionField>([
+  'hasAttachment',
+  'isNewsletter',
+  'listUnsubscribe',
+  'isVip',
+]);
+
+const PATTERN_OPERATORS = new Set<RuleConditionOperator>([
+  'wildcard',
+  'matchesRegex',
+  'notMatchesRegex',
+]);
+
+function getConditionPlaceholder(field: RuleConditionField, op: RuleConditionOperator): string {
+  if (op === 'matchesRegex' || op === 'notMatchesRegex') {
+    if (field === 'domain') return 'z. B. (^|\\.)shop\\.(de|com)$';
+    if (field === 'sender') return 'z. B. ^(noreply|news)@';
+    if (field === 'header') return 'z. B. ^list-id\\s*:.*github';
+    if (field === 'attachmentType') return 'z. B. (rechnung|beleg).*\\.pdf$';
+    return 'z. B. \\b(rechnung|invoice|quittung)\\b';
+  }
+  if (op === 'wildcard') {
+    if (field === 'sender') return 'z. B. noreply@*.shop';
+    if (field === 'domain') return 'z. B. *.amazon.*';
+    if (field === 'attachmentType') return 'z. B. *.pdf';
+    return 'z. B. *Rechnung*';
+  }
+  if (field === 'header') return 'z. B. X-Spam-Flag: YES';
+  if (field === 'attachmentType') return 'z. B. .pdf oder image/png';
+  return 'Wert eingeben…';
+}
+
+function getConditionValidationError(cond: RuleCondition): string | null {
+  if (BOOLEAN_FIELDS.has(cond.field)) return null;
+  if (!cond.value.trim()) return null;
+  if (cond.operator === 'matchesRegex' || cond.operator === 'notMatchesRegex') {
+    return compileRuleRegex(cond.value, {caseSensitive: cond.caseSensitive}).error;
+  }
+  if (cond.operator === 'wildcard') {
+    return wildcardToRegex(cond.value, {caseSensitive: cond.caseSensitive}).error;
+  }
+  return null;
+}
+
+function getTestTargetForField(
+  field: RuleConditionField,
+  sample: {
+    sender: string;
+    senderName: string;
+    subject: string;
+    body: string;
+    attachment: string;
+  }
+): string {
+  const domain = sample.sender.includes('@') ? sample.sender.split('@')[1] || '' : '';
+  switch (field) {
+    case 'sender':
+      return sample.sender;
+    case 'senderName':
+      return sample.senderName;
+    case 'domain':
+      return domain;
+    case 'subject':
+      return sample.subject;
+    case 'body':
+      return sample.body;
+    case 'keyword':
+      return `${sample.subject}\n${sample.body}`;
+    case 'attachmentType':
+      return sample.attachment;
+    case 'recipient':
+    case 'header':
+    default:
+      return '';
+  }
+}
 
 export const RulesView: React.FC<RulesViewProps> = ({
   rules,
@@ -94,28 +194,55 @@ export const RulesView: React.FC<RulesViewProps> = ({
   const [markRead, setMarkRead] = useState(false);
   const [markStarred, setMarkStarred] = useState(false);
   const [actionLabel, setActionLabel] = useState('');
+  const [presetPickerOpen, setPresetPickerOpen] = useState(false);
+  const [activePresetGroup, setActivePresetGroup] = useState<'Alle' | RegexPreset['group']>('Alle');
+  const [presetTargetId, setPresetTargetId] = useState<string | null>(null);
 
   // Interactive 3-axis test simulator
   const [testSender, setTestSender] = useState('angebote@beispiel-shop.de');
+  const [testSenderName, setTestSenderName] = useState('Beispiel Shop');
   const [testSubject, setTestSubject] = useState('Nur heute: 25 % Rabatt im Winter-Sale');
   const [testBody, setTestBody] = useState('Jetzt entdecken und mit unserem Gutschein sparen. Abmelden jederzeit.');
+  const [testAttachment, setTestAttachment] = useState('');
 
   const conflicts = useMemo(() => detectRuleConflicts(rules), [rules]);
+
+  const conditionErrors = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of conditions) {
+      const err = getConditionValidationError(c);
+      if (err) map.set(c.id, err);
+    }
+    return map;
+  }, [conditions]);
+
+  const hasInvalidCondition = conditionErrors.size > 0;
+
+  const filteredPresets = useMemo(
+    () =>
+      activePresetGroup === 'Alle'
+        ? REGEX_PRESETS
+        : REGEX_PRESETS.filter((p) => p.group === activePresetGroup),
+    [activePresetGroup]
+  );
 
   const testResult = useMemo(
     () =>
       classifyMessage(
         {
           fromEmail: testSender,
-          fromName: testSender.split('@')[0] || 'Absender',
+          fromName: testSenderName || testSender.split('@')[0] || 'Absender',
           subject: testSubject,
           body: testBody,
+          attachments: testAttachment.trim()
+            ? [{name: testAttachment.trim(), mimeType: testAttachment.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream'}]
+            : [],
         },
         rules,
         sensitivity,
         senderProfiles
       ),
-    [testSender, testSubject, testBody, rules, sensitivity, senderProfiles]
+    [testSender, testSenderName, testSubject, testBody, testAttachment, rules, sensitivity, senderProfiles]
   );
 
   const addCondition = () => {
@@ -136,12 +263,51 @@ export const RulesView: React.FC<RulesViewProps> = ({
         if (c.id !== id) return c;
         const next = {...c, ...patch};
         if (patch.field && BOOLEAN_FIELDS.has(patch.field)) {
-          next.operator = 'isTrue';
-          next.value = 'true';
+          next.operator = next.operator === 'isFalse' ? 'isFalse' : 'isTrue';
+          next.value = next.operator === 'isFalse' ? 'false' : 'true';
+        } else if (patch.field && BOOLEAN_FIELDS.has(c.field) && !BOOLEAN_FIELDS.has(patch.field)) {
+          next.operator = 'contains';
+          next.value = '';
         }
+        if (patch.operator === 'isTrue') next.value = 'true';
+        if (patch.operator === 'isFalse') next.value = 'false';
         return next;
       })
     );
+  };
+
+  const applyRegexPreset = (preset: RegexPreset) => {
+    const targetId = presetTargetId || conditions[0]?.id;
+    setConditions((prev) => {
+      if (targetId && prev.some((c) => c.id === targetId)) {
+        return prev.map((c) =>
+          c.id === targetId
+            ? {
+                ...c,
+                field: preset.recommendedField,
+                operator: 'matchesRegex',
+                value: preset.pattern,
+                caseSensitive: Boolean(preset.caseSensitive),
+              }
+            : c
+        );
+      }
+      return [
+        ...prev,
+        {
+          id: `nc-${Date.now()}`,
+          field: preset.recommendedField,
+          operator: 'matchesRegex',
+          value: preset.pattern,
+          caseSensitive: Boolean(preset.caseSensitive),
+        },
+      ];
+    });
+    if (!ruleName.trim()) {
+      setRuleName(preset.label);
+    }
+    setPresetPickerOpen(false);
+    setPresetTargetId(null);
   };
 
   const removeCondition = (id: string) => {
@@ -150,6 +316,7 @@ export const RulesView: React.FC<RulesViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (hasInvalidCondition) return;
     const cleaned = conditions.filter((c) => BOOLEAN_FIELDS.has(c.field) || c.value.trim().length > 0);
     if (cleaned.length === 0) return;
 
@@ -161,14 +328,23 @@ export const RulesView: React.FC<RulesViewProps> = ({
           ? 'domain'
           : 'keyword';
 
+    const firstValue =
+      first.operator === 'matchesRegex' || first.operator === 'notMatchesRegex'
+        ? first.value.trim()
+        : first.value.trim().toLowerCase().replace(/^@/, '');
+
     onAddRule({
       name: ruleName.trim() || `${FIELD_LABELS[first.field]} → ${SMART_CATEGORY_LABELS[targetSmart]}`,
       enabled: true,
       matchMode,
       matchType,
-      pattern: first.value.trim().toLowerCase().replace(/^@/, ''),
+      pattern: firstValue,
       targetCategory: smartToPrimaryCategory(targetSmart),
-      conditions: cleaned.map((c) => ({...c, value: c.value.trim()})),
+      conditions: cleaned.map((c) => ({
+        ...c,
+        value: c.value.trim(),
+        ...(c.caseSensitive ? {caseSensitive: true} : {}),
+      })),
       actions: {
         smartCategory: targetSmart,
         targetFolder: targetFolder || undefined,
@@ -186,6 +362,8 @@ export const RulesView: React.FC<RulesViewProps> = ({
     setMarkRead(false);
     setMarkStarred(false);
     setActionLabel('');
+    setPresetPickerOpen(false);
+    setPresetTargetId(null);
   };
 
   const activeSuggestions = suggestions.filter((s) => !s.dismissed);
@@ -387,75 +565,282 @@ export const RulesView: React.FC<RulesViewProps> = ({
               </select>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {conditions.map((cond) => {
                 const isBool = BOOLEAN_FIELDS.has(cond.field);
-                return (
-                  <div key={cond.id} className="grid grid-cols-12 gap-2 items-center">
-                    <select
-                      value={cond.field}
-                      onChange={(e) =>
-                        updateCondition(cond.id, {field: e.target.value as RuleConditionField})
-                      }
-                      className="col-span-4 sm:col-span-3 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none"
-                    >
-                      {(Object.keys(FIELD_LABELS) as RuleConditionField[]).map((k) => (
-                        <option key={k} value={k} className="bg-[var(--md-surface)]">
-                          {FIELD_LABELS[k]}
-                        </option>
-                      ))}
-                    </select>
+                const isPatternOp = PATTERN_OPERATORS.has(cond.operator);
+                const error = conditionErrors.get(cond.id) || null;
+                let liveMatch: boolean | null = null;
+                if (isPatternOp && cond.value.trim() && !error && cond.field !== 'header' && cond.field !== 'recipient') {
+                  const sampleTarget = getTestTargetForField(cond.field, {
+                    sender: testSender,
+                    senderName: testSenderName,
+                    subject: testSubject,
+                    body: testBody,
+                    attachment: testAttachment,
+                  });
+                  const compiled =
+                    cond.operator === 'wildcard'
+                      ? wildcardToRegex(cond.value, {caseSensitive: cond.caseSensitive})
+                      : compileRuleRegex(cond.value, {caseSensitive: cond.caseSensitive});
+                  if (compiled.regex) {
+                    const hit = compiled.regex.test(sampleTarget);
+                    liveMatch = cond.operator === 'notMatchesRegex' ? !hit : hit;
+                  }
+                }
 
-                    {!isBool ? (
-                      <>
-                        <select
-                          value={cond.operator}
-                          onChange={(e) =>
-                            updateCondition(cond.id, {
-                              operator: e.target.value as RuleConditionOperator,
-                            })
-                          }
-                          className="col-span-4 sm:col-span-3 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none"
-                        >
-                          <option value="contains" className="bg-[var(--md-surface)]">enthält</option>
-                          <option value="equals" className="bg-[var(--md-surface)]">ist gleich</option>
-                          <option value="startsWith" className="bg-[var(--md-surface)]">beginnt mit</option>
-                        </select>
-                        <input
-                          type="text"
-                          value={cond.value}
-                          onChange={(e) => updateCondition(cond.id, {value: e.target.value})}
-                          placeholder="Wert eingeben…"
-                          className="col-span-3 sm:col-span-5 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none"
-                        />
-                      </>
-                    ) : (
-                      <div className="col-span-7 sm:col-span-8 text-xs text-[var(--md-text-muted)] px-2">
-                        trifft zu
+                return (
+                  <div key={cond.id} className="space-y-1">
+                    <div className="grid grid-cols-12 gap-2 items-center">
+                      <select
+                        value={cond.field}
+                        onChange={(e) =>
+                          updateCondition(cond.id, {field: e.target.value as RuleConditionField})
+                        }
+                        aria-label="Feld"
+                        className="col-span-5 sm:col-span-3 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none"
+                      >
+                        {(Object.keys(FIELD_LABELS) as RuleConditionField[]).map((k) => (
+                          <option key={k} value={k} className="bg-[var(--md-surface)]">
+                            {FIELD_LABELS[k]}
+                          </option>
+                        ))}
+                      </select>
+
+                      {!isBool ? (
+                        <>
+                          <select
+                            value={cond.operator}
+                            onChange={(e) =>
+                              updateCondition(cond.id, {
+                                operator: e.target.value as RuleConditionOperator,
+                              })
+                            }
+                            aria-label="Operator"
+                            className="col-span-6 sm:col-span-3 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none"
+                          >
+                            <optgroup label="Textvergleich" className="bg-[var(--md-surface)]">
+                              <option value="contains">enthält</option>
+                              <option value="notContains">enthält nicht</option>
+                              <option value="equals">ist gleich</option>
+                              <option value="notEquals">ist nicht gleich</option>
+                              <option value="startsWith">beginnt mit</option>
+                              <option value="endsWith">endet mit</option>
+                            </optgroup>
+                            <optgroup label="Muster & Regex" className="bg-[var(--md-surface)]">
+                              <option value="wildcard">Platzhalter (*, ?)</option>
+                              <option value="matchesRegex">Regex entspricht</option>
+                              <option value="notMatchesRegex">Regex entspricht nicht</option>
+                            </optgroup>
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={() => removeCondition(cond.id)}
+                            disabled={conditions.length === 1}
+                            className="col-span-1 sm:hidden min-h-[36px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-30 cursor-pointer"
+                            aria-label="Bedingung entfernen"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+
+                          <div className="col-span-12 sm:col-span-5 flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={cond.value}
+                              onChange={(e) => updateCondition(cond.id, {value: e.target.value})}
+                              placeholder={getConditionPlaceholder(cond.field, cond.operator)}
+                              className={`flex-1 min-w-0 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none ${
+                                isPatternOp ? 'font-mono' : ''
+                              } ${error ? 'ring-1 ring-rose-500' : ''}`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateCondition(cond.id, {caseSensitive: !cond.caseSensitive})
+                              }
+                              title="Groß-/Kleinschreibung beachten"
+                              aria-label="Groß-/Kleinschreibung beachten"
+                              aria-pressed={Boolean(cond.caseSensitive)}
+                              className={`min-h-[40px] min-w-[36px] px-2 rounded-xl text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
+                                cond.caseSensitive
+                                  ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
+                                  : 'bg-[var(--md-surface-subtle)] text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)]'
+                              }`}
+                            >
+                              Aa
+                            </button>
+                            {(cond.operator === 'matchesRegex' ||
+                              cond.operator === 'notMatchesRegex') && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPresetTargetId(cond.id);
+                                  setPresetPickerOpen((v) => !v || presetTargetId !== cond.id);
+                                }}
+                                title="Regex-Vorlagen öffnen"
+                                aria-label="Regex-Vorlagen öffnen"
+                                className="min-h-[40px] min-w-[36px] flex items-center justify-center rounded-xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] hover:opacity-90 cursor-pointer shrink-0"
+                              >
+                                <Sparkles className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <select
+                            value={cond.operator === 'isFalse' ? 'isFalse' : 'isTrue'}
+                            onChange={(e) =>
+                              updateCondition(cond.id, {
+                                operator: e.target.value as 'isTrue' | 'isFalse',
+                              })
+                            }
+                            aria-label="Zustand"
+                            className="col-span-6 sm:col-span-8 min-h-[40px] rounded-xl bg-[var(--md-surface-subtle)] px-2.5 text-xs text-[var(--md-text)] focus:outline-none"
+                          >
+                            <option value="isTrue" className="bg-[var(--md-surface)]">
+                              trifft zu
+                            </option>
+                            <option value="isFalse" className="bg-[var(--md-surface)]">
+                              trifft nicht zu
+                            </option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => removeCondition(cond.id)}
+                            disabled={conditions.length === 1}
+                            className="col-span-1 sm:hidden min-h-[36px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-30 cursor-pointer"
+                            aria-label="Bedingung entfernen"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => removeCondition(cond.id)}
+                        disabled={conditions.length === 1}
+                        className="hidden sm:flex col-span-1 min-h-[36px] items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-30 cursor-pointer"
+                        aria-label="Bedingung entfernen"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {error && (
+                      <p className="text-[11px] text-rose-600 dark:text-rose-400 px-1">{error}</p>
+                    )}
+                    {!error && isPatternOp && cond.value.trim() && (
+                      <div className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-[var(--md-text-muted)]">
+                        {cond.operator !== 'wildcard' && (
+                          <span>Tipp: Auch mit <code className="font-mono">/muster/i</code> möglich</span>
+                        )}
+                        {liveMatch !== null && (
+                          <span
+                            className={`font-medium ${
+                              liveMatch
+                                ? 'text-emerald-700 dark:text-emerald-300'
+                                : 'text-[var(--md-text-muted)]'
+                            }`}
+                          >
+                            {liveMatch
+                              ? '✓ Trifft auf Testmail zu'
+                              : '· Kein Treffer in Testmail'}
+                          </span>
+                        )}
                       </div>
                     )}
-
-                    <button
-                      type="button"
-                      onClick={() => removeCondition(cond.id)}
-                      disabled={conditions.length === 1}
-                      className="col-span-1 min-h-[36px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] disabled:opacity-30 cursor-pointer"
-                      aria-label="Bedingung entfernen"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
                   </div>
                 );
               })}
 
-              <button
-                type="button"
-                onClick={addCondition}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer pt-1"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Weitere Bedingung hinzufügen
-              </button>
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                <button
+                  type="button"
+                  onClick={addCondition}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Weitere Bedingung hinzufügen
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPresetTargetId(conditions[conditions.length - 1]?.id ?? null);
+                    setPresetPickerOpen((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--md-primary)] hover:underline cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Regex-Vorlagen ({REGEX_PRESETS.length})
+                </button>
+              </div>
+
+              {presetPickerOpen && (
+                <div className="mt-2 rounded-2xl bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] p-3 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-semibold text-[var(--md-text)]">
+                      Regex-Vorlagen wählen
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPresetPickerOpen(false)}
+                      aria-label="Vorlagen schließen"
+                      className="h-7 w-7 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface)] cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['Alle', ...REGEX_PRESET_GROUPS] as const).map((group) => {
+                      const active = activePresetGroup === group;
+                      return (
+                        <button
+                          key={group}
+                          type="button"
+                          onClick={() => setActivePresetGroup(group)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)]'
+                              : 'bg-[var(--md-surface)] text-[var(--md-text-secondary)] hover:text-[var(--md-text)]'
+                          }`}
+                        >
+                          {group}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto mail-scroll pr-0.5">
+                    {filteredPresets.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applyRegexPreset(preset)}
+                        className="text-left rounded-2xl bg-[var(--md-surface)] hover:bg-[var(--md-primary-container)]/40 border border-[var(--md-outline)] p-3 transition-colors cursor-pointer space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[var(--md-text)]">
+                            {preset.label}
+                          </span>
+                          <span className="text-[10px] text-[var(--md-text-muted)] shrink-0">
+                            {FIELD_LABELS[preset.recommendedField]}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[var(--md-text-muted)] leading-snug">
+                          {preset.description}
+                        </div>
+                        <code className="block text-[10px] font-mono text-[var(--md-primary)] truncate">
+                          {preset.pattern}
+                        </code>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* THEN actions */}
@@ -538,7 +923,8 @@ export const RulesView: React.FC<RulesViewProps> = ({
 
                 <button
                   type="submit"
-                  className="min-h-[42px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] px-5 text-xs font-semibold text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] cursor-pointer"
+                  disabled={hasInvalidCondition}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] px-5 text-xs font-semibold text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] disabled:opacity-45 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   Regel speichern
@@ -559,11 +945,14 @@ export const RulesView: React.FC<RulesViewProps> = ({
               const condSummary =
                 rule.conditions && rule.conditions.length > 0
                   ? rule.conditions
-                      .map((c) =>
-                        BOOLEAN_FIELDS.has(c.field)
-                          ? FIELD_LABELS[c.field]
-                          : `${FIELD_LABELS[c.field]} „${c.value}“`
-                      )
+                      .map((c) => {
+                        if (BOOLEAN_FIELDS.has(c.field)) {
+                          return `${FIELD_LABELS[c.field]} (${OPERATOR_LABELS[c.operator]})`;
+                        }
+                        const opLabel = OPERATOR_LABELS[c.operator] || c.operator;
+                        const caseHint = c.caseSensitive ? ' [Aa]' : '';
+                        return `${FIELD_LABELS[c.field]} ${opLabel} „${c.value}“${caseHint}`;
+                      })
                       .join(rule.matchMode === 'any' ? ' ODER ' : ' UND ')
                   : `${rule.matchType}: ${rule.pattern}`;
 
@@ -672,9 +1061,23 @@ export const RulesView: React.FC<RulesViewProps> = ({
             />
             <input
               type="text"
+              value={testSenderName}
+              onChange={(e) => setTestSenderName(e.target.value)}
+              placeholder="Absendername (optional)"
+              className="min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none"
+            />
+            <input
+              type="text"
               value={testSubject}
               onChange={(e) => setTestSubject(e.target.value)}
               placeholder="Betreff"
+              className="min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none"
+            />
+            <input
+              type="text"
+              value={testAttachment}
+              onChange={(e) => setTestAttachment(e.target.value)}
+              placeholder="Anhang-Dateiname (optional, z. B. rechnung.pdf)"
               className="min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-4 text-sm text-[var(--md-text)] focus:outline-none"
             />
           </div>

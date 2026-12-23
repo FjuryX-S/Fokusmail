@@ -149,7 +149,10 @@ export function detectRuleConflicts(rules: SortingRule[]): RuleConflict[] {
   const ruleKey = (r: SortingRule): string | null => {
     if (r.conditions && r.conditions.length === 1) {
       const c = r.conditions[0];
-      if (c.field === 'sender' || c.field === 'domain') {
+      if (
+        (c.field === 'sender' || c.field === 'domain') &&
+        (c.operator === 'equals' || c.operator === 'contains')
+      ) {
         return `${c.field}:${c.value.toLowerCase().replace(/^@/, '')}`;
       }
       return null;

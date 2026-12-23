@@ -55,6 +55,10 @@ public class FokusMailSyncJobService extends JobService {
     public static final String PREFS_NAME = "fokusmail_bg_sync";
     public static final String KEY_ACCOUNTS_ENC = "accounts_enc_v1";
     public static final String KEY_ENABLED = "enabled";
+    public static final String KEY_SHOW_PREVIEW = "show_preview";
+    public static final String EXTRA_ACCOUNT = "fm_account";
+    public static final String EXTRA_UID = "fm_uid";
+    private static final int MAX_DETAILS = 5;
     private static final String KEY_LAST_UID_PREFIX = "last_uid_";
     private static final String KEYSTORE_ALIAS = "fokusmail_bg_sync_key_v1";
     private static final String CHANNEL_ID = "fokusmail_incoming";
@@ -96,8 +100,7 @@ public class FokusMailSyncJobService extends JobService {
             return;
         }
 
-        int totalNew = 0;
-        String firstAccountLabel = "";
+        boolean showPreview = prefs.getBoolean(KEY_SHOW_PREVIEW, false);
         for (int i = 0; i < accounts.length(); i++) {
             JSONObject acc = accounts.optJSONObject(i);
             if (acc == null) continue;
@@ -109,29 +112,28 @@ public class FokusMailSyncJobService extends JobService {
             String password = acc.optString("password", "");
             if (id.isEmpty() || host.isEmpty() || port != 993 || username.isEmpty() || password.isEmpty()) continue;
 
-            long highestUnseen = checkHighestUnseenUid(host, port, username, password);
-            if (highestUnseen <= 0) continue;
-
             String uidKey = KEY_LAST_UID_PREFIX + id;
             long prevHighest = prefs.getLong(uidKey, -1L);
-            prefs.edit().putLong(uidKey, Math.max(prevHighest, highestUnseen)).apply();
-            if (prevHighest >= 0 && highestUnseen > prevHighest) {
-                totalNew += 1;
-                if (firstAccountLabel.isEmpty()) firstAccountLabel = displayName;
-            }
-        }
+            List<NewMail> found = new ArrayList<>();
+            long highestUnseen = checkHighestUnseenUid(host, port, username, password, prevHighest, showPreview, found);
+            if (highestUnseen <= 0) continue;
 
-        if (totalNew > 0) {
-            postNotification(
-                totalNew == 1 ? "Neue E-Mail in FokusMail" : totalNew + " Postfächer mit neuen E-Mails",
-                totalNew == 1
-                    ? "Posteingang von „" + firstAccountLabel + "“ enthält neue Nachrichten."
-                    : "Tippen, um deine neuen Nachrichten verschlüsselt abzurufen."
-            );
+            prefs.edit().putLong(uidKey, Math.max(prevHighest, highestUnseen)).apply();
+            for (NewMail mail : found) {
+                postNotification(id, displayName, mail, showPreview);
+            }
         }
     }
 
-    private long checkHighestUnseenUid(String host, int port, String username, String password) {
+    private static final class NewMail {
+        long uid;
+        String from = "";
+        String subject = "";
+        String snippet = "";
+    }
+
+    private long checkHighestUnseenUid(String host, int port, String username, String password,
+                                       long prevHighest, boolean showPreview, List<NewMail> found) {
         SSLSocket socket = null;
         try {
             InetAddress[] addrs = InetAddress.getAllByName(host);
@@ -173,6 +175,7 @@ public class FokusMailSyncJobService extends JobService {
             if (!waitOk(in, "J3", lines)) return -1L;
 
             long maxUid = 0L;
+            List<Long> fresh = new ArrayList<>();
             for (String line : lines) {
                 if (line.toUpperCase(Locale.ROOT).startsWith("* SEARCH")) {
                     Matcher m = UID_DIGITS.matcher(line.substring(8));
@@ -180,11 +183,26 @@ public class FokusMailSyncJobService extends JobService {
                         try {
                             long uid = Long.parseLong(m.group(1));
                             if (uid > maxUid) maxUid = uid;
+                            if (prevHighest >= 0 && uid > prevHighest) fresh.add(uid);
                         } catch (NumberFormatException ignored) {
                             // skip malformed token
                         }
                     }
                 }
+            }
+            Collections.sort(fresh);
+            int n = 0;
+            for (long uid : fresh.subList(Math.max(0, fresh.size() - MAX_DETAILS), fresh.size())) {
+                NewMail mail = new NewMail();
+                mail.uid = uid;
+                if (showPreview) {
+                    try {
+                        fetchPreview(in, out, "P" + (n++), mail);
+                    } catch (Exception ignored) {
+                        // notify without preview
+                    }
+                }
+                found.add(mail);
             }
             try {
                 writeCmd(out, "Z99 LOGOUT");
@@ -203,7 +221,37 @@ public class FokusMailSyncJobService extends JobService {
         }
     }
 
-    private void postNotification(String title, String body) {
+    private static void fetchPreview(BufferedInputStream in, OutputStream out, String tag, NewMail mail) throws Exception {
+        writeCmd(out, tag + " UID FETCH " + mail.uid
+            + " (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.16384>)");
+        String headers = "";
+        String body = "";
+        Pattern literal = Pattern.compile("\\{(\\d+)\\}$");
+        for (int count = 0; count < 200; count++) {
+            String line = readLine(in);
+            if (line == null || line.startsWith(tag + " ")) break;
+            Matcher m = literal.matcher(line);
+            if (!m.find()) continue;
+            int length = Integer.parseInt(m.group(1));
+            if (length > 65536) throw new Exception("Literal too long");
+            byte[] data = new byte[length];
+            int read = 0;
+            while (read < length) {
+                int r = in.read(data, read, length - read);
+                if (r < 0) throw new Exception("Unexpected end");
+                read += r;
+            }
+            String value = new String(data, StandardCharsets.ISO_8859_1);
+            if (line.toUpperCase(Locale.ROOT).contains("BODY[HEADER")) headers = value;
+            else body = value;
+        }
+        mail.from = MailPreview.words(MailPreview.header(headers, "From"))
+            .replaceAll("\\s*<[^>]*>\\s*$", "").replace("\"", "");
+        mail.subject = MailPreview.words(MailPreview.header(headers, "Subject"));
+        mail.snippet = MailPreview.snippet(headers, body);
+    }
+
+    private void postNotification(String accountId, String accountName, NewMail mail, boolean showPreview) {
         if (Build.VERSION.SDK_INT >= 33) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -220,18 +268,29 @@ public class FokusMailSyncJobService extends JobService {
             );
             nm.createNotificationChannel(ch);
         }
-        Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        PendingIntent pi = launch != null
-            ? PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
-            : null;
+        int notificationId = (accountId + ":" + mail.uid).hashCode();
+        Intent open = new Intent(this, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(EXTRA_ACCOUNT, accountId)
+            .putExtra(EXTRA_UID, String.valueOf(mail.uid));
+        PendingIntent pi = PendingIntent.getActivity(this, notificationId, open,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        boolean detailed = showPreview && !(mail.from.isEmpty() && mail.subject.isEmpty());
+        String title = detailed ? mail.from : "Neue E-Mail in FokusMail";
+        String text = detailed ? mail.subject : "Neue Nachricht in „" + accountName + "“.";
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_email)
             .setContentTitle(title)
-            .setContentText(body)
+            .setContentText(text)
+            .setContentIntent(pi)
             .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT);
-        if (pi != null) b.setContentIntent(pi);
-        NotificationManagerCompat.from(this).notify(4201, b.build());
+        if (detailed && !mail.snippet.isEmpty()) {
+            b.setStyle(new NotificationCompat.BigTextStyle().bigText(mail.subject + "\n" + mail.snippet));
+        }
+        NotificationManagerCompat.from(this).notify(notificationId, b.build());
     }
 
     private static boolean isPublicAddress(InetAddress addr) {

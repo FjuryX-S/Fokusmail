@@ -1,5 +1,6 @@
 package de.fokusmail.mail;
 
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -26,6 +27,29 @@ public class MainActivity extends BridgeActivity {
 
     private volatile boolean pageVisible = false;
 
+    private static String[] notificationTarget;
+
+    static synchronized String[] takeNotificationTarget() {
+        String[] target = notificationTarget;
+        notificationTarget = null;
+        return target;
+    }
+
+    private static synchronized void rememberNotificationTarget(Intent intent) {
+        if (intent == null) return;
+        String account = intent.getStringExtra(FokusMailSyncJobService.EXTRA_ACCOUNT);
+        String uid = intent.getStringExtra(FokusMailSyncJobService.EXTRA_UID);
+        if (account == null || uid == null) return;
+        notificationTarget = new String[] {account, uid};
+        intent.removeExtra(FokusMailSyncJobService.EXTRA_UID);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        rememberNotificationTarget(intent);
+        super.onNewIntent(intent);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Keep the start image until the web page has drawn the same envelope (no blank frame in between).
@@ -33,6 +57,7 @@ public class MainActivity extends BridgeActivity {
         splashScreen.setKeepOnScreenCondition(() -> !pageVisible);
         new Handler(Looper.getMainLooper()).postDelayed(() -> pageVisible = true, SPLASH_TIMEOUT_MS);
 
+        rememberNotificationTarget(getIntent());
         registerPlugin(FokusMailNativePlugin.class);
         super.onCreate(savedInstanceState);
 

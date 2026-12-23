@@ -1549,6 +1549,7 @@ public class FokusMailNativePlugin extends Plugin {
             prefs.edit()
                 .putBoolean(FokusMailSyncJobService.KEY_ENABLED, true)
                 .putString(FokusMailSyncJobService.KEY_ACCOUNTS_ENC, enc)
+                .putBoolean(FokusMailSyncJobService.KEY_SHOW_PREVIEW, Boolean.TRUE.equals(call.getBoolean("showPreview", false)))
                 .apply();
 
             if (scheduler != null) {
@@ -1569,6 +1570,18 @@ public class FokusMailNativePlugin extends Plugin {
         } catch (Exception e) {
             resolveError(call, "SCHEDULE_ERROR", "Hintergrund-Abruf konnte nicht geplant werden.");
         }
+    }
+
+    @PluginMethod
+    public void consumeNotificationTarget(final PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        String[] target = MainActivity.takeNotificationTarget();
+        if (target != null) {
+            ret.put("accountId", target[0]);
+            ret.put("uid", target[1]);
+        }
+        call.resolve(ret);
     }
 
     private SmtpSession openAuthenticatedSmtp(String host, int port, String username, String password)

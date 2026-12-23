@@ -61,6 +61,7 @@ import {
 import {
   applyServerActions,
   configureBackgroundSync,
+  consumeNotificationTarget,
   fetchFullMessage,
   listMailboxes as listServerMailboxes,
   searchServerMailbox,
@@ -1173,6 +1174,41 @@ export default function App() {
     },
     []
   );
+
+  // Open the mail whose notification was tapped (syncs the inbox first if it is not stored yet)
+  const [notificationTargetId, setNotificationTargetId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!vaultReady) return;
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const target = await consumeNotificationTarget();
+      if (!target) return;
+      setNotificationTargetId(messageIdFor(target.accountId, 'INBOX', target.uid));
+      void syncAccountsRef.current?.(accountsRef.current, {
+        folderOnly: 'inbox',
+        label: 'Posteingang',
+        silent: true,
+      });
+    };
+    void check();
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [vaultReady]);
+
+  useEffect(() => {
+    if (!notificationTargetId) return;
+    const msg = messages.find((m) => m.id === notificationTargetId);
+    if (!msg) return;
+    setNotificationTargetId(null);
+    setActiveMailbox(null);
+    setActiveAccountId(msg.accountId);
+    setActiveFolder(msg.folder);
+    handleSelectMail(msg);
+  }, [notificationTargetId, messages, handleSelectMail]);
 
   const handleToggleCheck = useCallback((id: string) => {
     setSelectedIds((prev) => {
@@ -3153,6 +3189,7 @@ export default function App() {
         await configureBackgroundSync({
           enabled: enabled && credsList.length > 0,
           intervalMinutes,
+          showPreview: settings.notificationPreview,
           accounts: credsList,
         });
       })();
@@ -3183,7 +3220,7 @@ export default function App() {
       });
     }, intervalMinutes * 60_000);
     return () => window.clearInterval(timer);
-  }, [vaultReady, settings.backgroundSyncEnabled, settings.backgroundSyncMinutes, accounts]);
+  }, [vaultReady, settings.backgroundSyncEnabled, settings.backgroundSyncMinutes, settings.notificationPreview, accounts]);
 
   const handleSyncAll = async () => {
     await syncAccounts(accounts);

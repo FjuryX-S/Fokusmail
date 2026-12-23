@@ -123,6 +123,7 @@ interface FokusMailNativeAPI {
   configureBackgroundSync(options: {
     enabled: boolean;
     intervalMinutes: number;
+    showPreview?: boolean;
     accounts: Array<{
       id: string;
       displayName: string;
@@ -132,6 +133,7 @@ interface FokusMailNativeAPI {
       password: string;
     }>;
   }): Promise<FokusMailNativeResult>;
+  consumeNotificationTarget(): Promise<{accountId?: string; uid?: string}>;
   setSystemBarTheme(options: {isDark: boolean}): Promise<void>;
   getSystemPermissionsStatus(): Promise<{
     notifications: 'granted' | 'denied' | 'default';
@@ -1972,10 +1974,22 @@ export async function searchServerMailbox(
   }
 }
 
+/** Returns (once) the mail whose Android notification the user tapped. */
+export async function consumeNotificationTarget(): Promise<{accountId: string; uid: string} | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const res = await FokusMailNative.consumeNotificationTarget();
+    return res.accountId && res.uid ? {accountId: res.accountId, uid: res.uid} : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Configures Android JobScheduler background inbox checks with Keystore-encrypted credentials. */
 export async function configureBackgroundSync(options: {
   enabled: boolean;
   intervalMinutes: number;
+  showPreview?: boolean;
   accounts: Array<{
     id: string;
     displayName: string;

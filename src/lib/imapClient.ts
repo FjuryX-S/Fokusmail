@@ -1,6 +1,11 @@
 import {Capacitor, registerPlugin} from '@capacitor/core';
 import {isEncryptionSupported, loadEncrypted, saveEncrypted} from './secureStorage';
 import type {ListedMailbox} from './mailboxes';
+import {
+  normalizeMessageId,
+  parseListUnsubscribeHeader,
+  parseReferencesHeader,
+} from './mailStandards';
 
 const CREDS_VAULT_KEY = 'creds_v1';
 
@@ -98,9 +103,12 @@ interface FokusMailNativeAPI {
     cc?: string;
     bcc?: string;
     replyTo?: string;
+    inReplyTo?: string;
+    references?: string[];
     autoSubmitted?: boolean;
     subject: string;
     body: string;
+    bodyHtml?: string;
     attachments?: Array<{name: string; mimeType: string; contentBase64: string}>;
   }): Promise<FokusMailNativeResult>;
   fetchMessage(options: {
@@ -134,6 +142,14 @@ interface FokusMailNativeAPI {
     }>;
   }): Promise<FokusMailNativeResult>;
   consumeNotificationTarget(): Promise<{accountId?: string; uid?: string}>;
+  consumeIncomingIntent(): Promise<{
+    type?: 'mailto' | 'share' | '';
+    url?: string;
+    subject?: string;
+    body?: string;
+    attachments?: Array<{name: string; mimeType: string; sizeBytes: number; contentBase64: string}>;
+  }>;
+  requestDeviceUnlock(options: {title?: string; subtitle?: string}): Promise<{ok: boolean; unsupported?: boolean}>;
   setSystemBarTheme(options: {isDark: boolean}): Promise<void>;
   getSystemPermissionsStatus(): Promise<{
     notifications: 'granted' | 'denied' | 'default';
@@ -241,6 +257,13 @@ export interface ParsedIncomingMail {
   isStarred?: boolean;
   keywords?: string[];
   hasUnsubscribeHeader: boolean;
+  listUnsubscribeUrl?: string;
+  listUnsubscribeMailto?: string;
+  listUnsubscribePost?: boolean;
+  messageId?: string;
+  inReplyTo?: string;
+  references?: string[];
+  rawHeaders?: string;
   hasExternalImages: boolean;
   attachments?: ParsedMailAttachment[];
   bodyTruncated?: boolean;
@@ -275,9 +298,12 @@ export interface SendMailRequest {
   cc?: string;
   bcc?: string;
   replyTo?: string;
+  inReplyTo?: string;
+  references?: string[];
   autoSubmitted?: boolean;
   subject: string;
   body: string;
+  bodyHtml?: string;
   attachments?: SendMailAttachment[];
 }
 
@@ -631,9 +657,12 @@ function collectMimeParts(
     headers.has('content-id') &&
     !isAttachmentDisposition;
 
-  // Record explicit attachments or named non-body parts
+  const isInlineCalendar = ct.mimeType === 'text/calendar' || /\.ics$/i.test(filename || '');
+
+  // Record explicit attachments, inline calendar invites, or named non-body parts
   if (
     isAttachmentDisposition ||
+    isInlineCalendar ||
     (filename && !isInlineCidImage && ct.mimeType !== 'text/html')
   ) {
     const cleanName = (filename || `anhang-${acc.attachments.length + 1}`)
@@ -648,18 +677,18 @@ function collectMimeParts(
     if (encLower.includes('base64')) {
       const cleanB64 = rawBody.replace(/\s+/g, '').replace(/[^A-Za-z0-9+/=]/g, '');
       sizeBytes = Math.max(0, Math.floor((cleanB64.length * 3) / 4));
-      if (acc.includeAttachmentData && cleanB64.length > 0 && cleanB64.length <= 5_600_000) {
+      if ((acc.includeAttachmentData || isInlineCalendar) && cleanB64.length > 0 && cleanB64.length <= 5_600_000) {
         contentBase64 = cleanB64;
       }
     } else if (encLower.includes('quoted-printable')) {
       const decoded = decodeQuotedPrintableBytes(rawBody, ct.charset);
       sizeBytes = new TextEncoder().encode(decoded).length;
-      if (acc.includeAttachmentData && sizeBytes <= 4_200_000) {
+      if ((acc.includeAttachmentData || isInlineCalendar) && sizeBytes <= 4_200_000) {
         contentBase64 = encodeUtf8ToBase64(decoded);
       }
     } else {
       sizeBytes = new TextEncoder().encode(rawBody).length;
-      if (acc.includeAttachmentData && sizeBytes <= 4_200_000) {
+      if ((acc.includeAttachmentData || isInlineCalendar) && sizeBytes <= 4_200_000) {
         contentBase64 = encodeUtf8ToBase64(rawBody);
       }
     }
@@ -677,14 +706,14 @@ function collectMimeParts(
     return;
   }
 
-  // Inline cid: images (small safe raster images only)
+  // Inline cid: images (safe raster images up to ~450 KB)
   if (ALLOWED_INLINE_IMAGE_TYPES.has(ct.mimeType) && cte.toLowerCase().includes('base64')) {
     const cidRaw = (headers.get('content-id') || '').trim().replace(/^<|>$/g, '');
     const cleanB64 = rawBody.replace(/\s+/g, '');
     if (
       cidRaw &&
       cleanB64.length > 0 &&
-      cleanB64.length <= 160_000 &&
+      cleanB64.length <= 600_000 &&
       /^[a-z0-9+/=]+$/i.test(cleanB64)
     ) {
       const normType = ct.mimeType === 'image/jpg' ? 'image/jpeg' : ct.mimeType;
@@ -786,6 +815,14 @@ function parseRawFetchedMessage(
     ? new Date(parsedDate).toISOString()
     : new Date().toISOString();
   const hasUnsubscribeHeader = headers.has('list-unsubscribe');
+  const unsub = parseListUnsubscribeHeader(
+    headers.get('list-unsubscribe'),
+    headers.get('list-unsubscribe-post')
+  );
+  const messageId = normalizeMessageId(headers.get('message-id'));
+  const inReplyTo = normalizeMessageId(headers.get('in-reply-to'));
+  const references = parseReferencesHeader(headers.get('references'));
+  const boundedRawHeaders = (item.rawHeaders || '').trim().slice(0, 8192) || undefined;
   const rawBody = item.rawBody || '';
   const {text, html, hasExternalImages, attachments} = extractMimeContent(headers, rawBody, {
     maxRawChars: options?.full ? 4_500_000 : 320_000,
@@ -810,6 +847,13 @@ function parseRawFetchedMessage(
     ...(item.isStarred ? {isStarred: true} : {}),
     ...(Array.isArray(item.keywords) && item.keywords.length > 0 ? {keywords: item.keywords} : {}),
     hasUnsubscribeHeader,
+    ...(unsub.httpsUrl ? {listUnsubscribeUrl: unsub.httpsUrl} : {}),
+    ...(unsub.mailtoUrl ? {listUnsubscribeMailto: unsub.mailtoUrl} : {}),
+    ...(unsub.oneClickPost ? {listUnsubscribePost: true} : {}),
+    ...(messageId ? {messageId} : {}),
+    ...(inReplyTo ? {inReplyTo} : {}),
+    ...(references.length > 0 ? {references} : {}),
+    ...(boundedRawHeaders ? {rawHeaders: boundedRawHeaders} : {}),
     hasExternalImages,
     ...(attachments.length > 0 ? {attachments} : {}),
     ...(bodyTruncated ? {bodyTruncated: true} : {}),
@@ -1361,9 +1405,12 @@ export async function sendRealMail(req: SendMailRequest): Promise<SendMailRespon
         cc: req.cc,
         ...(req.bcc ? {bcc: req.bcc} : {}),
         ...(req.replyTo ? {replyTo: req.replyTo} : {}),
+        ...(req.inReplyTo ? {inReplyTo: req.inReplyTo} : {}),
+        ...(req.references && req.references.length > 0 ? {references: req.references} : {}),
         ...(req.autoSubmitted ? {autoSubmitted: true} : {}),
         subject: req.subject,
         body: req.body,
+        ...(req.bodyHtml ? {bodyHtml: req.bodyHtml} : {}),
         ...(req.attachments && req.attachments.length > 0 ? {attachments: req.attachments} : {}),
       });
       if (res.ok) {
@@ -2007,3 +2054,101 @@ export async function configureBackgroundSync(options: {
     return false;
   }
 }
+
+export interface AppendMessageRequest {
+  imapHost: string;
+  imapPort: number;
+  username: string;
+  password: string;
+  mailbox: string;
+  fromEmail: string;
+  fromName: string;
+  toEmail: string;
+  cc?: string;
+  subject: string;
+  body: string;
+  bodyHtml?: string;
+  inReplyTo?: string;
+  references?: string[];
+  flags?: string[];
+  attachments?: SendMailAttachment[];
+}
+
+/** Appends a draft or sent message directly into an IMAP mailbox (e.g. Drafts / Sent). */
+export async function appendServerMessage(
+  req: AppendMessageRequest
+): Promise<{ok: boolean; uid?: string; message: string}> {
+  if (Capacitor.isNativePlatform()) {
+    return {ok: false, message: 'Server-Entwurfssync auf Web/Desktop aktiv.'};
+  }
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 20_000);
+  try {
+    const res = await fetch('/api/imap/append', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'FokusMail',
+      },
+      body: JSON.stringify(req),
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {ok: false, message: 'Kein IMAP-Server erreichbar.'};
+    }
+    const data = (await res.json()) as {ok?: boolean; uid?: string; message?: string};
+    return {
+      ok: Boolean(res.ok && data.ok),
+      uid: data.uid,
+      message: data.message || (res.ok ? 'Gespeichert.' : 'Speichern fehlgeschlagen.'),
+    };
+  } catch {
+    return {ok: false, message: 'Netzwerkfehler beim Speichern auf dem Server.'};
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+export interface IncomingIntentPayload {
+  type: 'mailto' | 'share';
+  url?: string;
+  subject?: string;
+  body?: string;
+  attachments?: Array<{name: string; mimeType: string; sizeBytes: number; contentBase64: string}>;
+}
+
+/** Returns (once) an incoming Android mailto: or ACTION_SEND share intent. */
+export async function consumeIncomingIntent(): Promise<IncomingIntentPayload | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const res = await FokusMailNative.consumeIncomingIntent();
+    if (res.type === 'mailto' || res.type === 'share') {
+      return {
+        type: res.type,
+        url: res.url,
+        subject: res.subject,
+        body: res.body,
+        attachments: res.attachments,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Triggers Android device biometric/PIN/pattern unlock dialog when available. */
+export async function requestNativeDeviceUnlock(
+  title = 'FokusMail entsperren',
+  subtitle = 'Bitte bestätige deine Identität'
+): Promise<{ok: boolean; unsupported?: boolean}> {
+  if (!Capacitor.isNativePlatform()) return {ok: false, unsupported: true};
+  try {
+    return await FokusMailNative.requestDeviceUnlock({title, subtitle});
+  } catch {
+    return {ok: false, unsupported: true};
+  }
+}
+

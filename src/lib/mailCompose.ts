@@ -1,5 +1,6 @@
 import {formatFullDateTime} from './format';
 import {parseRecipientList} from './mailFeatures';
+import {buildReplyThreadingHeaders} from './mailStandards';
 import type {MailAccount, MailMessage} from '../types/mail';
 
 export const MAX_OUTGOING_ATTACHMENTS = 10;
@@ -29,6 +30,8 @@ export interface ReplyDraftFields {
   cc: string;
   subject: string;
   body: string;
+  inReplyTo?: string;
+  references?: string[];
 }
 
 /** Formats raw byte count into a compact German size label. */
@@ -130,6 +133,7 @@ export function buildReplyComposeDraft(
     ? message.subject.trim()
     : `Re: ${message.subject.trim()}`;
   const cc = mode === 'replyAll' ? computeReplyAllCc(message, selfEmail).join(', ') : '';
+  const threading = buildReplyThreadingHeaders(message);
 
   return {
     accountId,
@@ -137,6 +141,8 @@ export function buildReplyComposeDraft(
     cc,
     subject: cleanSubj,
     body: `\n\nAm ${formatFullDateTime(message.receivedAt)} schrieb ${message.fromName}:\n${quoted}`,
+    inReplyTo: threading.inReplyTo,
+    references: threading.references,
   };
 }
 

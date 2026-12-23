@@ -33,7 +33,7 @@ import {
   validateMailHost,
   validateSecurePort,
 } from '../lib/security';
-import {MailAccount, ProviderId, SyncInterval, SyncMailbox} from '../types/mail';
+import {AccountAlias, MailAccount, ProviderId, SyncInterval, SyncMailbox} from '../types/mail';
 import type {CreateFolderResult} from './NewFolderForm';
 import {MailboxSettings} from './MailboxSettings';
 import {AccountServerSortingSettings} from './AccountServerSortingSettings';
@@ -111,6 +111,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [detailTab, setDetailTab] = useState<'overview' | 'folders' | 'sorting' | 'signature'>(
     'overview'
   );
+  const [newAliasEmail, setNewAliasEmail] = useState('');
+  const [newAliasName, setNewAliasName] = useState('');
+  const [newAliasSig, setNewAliasSig] = useState('');
+  const [aliasError, setAliasError] = useState('');
 
   // Login / Re-auth modal for existing account
   const [loginAccount, setLoginAccount] = useState<MailAccount | null>(null);
@@ -689,6 +693,132 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       <Trash2 className="h-3.5 w-3.5" />
                       Konto entfernen
                     </button>
+                  </div>
+
+                  {/* Sender Identities / Aliases */}
+                  <div className="pt-4 border-t border-[var(--md-outline)] space-y-3">
+                    <div>
+                      <div className="text-sm font-semibold text-[var(--md-text)]">
+                        Weitere Absender-Adressen (Aliase)
+                      </div>
+                      <p className="text-xs text-[var(--md-text-muted)] mt-0.5">
+                        Wähle beim Verfassen zusätzliche Identitäten mit eigenem Namen und optionaler Signatur.
+                      </p>
+                    </div>
+                    {(selectedAccount.aliases || []).length > 0 && (
+                      <div className="space-y-2">
+                        {(selectedAccount.aliases || []).map((alias) => (
+                          <div
+                            key={alias.id}
+                            className="rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 py-2.5 flex items-start justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-[var(--md-text)] truncate">
+                                {alias.displayName} &lt;{alias.email}&gt;
+                              </div>
+                              {alias.signature && (
+                                <div className="text-[11px] text-[var(--md-text-muted)] truncate mt-0.5">
+                                  Signatur: {alias.signature}
+                                </div>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onUpdateAccount(selectedAccount.id, {
+                                  aliases: (selectedAccount.aliases || []).filter(
+                                    (a) => a.id !== alias.id
+                                  ),
+                                })
+                              }
+                              aria-label={`Alias ${alias.email} entfernen`}
+                              className="p-1.5 rounded-full text-[var(--md-text-muted)] hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/50 cursor-pointer shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="email"
+                        value={newAliasEmail}
+                        onChange={(e) => {
+                          setNewAliasEmail(e.target.value);
+                          setAliasError('');
+                        }}
+                        placeholder="alias@beispiel.de"
+                        className="min-h-[38px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={newAliasName}
+                        onChange={(e) => setNewAliasName(e.target.value)}
+                        placeholder="Anzeigename (optional)"
+                        className="min-h-[38px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={newAliasSig}
+                        onChange={(e) => setNewAliasSig(e.target.value)}
+                        placeholder="Eigene Signatur (optional)"
+                        className="flex-1 min-h-[38px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const emailCheck = validateEmailAddress(newAliasEmail);
+                          if (!emailCheck.valid) {
+                            setAliasError(emailCheck.error || 'Ungültige E-Mail-Adresse.');
+                            return;
+                          }
+                          const nextAlias: AccountAlias = {
+                            id: `alias-${Date.now()}`,
+                            email: emailCheck.value,
+                            displayName:
+                              stripControlChars(newAliasName.trim()) || selectedAccount.displayName,
+                            signature: newAliasSig.trim() || undefined,
+                          };
+                          onUpdateAccount(selectedAccount.id, {
+                            aliases: [...(selectedAccount.aliases || []), nextAlias],
+                          });
+                          setNewAliasEmail('');
+                          setNewAliasName('');
+                          setNewAliasSig('');
+                          setAliasError('');
+                        }}
+                        className="min-h-[38px] px-4 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] text-xs font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap"
+                      >
+                        Alias hinzufügen
+                      </button>
+                    </div>
+                    {aliasError && (
+                      <div className="text-xs text-rose-700 dark:text-rose-300">{aliasError}</div>
+                    )}
+                  </div>
+
+                  {/* Optional OAuth 2.0 public Client-ID (PKCE, no secrets embedded) */}
+                  <div className="pt-4 border-t border-[var(--md-outline)] space-y-2">
+                    <div className="text-sm font-semibold text-[var(--md-text)]">
+                      OAuth 2.0 Client-ID (optional, PKCE)
+                    </div>
+                    <p className="text-xs text-[var(--md-text-muted)]">
+                      Für Microsoft 365 / Outlook oder Gmail ohne App-Passwort wird eine eigene öffentliche Client-ID benötigt. Es werden keine Geheimschlüssel in der App gespeichert.
+                    </p>
+                    <input
+                      type="text"
+                      value={selectedAccount.oauthClientId || ''}
+                      onChange={(e) =>
+                        onUpdateAccount(selectedAccount.id, {
+                          oauthClientId: stripControlChars(e.target.value).trim() || undefined,
+                        })
+                      }
+                      placeholder="Eigene öffentliche Client-ID (optional)"
+                      className="w-full min-h-[38px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs font-mono text-[var(--md-text)] focus:outline-none"
+                    />
                   </div>
                 </div>
               )}

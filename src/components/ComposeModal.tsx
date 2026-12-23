@@ -1,5 +1,22 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {AlertTriangle, FileText, Paperclip, Save, Send, X} from 'lucide-react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {
+  AlertTriangle,
+  Bold,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  FileText,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  Paperclip,
+  Quote,
+  Save,
+  Send,
+  Underline,
+  X,
+} from 'lucide-react';
 import {
   ContactSuggestion,
   formatBytesLabel,
@@ -14,20 +31,29 @@ import {
   detectMissingAttachmentMention,
   parseRecipientList,
 } from '../lib/mailFeatures';
+import {htmlToPlainText, sanitizeOutgoingHtml} from '../lib/mailStandards';
 import {stripControlChars, validateEmailAddress} from '../lib/security';
 import {MailAccount, MailTemplate} from '../types/mail';
 import {ContactAutocompleteInput} from './ContactAutocompleteInput';
 
 export interface ComposeDraft {
   accountId: string;
+  aliasId?: string;
+  fromEmailOverride?: string;
+  fromNameOverride?: string;
   to: string;
   cc: string;
   bcc?: string;
   subject: string;
   body: string;
+  bodyHtml?: string;
+  quotedText?: string;
+  inReplyTo?: string;
+  references?: string[];
   includeSignature?: boolean;
   draftId?: string;
   attachments?: OutgoingAttachmentItem[];
+  scheduledFor?: string;
 }
 
 interface ComposeModalProps {
@@ -65,6 +91,7 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
   onSaveDraft,
 }) => {
   const [accountId, setAccountId] = useState(initialDraft.accountId);
+  const [aliasId, setAliasId] = useState(initialDraft.aliasId || '');
   const [to, setTo] = useState(initialDraft.to);
   const [cc, setCc] = useState(initialDraft.cc);
   const [bcc, setBcc] = useState(initialDraft.bcc || '');
@@ -72,6 +99,12 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
   const [showBcc, setShowBcc] = useState(!!initialDraft.bcc);
   const [subject, setSubject] = useState(initialDraft.subject);
   const [body, setBody] = useState(initialDraft.body);
+  const [richMode, setRichMode] = useState(Boolean(initialDraft.bodyHtml));
+  const [showQuoted, setShowQuoted] = useState(false);
+  const [showScheduleMenu, setShowScheduleMenu] = useState(false);
+  const [customScheduleDate, setCustomScheduleDate] = useState('');
+  const [showLinkInput, setShowLinkInput] = useState(false);
+  const [linkUrlInput, setLinkUrlInput] = useState('');
   const [includeSignature, setIncludeSignature] = useState(
     initialDraft.includeSignature !== false
   );
@@ -82,10 +115,46 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
   const [attachmentWarning, setAttachmentWarning] = useState<string | null>(null);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const richEditorRef = useRef<HTMLDivElement | null>(null);
+
+  const identityOptions = useMemo(() => {
+    const opts: Array<{
+      value: string;
+      accountId: string;
+      aliasId?: string;
+      email: string;
+      displayName: string;
+      signature: string;
+      label: string;
+    }> = [];
+    for (const acc of accounts) {
+      opts.push({
+        value: `${acc.id}::primary`,
+        accountId: acc.id,
+        email: acc.email,
+        displayName: acc.displayName,
+        signature: acc.signature,
+        label: `${acc.displayName} (${acc.email})`,
+      });
+      for (const al of acc.aliases || []) {
+        opts.push({
+          value: `${acc.id}::${al.id}`,
+          accountId: acc.id,
+          aliasId: al.id,
+          email: al.email,
+          displayName: al.displayName || acc.displayName,
+          signature: al.signature ?? acc.signature,
+          label: `${al.displayName || acc.displayName} <${al.email}> · Alias`,
+        });
+      }
+    }
+    return opts;
+  }, [accounts]);
 
   useEffect(() => {
     if (open) {
       setAccountId(initialDraft.accountId || accounts[0]?.id || '');
+      setAliasId(initialDraft.aliasId || '');
       setTo(initialDraft.to);
       setCc(initialDraft.cc);
       setBcc(initialDraft.bcc || '');
@@ -93,17 +162,44 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
       setShowBcc(!!initialDraft.bcc);
       setSubject(initialDraft.subject);
       setBody(initialDraft.body);
+      setRichMode(Boolean(initialDraft.bodyHtml));
+      setShowQuoted(false);
+      setShowScheduleMenu(false);
+      setCustomScheduleDate('');
+      setShowLinkInput(false);
+      setLinkUrlInput('');
       setIncludeSignature(initialDraft.includeSignature !== false);
       setAttachments(initialDraft.attachments || []);
       setShowTemplates(false);
       setAttachmentWarning(null);
       setError('');
+      if (richEditorRef.current && initialDraft.bodyHtml) {
+        richEditorRef.current.innerHTML = sanitizeOutgoingHtml(initialDraft.bodyHtml);
+      }
     }
   }, [open, initialDraft, accounts]);
+
+  useEffect(() => {
+    if (open && richMode && richEditorRef.current) {
+      const escaped = body
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\n/g, '<br>');
+      if (!richEditorRef.current.innerHTML.trim()) {
+        richEditorRef.current.innerHTML = escaped;
+      }
+    }
+  }, [open, richMode]);
 
   if (!open) return null;
 
   const activeAccount = accounts.find((a) => a.id === accountId) ?? accounts[0];
+  const activeAlias = (activeAccount?.aliases || []).find((a) => a.id === aliasId);
+  const activeSignature = activeAlias?.signature ?? activeAccount?.signature ?? '';
+  const selectedIdentityValue = activeAlias
+    ? `${activeAccount?.id || accountId}::${activeAlias.id}`
+    : `${activeAccount?.id || accountId}::primary`;
   const availableTemplates =
     templates && templates.length > 0 ? templates : DEFAULT_MAIL_TEMPLATES;
 
@@ -143,7 +239,32 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
     setAttachments((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const validateAndBuild = (): ComposeDraft | null => {
+  const getCurrentBodyAndHtml = (): {plain: string; html?: string} => {
+    if (richMode && richEditorRef.current) {
+      const sanitized = sanitizeOutgoingHtml(richEditorRef.current.innerHTML);
+      const plain = htmlToPlainText(sanitized);
+      return {plain, html: sanitized || undefined};
+    }
+    return {plain: body, html: undefined};
+  };
+
+  const mergeWithQuote = (plain: string, html?: string): {plain: string; html?: string} => {
+    const q = (initialDraft.quotedText || '').trim();
+    if (!q) return {plain, html};
+    const mergedPlain = plain.trimEnd() ? `${plain.trimEnd()}\n\n${q}` : q;
+    if (!html) return {plain: mergedPlain};
+    const escapedQuote = q
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br>');
+    return {
+      plain: mergedPlain,
+      html: `${html}<br><br><blockquote style="margin:8px 0;padding-left:12px;border-left:2px solid #cbd5e1;color:#475569;">${escapedQuote}</blockquote>`,
+    };
+  };
+
+  const validateAndBuild = (scheduledFor?: string): ComposeDraft | null => {
     const toCheck = validateEmailAddress(to);
     if (!toCheck.valid) {
       setError(toCheck.error || 'Bitte gib eine gültige Empfänger-Adresse ein.');
@@ -180,16 +301,25 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
       setError('Bitte gib einen Betreff ein.');
       return null;
     }
+    const content = getCurrentBodyAndHtml();
+    const merged = mergeWithQuote(content.plain, content.html);
     return {
       accountId,
+      aliasId: activeAlias?.id,
+      fromEmailOverride: activeAlias?.email,
+      fromNameOverride: activeAlias?.displayName,
       to: toCheck.value,
       cc: cleanCc,
       bcc: cleanBcc || undefined,
       subject: cleanSubject,
-      body,
+      body: merged.plain,
+      bodyHtml: merged.html,
+      inReplyTo: initialDraft.inReplyTo,
+      references: initialDraft.references,
       includeSignature,
       draftId: initialDraft.draftId,
       attachments: attachments.length > 0 ? attachments : undefined,
+      scheduledFor,
     };
   };
 
@@ -210,6 +340,14 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
     onSend(draft);
   };
 
+  const handleScheduleSend = (isoUntil: string) => {
+    const draft = validateAndBuild(isoUntil);
+    if (!draft) return;
+    setShowScheduleMenu(false);
+    setAttachmentWarning(null);
+    onSend(draft);
+  };
+
   const handleForceSend = () => {
     const draft = validateAndBuild();
     if (!draft) return;
@@ -218,13 +356,21 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
   };
 
   const handleSave = () => {
+    const content = getCurrentBodyAndHtml();
     onSaveDraft({
       accountId,
+      aliasId: activeAlias?.id,
+      fromEmailOverride: activeAlias?.email,
+      fromNameOverride: activeAlias?.displayName,
       to: stripControlChars(to),
       cc: stripControlChars(cc),
       bcc: stripControlChars(bcc) || undefined,
       subject: stripControlChars(subject) || '(Ohne Betreff)',
-      body,
+      body: content.plain,
+      bodyHtml: content.html,
+      quotedText: initialDraft.quotedText,
+      inReplyTo: initialDraft.inReplyTo,
+      references: initialDraft.references,
       includeSignature,
       draftId: initialDraft.draftId,
       attachments: attachments.length > 0 ? attachments : undefined,
@@ -232,12 +378,54 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
   };
 
   const handleInsertTemplate = (tpl: MailTemplate) => {
-    setBody((prev) => {
-      const trimmed = prev.trimEnd();
-      return trimmed ? `${trimmed}\n\n${tpl.body}` : tpl.body;
-    });
+    if (richMode && richEditorRef.current) {
+      const escaped = tpl.body
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\n/g, '<br>');
+      richEditorRef.current.innerHTML = richEditorRef.current.innerHTML.trim()
+        ? `${richEditorRef.current.innerHTML}<br><br>${escaped}`
+        : escaped;
+      setBody(htmlToPlainText(richEditorRef.current.innerHTML));
+    } else {
+      setBody((prev) => {
+        const trimmed = prev.trimEnd();
+        return trimmed ? `${trimmed}\n\n${tpl.body}` : tpl.body;
+      });
+    }
     setShowTemplates(false);
     setAttachmentWarning(null);
+  };
+
+  const applyFormat = (cmd: string, value?: string) => {
+    const el = richEditorRef.current;
+    if (!el) return;
+    el.focus();
+    document.execCommand(cmd, false, value);
+    setBody(htmlToPlainText(el.innerHTML));
+  };
+
+  const handleInsertLink = () => {
+    const raw = linkUrlInput.trim();
+    if (!/^https?:\/\/|^mailto:/i.test(raw)) {
+      setError('Bitte gib eine gültige URL (https://… oder mailto:…) ein.');
+      return;
+    }
+    applyFormat('createLink', raw);
+    setLinkUrlInput('');
+    setShowLinkInput(false);
+  };
+
+  const toggleEditorMode = () => {
+    if (richMode) {
+      if (richEditorRef.current) {
+        setBody(htmlToPlainText(richEditorRef.current.innerHTML));
+      }
+      setRichMode(false);
+    } else {
+      setRichMode(true);
+    }
   };
 
   const totalAttachmentBytes = attachments.reduce((sum, a) => sum + a.sizeBytes, 0);
@@ -289,6 +477,83 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
               <Save className="h-4 w-4" />
               <span className="hidden sm:inline">Entwurf</span>
             </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowScheduleMenu((v) => !v)}
+                className="min-h-[38px] min-w-[38px] px-2.5 inline-flex items-center justify-center gap-1 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+                title="Später senden"
+                aria-label="Später senden"
+              >
+                <Clock className="h-4 w-4" />
+              </button>
+              {showScheduleMenu && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setShowScheduleMenu(false)} />
+                  <div className="absolute right-0 mt-2 z-40 w-64 rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-xl p-2 space-y-1 anim-scale-in">
+                    <div className="px-2.5 py-1 text-[11px] font-semibold text-[var(--md-text-muted)]">
+                      Zeitgesteuert senden
+                    </div>
+                    {[
+                      {
+                        label: 'In 1 Stunde',
+                        iso: new Date(Date.now() + 3_600_000).toISOString(),
+                      },
+                      {
+                        label: 'Morgen früh (08:00)',
+                        iso: (() => {
+                          const d = new Date();
+                          d.setDate(d.getDate() + 1);
+                          d.setHours(8, 0, 0, 0);
+                          return d.toISOString();
+                        })(),
+                      },
+                      {
+                        label: 'Montag früh (08:00)',
+                        iso: (() => {
+                          const d = new Date();
+                          const delta = ((8 - d.getDay()) % 7) || 7;
+                          d.setDate(d.getDate() + delta);
+                          d.setHours(8, 0, 0, 0);
+                          return d.toISOString();
+                        })(),
+                      },
+                    ].map((opt) => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => handleScheduleSend(opt.iso)}
+                        className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                    <div className="pt-1.5 mt-1 border-t border-[var(--md-outline)] px-2 space-y-1.5">
+                      <input
+                        type="datetime-local"
+                        value={customScheduleDate}
+                        onChange={(e) => setCustomScheduleDate(e.target.value)}
+                        className="w-full rounded-xl bg-[var(--md-surface-subtle)] px-2.5 py-1.5 text-xs text-[var(--md-text)]"
+                      />
+                      {customScheduleDate && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const parsed = new Date(customScheduleDate);
+                            if (!Number.isNaN(parsed.getTime())) {
+                              handleScheduleSend(parsed.toISOString());
+                            }
+                          }}
+                          className="w-full rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] py-1.5 text-xs font-semibold cursor-pointer"
+                        >
+                          Termin übernehmen
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
             <button
               type="submit"
               className="min-h-[38px] px-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--md-primary)] text-xs font-medium text-[var(--md-on-primary)] hover:bg-[var(--md-primary-hover)] active:scale-[0.98] transition cursor-pointer"
@@ -327,17 +592,23 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
             </label>
             <select
               id="compose-from"
-              value={accountId}
-              onChange={(e) => setAccountId(e.target.value)}
+              value={selectedIdentityValue}
+              onChange={(e) => {
+                const picked = identityOptions.find((o) => o.value === e.target.value);
+                if (picked) {
+                  setAccountId(picked.accountId);
+                  setAliasId(picked.aliasId || '');
+                }
+              }}
               className="flex-1 bg-transparent text-sm text-[var(--md-text)] focus:outline-none cursor-pointer"
             >
-              {accounts.map((acc) => (
+              {identityOptions.map((opt) => (
                 <option
-                  key={acc.id}
-                  value={acc.id}
+                  key={opt.value}
+                  value={opt.value}
                   className="bg-[var(--md-surface)] text-[var(--md-text)]"
                 >
-                  {acc.displayName} ({acc.email})
+                  {opt.label}
                 </option>
               ))}
             </select>
@@ -465,15 +736,109 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
             </div>
           )}
 
-          <textarea
-            value={body}
-            onChange={(e) => {
-              setBody(e.target.value);
-              if (attachmentWarning) setAttachmentWarning(null);
-            }}
-            placeholder="Nachricht schreiben…"
-            className="w-full min-h-[220px] sm:min-h-[240px] resize-none bg-transparent px-5 py-4 text-[15px] leading-relaxed text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
-          />
+          {richMode && (
+            <div className="px-4 py-2 border-b border-[var(--md-outline)] bg-[var(--md-surface-subtle)]/60 space-y-2">
+              <div className="flex flex-wrap items-center gap-1">
+                {[
+                  {label: 'Fett', Icon: Bold, cmd: 'bold'},
+                  {label: 'Kursiv', Icon: Italic, cmd: 'italic'},
+                  {label: 'Unterstrichen', Icon: Underline, cmd: 'underline'},
+                  {label: 'Aufzählung', Icon: List, cmd: 'insertUnorderedList'},
+                  {label: 'Nummerierung', Icon: ListOrdered, cmd: 'insertOrderedList'},
+                  {label: 'Zitat', Icon: Quote, cmd: 'formatBlock', val: 'blockquote'},
+                ].map(({label, Icon, cmd, val}) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      applyFormat(cmd, val);
+                    }}
+                    title={label}
+                    aria-label={label}
+                    className="h-8 w-8 flex items-center justify-center rounded-lg text-[var(--md-text-secondary)] hover:bg-[var(--md-surface)] hover:text-[var(--md-primary)] cursor-pointer"
+                  >
+                    <Icon className="h-4 w-4" />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowLinkInput((v) => !v)}
+                  title="Link einfügen"
+                  aria-label="Link einfügen"
+                  className="h-8 w-8 flex items-center justify-center rounded-lg text-[var(--md-text-secondary)] hover:bg-[var(--md-surface)] hover:text-[var(--md-primary)] cursor-pointer"
+                >
+                  <Link2 className="h-4 w-4" />
+                </button>
+              </div>
+              {showLinkInput && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="url"
+                    value={linkUrlInput}
+                    onChange={(e) => setLinkUrlInput(e.target.value)}
+                    placeholder="https://beispiel.de"
+                    className="flex-1 min-h-[34px] rounded-xl bg-[var(--md-surface)] border border-[var(--md-outline)] px-3 text-xs text-[var(--md-text)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleInsertLink}
+                    className="min-h-[34px] rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] px-3 text-xs font-medium cursor-pointer"
+                  >
+                    Einfügen
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {richMode ? (
+            <div
+              ref={richEditorRef}
+              contentEditable
+              suppressContentEditableWarning
+              onInput={() => {
+                if (richEditorRef.current) {
+                  setBody(htmlToPlainText(richEditorRef.current.innerHTML));
+                }
+                if (attachmentWarning) setAttachmentWarning(null);
+              }}
+              aria-label="Nachricht formatiert schreiben"
+              className="w-full min-h-[220px] sm:min-h-[240px] bg-transparent px-5 py-4 text-[15px] leading-relaxed text-[var(--md-text)] focus:outline-none [&_a]:text-[var(--md-primary)] [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--md-outline-strong)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--md-text-muted)] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+            />
+          ) : (
+            <textarea
+              value={body}
+              onChange={(e) => {
+                setBody(e.target.value);
+                if (attachmentWarning) setAttachmentWarning(null);
+              }}
+              placeholder="Nachricht schreiben…"
+              className="w-full min-h-[220px] sm:min-h-[240px] resize-none bg-transparent px-5 py-4 text-[15px] leading-relaxed text-[var(--md-text)] placeholder:text-[var(--md-text-muted)] focus:outline-none"
+            />
+          )}
+
+          {initialDraft.quotedText && (
+            <div className="mx-5 mb-4">
+              <button
+                type="button"
+                onClick={() => setShowQuoted((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] px-3 py-1 text-[11px] font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)] cursor-pointer"
+              >
+                {showQuoted ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+                <span>{showQuoted ? 'Zitierte Nachricht ausblenden' : '⋯ Zitierte Nachricht anzeigen'}</span>
+              </button>
+              {showQuoted && (
+                <div className="mt-2 rounded-2xl bg-[var(--md-surface-subtle)] border-l-2 border-[var(--md-outline-strong)] px-3.5 py-2.5 text-xs text-[var(--md-text-muted)] whitespace-pre-line max-h-48 overflow-y-auto">
+                  {initialDraft.quotedText}
+                </div>
+              )}
+            </div>
+          )}
 
           {attachments.length > 0 && (
             <div className="mx-5 mb-4 flex flex-wrap gap-2">
@@ -500,10 +865,10 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
             </div>
           )}
 
-          {activeAccount?.signature?.trim() && includeSignature && (
+          {activeSignature.trim() && includeSignature && (
             <div className="mx-5 mb-4 rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--md-text-muted)] whitespace-pre-line border border-[var(--md-outline)]">
               -- {'\n'}
-              {activeAccount.signature.trim()}
+              {activeSignature.trim()}
             </div>
           )}
         </div>
@@ -527,6 +892,17 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
             >
               <Paperclip className="h-3.5 w-3.5 text-[var(--md-primary)]" />
               <span>Datei anhängen</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleEditorMode}
+              className={`min-h-[34px] inline-flex items-center gap-1 rounded-full border px-3 font-medium cursor-pointer ${
+                richMode
+                  ? 'bg-[var(--md-primary-container)] border-transparent text-[var(--md-on-primary-container)]'
+                  : 'bg-[var(--md-surface)] border-[var(--md-outline)] text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-container-high)]'
+              }`}
+            >
+              <span>{richMode ? 'Formatierung aktiv' : 'Formatieren'}</span>
             </button>
             {attachments.length > 0 && (
               <span className="tabular-nums text-[11px]">

@@ -62,6 +62,8 @@ public class FokusMailSyncJobService extends JobService {
     private static final String KEY_LAST_UID_PREFIX = "last_uid_";
     private static final String KEYSTORE_ALIAS = "fokusmail_bg_sync_key_v1";
     private static final String CHANNEL_ID = "fokusmail_incoming";
+    private static final String GROUP_KEY_MAIL = "de.fokusmail.mail.GROUP_INCOMING";
+    private static final int SUMMARY_NOTIFICATION_ID = 4200;
     private static final Pattern UID_DIGITS = Pattern.compile("\\b(\\d+)\\b");
 
     @Override
@@ -121,6 +123,9 @@ public class FokusMailSyncJobService extends JobService {
             prefs.edit().putLong(uidKey, Math.max(prevHighest, highestUnseen)).apply();
             for (NewMail mail : found) {
                 postNotification(id, displayName, mail, showPreview);
+            }
+            if (found.size() >= 2) {
+                postGroupSummary(id, displayName, found, showPreview);
             }
         }
     }
@@ -285,15 +290,102 @@ public class FokusMailSyncJobService extends JobService {
             .setContentText(text)
             .setContentIntent(pi)
             .setAutoCancel(true)
+            .setGroup(GROUP_KEY_MAIL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT);
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .addAction(
+                0,
+                "Gelesen",
+                createActionPendingIntent(
+                    FokusMailNotificationActionReceiver.ACTION_MARK_READ,
+                    accountId,
+                    mail.uid,
+                    notificationId,
+                    1
+                )
+            )
+            .addAction(
+                0,
+                "Archivieren",
+                createActionPendingIntent(
+                    FokusMailNotificationActionReceiver.ACTION_ARCHIVE,
+                    accountId,
+                    mail.uid,
+                    notificationId,
+                    2
+                )
+            )
+            .addAction(
+                0,
+                "Löschen",
+                createActionPendingIntent(
+                    FokusMailNotificationActionReceiver.ACTION_DELETE,
+                    accountId,
+                    mail.uid,
+                    notificationId,
+                    3
+                )
+            );
         if (detailed && !mail.snippet.isEmpty()) {
             b.setStyle(new NotificationCompat.BigTextStyle().bigText(mail.subject + "\n" + mail.snippet));
         }
         NotificationManagerCompat.from(this).notify(notificationId, b.build());
     }
 
-    private static boolean isPublicAddress(InetAddress addr) {
+    private PendingIntent createActionPendingIntent(String action, String accountId, long uid, int notificationId, int slot) {
+        Intent actionIntent = new Intent(this, FokusMailNotificationActionReceiver.class)
+            .setAction(action)
+            .putExtra(EXTRA_ACCOUNT, accountId)
+            .putExtra(EXTRA_UID, String.valueOf(uid))
+            .putExtra(FokusMailNotificationActionReceiver.EXTRA_NOTIFICATION_ID, notificationId);
+        int requestCode = notificationId * 31 + slot;
+        return PendingIntent.getBroadcast(
+            this,
+            requestCode,
+            actionIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+    }
+
+    private void postGroupSummary(String accountId, String accountName, List<NewMail> mails, boolean showPreview) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+        }
+        Intent open = new Intent(this, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pi = PendingIntent.getActivity(
+            this,
+            SUMMARY_NOTIFICATION_ID,
+            open,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        NotificationCompat.InboxStyle style = new NotificationCompat.InboxStyle()
+            .setBigContentTitle(mails.size() + " neue Nachrichten")
+            .setSummaryText(accountName);
+        for (NewMail m : mails) {
+            if (showPreview && !(m.from.isEmpty() && m.subject.isEmpty())) {
+                style.addLine((m.from.isEmpty() ? "Unbekannt" : m.from) + ": " + m.subject);
+            } else {
+                style.addLine("Neue Nachricht in „" + accountName + "“");
+            }
+        }
+        NotificationCompat.Builder summary = new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setContentTitle(mails.size() + " neue E-Mails in FokusMail")
+            .setContentText(accountName)
+            .setContentIntent(pi)
+            .setStyle(style)
+            .setGroup(GROUP_KEY_MAIL)
+            .setGroupSummary(true)
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE);
+        NotificationManagerCompat.from(this).notify(SUMMARY_NOTIFICATION_ID + Math.abs(accountId.hashCode() % 100), summary.build());
+    }
+
+    static boolean isPublicAddress(InetAddress addr) {
         if (addr.isAnyLocalAddress() || addr.isLoopbackAddress() || addr.isLinkLocalAddress()
             || addr.isSiteLocalAddress() || addr.isMulticastAddress()) {
             return false;
@@ -314,16 +406,16 @@ public class FokusMailSyncJobService extends JobService {
         return false;
     }
 
-    private static String escapeImap(String s) {
+    static String escapeImap(String s) {
         return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "") + "\"";
     }
 
-    private static void writeCmd(OutputStream out, String cmd) throws Exception {
+    static void writeCmd(OutputStream out, String cmd) throws Exception {
         out.write((cmd + "\r\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
     }
 
-    private static String readLine(BufferedInputStream in) throws Exception {
+    static String readLine(BufferedInputStream in) throws Exception {
         StringBuilder sb = new StringBuilder();
         int prev = -1;
         int cur;
@@ -339,7 +431,7 @@ public class FokusMailSyncJobService extends JobService {
         return sb.length() > 0 ? sb.toString() : null;
     }
 
-    private static boolean waitOk(BufferedInputStream in, String tag, List<String> collect) throws Exception {
+    static boolean waitOk(BufferedInputStream in, String tag, List<String> collect) throws Exception {
         String upperTag = tag.toUpperCase(Locale.ROOT);
         int count = 0;
         while (count++ < 2000) {

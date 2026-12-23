@@ -11,6 +11,7 @@ import {
   EyeOff,
   FileText,
   Laptop,
+  Lock,
   Moon,
   Palette,
   Plus,
@@ -21,6 +22,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import {hashAppLockPin, isPinFormatValid} from '../lib/appLock';
 import {DEFAULT_MAIL_TEMPLATES, UNDO_SEND_DELAY_OPTIONS} from '../lib/mailFeatures';
 import {
   DENSITY_OPTIONS,
@@ -139,7 +141,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   );
   const [newTplTitle, setNewTplTitle] = useState('');
   const [newTplBody, setNewTplBody] = useState('');
+  const [pinInput, setPinInput] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [pinStatus, setPinStatus] = useState<{tone: 'ok' | 'err'; text: string} | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleSavePin = async () => {
+    setPinStatus(null);
+    if (!isPinFormatValid(pinInput)) {
+      setPinStatus({tone: 'err', text: 'Bitte eine 4- bis 8-stellige Ziffern-PIN eingeben.'});
+      return;
+    }
+    if (pinInput !== pinConfirm) {
+      setPinStatus({tone: 'err', text: 'Die beiden PIN-Eingaben stimmen nicht überein.'});
+      return;
+    }
+    setPinBusy(true);
+    try {
+      const {salt, hash} = await hashAppLockPin(pinInput);
+      onUpdate({
+        appLock: {
+          enabled: true,
+          salt,
+          pinHash: hash,
+          autoLockMinutes: settings.appLock?.autoLockMinutes ?? 1,
+        },
+      });
+      setPinInput('');
+      setPinConfirm('');
+      setPinStatus({tone: 'ok', text: 'App-Sperre aktiviert (salted PBKDF2-SHA256).'});
+    } catch (err) {
+      setPinStatus({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'PIN konnte nicht gespeichert werden.',
+      });
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const handleDisablePin = () => {
+    onUpdate({
+      appLock: {
+        enabled: false,
+        autoLockMinutes: settings.appLock?.autoLockMinutes ?? 1,
+      },
+    });
+    setPinInput('');
+    setPinConfirm('');
+    setPinStatus({tone: 'ok', text: 'App-Sperre deaktiviert.'});
+  };
 
   const currentTemplates: MailTemplate[] =
     settings.templates && settings.templates.length > 0
@@ -959,6 +1011,138 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <strong className="text-[var(--md-text)]">Übertragung & Backups:</strong>{' '}
               Unverschlüsseltes HTTP, Klartext-Ports (25/110/143) und Android-Cloud-Backups sind vollständig gesperrt. Keine Tracker, keine Analyse-Skripte, keine Datenweitergabe an Dritte.
             </p>
+          </div>
+
+          {/* Trusted Image Senders Allowlist */}
+          <div className="pt-3 border-t border-[var(--md-outline)] space-y-2.5">
+            <div>
+              <div className="text-sm font-semibold text-[var(--md-text)]">
+                Vertrauenswürdige Absender für externe Bilder
+              </div>
+              <p className="text-xs text-[var(--md-text-muted)]">
+                Für diese Absender werden externe Bilder auch bei aktivem Tracking-Schutz automatisch geladen.
+              </p>
+            </div>
+            {(settings.trustedImageSenders || []).length === 0 ? (
+              <p className="text-xs text-[var(--md-text-muted)] italic">
+                Noch keine Absender freigegeben. Du kannst Absender direkt in der Lesansicht über „Immer von diesem Absender“ hinzufügen.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {(settings.trustedImageSenders || []).map((sender) => (
+                  <span
+                    key={sender}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] pl-3 pr-1.5 py-1 text-xs text-[var(--md-text)]"
+                  >
+                    <span className="truncate max-w-[220px]">{sender}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdate({
+                          trustedImageSenders: (settings.trustedImageSenders || []).filter(
+                            (s) => s !== sender
+                          ),
+                        })
+                      }
+                      aria-label={`${sender} entfernen`}
+                      className="h-5 w-5 rounded-full flex items-center justify-center hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-950/60 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* PIN App Lock */}
+          <div className="pt-3 border-t border-[var(--md-outline)] space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--md-text)]">
+                  <Lock className="h-4 w-4 text-[var(--md-primary)]" />
+                  App-Sperre (PIN)
+                </div>
+                <p className="text-xs text-[var(--md-text-muted)] mt-0.5">
+                  Schützt FokusMail beim Öffnen und nach dem Wechsel in den Hintergrund. Die PIN wird niemals im Klartext gespeichert.
+                </p>
+              </div>
+              {settings.appLock?.enabled && (
+                <button
+                  type="button"
+                  onClick={handleDisablePin}
+                  className="min-h-[34px] px-3 rounded-full border border-[var(--md-outline-strong)] text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer whitespace-nowrap"
+                >
+                  Deaktivieren
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={8}
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
+                placeholder={settings.appLock?.enabled ? 'Neue PIN (4–8 Ziffern)' : 'PIN (4–8 Ziffern)'}
+                autoComplete="new-password"
+                className="min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none"
+              />
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={8}
+                value={pinConfirm}
+                onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, ''))}
+                placeholder="PIN bestätigen"
+                autoComplete="new-password"
+                className="min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={pinBusy || !pinInput}
+                onClick={() => void handleSavePin()}
+                className="min-h-[40px] rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              >
+                {settings.appLock?.enabled ? 'PIN ändern' : 'PIN aktivieren'}
+              </button>
+            </div>
+
+            {settings.appLock?.enabled && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-text-secondary)]">
+                <span>Automatisch sperren nach Hintergrundwechsel</span>
+                <select
+                  value={settings.appLock?.autoLockMinutes ?? 1}
+                  onChange={(e) =>
+                    onUpdate({
+                      appLock: {
+                        ...settings.appLock!,
+                        autoLockMinutes: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="min-h-[36px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs font-medium text-[var(--md-text)] focus:outline-none"
+                >
+                  <option value={0} className="bg-[var(--md-surface)]">Sofort</option>
+                  <option value={1} className="bg-[var(--md-surface)]">Nach 1 Minute</option>
+                  <option value={5} className="bg-[var(--md-surface)]">Nach 5 Minuten</option>
+                  <option value={15} className="bg-[var(--md-surface)]">Nach 15 Minuten</option>
+                </select>
+              </div>
+            )}
+
+            {pinStatus && (
+              <div
+                className={`text-xs font-medium ${
+                  pinStatus.tone === 'ok'
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                {pinStatus.text}
+              </div>
+            )}
           </div>
 
           {/* Encrypted Export / Restore */}

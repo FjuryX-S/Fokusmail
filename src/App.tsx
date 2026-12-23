@@ -62,6 +62,8 @@ import {
   applyServerActions,
   configureBackgroundSync,
   consumeNotificationTarget,
+  appendServerMessage,
+  consumeIncomingIntent,
   fetchFullMessage,
   listMailboxes as listServerMailboxes,
   searchServerMailbox,
@@ -100,6 +102,16 @@ import {createMailbox} from './lib/imapClient';
 import type {CreateFolderResult} from './components/NewFolderForm';
 import {applyBulkAction, restoreMessages, type BulkAction} from './lib/bulkActions';
 import {countMovedMessages, deriveSenderRules} from './lib/learnedFilters';
+import {shouldRelockAfterBackground} from './lib/appLock';
+import {buildReplyThreadingHeaders, parseMailtoUrl} from './lib/mailStandards';
+import {
+  createOutboxItem,
+  getDueOutboxItems,
+  isTransientSendError,
+  type OutboxItem,
+} from './lib/outbox';
+import {AppLockOverlay} from './components/AppLockOverlay';
+import {KeyboardShortcutsModal} from './components/KeyboardShortcutsModal';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {PermissionsModal} from './components/PermissionsModal';
 import {PWAInstallButton} from './components/PWAInstallButton';
@@ -197,6 +209,7 @@ const STORAGE_KEYS = {
   senders: 'senders_v2',
   suggestions: 'suggestions_v2',
   serverSync: 'server_sync_v1',
+  outbox: 'outbox_v1',
 };
 
 const LEGACY_KEYS = {
@@ -342,6 +355,12 @@ export default function App() {
     subject: '',
     body: '',
   });
+  const [outbox, setOutbox] = useState<OutboxItem[]>([]);
+  const [appLocked, setAppLocked] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const outboxRef = useRef<OutboxItem[]>([]);
+  const outboxFlushRef = useRef(false);
+  const hiddenAtRef = useRef<number | null>(null);
 
   const simIndexRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
@@ -392,7 +411,8 @@ export default function App() {
       loadEncrypted<SenderProfile[]>(STORAGE_KEYS.senders),
       loadEncrypted<LearningSuggestion[]>(STORAGE_KEYS.suggestions),
       loadEncrypted<SyncState>(STORAGE_KEYS.serverSync),
-    ]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions, savedServerSync]) => {
+      loadEncrypted<OutboxItem[]>(STORAGE_KEYS.outbox),
+    ]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions, savedServerSync, savedOutbox]) => {
       if (!active) return;
       if (
         savedServerSync &&
@@ -448,6 +468,14 @@ export default function App() {
       setRules(evaluated.rules);
       setMessages(lightMsgs);
       if (savedSuggestions) setSuggestions(savedSuggestions);
+      if (Array.isArray(savedOutbox)) setOutbox(savedOutbox);
+      if (
+        loadedSettings.appLock?.enabled &&
+        loadedSettings.appLock.salt &&
+        loadedSettings.appLock.pinHash
+      ) {
+        setAppLocked(true);
+      }
       setVaultReady(true);
     })).catch(() => {
       // Never continue with an empty state here: it would overwrite the stored data.
@@ -487,6 +515,31 @@ export default function App() {
     if (!vaultReady) return;
     void saveEncrypted(STORAGE_KEYS.accounts, accounts);
   }, [vaultReady, accounts]);
+
+  useEffect(() => {
+    outboxRef.current = outbox;
+    if (!vaultReady) return;
+    void saveEncrypted(STORAGE_KEYS.outbox, outbox);
+  }, [vaultReady, outbox]);
+
+  // Re-lock app automatically when returning from background after configured timeout
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef.current = Date.now();
+        return;
+      }
+      const lock = settings.appLock;
+      if (lock?.enabled && lock.salt && lock.pinHash) {
+        if (shouldRelockAfterBackground(hiddenAtRef.current, lock.autoLockMinutes ?? 1)) {
+          setAppLocked(true);
+        }
+      }
+      hiddenAtRef.current = null;
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [settings.appLock]);
 
   // Debounce & slim messages persistence so clicking/reading/syncing never stalls the UI thread
   useEffect(() => {
@@ -1622,11 +1675,20 @@ export default function App() {
         activeAccountId !== 'all' ? activeAccountId : accounts[0].id;
       setComposeDraft({
         accountId: draft?.accountId || fallbackAcc,
+        aliasId: draft?.aliasId,
+        fromEmailOverride: draft?.fromEmailOverride,
+        fromNameOverride: draft?.fromNameOverride,
         to: draft?.to || '',
         cc: draft?.cc || '',
         bcc: draft?.bcc || undefined,
         subject: draft?.subject || '',
         body: draft?.body || '',
+        bodyHtml: draft?.bodyHtml,
+        quotedText: draft?.quotedText,
+        inReplyTo: draft?.inReplyTo,
+        references: draft?.references,
+        scheduledFor: draft?.scheduledFor,
+        includeSignature: draft?.includeSignature,
         draftId: draft?.draftId,
         attachments: draft?.attachments,
       });
@@ -1635,39 +1697,118 @@ export default function App() {
     [activeAccountId, accounts, showToast]
   );
 
-  const executeSendMail = async (draft: ComposeDraft) => {
+  const openInteractiveReply = useCallback(
+    (msg: MailMessage, mode: 'reply' | 'replyAll' | 'forward') => {
+      const acc = accountMap.get(msg.accountId);
+      const base = buildReplyComposeDraft(msg, acc, mode);
+      if (mode === 'forward') {
+        openCompose(base);
+        return;
+      }
+      // Split quoted text into the collapsible section for a cleaner editor while preserving threading headers
+      const splitIdx = base.body.indexOf('\n\nAm ');
+      if (splitIdx >= 0) {
+        openCompose({
+          ...base,
+          body: base.body.slice(0, splitIdx).trimStart(),
+          quotedText: base.body.slice(splitIdx + 2),
+        });
+      } else {
+        openCompose(base);
+      }
+    },
+    [accountMap, openCompose]
+  );
+
+  // Consume Android mailto: / ACTION_SEND intents on launch and foreground resume
+  useEffect(() => {
+    if (!vaultReady || !Capacitor.isNativePlatform()) return;
+    const pullIntent = async () => {
+      const incoming = await consumeIncomingIntent();
+      if (!incoming) return;
+      if (incoming.type === 'mailto' && incoming.url) {
+        const parsed = parseMailtoUrl(incoming.url);
+        if (parsed) {
+          openCompose({
+            to: parsed.to,
+            cc: parsed.cc,
+            bcc: parsed.bcc || undefined,
+            subject: parsed.subject,
+            body: parsed.body,
+          });
+        }
+        return;
+      }
+      if (incoming.subject || incoming.body) {
+        openCompose({
+          subject: incoming.subject || '',
+          body: incoming.body || '',
+        });
+      }
+    };
+    void pullIntent();
+    const onResume = () => {
+      if (document.visibilityState === 'visible') void pullIntent();
+    };
+    document.addEventListener('visibilitychange', onResume);
+    return () => document.removeEventListener('visibilitychange', onResume);
+  }, [vaultReady, openCompose]);
+
+  const executeSendMail = async (
+    draft: ComposeDraft,
+    options?: {fromOutboxId?: string}
+  ): Promise<boolean> => {
     const acc = accountMap.get(draft.accountId) || accounts[0];
     if (!acc) {
-      showToast({
-        title: 'Kein Konto ausgewählt',
-        description: 'Bitte füge zuerst ein E-Mail-Konto hinzu.',
-        tone: 'warning',
-      });
-      return;
+      if (!options?.fromOutboxId) {
+        showToast({
+          title: 'Kein Konto ausgewählt',
+          description: 'Bitte füge zuerst ein E-Mail-Konto hinzu.',
+          tone: 'warning',
+        });
+      }
+      return false;
     }
 
+    const fromEmail = draft.fromEmailOverride || acc.email;
+    const fromName = draft.fromNameOverride || acc.displayName;
+    const aliasSig = draft.aliasId
+      ? acc.aliases?.find((a) => a.id === draft.aliasId)?.signature
+      : undefined;
+    const effectiveSig = aliasSig || acc.signature;
     const fullBody = appendSignature(
       draft.body,
-      acc.signature,
+      effectiveSig,
       draft.includeSignature !== false
     );
+    const fullBodyHtml =
+      draft.bodyHtml && draft.bodyHtml.trim().length > 0
+        ? draft.includeSignature !== false && effectiveSig
+          ? `${draft.bodyHtml}<br><br><div style="color:#64748b;">-- <br>${effectiveSig.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>`
+          : draft.bodyHtml
+        : undefined;
 
     const creds = await loadAccountCredentials(acc.id);
     if (creds) {
-      showToast({title: 'Sende Nachricht…', description: `Über ${acc.smtpHost} (TLS)`});
+      if (!options?.fromOutboxId) {
+        showToast({title: 'Sende Nachricht…', description: `Über ${acc.smtpHost} (TLS)`});
+      }
       const sendRes = await sendRealMail({
         smtpHost: acc.smtpHost,
         smtpPort: acc.smtpPort,
         username: creds.username,
         password: creds.password,
-        fromEmail: acc.email,
-        fromName: acc.displayName,
+        fromEmail,
+        fromName,
         toEmail: draft.to,
         cc: draft.cc || undefined,
         bcc: draft.bcc || undefined,
         replyTo: acc.replyTo || undefined,
         subject: draft.subject,
         body: fullBody,
+        bodyHtml: fullBodyHtml,
+        inReplyTo: draft.inReplyTo,
+        references: draft.references,
         attachments: draft.attachments?.map((a) => ({
           name: a.name,
           mimeType: a.mimeType,
@@ -1675,24 +1816,76 @@ export default function App() {
         })),
       });
       if (!sendRes.ok) {
+        if (!options?.fromOutboxId && isTransientSendError(sendRes.status, sendRes.message)) {
+          const item = createOutboxItem(
+            {
+              accountId: acc.id,
+              fromEmail,
+              fromName,
+              to: draft.to,
+              cc: draft.cc || '',
+              bcc: draft.bcc,
+              subject: draft.subject,
+              body: draft.body,
+              bodyHtml: draft.bodyHtml,
+              includeSignature: draft.includeSignature,
+              inReplyTo: draft.inReplyTo,
+              references: draft.references,
+              draftId: draft.draftId,
+              attachments: draft.attachments,
+            },
+            {initialError: sendRes.message}
+          );
+          setOutbox((prev) => [item, ...prev]);
+          showToast({
+            title: 'Im Postausgang gespeichert',
+            description: 'Wird automatisch gesendet, sobald wieder eine Verbindung besteht.',
+          });
+          return false;
+        }
+        if (!options?.fromOutboxId) {
+          showToast({
+            title: 'Versand fehlgeschlagen',
+            description: sendRes.message,
+            tone: 'warning',
+          });
+          setComposeDraft(draft);
+          setComposeOpen(true);
+        }
+        return false;
+      }
+      // Best-effort IMAP APPEND into Sent folder when supported by server endpoint
+      const sentBox = acc.mailboxes?.find((m) => m.target === 'sent')?.path;
+      if (sentBox && !Capacitor.isNativePlatform()) {
+        void appendServerMessage({
+          imapHost: acc.imapHost,
+          imapPort: acc.imapPort,
+          username: creds.username,
+          password: creds.password,
+          mailbox: sentBox,
+          flags: ['\\Seen'],
+          fromEmail,
+          fromName,
+          toEmail: draft.to,
+          cc: draft.cc || undefined,
+          subject: draft.subject,
+          body: fullBody,
+          bodyHtml: fullBodyHtml,
+          inReplyTo: draft.inReplyTo,
+          references: draft.references,
+        });
+      }
+    } else if (IS_BUILT_APP) {
+      if (!options?.fromOutboxId) {
         showToast({
-          title: 'Versand fehlgeschlagen',
-          description: sendRes.message,
+          title: 'Anmeldung erforderlich',
+          description: 'Bitte hinterlege unter „Konten“ zuerst deine SMTP-Zugangsdaten.',
           tone: 'warning',
         });
         setComposeDraft(draft);
         setComposeOpen(true);
-        return;
       }
-    } else if (IS_BUILT_APP) {
-      showToast({
-        title: 'Anmeldung erforderlich',
-        description: 'Bitte hinterlege unter „Konten“ zuerst deine SMTP-Zugangsdaten.',
-        tone: 'warning',
-      });
-      setComposeDraft(draft);
-      setComposeOpen(true);
-      return;
+      return false;
     }
 
     const savedAttachments: Attachment[] = (draft.attachments || []).map((a) => ({
@@ -1707,14 +1900,17 @@ export default function App() {
     const newMsg: MailMessage = {
       id: `sent-${Date.now()}`,
       accountId: acc.id,
-      fromName: acc.displayName,
-      fromEmail: acc.email,
+      fromName,
+      fromEmail,
       toEmail: draft.to,
       cc: draft.cc || undefined,
       bcc: draft.bcc || undefined,
       subject: draft.subject,
       preview: draft.body.slice(0, 96).replace(/\n/g, ' '),
       body: fullBody,
+      bodyHtml: fullBodyHtml,
+      inReplyTo: draft.inReplyTo,
+      references: draft.references,
       receivedAt: new Date().toISOString(),
       folder: 'sent',
       category: 'relevant',
@@ -1748,9 +1944,113 @@ export default function App() {
       title: creds ? 'Nachricht verschlüsselt gesendet' : 'Nachricht gespeichert (Demo)',
       description: `An ${draft.to}`,
     });
+    return true;
   };
 
+  const flushOutboxItem = useCallback(async (item: OutboxItem) => {
+    setOutbox((prev) =>
+      prev.map((x) => (x.id === item.id ? {...x, status: 'sending'} : x))
+    );
+    const ok = await executeSendMail(
+      {
+        accountId: item.accountId,
+        fromEmailOverride: item.fromEmail,
+        fromNameOverride: item.fromName,
+        to: item.to,
+        cc: item.cc,
+        bcc: item.bcc,
+        subject: item.subject,
+        body: item.body,
+        bodyHtml: item.bodyHtml,
+        includeSignature: item.includeSignature,
+        inReplyTo: item.inReplyTo,
+        references: item.references,
+        draftId: item.draftId,
+        attachments: item.attachments,
+      },
+      {fromOutboxId: item.id}
+    );
+    if (ok) {
+      setOutbox((prev) => prev.filter((x) => x.id !== item.id));
+    } else {
+      setOutbox((prev) =>
+        prev.map((x) =>
+          x.id === item.id
+            ? {
+                ...x,
+                status: 'failed',
+                attempts: x.attempts + 1,
+                lastError: 'Versand konnte noch nicht abgeschlossen werden.',
+              }
+            : x
+        )
+      );
+    }
+  }, [accountMap, accounts]);
+
+  // Auto-flush due scheduled sends & queued offline outbox items
+  useEffect(() => {
+    if (!vaultReady) return;
+    const runDue = async () => {
+      if (outboxFlushRef.current || !navigator.onLine) return;
+      const due = getDueOutboxItems(outboxRef.current);
+      if (due.length === 0) return;
+      outboxFlushRef.current = true;
+      try {
+        for (const item of due) {
+          await flushOutboxItem(item);
+        }
+      } finally {
+        outboxFlushRef.current = false;
+      }
+    };
+    const timer = window.setInterval(() => void runDue(), 30_000);
+    const onOnline = () => void runDue();
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [vaultReady, flushOutboxItem]);
+
   const handleSendMail = async (draft: ComposeDraft) => {
+    // Scheduled send goes straight into persistent Outbox
+    if (draft.scheduledFor && Date.parse(draft.scheduledFor) > Date.now()) {
+      const acc = accountMap.get(draft.accountId) || accounts[0];
+      if (!acc) return;
+      const item = createOutboxItem(
+        {
+          accountId: acc.id,
+          fromEmail: draft.fromEmailOverride || acc.email,
+          fromName: draft.fromNameOverride || acc.displayName,
+          to: draft.to,
+          cc: draft.cc || '',
+          bcc: draft.bcc,
+          subject: draft.subject,
+          body: draft.body,
+          bodyHtml: draft.bodyHtml,
+          includeSignature: draft.includeSignature,
+          inReplyTo: draft.inReplyTo,
+          references: draft.references,
+          draftId: draft.draftId,
+          attachments: draft.attachments,
+        },
+        {scheduledFor: draft.scheduledFor}
+      );
+      setOutbox((prev) => [item, ...prev]);
+      setComposeOpen(false);
+      showToast({
+        title: 'Versand geplant',
+        description: `Wird am ${new Date(draft.scheduledFor).toLocaleString('de-DE', {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        })} gesendet.`,
+      });
+      return;
+    }
+
     const delaySec = settings.undoSendSeconds ?? 0;
     if (delaySec <= 0) {
       setComposeOpen(false);
@@ -1785,16 +2085,21 @@ export default function App() {
   const handleSaveDraft = (draft: ComposeDraft) => {
     const acc = accountMap.get(draft.accountId) || accounts[0];
     if (!acc) return;
+    const fromEmail = draft.fromEmailOverride || acc.email;
+    const fromName = draft.fromNameOverride || acc.displayName;
     const draftMsg: MailMessage = {
       id: draft.draftId || `draft-${Date.now()}`,
       accountId: acc.id,
-      fromName: acc.displayName,
-      fromEmail: acc.email,
+      fromName,
+      fromEmail,
       toEmail: draft.to,
       cc: draft.cc || undefined,
       subject: draft.subject,
       preview: draft.body.slice(0, 96).replace(/\n/g, ' ') || 'Entwurf',
       body: draft.body,
+      bodyHtml: draft.bodyHtml,
+      inReplyTo: draft.inReplyTo,
+      references: draft.references,
       receivedAt: new Date().toISOString(),
       folder: 'drafts',
       category: 'relevant',
@@ -1812,6 +2117,31 @@ export default function App() {
     ]);
     setComposeOpen(false);
     showToast({title: 'Als Entwurf gespeichert'});
+
+    // Best-effort server-side Drafts sync via IMAP APPEND
+    const draftsBox = acc.mailboxes?.find((m) => m.target === 'drafts')?.path;
+    if (draftsBox && !Capacitor.isNativePlatform()) {
+      void loadAccountCredentials(acc.id).then((creds) => {
+        if (!creds) return;
+        return appendServerMessage({
+          imapHost: acc.imapHost,
+          imapPort: acc.imapPort,
+          username: creds.username,
+          password: creds.password,
+          mailbox: draftsBox,
+          flags: ['\\Draft', '\\Seen'],
+          fromEmail,
+          fromName,
+          toEmail: draft.to,
+          cc: draft.cc || undefined,
+          subject: draft.subject || '(Entwurf)',
+          body: draft.body,
+          bodyHtml: draft.bodyHtml,
+          inReplyTo: draft.inReplyTo,
+          references: draft.references,
+        });
+      });
+    }
   };
 
   const handleQuickReply = async (text: string) => {
@@ -1826,6 +2156,7 @@ export default function App() {
     const creds = await loadAccountCredentials(acc.id);
     if (creds) {
       showToast({title: 'Sende Antwort…', description: `Über ${acc.smtpHost} (TLS)`});
+      const quickThread = buildReplyThreadingHeaders(selectedMessage);
       const sendRes = await sendRealMail({
         smtpHost: acc.smtpHost,
         smtpPort: acc.smtpPort,
@@ -1837,6 +2168,8 @@ export default function App() {
         replyTo: acc.replyTo || undefined,
         subject: replySubject,
         body: fullBody,
+        inReplyTo: quickThread.inReplyTo,
+        references: quickThread.references,
       });
       if (!sendRes.ok) {
         showToast({
@@ -3676,7 +4009,9 @@ export default function App() {
         tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable;
 
       if (e.key === 'Escape') {
-        if (composeOpen) {
+        if (shortcutsOpen) {
+          setShortcutsOpen(false);
+        } else if (composeOpen) {
           setComposeOpen(false);
         } else if (mobileDrawerOpen) {
           setMobileDrawerOpen(false);
@@ -3688,7 +4023,15 @@ export default function App() {
         return;
       }
 
-      if (editing || composeOpen || section !== 'mail') return;
+      if (editing || composeOpen || appLocked) return;
+
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
+
+      if (section !== 'mail') return;
 
       if (e.key === '/') {
         e.preventDefault();
@@ -3706,22 +4049,28 @@ export default function App() {
         handleSelectMail(visibleMessages[nextIdx]);
       } else if (e.key === 'e' && selectedMailId) {
         handleArchive(selectedMailId);
+      } else if ((e.key === '#' || e.key === 'Delete') && selectedMailId) {
+        handleDelete(selectedMailId);
       } else if (e.key === 's' && selectedMailId) {
         handleToggleStar(selectedMailId);
+      } else if (e.key === 'u' && selectedMailId) {
+        handleToggleRead(selectedMailId);
       } else if (e.key === 'r' && selectedMessage) {
         e.preventDefault();
-        openCompose({
-          accountId: selectedMessage.accountId,
-          to: selectedMessage.fromEmail,
-          subject: selectedMessage.subject.startsWith('Re:')
-            ? selectedMessage.subject
-            : `Re: ${selectedMessage.subject}`,
-        });
+        openInteractiveReply(selectedMessage, 'reply');
+      } else if (e.key === 'a' && selectedMessage) {
+        e.preventDefault();
+        openInteractiveReply(selectedMessage, 'replyAll');
+      } else if (e.key === 'f' && selectedMessage) {
+        e.preventDefault();
+        openInteractiveReply(selectedMessage, 'forward');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    shortcutsOpen,
+    appLocked,
     composeOpen,
     mobileDrawerOpen,
     selectedIds.size,
@@ -3732,8 +4081,11 @@ export default function App() {
     selectedMessage,
     handleSelectMail,
     handleArchive,
+    handleDelete,
     handleToggleStar,
+    handleToggleRead,
     openCompose,
+    openInteractiveReply,
   ]);
 
   const activeMailboxInfo = useMemo(() => {
@@ -4966,6 +5318,85 @@ export default function App() {
                 </div>
               )}
 
+              {/* Compact Offline Outbox & Scheduled Send Banner */}
+              {outbox.length > 0 && (
+                <div className="mx-3 mt-2 mb-1 rounded-2xl bg-[var(--md-surface-subtle)] border border-[var(--md-outline)] p-2.5 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--md-text)]">
+                    <span>Postausgang ({outbox.length})</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const due = outbox.filter((i) => i.status !== 'sending');
+                        for (const item of due) {
+                          void flushOutboxItem(item);
+                        }
+                      }}
+                      className="text-[var(--md-primary)] hover:underline cursor-pointer"
+                    >
+                      Jetzt senden
+                    </button>
+                  </div>
+                  <div className="space-y-1.5 max-h-32 overflow-y-auto">
+                    {outbox.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-[var(--md-surface)] px-2.5 py-1.5 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-medium text-[var(--md-text)] truncate">
+                            {item.subject || '(Ohne Betreff)'} → {item.to}
+                          </div>
+                          <div className="text-[var(--md-text-muted)]">
+                            {item.status === 'scheduled' && item.scheduledFor
+                              ? `Geplant: ${new Date(item.scheduledFor).toLocaleString('de-DE', {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}`
+                              : item.status === 'sending'
+                                ? 'Wird gesendet…'
+                                : 'Wartet auf Verbindung'}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOutbox((prev) => prev.filter((x) => x.id !== item.id));
+                              openCompose({
+                                accountId: item.accountId,
+                                fromEmailOverride: item.fromEmail,
+                                fromNameOverride: item.fromName,
+                                to: item.to,
+                                cc: item.cc,
+                                bcc: item.bcc,
+                                subject: item.subject,
+                                body: item.body,
+                                bodyHtml: item.bodyHtml,
+                                inReplyTo: item.inReplyTo,
+                                references: item.references,
+                                attachments: item.attachments,
+                              });
+                            }}
+                            className="text-[var(--md-primary)] hover:underline cursor-pointer"
+                          >
+                            Bearbeiten
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setOutbox((prev) => prev.filter((x) => x.id !== item.id))}
+                            className="text-rose-600 hover:underline cursor-pointer ml-1"
+                          >
+                            Löschen
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Grouped scrollable mail list with zero-rerender Pull-to-Refresh */}
               <div
                 ref={mailListRef}
@@ -5132,6 +5563,13 @@ export default function App() {
               isLoadingFull={isLoadingFull}
               downloadingAttachmentId={downloadingAttachmentId}
               blockExternalImages={settings.blockExternalImages}
+              isImageSenderTrusted={
+                selectedMessage
+                  ? (settings.trustedImageSenders || []).some(
+                      (s) => s.toLowerCase() === selectedMessage.fromEmail.toLowerCase()
+                    )
+                  : false
+              }
               localAssistantEnabled={settings.localAssistantEnabled}
               isDarkMode={isDarkActive}
               onBack={() => setSelectedMailId(null)}
@@ -5157,12 +5595,54 @@ export default function App() {
               }
               onReply={(mode) => {
                 if (!selectedMessage) return;
-                const acc = accountMap.get(selectedMessage.accountId);
-                openCompose(buildReplyComposeDraft(selectedMessage, acc, mode));
+                openInteractiveReply(selectedMessage, mode);
               }}
               onQuickReply={handleQuickReply}
               onLoadFullMessage={() => void handleLoadFullMessage()}
               onDownloadAttachment={(att) => void handleDownloadAttachment(att)}
+              onTrustImageSender={(email) => {
+                const lower = email.trim().toLowerCase();
+                if (!lower) return;
+                const current = settings.trustedImageSenders || [];
+                if (current.some((s) => s.toLowerCase() === lower)) return;
+                updateSettings({trustedImageSenders: [...current, lower]});
+                showToast({
+                  title: 'Absender für Bilder freigegeben',
+                  description: email,
+                });
+              }}
+              onUnsubscribe={(msg) => {
+                if (msg.listUnsubscribeUrl) {
+                  const a = document.createElement('a');
+                  a.href = msg.listUnsubscribeUrl;
+                  a.target = '_blank';
+                  a.rel = 'noopener noreferrer nofollow';
+                  a.click();
+                  showToast({title: 'Abbestell-Seite geöffnet'});
+                } else if (msg.listUnsubscribeMailto) {
+                  const parsed = parseMailtoUrl(msg.listUnsubscribeMailto);
+                  if (parsed) {
+                    openCompose({
+                      accountId: msg.accountId,
+                      to: parsed.to,
+                      subject: parsed.subject || 'Unsubscribe',
+                      body: parsed.body || 'Unsubscribe',
+                    });
+                  }
+                }
+              }}
+              onRsvpReply={(subject, body) => {
+                if (!selectedMessage) return;
+                const threading = buildReplyThreadingHeaders(selectedMessage);
+                openCompose({
+                  accountId: selectedMessage.accountId,
+                  to: selectedMessage.fromEmail,
+                  subject,
+                  body,
+                  inReplyTo: threading.inReplyTo,
+                  references: threading.references,
+                });
+              }}
             />
           </>
         ) : section === 'rules' ? (
@@ -5238,6 +5718,8 @@ export default function App() {
                 setSettings(DEFAULT_SETTINGS);
                 setSenderProfiles(DEFAULT_SENDERS);
                 setSuggestions([]);
+                setOutbox([]);
+                setAppLocked(false);
                 setSelectedMailId(null);
                 clearSelection();
                 setActiveAccountId('all');
@@ -5384,6 +5866,23 @@ export default function App() {
       />
 
       <OfflineIndicator />
+
+      <KeyboardShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
+
+      {appLocked &&
+        settings.appLock?.enabled &&
+        settings.appLock.salt &&
+        settings.appLock.pinHash && (
+          <AppLockOverlay
+            salt={settings.appLock.salt}
+            pinHash={settings.appLock.pinHash}
+            isNativeAndroid={systemPermissions.isNativeAndroid}
+            onUnlock={() => setAppLocked(false)}
+          />
+        )}
     </div>
   );
 }

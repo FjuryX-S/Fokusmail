@@ -4,19 +4,25 @@ import {
   Archive,
   ArrowLeft,
   ArrowLeftRight,
+  Calendar,
   ChevronDown,
   ChevronUp,
   Clock,
+  Code2,
   Download,
   ExternalLink,
   EyeOff,
+  FileDown,
   FileText,
   Forward,
   Link2,
   Loader2,
+  Lock,
+  MailMinus,
   MailOpen,
   Maximize2,
   Paperclip,
+  Printer,
   Reply,
   ReplyAll,
   RotateCcw,
@@ -42,6 +48,14 @@ import {
   LinkSafetyReport,
 } from '../lib/intelligence';
 import {
+  buildCalendarRsvpReply,
+  decodeBase64Utf8,
+  formatIcsEventWindow,
+  parseIcsEvents,
+  ParsedCalendarEvent,
+} from '../lib/icsParser';
+import {buildEmlContent, detectPgpStatus} from '../lib/mailStandards';
+import {
   Attachment,
   MailAccount,
   MailCategory,
@@ -59,6 +73,7 @@ interface ReadingPaneProps {
   isLoadingFull?: boolean;
   downloadingAttachmentId?: string | null;
   blockExternalImages: boolean;
+  isImageSenderTrusted?: boolean;
   localAssistantEnabled: boolean;
   isDarkMode?: boolean;
   onBack?: () => void;
@@ -75,6 +90,52 @@ interface ReadingPaneProps {
   onQuickReply: (text: string) => void;
   onLoadFullMessage?: () => void;
   onDownloadAttachment?: (att: Attachment) => void;
+  onTrustImageSender?: (email: string) => void;
+  onUnsubscribe?: (msg: MailMessage) => void;
+  onRsvpReply?: (subject: string, body: string) => void;
+}
+
+const SAFE_INLINE_IMAGE_MIME = /^image\/(?:png|jpeg|jpg|gif|webp)$/i;
+const SAFE_INLINE_IMAGE_EXT = /\.(?:png|jpe?g|gif|webp)$/i;
+
+function getSafeInlinePreviewKind(att: Attachment): 'image' | 'pdf' | null {
+  const mime = (att.mimeType || '').toLowerCase();
+  const name = (att.name || '').toLowerCase();
+  if (mime.includes('svg') || name.endsWith('.svg') || mime.includes('html') || name.endsWith('.html')) {
+    return null;
+  }
+  if (SAFE_INLINE_IMAGE_MIME.test(mime) || (!mime && SAFE_INLINE_IMAGE_EXT.test(name))) {
+    return 'image';
+  }
+  if (mime === 'application/pdf' || (!mime && name.endsWith('.pdf'))) {
+    return 'pdf';
+  }
+  return null;
+}
+
+function base64ToBlobUrl(b64: string, mimeType: string): string | null {
+  try {
+    const clean = b64.replace(/\s+/g, '');
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], {type: mimeType});
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  }
+}
+
+function triggerTextDownload(filename: string, content: string, mimeType: string): void {
+  const blob = new Blob([content], {type: mimeType});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 function addHours(hours: number): string {
@@ -358,6 +419,7 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   isLoadingFull = false,
   downloadingAttachmentId = null,
   blockExternalImages,
+  isImageSenderTrusted = false,
   localAssistantEnabled,
   isDarkMode = false,
   onBack,
@@ -374,6 +436,9 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   onQuickReply,
   onLoadFullMessage,
   onDownloadAttachment,
+  onTrustImageSender,
+  onUnsubscribe,
+  onRsvpReply,
 }) => {
   const [replyText, setReplyText] = useState('');
   const [showThread, setShowThread] = useState(false);
@@ -399,6 +464,9 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   });
   const [showLinksPanel, setShowLinksPanel] = useState(false);
   const [pendingExternalLink, setPendingExternalLink] = useState<LinkSafetyReport | null>(null);
+  const [showHeadersModal, setShowHeadersModal] = useState(false);
+  const [showUnsubscribeConfirm, setShowUnsubscribeConfirm] = useState(false);
+  const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
 
   const phishing = useMemo(
     () =>
@@ -434,7 +502,34 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
     setFullscreenScaleInfo({scale: 1, naturalWidth: 0, isScaled: false});
     setPendingExternalLink(null);
     setShowLinksPanel(false);
+    setShowHeadersModal(false);
+    setShowUnsubscribeConfirm(false);
   }, [message?.id]);
+
+  // Create and strictly revoke Blob URLs for safe inline attachment previews (never SVG/HTML)
+  useEffect(() => {
+    if (!activeAttachment) {
+      setPreviewBlobUrl(null);
+      return;
+    }
+    const kind = getSafeInlinePreviewKind(activeAttachment);
+    const b64 = activeAttachment.downloadBase64;
+    if (!kind || !b64) {
+      setPreviewBlobUrl(null);
+      return;
+    }
+    const safeMime =
+      kind === 'pdf'
+        ? 'application/pdf'
+        : SAFE_INLINE_IMAGE_MIME.test(activeAttachment.mimeType || '')
+          ? activeAttachment.mimeType
+          : 'image/png';
+    const url = base64ToBlobUrl(b64, safeMime);
+    setPreviewBlobUrl(url);
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [activeAttachment]);
 
   // Automatically reveal Linkschutz panel if dangerous links are detected
   useEffect(() => {
@@ -451,6 +546,8 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
     showMoveMenu,
     showSnoozeMenu,
     showScoreDetail,
+    showHeadersModal,
+    showUnsubscribeConfirm,
   });
   overlayStateRef.current = {
     pendingExternalLink,
@@ -459,12 +556,22 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
     showMoveMenu,
     showSnoozeMenu,
     showScoreDetail,
+    showHeadersModal,
+    showUnsubscribeConfirm,
   };
 
   useEffect(() => {
     const win = window as Window & {__fokusMailCloseReadingOverlay?: () => boolean};
     const handler = () => {
       const s = overlayStateRef.current;
+      if (s.showUnsubscribeConfirm) {
+        setShowUnsubscribeConfirm(false);
+        return true;
+      }
+      if (s.showHeadersModal) {
+        setShowHeadersModal(false);
+        return true;
+      }
       if (s.pendingExternalLink) {
         setPendingExternalLink(null);
         return true;
@@ -504,7 +611,28 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
     [message, localAssistantEnabled]
   );
 
-  const allowImagesNow = !blockExternalImages || imagesAllowedOnce;
+  const pgpStatus = useMemo(
+    () => (message ? detectPgpStatus(message) : {isEncrypted: false, isSigned: false}),
+    [message]
+  );
+
+  const calendarEvents = useMemo<Array<{event: ParsedCalendarEvent; attachment: Attachment; rawIcs: string}>>(() => {
+    if (!message?.attachments?.length) return [];
+    const results: Array<{event: ParsedCalendarEvent; attachment: Attachment; rawIcs: string}> = [];
+    for (const att of message.attachments) {
+      const isIcs =
+        /\.ics$/i.test(att.name || '') || /text\/calendar/i.test(att.mimeType || '');
+      if (!isIcs || !att.downloadBase64) continue;
+      const rawIcs = decodeBase64Utf8(att.downloadBase64);
+      if (!rawIcs) continue;
+      for (const event of parseIcsEvents(rawIcs)) {
+        results.push({event, attachment: att, rawIcs});
+      }
+    }
+    return results.slice(0, 3);
+  }, [message?.attachments]);
+
+  const allowImagesNow = !blockExternalImages || isImageSenderTrusted || imagesAllowedOnce;
 
   // Back gesture closes overlays inside the reader first
   useBackLayer(showMoveMenu, () => setShowMoveMenu(false));
@@ -512,6 +640,8 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   useBackLayer(activeAttachment !== null, () => setActiveAttachment(null));
   useBackLayer(fullscreenHtml, () => setFullscreenHtml(false));
   useBackLayer(pendingExternalLink !== null, () => setPendingExternalLink(null));
+  useBackLayer(showHeadersModal, () => setShowHeadersModal(false));
+  useBackLayer(showUnsubscribeConfirm, () => setShowUnsubscribeConfirm(false));
 
   const renderedHtmlDoc = useMemo(() => {
     if (!message?.bodyHtml) return null;
@@ -998,8 +1128,52 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
             </div>
           )}
 
+          {/* OpenPGP Status Banner */}
+          {(pgpStatus.isEncrypted || pgpStatus.isSigned) && (
+            <div className="mt-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-900/60 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900 dark:text-indigo-200">
+              <span className="inline-flex items-start gap-2 min-w-0 flex-1">
+                <Lock className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{pgpStatus.reason}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  triggerTextDownload(
+                    `${(message.subject || 'nachricht').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 48)}.eml`,
+                    buildEmlContent(message),
+                    'message/rfc822;charset=utf-8'
+                  )
+                }
+                className="font-semibold underline underline-offset-2 cursor-pointer whitespace-nowrap"
+              >
+                Als .eml speichern
+              </button>
+            </div>
+          )}
+
+          {/* 1-Click Newsletter Unsubscribe Bar */}
+          {(message.listUnsubscribeUrl || message.listUnsubscribeMailto) && (
+            <div className="mt-3 rounded-2xl bg-[var(--md-surface-subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-text-secondary)]">
+              <span className="inline-flex items-center gap-2">
+                <MailMinus className="h-3.5 w-3.5 text-[var(--md-primary)] shrink-0" />
+                <span>
+                  {message.listUnsubscribePost
+                    ? 'Dieser Newsletter unterstützt 1-Klick-Abbestellung.'
+                    : 'Abbestell-Link im Nachrichtenkopf erkannt.'}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowUnsubscribeConfirm(true)}
+                className="font-semibold text-[var(--md-primary)] hover:underline cursor-pointer whitespace-nowrap"
+              >
+                Newsletter abbestellen
+              </button>
+            </div>
+          )}
+
           {/* External Images / Tracking Pixel Blocker */}
-          {hasRemoteImages && blockExternalImages && !imagesAllowedOnce && (
+          {hasRemoteImages && blockExternalImages && !isImageSenderTrusted && !imagesAllowedOnce && (
             <div className="mt-3 rounded-2xl bg-[var(--md-surface-subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-text-secondary)]">
               <span className="inline-flex items-center gap-2">
                 <EyeOff className="h-3.5 w-3.5 text-[var(--md-primary)] shrink-0" />
@@ -1009,13 +1183,24 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
                     : 'Externe Bilder & Tracking-Pixel wurden zum Datenschutz blockiert.'}
                 </span>
               </span>
-              <button
-                type="button"
-                onClick={() => setImagesAllowedOnce(true)}
-                className="font-medium text-[var(--md-primary)] hover:underline cursor-pointer whitespace-nowrap"
-              >
-                Für diese Mail freigeben
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setImagesAllowedOnce(true)}
+                  className="font-medium text-[var(--md-primary)] hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  Einmal laden
+                </button>
+                {onTrustImageSender && message.fromEmail && (
+                  <button
+                    type="button"
+                    onClick={() => onTrustImageSender(message.fromEmail)}
+                    className="font-semibold text-[var(--md-primary)] hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    Immer von diesem Absender
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -1044,6 +1229,85 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
               </div>
             </div>
           </div>
+
+          {/* .ics Calendar Invite Cards */}
+          {calendarEvents.length > 0 && (
+            <div className="mt-4 space-y-2.5">
+              {calendarEvents.map(({event, attachment, rawIcs}) => (
+                <div
+                  key={`${attachment.id}-${event.uid}`}
+                  className="rounded-2xl border border-[var(--md-outline-strong)] bg-[var(--md-surface-subtle)]/80 p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="h-9 w-9 rounded-xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0">
+                        <Calendar className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[var(--md-text)]">
+                          {event.summary}
+                        </div>
+                        <div className="text-xs text-[var(--md-text-secondary)] mt-0.5">
+                          {formatIcsEventWindow(event)}
+                        </div>
+                        {event.location && (
+                          <div className="text-xs text-[var(--md-text-muted)] mt-0.5">
+                            Ort: {event.location}
+                          </div>
+                        )}
+                        {event.organizer && (
+                          <div className="text-xs text-[var(--md-text-muted)] mt-0.5 truncate">
+                            Organisator: {event.organizer}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        triggerTextDownload(
+                          attachment.name || 'termin.ics',
+                          rawIcs,
+                          'text/calendar;charset=utf-8'
+                        )
+                      }
+                      className="min-h-[34px] px-3 rounded-full bg-[var(--md-surface)] border border-[var(--md-outline-strong)] text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      .ics
+                    </button>
+                  </div>
+                  {onRsvpReply && (
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        [
+                          {id: 'accept', label: 'Zusagen'},
+                          {id: 'tentative', label: 'Vielleicht'},
+                          {id: 'decline', label: 'Absagen'},
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            const rsvp = buildCalendarRsvpReply(event, opt.id);
+                            onRsvpReply(rsvp.subject, rsvp.body);
+                          }}
+                          className={`min-h-[34px] px-3.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                            opt.id === 'accept'
+                              ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] hover:opacity-90'
+                              : 'border border-[var(--md-outline-strong)] text-[var(--md-text)] hover:bg-[var(--md-surface)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Optional Privacy-First Local Assistant */}
           {localAssistantEnabled && localAnalysis && (
@@ -1380,8 +1644,8 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
             </div>
           )}
 
-          {/* Primary Reply / Reply All / Forward actions */}
-          <div className="mt-8 flex flex-wrap items-center gap-2.5">
+          {/* Primary Reply / Reply All / Forward & Export actions */}
+          <div className="mt-8 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => onReply('reply')}
@@ -1408,6 +1672,46 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
               <Forward className="h-4 w-4" />
               Weiterleiten
             </button>
+            <div className="flex items-center gap-1 ml-auto">
+              <button
+                type="button"
+                onClick={() =>
+                  triggerTextDownload(
+                    `${(message.subject || 'nachricht').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 48)}.eml`,
+                    buildEmlContent(message),
+                    'message/rfc822;charset=utf-8'
+                  )
+                }
+                title="Als .eml exportieren"
+                aria-label="Als .eml exportieren"
+                className="min-h-[38px] px-3 inline-flex items-center gap-1.5 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">.eml</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                title="Drucken / Als PDF speichern"
+                aria-label="Drucken"
+                className="min-h-[38px] px-3 inline-flex items-center gap-1.5 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Drucken</span>
+              </button>
+              {message.rawHeaders && (
+                <button
+                  type="button"
+                  onClick={() => setShowHeadersModal(true)}
+                  title="Original-Header anzeigen"
+                  aria-label="Original-Header anzeigen"
+                  className="min-h-[38px] px-3 inline-flex items-center gap-1.5 rounded-full text-xs font-medium text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Header</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Inline quick reply box */}
@@ -1578,14 +1882,93 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
         </div>
       )}
 
-      {/* Attachment preview modal */}
+      {/* Newsletter Unsubscribe Confirmation Modal */}
+      {showUnsubscribeConfirm && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 anim-scale-in"
+          onClick={() => setShowUnsubscribeConfirm(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)] space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0">
+                <MailMinus className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold text-[var(--md-text)]">
+                  Newsletter abbestellen?
+                </h3>
+                <p className="mt-1 text-xs text-[var(--md-text-muted)]">
+                  FokusMail öffnet bzw. nutzt das im Header hinterlegte Ziel:
+                </p>
+              </div>
+            </div>
+            <div className="rounded-2xl bg-[var(--md-surface-subtle)] p-3 font-mono text-[11px] text-[var(--md-text-secondary)] break-all">
+              {message.listUnsubscribeUrl || message.listUnsubscribeMailto}
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowUnsubscribeConfirm(false)}
+                className="min-h-[40px] px-4 rounded-full border border-[var(--md-outline-strong)] text-xs font-medium text-[var(--md-text)] cursor-pointer"
+              >
+                Abbrechen
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onUnsubscribe?.(message);
+                  setShowUnsubscribeConfirm(false);
+                }}
+                className="min-h-[40px] px-5 rounded-full bg-[var(--md-primary)] text-xs font-semibold text-[var(--md-on-primary)] cursor-pointer"
+              >
+                Abbestellen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Raw RFC 5322 Headers Viewer Modal */}
+      {showHeadersModal && message.rawHeaders && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 anim-scale-in"
+          onClick={() => setShowHeadersModal(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[85dvh] flex flex-col rounded-3xl bg-[var(--md-surface)] p-5 sm:p-6 shadow-2xl border border-[var(--md-outline)] space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-[var(--md-text)]">
+                Original-Nachrichtenkopf (RFC 5322)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowHeadersModal(false)}
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
+                aria-label="Schließen"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <pre className="flex-1 overflow-auto rounded-2xl bg-[var(--md-surface-subtle)] p-4 text-[11px] font-mono text-[var(--md-text-secondary)] whitespace-pre-wrap break-all leading-relaxed">
+              {message.rawHeaders}
+            </pre>
+          </div>
+        </div>
+      )}
+
+      {/* Attachment preview modal (safe inline raster image / PDF via Blob URL; SVG/HTML strictly excluded) */}
       {activeAttachment && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 anim-scale-in"
           onClick={() => setActiveAttachment(null)}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)]"
+            className={`w-full ${previewBlobUrl ? 'max-w-2xl' : 'max-w-md'} max-h-[90dvh] flex flex-col rounded-3xl bg-[var(--md-surface)] p-6 shadow-2xl border border-[var(--md-outline)]`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -1611,8 +1994,27 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
                 {isRiskyAttachment(activeAttachment).reason}
               </div>
             )}
-            <div className="mt-4 rounded-2xl bg-[var(--md-surface-subtle)] p-4 text-sm text-[var(--md-text-secondary)] whitespace-pre-line font-mono leading-relaxed">
-              {activeAttachment.previewText || 'Keine Textvorschau für diese Datei verfügbar.'}
+            <div className="mt-4 flex-1 min-h-0 overflow-auto rounded-2xl bg-[var(--md-surface-subtle)] p-4 text-sm text-[var(--md-text-secondary)]">
+              {previewBlobUrl && getSafeInlinePreviewKind(activeAttachment) === 'image' ? (
+                <img
+                  src={previewBlobUrl}
+                  alt={activeAttachment.name}
+                  className="max-h-[55dvh] mx-auto rounded-xl object-contain"
+                />
+              ) : previewBlobUrl && getSafeInlinePreviewKind(activeAttachment) === 'pdf' ? (
+                <iframe
+                  src={previewBlobUrl}
+                  title={activeAttachment.name}
+                  className="w-full h-[55dvh] rounded-xl border border-[var(--md-outline)] bg-white"
+                />
+              ) : (
+                <div className="whitespace-pre-line font-mono leading-relaxed">
+                  {activeAttachment.previewText ||
+                    (getSafeInlinePreviewKind(activeAttachment) && !activeAttachment.downloadBase64
+                      ? 'Tippe auf „Herunterladen“, um die Datei zu laden und lokal anzusehen.'
+                      : 'Keine Inline-Vorschau für diesen Dateityp verfügbar.')}
+                </div>
+              )}
             </div>
             <div className="mt-5 flex items-center gap-2.5">
               {onDownloadAttachment &&

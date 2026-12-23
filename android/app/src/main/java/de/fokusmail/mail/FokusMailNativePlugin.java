@@ -2,6 +2,7 @@ package de.fokusmail.mail;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.ComponentName;
@@ -1111,7 +1112,7 @@ public class FokusMailNativePlugin extends Plugin {
                     sendCommand(
                         out,
                         tag + " UID FETCH " + uidSet.toString() +
-                        " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0." + effectiveBodyBytes + ">)"
+                        " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC REPLY-TO SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES LIST-UNSUBSCRIBE LIST-UNSUBSCRIBE-POST CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0." + effectiveBodyBytes + ">)"
                     );
                     items = readImapFetchBatch(in, tag);
                 }
@@ -1484,7 +1485,7 @@ public class FokusMailNativePlugin extends Plugin {
                 }
                 sendCommand(
                     out,
-                    "Q5 UID FETCH " + uidJoined + " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0.131072>)"
+                    "Q5 UID FETCH " + uidJoined + " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC REPLY-TO SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES LIST-UNSUBSCRIBE LIST-UNSUBSCRIBE-POST CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0.131072>)"
                 );
                 JSArray items = readImapFetchBatch(in, "Q5", 262_144);
                 try {
@@ -1581,6 +1582,59 @@ public class FokusMailNativePlugin extends Plugin {
             ret.put("accountId", target[0]);
             ret.put("uid", target[1]);
         }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void consumeIncomingIntent(final PluginCall call) {
+        String[] data = MainActivity.takeIncomingIntent();
+        JSObject ret = new JSObject();
+        if (data != null) {
+            if (!data[0].isEmpty()) {
+                ret.put("type", "mailto");
+                ret.put("url", data[0]);
+            } else if (!data[1].isEmpty() || !data[2].isEmpty()) {
+                ret.put("type", "share");
+                if (!data[1].isEmpty()) ret.put("subject", data[1]);
+                if (!data[2].isEmpty()) ret.put("body", data[2]);
+            }
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestDeviceUnlock(final PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            JSObject ret = new JSObject();
+            ret.put("unlocked", false);
+            call.resolve(ret);
+            return;
+        }
+        KeyguardManager km = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
+        if (km == null || !km.isKeyguardSecure()) {
+            JSObject ret = new JSObject();
+            ret.put("unlocked", false);
+            call.resolve(ret);
+            return;
+        }
+        Intent intent = km.createConfirmDeviceCredentialIntent(
+            "FokusMail entsperren",
+            "Bestätige deine Geräte-Entsperrung."
+        );
+        if (intent == null) {
+            JSObject ret = new JSObject();
+            ret.put("unlocked", false);
+            call.resolve(ret);
+            return;
+        }
+        startActivityForResult(call, intent, "handleDeviceUnlockResult");
+    }
+
+    @com.getcapacitor.annotation.ActivityCallback
+    private void handleDeviceUnlockResult(final PluginCall call, final androidx.activity.result.ActivityResult result) {
+        JSObject ret = new JSObject();
+        ret.put("unlocked", result != null && result.getResultCode() == Activity.RESULT_OK);
         call.resolve(ret);
     }
 

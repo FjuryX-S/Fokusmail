@@ -28,6 +28,7 @@ public class MainActivity extends BridgeActivity {
     private volatile boolean pageVisible = false;
 
     private static String[] notificationTarget;
+    private static String[] incomingIntent;
 
     static synchronized String[] takeNotificationTarget() {
         String[] target = notificationTarget;
@@ -35,13 +36,39 @@ public class MainActivity extends BridgeActivity {
         return target;
     }
 
+    static synchronized String[] takeIncomingIntent() {
+        String[] data = incomingIntent;
+        incomingIntent = null;
+        return data;
+    }
+
     private static synchronized void rememberNotificationTarget(Intent intent) {
         if (intent == null) return;
         String account = intent.getStringExtra(FokusMailSyncJobService.EXTRA_ACCOUNT);
         String uid = intent.getStringExtra(FokusMailSyncJobService.EXTRA_UID);
-        if (account == null || uid == null) return;
-        notificationTarget = new String[] {account, uid};
-        intent.removeExtra(FokusMailSyncJobService.EXTRA_UID);
+        if (account != null && uid != null) {
+            notificationTarget = new String[] {account, uid};
+            intent.removeExtra(FokusMailSyncJobService.EXTRA_UID);
+        }
+        String action = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(action) || Intent.ACTION_SENDTO.equals(action)) {
+            if (intent.getData() != null && "mailto".equalsIgnoreCase(intent.getData().getScheme())) {
+                incomingIntent = new String[] {intent.getData().toString(), "", ""};
+                intent.setData(null);
+            }
+        } else if (Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            String subject = intent.getStringExtra(Intent.EXTRA_SUBJECT);
+            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (subject != null || text != null) {
+                incomingIntent = new String[] {
+                    "",
+                    subject != null ? subject : "",
+                    text != null ? text.toString() : "",
+                };
+                intent.removeExtra(Intent.EXTRA_TEXT);
+                intent.removeExtra(Intent.EXTRA_SUBJECT);
+            }
+        }
     }
 
     @Override

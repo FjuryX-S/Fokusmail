@@ -102,4 +102,32 @@ describe('getRelatedThreadMessages', () => {
       getRelatedThreadMessages(target, [target, sentReply, trashed, olderInbox]).map((m) => m.id)
     ).toEqual(['1', '2']);
   });
+
+  it('groups messages linked by Message-ID / In-Reply-To / References even when subjects change', () => {
+    const first = makeMsg('r1', {
+      subject: 'Erstkontakt',
+      messageId: '<one@example.de>',
+      receivedAt: '2026-12-19T08:00:00.000Z',
+    });
+    const second = makeMsg('r2', {
+      subject: 'Neuer Titel nach Rückfrage',
+      messageId: '<two@example.de>',
+      inReplyTo: '<one@example.de>',
+      receivedAt: '2026-12-20T08:00:00.000Z',
+    });
+    const third = makeMsg('r3', {
+      subject: 'Finale Rückmeldung',
+      references: ['<one@example.de>', '<two@example.de>'],
+      receivedAt: '2026-12-21T08:00:00.000Z',
+    });
+
+    const groups = groupMessagesIntoThreads([third, first, second]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].totalCount).toBe(3);
+    expect(groups[0].latest.id).toBe('r3');
+    expect(getRelatedThreadMessages(third, [first, second, third]).map((m) => m.id)).toEqual([
+      'r1',
+      'r2',
+    ]);
+  });
 });

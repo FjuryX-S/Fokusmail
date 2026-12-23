@@ -241,16 +241,45 @@ function wrapBase64Lines(b64: string): string {
   return lines.join('\r\n');
 }
 
+const SAFE_RFC_MSGID_RE = /^<?([A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+)>?$/;
+
+function sanitizeRfcMessageId(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.replace(/[\r\n\0]/g, '').trim();
+  const m = SAFE_RFC_MSGID_RE.exec(trimmed);
+  if (!m) return undefined;
+  return `<${m[1].slice(0, 220)}>`;
+}
+
+function sanitizeRfcReferences(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const id = sanitizeRfcMessageId(item);
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+      if (out.length >= 20) break;
+    }
+  }
+  return out;
+}
+
 function buildRfc5322Message(params: {
   fromEmail: string;
   fromName: string;
   toEmail: string;
   cc: string;
   replyTo?: string;
+  inReplyTo?: string;
+  references?: string[];
   autoSubmitted?: boolean;
   subject: string;
   body: string;
+  bodyHtml?: string;
   attachments?: OutgoingAttachmentPayload[];
+  forAppend?: boolean;
 }): string {
   const domain = params.fromEmail.split('@')[1] || 'fokusmail.local';
   const safeName = params.fromName.replace(/[\r\n\0"]/g, '').trim();
@@ -269,39 +298,74 @@ function buildRfc5322Message(params: {
         .join(', ')
     : '';
 
+  const safeInReplyTo = sanitizeRfcMessageId(params.inReplyTo);
+  const safeRefs = sanitizeRfcReferences(params.references);
+
   // Note: Bcc is strictly sent via SMTP RCPT TO and NEVER written into RFC 5322 headers.
   const baseHeaders = [
     fromLine,
-    `To: <${params.toEmail}>`,
+    params.toEmail ? `To: <${params.toEmail}>` : '',
     ...(ccFormatted ? [`Cc: ${ccFormatted}`] : []),
     ...(params.replyTo ? [`Reply-To: <${params.replyTo}>`] : []),
+    ...(safeInReplyTo ? [`In-Reply-To: ${safeInReplyTo}`] : []),
+    ...(safeRefs.length > 0 ? [`References: ${safeRefs.join(' ')}`] : []),
     ...(params.autoSubmitted ? ['Auto-Submitted: auto-replied', 'Precedence: bulk'] : []),
-    `Subject: ${encodeMimeHeader(params.subject)}`,
+    `Subject: ${encodeMimeHeader(params.subject || '(Ohne Betreff)')}`,
     `Date: ${new Date().toUTCString()}`,
     `Message-ID: <${crypto.randomUUID()}@${domain}>`,
     'MIME-Version: 1.0',
-  ];
+  ].filter(Boolean);
 
-  // Normalize line endings and apply SMTP dot-stuffing per RFC 5321 §4.5.2
-  const normalizedBody = params.body
-    .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n')
-    .split('\n')
-    .map((line) => (line.startsWith('.') ? `.${line}` : line))
-    .join('\r\n');
+  // Normalize line endings and apply SMTP dot-stuffing per RFC 5321 §4.5.2 (only for SMTP DATA)
+  const normalizeText = (raw: string) =>
+    raw
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n')
+      .split('\n')
+      .map((line) => (!params.forAppend && line.startsWith('.') ? `.${line}` : line))
+      .join('\r\n');
 
+  const normalizedBody = normalizeText(params.body);
+  const hasHtml = typeof params.bodyHtml === 'string' && params.bodyHtml.trim().length > 0;
+  const normalizedHtml = hasHtml ? normalizeText(params.bodyHtml!) : '';
   const attachments = params.attachments ?? [];
+
+  const buildBodyBlock = (): {header: string; content: string} => {
+    if (!hasHtml) {
+      return {
+        header: 'Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit',
+        content: normalizedBody,
+      };
+    }
+    const altBoundary = `=_FokusMailAlt_${crypto.randomBytes(10).toString('hex')}`;
+    const wrappedHtml = `<!doctype html><html><head><meta charset="utf-8"></head><body style="font-family:sans-serif;font-size:14px;line-height:1.5;color:#1a2433;">${normalizedHtml}</body></html>`;
+    return {
+      header: `Content-Type: multipart/alternative; boundary="${altBoundary}"`,
+      content: [
+        `--${altBoundary}`,
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: 8bit',
+        '',
+        normalizedBody,
+        `--${altBoundary}`,
+        'Content-Type: text/html; charset=UTF-8',
+        'Content-Transfer-Encoding: 8bit',
+        '',
+        wrappedHtml,
+        `--${altBoundary}--`,
+      ].join('\r\n'),
+    };
+  };
+
+  const bodyBlock = buildBodyBlock();
+
   if (attachments.length === 0) {
-    return `${[
-      ...baseHeaders,
-      'Content-Type: text/plain; charset=UTF-8',
-      'Content-Transfer-Encoding: 8bit',
-    ].join('\r\n')}\r\n\r\n${normalizedBody}`;
+    return `${[...baseHeaders, bodyBlock.header].join('\r\n')}\r\n\r\n${bodyBlock.content}`;
   }
 
   const boundary = `=_FokusMail_${crypto.randomBytes(12).toString('hex')}`;
   const parts: string[] = [
-    `--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n${normalizedBody}`,
+    `--${boundary}\r\n${bodyBlock.header}\r\n\r\n${bodyBlock.content}`,
   ];
   for (const att of attachments) {
     const encodedName = isAsciiString(att.name)
@@ -427,7 +491,7 @@ async function fetchImapOverTls(
       stage = 'fetching';
       const safeBodyBytes = Math.max(16_384, Math.min(262_144, bodyBytes));
       socket.write(
-        `F10 UID FETCH ${pageUids.join(',')} (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0.${safeBodyBytes}>)\r\n`
+        `F10 UID FETCH ${pageUids.join(',')} (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC REPLY-TO SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES LIST-UNSUBSCRIBE LIST-UNSUBSCRIBE-POST CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0.${safeBodyBytes}>)\r\n`
       );
     };
 
@@ -1292,7 +1356,7 @@ async function searchImapOverTls(
       }
       stage = 'fetching';
       socket.write(
-        `Q5 UID FETCH ${picked.join(',')} (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0.131072>)\r\n`
+        `Q5 UID FETCH ${picked.join(',')} (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC REPLY-TO SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES LIST-UNSUBSCRIBE LIST-UNSUBSCRIBE-POST CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0.131072>)\r\n`
       );
     };
 
@@ -1571,6 +1635,122 @@ async function applyImapActionsOverTls(
  * Sends a single UTF-8 RFC 5322 email over pinned-IP TLSv1.2+ SMTP
  * (implicit SSL/TLS on 465 or mandatory STARTTLS on 587 BEFORE AUTH PLAIN).
  */
+async function appendImapMessageOverTls(params: {
+  resolvedIp: string;
+  servername: string;
+  port: number;
+  username: string;
+  password: string;
+  mailbox: string;
+  flags: string[];
+  rawMessage: string;
+}): Promise<{ok: boolean; code: string; message: string; uid?: string}> {
+  const payload = Buffer.from(params.rawMessage, 'utf8');
+  const ALLOWED_FLAGS = new Set(['\\Draft', '\\Seen', '\\Flagged', '\\Answered']);
+  const safeFlags = params.flags.filter((f) => ALLOWED_FLAGS.has(f));
+  const flagList = safeFlags.length > 0 ? ` (${safeFlags.join(' ')})` : '';
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let buffer = '';
+    let stage: 'greeting' | 'login' | 'append_wait' | 'append_done' = 'greeting';
+
+    const finish = (outcome: {ok: boolean; code: string; message: string; uid?: string}) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        if (!socket.destroyed) {
+          socket.write('A99 LOGOUT\r\n');
+          socket.end();
+        }
+      } catch {
+        // ignore close errors
+      }
+      setTimeout(() => {
+        if (!socket.destroyed) socket.destroy();
+      }, 150);
+      resolve(outcome);
+    };
+
+    const socket = tls.connect({
+      host: params.resolvedIp,
+      port: params.port,
+      servername: params.servername,
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+    });
+
+    const timer = setTimeout(() => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim Speichern auf dem Server.'});
+    }, 25_000);
+
+    socket.on('data', (chunk: Buffer) => {
+      if (settled) return;
+      buffer += chunk.toString('utf8');
+      if (buffer.length > 256_000) {
+        finish({ok: false, code: 'CONNECT_FAILED', message: 'Unerwartete Antwortgröße des IMAP-Servers.'});
+        return;
+      }
+      let idx: number;
+      while ((idx = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, idx).replace(/\r$/, '');
+        buffer = buffer.slice(idx + 1);
+
+        if (stage === 'greeting') {
+          if (/^\*\s+(OK|PREAUTH)\b/i.test(line)) {
+            stage = 'login';
+            socket.write(`A1 LOGIN ${escapeImapQuoted(params.username)} ${escapeImapQuoted(params.password)}\r\n`);
+          } else if (/^\*\s+BYE\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Der IMAP-Server hat die Verbindung abgelehnt.'});
+            return;
+          }
+        } else if (stage === 'login') {
+          if (/^A1\s+OK\b/i.test(line)) {
+            stage = 'append_wait';
+            socket.write(`A2 APPEND ${escapeImapQuoted(params.mailbox)}${flagList} {${payload.length}}\r\n`);
+          } else if (/^A1\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'AUTH_FAILED', message: 'Anmeldung abgelehnt.'});
+            return;
+          }
+        } else if (stage === 'append_wait') {
+          if (line.startsWith('+')) {
+            stage = 'append_done';
+            socket.write(payload);
+            socket.write('\r\n');
+          } else if (/^A2\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Der Server hat das Speichern abgelehnt.'});
+            return;
+          }
+        } else if (stage === 'append_done') {
+          if (/^A2\s+OK\b/i.test(line)) {
+            const uidMatch = /\[APPENDUID\s+\d+\s+(\d+)\]/i.exec(line);
+            finish({
+              ok: true,
+              code: 'OK',
+              message: 'Nachricht auf dem Server gespeichert.',
+              ...(uidMatch ? {uid: uidMatch[1]} : {}),
+            });
+            return;
+          }
+          if (/^A2\s+(NO|BAD)\b/i.test(line)) {
+            finish({ok: false, code: 'CONNECT_FAILED', message: 'Speichern im Server-Ordner fehlgeschlagen.'});
+            return;
+          }
+        }
+      }
+    });
+
+    socket.on('error', () => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Verbindung zum IMAP-Server fehlgeschlagen.'});
+    });
+
+    socket.on('end', () => {
+      finish({ok: false, code: 'CONNECT_FAILED', message: 'Der IMAP-Server hat die Verbindung unerwartet beendet.'});
+    });
+  });
+}
+
 async function sendSmtpOverTls(params: {
   resolvedIp: string;
   servername: string;
@@ -1583,9 +1763,12 @@ async function sendSmtpOverTls(params: {
   cc: string;
   bcc?: string;
   replyTo?: string;
+  inReplyTo?: string;
+  references?: string[];
   autoSubmitted?: boolean;
   subject: string;
   body: string;
+  bodyHtml?: string;
   attachments?: OutgoingAttachmentPayload[];
 }): Promise<ImapCheckOutcome> {
   return new Promise<ImapCheckOutcome>((resolve) => {
@@ -1762,9 +1945,12 @@ async function sendSmtpOverTls(params: {
               toEmail: params.toEmail,
               cc: params.cc,
               replyTo: params.replyTo,
+              inReplyTo: params.inReplyTo,
+              references: params.references,
               autoSubmitted: params.autoSubmitted,
               subject: params.subject,
               body: params.body,
+              bodyHtml: params.bodyHtml,
               attachments: params.attachments,
             });
             sock.write(`${message}\r\n.\r\n`);
@@ -2628,6 +2814,101 @@ async function createApp(options?: StartServerOptions) {
     res.status(httpStatus).json({ok: false, code: result.code, message: result.message});
   });
 
+  app.post('/api/imap/append', async (req: Request, res: Response) => {
+    if (!isSameOrigin(req)) {
+      res.status(403).json({ok: false, code: 'FORBIDDEN', message: 'Ungültige Anfragequelle.'});
+      return;
+    }
+
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (isRateLimited(clientIp, 'fetch', FETCH_RATE_MAX_REQUESTS)) {
+      res.status(429).json({
+        ok: false,
+        code: 'RATE_LIMIT',
+        message: 'Zu viele Anfragen. Bitte warte eine Minute.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const imapHost = typeof body.imapHost === 'string' ? body.imapHost.trim().toLowerCase() : '';
+    const imapPort = Number(body.imapPort);
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const mailbox = typeof body.mailbox === 'string' ? body.mailbox.trim() : '';
+    const fromEmail = typeof body.fromEmail === 'string' ? body.fromEmail.trim() : '';
+    const fromName = typeof body.fromName === 'string' ? body.fromName.replace(CONTROL_CHAR_GLOBAL_REGEX, '').trim().slice(0, 128) : '';
+    const toEmail = typeof body.toEmail === 'string' ? body.toEmail.trim() : '';
+    const cc = typeof body.cc === 'string' ? body.cc.trim() : '';
+    const subject = typeof body.subject === 'string' ? body.subject.replace(CONTROL_CHAR_GLOBAL_REGEX, '').trim().slice(0, 250) : '';
+    const mailBody = typeof body.body === 'string' ? body.body.slice(0, 200_000) : '';
+    const bodyHtml = typeof body.bodyHtml === 'string' ? body.bodyHtml.slice(0, 300_000) : undefined;
+    const rawFlags = Array.isArray(body.flags) ? body.flags.filter((f): f is string => typeof f === 'string') : [];
+    const attachments = sanitizeOutgoingAttachments(body.attachments) ?? [];
+
+    if (!imapHost || isBlockedHostname(imapHost) || CONTROL_CHAR_REGEX.test(imapHost)) {
+      res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger oder blockierter IMAP-Server-Hostname.'});
+      return;
+    }
+    if (!Number.isInteger(imapPort) || !ALLOWED_IMAP_TLS_PORTS.has(imapPort)) {
+      res.status(400).json({ok: false, code: 'INVALID_PORT', message: 'Es wird nur IMAP SSL/TLS über Port 993 unterstützt.'});
+      return;
+    }
+    if (!username || username.length > 254 || CONTROL_CHAR_REGEX.test(username) || !password || password.length > 256 || CONTROL_CHAR_REGEX.test(password)) {
+      res.status(400).json({ok: false, code: 'INVALID_CREDENTIALS', message: 'Ungültige IMAP-Anmeldedaten.'});
+      return;
+    }
+    if (!isValidMailboxPath(mailbox)) {
+      res.status(400).json({ok: false, code: 'INVALID_MAILBOX', message: 'Ungültiger Ordnername.'});
+      return;
+    }
+    if (!EMAIL_REGEX.test(fromEmail) || CONTROL_CHAR_REGEX.test(fromEmail)) {
+      res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Absenderadresse.'});
+      return;
+    }
+    if (toEmail && (!EMAIL_REGEX.test(toEmail) || CONTROL_CHAR_REGEX.test(toEmail))) {
+      res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Empfängeradresse.'});
+      return;
+    }
+
+    const dnsResult = await resolvePublicMailHost(imapHost);
+    if (!dnsResult.ok) {
+      res.status(400).json({ok: false, code: dnsResult.code, message: dnsResult.message});
+      return;
+    }
+
+    const rawMessage = buildRfc5322Message({
+      fromEmail,
+      fromName,
+      toEmail,
+      cc,
+      inReplyTo: sanitizeRfcMessageId(body.inReplyTo),
+      references: sanitizeRfcReferences(body.references),
+      subject: subject || '(Ohne Betreff)',
+      body: mailBody,
+      bodyHtml,
+      attachments,
+      forAppend: true,
+    });
+
+    const result = await appendImapMessageOverTls({
+      resolvedIp: dnsResult.ip,
+      servername: imapHost,
+      port: imapPort,
+      username,
+      password,
+      mailbox,
+      flags: rawFlags,
+      rawMessage,
+    });
+    if (result.ok) {
+      res.status(200).json({ok: true, code: 'OK', message: result.message, ...(result.uid ? {uid: result.uid} : {})});
+      return;
+    }
+    const httpStatus = result.code === 'AUTH_FAILED' ? 401 : 502;
+    res.status(httpStatus).json({ok: false, code: result.code, message: result.message});
+  });
+
   app.post('/api/imap/actions', async (req: Request, res: Response) => {
     if (!isSameOrigin(req)) {
       res.status(403).json({ok: false, code: 'FORBIDDEN', message: 'Ungültige Anfragequelle.'});
@@ -2934,9 +3215,12 @@ async function createApp(options?: StartServerOptions) {
       cc: ccList.join(', '),
       bcc: bccList.length > 0 ? bccList.join(', ') : undefined,
       replyTo: replyTo || undefined,
+      inReplyTo: sanitizeRfcMessageId(reqBody.inReplyTo),
+      references: sanitizeRfcReferences(reqBody.references),
       autoSubmitted,
       subject,
       body: mailBody,
+      bodyHtml: typeof reqBody.bodyHtml === 'string' ? reqBody.bodyHtml.slice(0, 300_000) : undefined,
       attachments,
     });
 

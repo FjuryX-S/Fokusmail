@@ -148,6 +148,20 @@ export interface MailTemplate {
   body: string;
 }
 
+export interface AccountAlias {
+  id: string;
+  email: string;
+  displayName: string;
+  signature?: string;
+}
+
+export interface AppLockSettings {
+  enabled: boolean;
+  salt?: string;
+  pinHash?: string;
+  autoLockMinutes: number;
+}
+
 export interface MailAccount {
   id: string;
   displayName: string;
@@ -163,6 +177,10 @@ export interface MailAccount {
   color: string;
   signature: string;
   replyTo?: string;
+  /** Additional sender identities / aliases (e.g. Posteo or custom domain aliases). */
+  aliases?: AccountAlias[];
+  /** Optional user-supplied OAuth 2.0 public Client ID (PKCE, no secret). */
+  oauthClientId?: string;
   vacation?: VacationSettings;
   lastSyncedAt: string;
   username?: string;
@@ -248,6 +266,16 @@ export interface MailMessage {
   /** Custom IMAP keywords fetched from the server (e.g. $fokusmail_other, $label1). */
   serverKeywords?: string[];
   hasUnsubscribeHeader?: boolean;
+  /** Parsed RFC 2369 / 8058 unsubscribe metadata. */
+  listUnsubscribeUrl?: string;
+  listUnsubscribeMailto?: string;
+  listUnsubscribePost?: boolean;
+  /** RFC 5322 threading headers for true Thunderbird-compatible conversations. */
+  messageId?: string;
+  inReplyTo?: string;
+  references?: string[];
+  /** Bounded original header block for inspection & OpenPGP detection. */
+  rawHeaders?: string;
   hasExternalImages?: boolean;
   isReplyThread?: boolean;
   attachments: Attachment[];
@@ -389,8 +417,12 @@ export interface AppSettings {
   backgroundSyncEnabled?: boolean;
   /** Interval in minutes for periodic background checks (15, 30 or 60). */
   backgroundSyncMinutes?: 15 | 30 | 60;
-  /** Group real emails sharing the same normalized subject into conversations. */
+  /** Group real emails using Message-ID/In-Reply-To/References and normalized subject. */
   threadConversations?: boolean;
+  /** Lowercased sender addresses for which remote images are permanently allowed. */
+  trustedImageSenders?: string[];
+  /** Local PIN-based app lock (PBKDF2-SHA256 salted hash). */
+  appLock?: AppLockSettings;
 }
 
 export interface ToastNotice {

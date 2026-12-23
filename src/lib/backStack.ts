@@ -14,6 +14,21 @@ interface Layer {
 
 const STATE_KEY = 'fmBackDepth';
 
+interface CapacitorLike {
+  isNativePlatform?: () => boolean;
+  getPlatform?: () => string;
+  Plugins?: {
+    FokusMailNative?: {
+      setCanGoBack?: (opts: {canGoBack: boolean}) => Promise<void> | void;
+    };
+  };
+}
+
+interface BackWindow extends Window {
+  Capacitor?: CapacitorLike;
+  __fokusMailHandleBack?: () => boolean;
+}
+
 const layers: Layer[] = [];
 /** Number of history entries pushed by this module and not yet popped. */
 let pushed = 0;
@@ -21,12 +36,62 @@ let pushed = 0;
 let pendingProgrammaticPops = 0;
 let syncRequested = false;
 let listening = false;
+let lastNativeCanGoBack: boolean | null = null;
+
+function getBackWindow(): BackWindow | null {
+  return typeof window !== 'undefined' ? (window as BackWindow) : null;
+}
+
+function isNativeAndroidPlatform(): boolean {
+  const cap = getBackWindow()?.Capacitor;
+  if (!cap?.isNativePlatform?.()) return false;
+  const platform = cap.getPlatform?.();
+  return !platform || platform === 'android';
+}
 
 function canUseHistory(): boolean {
   return typeof window !== 'undefined' && typeof window.history !== 'undefined';
 }
 
+function notifyNativeBackState(): void {
+  if (!isNativeAndroidPlatform()) return;
+  const canGoBack = layers.length > 0;
+  if (lastNativeCanGoBack === canGoBack) return;
+  lastNativeCanGoBack = canGoBack;
+  try {
+    void getBackWindow()?.Capacitor?.Plugins?.FokusMailNative?.setCanGoBack?.({canGoBack});
+  } catch {
+    // Ignore when native bridge is not ready yet.
+  }
+}
+
+/**
+ * Handles a system back press/gesture (invoked directly by Android's OnBackPressedDispatcher).
+ * Returns true if an open app layer was closed, or false if the app is at the root screen.
+ */
+export function handleSystemBack(): boolean {
+  const top = layers[layers.length - 1];
+  if (!top) {
+    return false;
+  }
+  top.close();
+  return true;
+}
+
+function attachGlobalHandler(): void {
+  const win = getBackWindow();
+  if (win) {
+    win.__fokusMailHandleBack = handleSystemBack;
+  }
+}
+
 function sync(): void {
+  attachGlobalHandler();
+  if (isNativeAndroidPlatform()) {
+    // Native Android drives back directly via OnBackPressedDispatcher -> handleSystemBack().
+    notifyNativeBackState();
+    return;
+  }
   if (!canUseHistory()) return;
   if (pendingProgrammaticPops > 0) {
     // A history traversal is still in flight; running another one now would race with it.
@@ -68,13 +133,12 @@ function onPopState(event: PopStateEvent): void {
 
   // Real back navigation: close the topmost open layer.
   pushed = Math.max(0, target);
-  const top = layers[layers.length - 1];
-  if (top) {
-    top.close();
-  }
+  handleSystemBack();
 }
 
 function ensureListening(): void {
+  attachGlobalHandler();
+  if (isNativeAndroidPlatform()) return;
   if (listening || !canUseHistory()) return;
   window.addEventListener('popstate', onPopState);
   listening = true;
@@ -104,8 +168,13 @@ export function resetBackStackForTests(): void {
   pushed = 0;
   pendingProgrammaticPops = 0;
   syncRequested = false;
+  lastNativeCanGoBack = null;
   if (listening && canUseHistory()) {
     window.removeEventListener('popstate', onPopState);
+  }
+  const win = getBackWindow();
+  if (win?.__fokusMailHandleBack === handleSystemBack) {
+    delete win.__fokusMailHandleBack;
   }
   listening = false;
 }

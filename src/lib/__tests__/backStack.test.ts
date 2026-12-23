@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {getBackLayerCount, registerBackLayer, resetBackStackForTests} from '../backStack';
+import {
+  getBackLayerCount,
+  handleSystemBack,
+  registerBackLayer,
+  resetBackStackForTests,
+} from '../backStack';
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 20));
 const back = async () => {
@@ -90,5 +95,38 @@ describe('backStack', () => {
     await tick();
     await back();
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('nutzt unter nativem Android OnBackPressedDispatcher-Signal statt Browser-Verlauf', () => {
+    const setCanGoBack = vi.fn();
+    const win = window as Window & {
+      Capacitor?: unknown;
+      __fokusMailHandleBack?: () => boolean;
+    };
+    win.Capacitor = {
+      isNativePlatform: () => true,
+      getPlatform: () => 'android',
+      Plugins: {FokusMailNative: {setCanGoBack}},
+    };
+    try {
+      const historyBefore = window.history.length;
+      const closeA = vi.fn();
+      const closeB = vi.fn();
+      const offA = registerBackLayer(closeA);
+      const offB = registerBackLayer(closeB);
+      expect(window.history.length).toBe(historyBefore);
+      expect(setCanGoBack).toHaveBeenLastCalledWith({canGoBack: true});
+      expect(win.__fokusMailHandleBack?.()).toBe(true);
+      expect(closeB).toHaveBeenCalledTimes(1);
+      expect(closeA).not.toHaveBeenCalled();
+      offB();
+      expect(handleSystemBack()).toBe(true);
+      expect(closeA).toHaveBeenCalledTimes(1);
+      offA();
+      expect(setCanGoBack).toHaveBeenLastCalledWith({canGoBack: false});
+      expect(handleSystemBack()).toBe(false);
+    } finally {
+      delete win.Capacitor;
+    }
   });
 });

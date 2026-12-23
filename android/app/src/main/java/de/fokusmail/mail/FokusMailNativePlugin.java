@@ -159,6 +159,22 @@ public class FokusMailNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setCanGoBack(final PluginCall call) {
+        final boolean canGoBack = call.getBoolean("canGoBack", false);
+        final Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            if (activity instanceof MainActivity) {
+                ((MainActivity) activity).setCanGoBack(canGoBack);
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void getSystemPermissionsStatus(final PluginCall call) {
         final Context ctx = getContext();
         JSObject ret = new JSObject();

@@ -4,11 +4,16 @@ import {
   Archive,
   ArrowLeftRight,
   Check,
+  CheckSquare,
   Clock,
+  FolderInput,
+  Forward,
+  Inbox,
   MailCheck,
   MailOpen,
   MoreVertical,
   Paperclip,
+  Reply,
   ShieldAlert,
   Star,
   Trash2,
@@ -18,6 +23,7 @@ import {formatMailTime} from '../lib/format';
 import {detectQuickPhishingLevel} from '../lib/intelligence';
 import {
   MailAccount,
+  MailFolder,
   MailListDensity,
   MailMessage,
   MailPreviewLines,
@@ -49,6 +55,9 @@ interface MailRowProps {
   onArchive: (id: string) => void;
   onDelete: (id: string) => void;
   onMoveCategory: (id: string, currentCategory: MailMessage['category']) => void;
+  onMoveToFolder?: (id: string, folder: MailFolder, label?: string) => void;
+  onOpenMoveModal?: (message: MailMessage) => void;
+  onReply?: (message: MailMessage, mode: 'reply' | 'forward') => void;
   onSnooze: (id: string) => void;
   onSetSenderDisposition: (
     email: string,
@@ -58,6 +67,8 @@ interface MailRowProps {
 }
 
 const SWIPE_THRESHOLD = 76;
+/** Reserve left/right viewport edges for Android's system back gesture. */
+const SYSTEM_EDGE_GESTURE_PX = 28;
 
 function getSwipeMeta(action: SwipeAction, category: MailMessage['category']) {
   switch (action) {
@@ -105,6 +116,9 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
   onArchive,
   onDelete,
   onMoveCategory,
+  onMoveToFolder,
+  onOpenMoveModal,
+  onReply,
   onSnooze,
   onSetSenderDisposition,
 }) => {
@@ -162,6 +176,12 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
     const first = e.touches[0];
     const pressX = first.clientX;
     const pressY = first.clientY;
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 9999;
+    // Let Android's edge-swipe back gesture claim touches starting near the screen edges.
+    if (pressX < SYSTEM_EDGE_GESTURE_PX || pressX > vw - SYSTEM_EDGE_GESTURE_PX) {
+      startRef.current = null;
+      return;
+    }
     pressOriginRef.current = {x: pressX, y: pressY};
     longPressTimerRef.current = window.setTimeout(() => {
       longPressTimerRef.current = null;
@@ -721,7 +741,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
                     e.stopPropagation();
                     setMenuOpen((v) => !v);
                   }}
-                  aria-label="Absender-Optionen"
+                  aria-label="Weitere Aktionen"
                   className={`${isComfortableMode ? 'min-h-[30px] min-w-[30px]' : 'h-7 w-7'} -mr-1.5 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] cursor-pointer`}
                 >
                   <MoreVertical className="h-4 w-4" />
@@ -732,13 +752,211 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
         )}
       </div>
 
-      {/* Sender Context Menu */}
+      {/* Message & Sender Action Menu (bottom sheet on mobile, popover on desktop) */}
       {menuOpen && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-          <div className="absolute right-3 top-10 z-50 w-64 rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-xl p-1.5 anim-scale-in">
-            <div className="px-3 py-1.5 text-[11px] font-medium text-[var(--md-text-muted)] truncate border-b border-[var(--md-outline)] mb-1">
-              {message.fromEmail}
+          <div
+            className="fixed inset-0 z-40 bg-black/30 sm:bg-transparent"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuOpen(false);
+            }}
+          />
+          <div
+            onClick={(e) => e.stopPropagation()}
+            role="menu"
+            aria-label="Nachrichten-Aktionen"
+            className="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-auto sm:absolute sm:right-3 sm:top-10 z-50 w-full sm:w-72 max-h-[82vh] sm:max-h-[460px] overflow-y-auto mail-scroll rounded-t-[28px] sm:rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-2xl p-2 anim-scale-in"
+          >
+            <div className="px-3 py-2 border-b border-[var(--md-outline)] mb-1">
+              <div className="text-xs font-semibold text-[var(--md-text)] truncate">
+                {message.subject || '(Kein Betreff)'}
+              </div>
+              <div className="text-[11px] text-[var(--md-text-muted)] truncate">
+                {message.fromEmail}
+              </div>
+            </div>
+
+            {/* Quick move & filing */}
+            <div className="px-3 pt-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]">
+              Verschieben
+            </div>
+            {onOpenMoveModal && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenMoveModal(message);
+                }}
+                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-semibold text-[var(--md-primary)] hover:bg-[var(--md-primary-container)]/60 cursor-pointer transition-colors"
+              >
+                <FolderInput className="h-4 w-4 shrink-0" />
+                <span>Verschieben nach …</span>
+              </button>
+            )}
+            {message.folder === 'archive' || message.folder === 'trash' || message.folder === 'spam' ? (
+              onMoveToFolder && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onMoveToFolder(message.id, 'inbox', 'Posteingang');
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
+                >
+                  <Inbox className="h-4 w-4 shrink-0 opacity-80" />
+                  <span>In den Posteingang</span>
+                </button>
+              )
+            ) : (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onArchive(message.id);
+                  setMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
+              >
+                <Archive className="h-4 w-4 shrink-0 opacity-80" />
+                <span>Archivieren</span>
+              </button>
+            )}
+            {message.folder === 'inbox' && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onMoveCategory(message.id, message.category);
+                  setMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
+              >
+                <ArrowLeftRight className="h-4 w-4 shrink-0 opacity-80" />
+                <span>
+                  Nach {message.category === 'relevant' ? 'Sonstiges' : 'Relevant'} verschieben
+                </span>
+              </button>
+            )}
+            {message.folder !== 'spam' && onMoveToFolder && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onMoveToFolder(message.id, 'spam', 'Spam');
+                  setMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
+              >
+                <ShieldAlert className="h-4 w-4 shrink-0 opacity-80" />
+                <span>Als Spam melden</span>
+              </button>
+            )}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onDelete(message.id);
+                setMenuOpen(false);
+              }}
+              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
+            >
+              <Trash2 className="h-4 w-4 shrink-0" />
+              <span>{message.folder === 'trash' ? 'Endgültig löschen' : 'In Papierkorb'}</span>
+            </button>
+
+            {/* Message actions */}
+            <div className="my-1.5 border-t border-[var(--md-outline)]" />
+            <div className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]">
+              Nachricht
+            </div>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onToggleCheck(message.id);
+                setMenuOpen(false);
+              }}
+              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
+            >
+              <CheckSquare className="h-4 w-4 shrink-0 opacity-80" />
+              <span>{isChecked ? 'Auswahl aufheben' : 'Auswählen'}</span>
+            </button>
+            {onReply && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onReply(message, 'reply');
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
+                >
+                  <Reply className="h-4 w-4 shrink-0 opacity-80" />
+                  <span>Antworten</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onReply(message, 'forward');
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
+                >
+                  <Forward className="h-4 w-4 shrink-0 opacity-80" />
+                  <span>Weiterleiten</span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onToggleRead(message.id);
+                setMenuOpen(false);
+              }}
+              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
+            >
+              {message.isRead ? (
+                <MailOpen className="h-4 w-4 shrink-0 opacity-80" />
+              ) : (
+                <MailCheck className="h-4 w-4 shrink-0 opacity-80" />
+              )}
+              <span>{message.isRead ? 'Als ungelesen markieren' : 'Als gelesen markieren'}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onToggleStar(message.id);
+                setMenuOpen(false);
+              }}
+              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
+            >
+              <Star className={`h-4 w-4 shrink-0 ${message.isStarred ? 'fill-amber-500 text-amber-500' : 'opacity-80'}`} />
+              <span>{message.isStarred ? 'Stern entfernen' : 'Stern setzen'}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onSnooze(message.id);
+                setMenuOpen(false);
+              }}
+              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors"
+            >
+              <Clock className="h-4 w-4 shrink-0 opacity-80" />
+              <span>Auf morgen zurückstellen</span>
+            </button>
+
+            {/* Sender rules */}
+            <div className="my-1.5 border-t border-[var(--md-outline)]" />
+            <div className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]">
+              Absender-Regel
             </div>
             {(
               [
@@ -754,6 +972,7 @@ export const MailRow: React.FC<MailRowProps> = React.memo(({
               <button
                 key={opt.disp}
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   onSetSenderDisposition(message.fromEmail, message.fromName, opt.disp);
                   setMenuOpen(false);

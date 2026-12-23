@@ -14,6 +14,7 @@ import {
   EyeOff,
   FileDown,
   FileText,
+  FolderInput,
   Forward,
   Link2,
   Loader2,
@@ -93,6 +94,7 @@ interface ReadingPaneProps {
   onTrustImageSender?: (email: string) => void;
   onUnsubscribe?: (msg: MailMessage) => void;
   onRsvpReply?: (subject: string, body: string) => void;
+  onOpenMoveModal?: () => void;
 }
 
 const SAFE_INLINE_IMAGE_MIME = /^image\/(?:png|jpeg|jpg|gif|webp)$/i;
@@ -439,6 +441,7 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   onTrustImageSender,
   onUnsubscribe,
   onRsvpReply,
+  onOpenMoveModal,
 }) => {
   const [replyText, setReplyText] = useState('');
   const [showThread, setShowThread] = useState(false);
@@ -642,6 +645,7 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
   useBackLayer(pendingExternalLink !== null, () => setPendingExternalLink(null));
   useBackLayer(showHeadersModal, () => setShowHeadersModal(false));
   useBackLayer(showUnsubscribeConfirm, () => setShowUnsubscribeConfirm(false));
+  useBackLayer(showScoreDetail, () => setShowScoreDetail(false));
 
   const renderedHtmlDoc = useMemo(() => {
     if (!message?.bodyHtml) return null;
@@ -847,6 +851,17 @@ export const ReadingPane: React.FC<ReadingPaneProps> = ({
           >
             <Trash2 className="h-5 w-5" />
           </button>
+          {onOpenMoveModal && (
+            <button
+              type="button"
+              onClick={onOpenMoveModal}
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] hover:text-[var(--md-primary)] cursor-pointer"
+              title="Verschieben nach …"
+              aria-label="Verschieben nach …"
+            >
+              <FolderInput className="h-5 w-5" />
+            </button>
+          )}
         </div>
 
         {/* Sender & category management menu */}

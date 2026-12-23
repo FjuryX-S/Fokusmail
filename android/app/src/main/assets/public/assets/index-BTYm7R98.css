@@ -127,6 +127,7 @@
     --font-weight-bold: 700;
     --tracking-tight: -.025em;
     --tracking-normal: 0em;
+    --tracking-wide: .025em;
     --leading-tight: 1.25;
     --leading-snug: 1.375;
     --leading-relaxed: 1.625;
@@ -448,6 +449,10 @@
     inset: 0;
   }
 
+  .inset-x-0 {
+    inset-inline: 0;
+  }
+
   .-top-0\.5 {
     top: calc(var(--spacing) * -.5);
   }
@@ -468,10 +473,6 @@
     top: calc(var(--spacing) * 8);
   }
 
-  .top-10 {
-    top: calc(var(--spacing) * 10);
-  }
-
   .top-full {
     top: 100%;
   }
@@ -486,10 +487,6 @@
 
   .right-2\.5 {
     right: calc(var(--spacing) * 2.5);
-  }
-
-  .right-3 {
-    right: calc(var(--spacing) * 3);
   }
 
   .right-4 {
@@ -696,6 +693,10 @@
 
   .my-1 {
     margin-block: var(--spacing);
+  }
+
+  .my-1\.5 {
+    margin-block: calc(var(--spacing) * 1.5);
   }
 
   .-mt-2 {
@@ -977,6 +978,10 @@
 
   .max-h-\[55dvh\] {
     max-height: 55dvh;
+  }
+
+  .max-h-\[82vh\] {
+    max-height: 82vh;
   }
 
   .max-h-\[85dvh\] {
@@ -1553,6 +1558,11 @@
     border-top-right-radius: var(--radius-3xl);
   }
 
+  .rounded-t-\[28px\] {
+    border-top-left-radius: 28px;
+    border-top-right-radius: 28px;
+  }
+
   .border {
     border-style: var(--tw-border-style);
     border-width: 1px;
@@ -1685,8 +1695,14 @@
     background-color: var(--md-primary);
   }
 
-  .bg-\[var\(--md-primary-container\)\] {
+  .bg-\[var\(--md-primary-container\)\], .bg-\[var\(--md-primary-container\)\]\/50 {
     background-color: var(--md-primary-container);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-\[var\(--md-primary-container\)\]\/50 {
+      background-color: color-mix(in oklab, var(--md-primary-container) 50%, transparent);
+    }
   }
 
   .bg-\[var\(--md-selected-row\)\] {
@@ -1769,6 +1785,16 @@
 
   .bg-amber-700 {
     background-color: var(--color-amber-700);
+  }
+
+  .bg-black\/30 {
+    background-color: #0000004d;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-black\/30 {
+      background-color: color-mix(in oklab, var(--color-black) 30%, transparent);
+    }
   }
 
   .bg-black\/40 {
@@ -1857,6 +1883,10 @@
 
   .object-contain {
     object-fit: contain;
+  }
+
+  .p-0 {
+    padding: 0;
   }
 
   .p-0\.5 {
@@ -2265,6 +2295,11 @@
     letter-spacing: var(--tracking-tight);
   }
 
+  .tracking-wide {
+    --tw-tracking: var(--tracking-wide);
+    letter-spacing: var(--tracking-wide);
+  }
+
   .break-words {
     overflow-wrap: break-word;
   }
@@ -2409,6 +2444,10 @@
 
   .text-white {
     color: var(--color-white);
+  }
+
+  .uppercase {
+    text-transform: uppercase;
   }
 
   .italic {
@@ -2621,8 +2660,14 @@
   }
 
   @media (hover: hover) {
-    .hover\:bg-\[var\(--md-primary-container\)\]:hover {
+    .hover\:bg-\[var\(--md-primary-container\)\]:hover, .hover\:bg-\[var\(--md-primary-container\)\]\/60:hover {
       background-color: var(--md-primary-container);
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-\[var\(--md-primary-container\)\]\/60:hover {
+        background-color: color-mix(in oklab, var(--md-primary-container) 60%, transparent);
+      }
     }
 
     .hover\:bg-\[var\(--md-primary-hover\)\]:hover {
@@ -2831,6 +2876,26 @@
   }
 
   @media (min-width: 40rem) {
+    .sm\:absolute {
+      position: absolute;
+    }
+
+    .sm\:inset-x-auto {
+      inset-inline: auto;
+    }
+
+    .sm\:top-10 {
+      top: calc(var(--spacing) * 10);
+    }
+
+    .sm\:right-3 {
+      right: calc(var(--spacing) * 3);
+    }
+
+    .sm\:bottom-auto {
+      bottom: auto;
+    }
+
     .sm\:col-span-2 {
       grid-column: span 2 / span 2;
     }
@@ -2863,8 +2928,16 @@
       max-height: 90dvh;
     }
 
+    .sm\:max-h-\[460px\] {
+      max-height: 460px;
+    }
+
     .sm\:min-h-\[240px\] {
       min-height: 240px;
+    }
+
+    .sm\:w-72 {
+      width: calc(var(--spacing) * 72);
     }
 
     .sm\:max-w-2xl {
@@ -2903,8 +2976,20 @@
       gap: var(--spacing);
     }
 
+    .sm\:rounded-2xl {
+      border-radius: var(--radius-2xl);
+    }
+
     .sm\:rounded-3xl {
       border-radius: var(--radius-3xl);
+    }
+
+    .sm\:rounded-\[28px\] {
+      border-radius: 28px;
+    }
+
+    .sm\:bg-transparent {
+      background-color: #0000;
     }
 
     .sm\:p-4 {

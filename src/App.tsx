@@ -8,6 +8,7 @@ import {
   FileEdit,
   Filter,
   Folder,
+  FolderInput,
   FolderOpen,
   Inbox,
   LayoutList,
@@ -100,7 +101,13 @@ import {newFolderPath, serverFolderFor} from './lib/serverFolders';
 import {simplifyStoredViews, viewsWithContent} from './lib/filterViews';
 import {createMailbox} from './lib/imapClient';
 import type {CreateFolderResult} from './components/NewFolderForm';
-import {applyBulkAction, restoreMessages, type BulkAction} from './lib/bulkActions';
+import {
+  applyBulkAction,
+  applyBulkMove,
+  restoreMessages,
+  type BulkAction,
+  type MoveDialogTarget,
+} from './lib/bulkActions';
 import {countMovedMessages, deriveSenderRules} from './lib/learnedFilters';
 import {shouldRelockAfterBackground} from './lib/appLock';
 import {buildReplyThreadingHeaders, parseMailtoUrl} from './lib/mailStandards';
@@ -112,6 +119,7 @@ import {
 } from './lib/outbox';
 import {AppLockOverlay} from './components/AppLockOverlay';
 import {KeyboardShortcutsModal} from './components/KeyboardShortcutsModal';
+import {MoveToFolderModal} from './components/MoveToFolderModal';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {PermissionsModal} from './components/PermissionsModal';
 import {PWAInstallButton} from './components/PWAInstallButton';
@@ -358,6 +366,7 @@ export default function App() {
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
   const [appLocked, setAppLocked] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [moveDialogIds, setMoveDialogIds] = useState<string[] | null>(null);
   const outboxRef = useRef<OutboxItem[]>([]);
   const outboxFlushRef = useRef(false);
   const hiddenAtRef = useRef<number | null>(null);
@@ -1015,8 +1024,14 @@ export default function App() {
 
         if (!useSearchMode) {
           if (activeMailbox) {
-            if (!messageBelongsToMailbox(m.id, activeMailbox.accountId, activeMailbox.path)) {
-              return false;
+            if (m.accountId !== activeMailbox.accountId) return false;
+            if (m.moveTo) {
+              if (m.moveTo.path !== activeMailbox.path) return false;
+            } else {
+              if (!messageBelongsToMailbox(m.id, activeMailbox.accountId, activeMailbox.path)) {
+                return false;
+              }
+              if (m.folder === 'trash' || m.folder === 'spam') return false;
             }
           } else if (activeFolder === 'inbox') {
             if (activeView === 'snoozed') {
@@ -1026,7 +1041,7 @@ export default function App() {
             } else if (activeView === 'starred') {
               if (!m.isStarred || m.folder === 'trash') return false;
             } else {
-              if (m.folder !== 'inbox' || m.snoozedUntil) return false;
+              if (m.folder !== 'inbox' || m.snoozedUntil || m.moveTo) return false;
               switch (activeView) {
                 case 'relevant':
                   if (settings.focusedInboxEnabled && m.category !== 'relevant') return false;
@@ -1291,11 +1306,11 @@ export default function App() {
       setMessages((prev) =>
         prev.map((m) =>
           m.id === id
-            ? {...m, folder, snoozedUntil: undefined}
+            ? {...m, folder, moveTo: undefined, snoozedUntil: undefined}
             : m
         )
       );
-      if (selectedMailId === id && activeFolder !== folder) {
+      if (selectedMailId === id && (activeMailbox || activeFolder !== folder)) {
         setSelectedMailId(null);
       }
       if (folder === 'spam') {
@@ -1313,7 +1328,12 @@ export default function App() {
           setMessages((prev) =>
             prev.map((m) =>
               m.id === id
-                ? {...m, folder: prevMsg.folder, snoozedUntil: prevMsg.snoozedUntil}
+                ? {
+                    ...m,
+                    folder: prevMsg.folder,
+                    moveTo: prevMsg.moveTo,
+                    snoozedUntil: prevMsg.snoozedUntil,
+                  }
                 : m
             )
           );
@@ -1321,7 +1341,7 @@ export default function App() {
         },
       });
     },
-    [messages, selectedMailId, activeFolder, recordBehaviorAndSuggest, showToast]
+    [messages, selectedMailId, activeFolder, activeMailbox, recordBehaviorAndSuggest, showToast]
   );
 
   const handleArchive = useCallback(
@@ -1329,7 +1349,9 @@ export default function App() {
       const prevMsg = messages.find((m) => m.id === id);
       if (!prevMsg) return;
       setMessages((prev) =>
-        prev.map((m) => (m.id === id ? {...m, folder: 'archive', snoozedUntil: undefined} : m))
+        prev.map((m) =>
+          m.id === id ? {...m, folder: 'archive', moveTo: undefined, snoozedUntil: undefined} : m
+        )
       );
       if (selectedMailId === id) setSelectedMailId(null);
       recordBehaviorAndSuggest(prevMsg.fromEmail, prevMsg.fromName, (p) => ({
@@ -1341,7 +1363,9 @@ export default function App() {
         actionLabel: 'Rückgängig',
         onAction: () => {
           setMessages((prev) =>
-            prev.map((m) => (m.id === id ? {...m, folder: prevMsg.folder} : m))
+            prev.map((m) =>
+              m.id === id ? {...m, folder: prevMsg.folder, moveTo: prevMsg.moveTo} : m
+            )
           );
           setToast(null);
         },
@@ -1363,7 +1387,9 @@ export default function App() {
         return;
       }
       setMessages((prev) =>
-        prev.map((m) => (m.id === id ? {...m, folder: 'trash', snoozedUntil: undefined} : m))
+        prev.map((m) =>
+          m.id === id ? {...m, folder: 'trash', moveTo: undefined, snoozedUntil: undefined} : m
+        )
       );
       if (selectedMailId === id) setSelectedMailId(null);
       if (!prevMsg.isRead && prevMsg.folder === 'inbox') {
@@ -1377,7 +1403,9 @@ export default function App() {
         actionLabel: 'Rückgängig',
         onAction: () => {
           setMessages((prev) =>
-            prev.map((m) => (m.id === id ? {...m, folder: prevMsg.folder} : m))
+            prev.map((m) =>
+              m.id === id ? {...m, folder: prevMsg.folder, moveTo: prevMsg.moveTo} : m
+            )
           );
           setToast(null);
         },
@@ -1389,7 +1417,9 @@ export default function App() {
   const handleRestore = useCallback(
     (id: string) => {
       setMessages((prev) =>
-        prev.map((m) => (m.id === id ? {...m, folder: 'inbox', snoozedUntil: undefined} : m))
+        prev.map((m) =>
+          m.id === id ? {...m, folder: 'inbox', moveTo: undefined, snoozedUntil: undefined} : m
+        )
       );
       showToast({title: 'Zurück im Posteingang'});
     },
@@ -1660,6 +1690,79 @@ export default function App() {
     clearSelection();
     showToast({title: `${ids.size} Nachrichten endgültig gelöscht`});
   };
+
+  const handleMoveMessagesToTarget = useCallback(
+    (idsList: string[], target: MoveDialogTarget) => {
+      if (idsList.length === 0) return;
+      const idSet = new Set(idsList);
+      const before = messages.filter((m) => idSet.has(m.id));
+      if (before.length === 0) return;
+      setMessages((prev) => applyBulkMove(prev, idSet, target));
+      if (selectedMailId && idSet.has(selectedMailId)) {
+        const stillInMailbox =
+          activeMailbox &&
+          target.kind === 'mailbox' &&
+          target.path === activeMailbox.path;
+        const stillInFolder =
+          !activeMailbox &&
+          target.kind === 'folder' &&
+          target.folder === activeFolder;
+        if (!stillInMailbox && !stillInFolder) {
+          setSelectedMailId(null);
+        }
+      }
+      if (target.kind === 'folder' && target.folder === 'spam') {
+        for (const msg of before) {
+          recordBehaviorAndSuggest(msg.fromEmail, msg.fromName, (p) => ({
+            ...p,
+            spamCount: p.spamCount + 1,
+          }));
+        }
+      }
+      clearSelection();
+      showToast({
+        title:
+          before.length === 1
+            ? `In „${target.label}“ verschoben`
+            : `${before.length} Nachrichten nach „${target.label}“ verschoben`,
+        actionLabel: 'Rückgängig',
+        onAction: () => {
+          setMessages((prev) => restoreMessages(prev, before));
+          setToast(null);
+        },
+      });
+    },
+    [messages, selectedMailId, activeFolder, activeMailbox, recordBehaviorAndSuggest, showToast]
+  );
+
+  const openMoveDialogForIds = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setMoveDialogIds(ids);
+  }, []);
+
+  const moveDialogMeta = useMemo(() => {
+    if (!moveDialogIds || moveDialogIds.length === 0) return null;
+    const idSet = new Set(moveDialogIds);
+    const items = messages.filter((m) => idSet.has(m.id));
+    if (items.length === 0) return null;
+    const accountIds = new Set(items.map((m) => m.accountId));
+    const singleAccountId = accountIds.size === 1 ? items[0].accountId : null;
+    const customMailboxes = singleAccountId
+      ? getNavCustomMailboxes(accountMap.get(singleAccountId)?.mailboxes)
+      : [];
+    const single = items.length === 1 ? items[0] : null;
+    return {
+      ids: items.map((m) => m.id),
+      title: single
+        ? single.subject || single.fromEmail
+        : `${items.length} Nachrichten ausgewählt`,
+      currentFolder: single?.folder,
+      currentMailboxPath: single?.moveTo?.path ?? activeMailbox?.path,
+      currentCategory: single?.category,
+      customMailboxes,
+      multiAccountSelected: accountIds.size > 1,
+    };
+  }, [moveDialogIds, messages, accountMap, activeMailbox]);
 
   const openCompose = useCallback(
     (draft?: Partial<ComposeDraft>) => {
@@ -4112,9 +4215,13 @@ export default function App() {
       for (const box of g.mailboxes) {
         let unread = 0;
         for (const m of messages) {
-          if (!m.isRead && messageBelongsToMailbox(m.id, g.account.id, box.path)) {
-            unread += 1;
-          }
+          if (m.isRead || m.accountId !== g.account.id) continue;
+          const matches = m.moveTo
+            ? m.moveTo.path === box.path
+            : messageBelongsToMailbox(m.id, g.account.id, box.path) &&
+              m.folder !== 'trash' &&
+              m.folder !== 'spam';
+          if (matches) unread += 1;
         }
         if (unread > 0) map.set(`${g.account.id}::${box.path}`, unread);
       }
@@ -4201,6 +4308,7 @@ export default function App() {
   // System back gesture / back button: close the topmost layer instead of leaving the app.
   // Layers close in the reverse order of opening. With nothing open, back exits as usual.
   useBackLayer(composeOpen, () => setComposeOpen(false));
+  useBackLayer(shortcutsOpen, () => setShortcutsOpen(false));
   useBackLayer(permissionsModalOpen, () => setPermissionsModalOpen(false));
   useBackLayer(mobileDrawerOpen, () => setMobileDrawerOpen(false));
   useBackLayer(filterPanelOpen, () => setFilterPanelOpen(false));
@@ -4849,13 +4957,18 @@ export default function App() {
                         {label: 'Ungelesen', Icon: Mail, run: () => handleBulkAction('unread')},
                         {label: 'Stern', Icon: Star, run: () => handleBulkAction('star')},
                         {label: 'Stern weg', Icon: StarOff, run: () => handleBulkAction('unstar')},
-                        activeFolder === 'trash' || activeFolder === 'spam' || activeFolder === 'archive'
+                        {
+                          label: 'Verschieben',
+                          Icon: FolderInput,
+                          run: () => openMoveDialogForIds(Array.from(selectedIds)),
+                        },
+                        activeFolder === 'trash' || activeFolder === 'spam' || activeFolder === 'archive' || activeMailbox
                           ? {label: 'Posteingang', Icon: Inbox, run: () => handleBulkAction('inbox')}
                           : {label: 'Archiv', Icon: Archive, run: () => handleBulkAction('archive')},
                         activeFolder === 'spam'
                           ? null
                           : {label: 'Spam', Icon: ShieldAlert, run: () => handleBulkAction('spam')},
-                        activeFolder === 'inbox'
+                        activeFolder === 'inbox' && !activeMailbox
                           ? {
                               label: primaryActiveCat === 'relevant' ? 'Sonstiges' : 'Relevant',
                               Icon: ArrowLeftRight,
@@ -5509,6 +5622,9 @@ export default function App() {
                             onArchive={handleArchive}
                             onDelete={handleDelete}
                             onMoveCategory={handleRowMoveCategory}
+                            onMoveToFolder={handleMoveToFolder}
+                            onOpenMoveModal={(m) => openMoveDialogForIds([m.id])}
+                            onReply={(m, mode) => openInteractiveReply(m, mode)}
                             onSnooze={handleRowSnooze}
                             onSetSenderDisposition={handleSetSenderDisposition}
                           />
@@ -5597,6 +5713,11 @@ export default function App() {
                 if (!selectedMessage) return;
                 openInteractiveReply(selectedMessage, mode);
               }}
+              onOpenMoveModal={
+                selectedMessage
+                  ? () => openMoveDialogForIds([selectedMessage.id])
+                  : undefined
+              }
               onQuickReply={handleQuickReply}
               onLoadFullMessage={() => void handleLoadFullMessage()}
               onDownloadAttachment={(att) => void handleDownloadAttachment(att)}
@@ -5870,6 +5991,22 @@ export default function App() {
       <KeyboardShortcutsModal
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
+      />
+
+      <MoveToFolderModal
+        open={Boolean(moveDialogMeta)}
+        title={moveDialogMeta?.title ?? ''}
+        currentFolder={moveDialogMeta?.currentFolder}
+        currentMailboxPath={moveDialogMeta?.currentMailboxPath}
+        currentCategory={moveDialogMeta?.currentCategory}
+        customMailboxes={moveDialogMeta?.customMailboxes ?? []}
+        multiAccountSelected={moveDialogMeta?.multiAccountSelected}
+        onClose={() => setMoveDialogIds(null)}
+        onSelectTarget={(target) => {
+          if (moveDialogMeta) {
+            handleMoveMessagesToTarget(moveDialogMeta.ids, target);
+          }
+        }}
       />
 
       {appLocked &&

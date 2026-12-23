@@ -12294,7 +12294,7 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
 	return Component;
 }
 // node_modules/lucide-react/dist/esm/icons/archive.mjs
-var __iconData$89 = {
+var __iconData$91 = {
 	name: "archive",
 	size: 24,
 	node: [
@@ -12316,10 +12316,10 @@ var __iconData$89 = {
 		}]
 	]
 };
-__iconData$89.node;
-var Archive = createLucideIcon(__iconData$89);
+__iconData$91.node;
+var Archive = createLucideIcon(__iconData$91);
 // node_modules/lucide-react/dist/esm/icons/arrow-down.mjs
-var __iconData$88 = {
+var __iconData$90 = {
 	name: "arrow-down",
 	size: 24,
 	node: [["path", {
@@ -12330,10 +12330,10 @@ var __iconData$88 = {
 		key: "1idqje"
 	}]]
 };
-__iconData$88.node;
-var ArrowDown = createLucideIcon(__iconData$88);
+__iconData$90.node;
+var ArrowDown = createLucideIcon(__iconData$90);
 // node_modules/lucide-react/dist/esm/icons/arrow-left-right.mjs
-var __iconData$87 = {
+var __iconData$89 = {
 	name: "arrow-left-right",
 	size: 24,
 	node: [
@@ -12355,10 +12355,10 @@ var __iconData$87 = {
 		}]
 	]
 };
-__iconData$87.node;
-var ArrowLeftRight = createLucideIcon(__iconData$87);
+__iconData$89.node;
+var ArrowLeftRight = createLucideIcon(__iconData$89);
 // node_modules/lucide-react/dist/esm/icons/arrow-left.mjs
-var __iconData$86 = {
+var __iconData$88 = {
 	name: "arrow-left",
 	size: 24,
 	node: [["path", {
@@ -12369,10 +12369,10 @@ var __iconData$86 = {
 		key: "x3x0zl"
 	}]]
 };
-__iconData$86.node;
-var ArrowLeft = createLucideIcon(__iconData$86);
+__iconData$88.node;
+var ArrowLeft = createLucideIcon(__iconData$88);
 // node_modules/lucide-react/dist/esm/icons/arrow-up.mjs
-var __iconData$85 = {
+var __iconData$87 = {
 	name: "arrow-up",
 	size: 24,
 	node: [["path", {
@@ -12383,10 +12383,10 @@ var __iconData$85 = {
 		key: "x0mq9r"
 	}]]
 };
-__iconData$85.node;
-var ArrowUp = createLucideIcon(__iconData$85);
+__iconData$87.node;
+var ArrowUp = createLucideIcon(__iconData$87);
 // node_modules/lucide-react/dist/esm/icons/battery-charging.mjs
-var __iconData$84 = {
+var __iconData$86 = {
 	name: "battery-charging",
 	size: 24,
 	node: [
@@ -12408,10 +12408,10 @@ var __iconData$84 = {
 		}]
 	]
 };
-__iconData$84.node;
-var BatteryCharging = createLucideIcon(__iconData$84);
+__iconData$86.node;
+var BatteryCharging = createLucideIcon(__iconData$86);
 // node_modules/lucide-react/dist/esm/icons/bell-ring.mjs
-var __iconData$83 = {
+var __iconData$85 = {
 	name: "bell-ring",
 	size: 24,
 	node: [
@@ -12433,10 +12433,10 @@ var __iconData$83 = {
 		}]
 	]
 };
-__iconData$83.node;
-var BellRing = createLucideIcon(__iconData$83);
+__iconData$85.node;
+var BellRing = createLucideIcon(__iconData$85);
 // node_modules/lucide-react/dist/esm/icons/bell.mjs
-var __iconData$82 = {
+var __iconData$84 = {
 	name: "bell",
 	size: 24,
 	node: [["path", {
@@ -12447,10 +12447,10 @@ var __iconData$82 = {
 		key: "11g9vi"
 	}]]
 };
-__iconData$82.node;
-var Bell = createLucideIcon(__iconData$82);
+__iconData$84.node;
+var Bell = createLucideIcon(__iconData$84);
 // node_modules/lucide-react/dist/esm/icons/calendar.mjs
-var __iconData$81 = {
+var __iconData$83 = {
 	name: "calendar",
 	size: 24,
 	node: [
@@ -12476,10 +12476,10 @@ var __iconData$81 = {
 		}]
 	]
 };
-__iconData$81.node;
-var Calendar = createLucideIcon(__iconData$81);
+__iconData$83.node;
+var Calendar = createLucideIcon(__iconData$83);
 // node_modules/lucide-react/dist/esm/icons/check-check.mjs
-var __iconData$80 = {
+var __iconData$82 = {
 	name: "check-check",
 	size: 24,
 	node: [["path", {
@@ -12490,10 +12490,10 @@ var __iconData$80 = {
 		key: "ke71qq"
 	}]]
 };
-__iconData$80.node;
-var CheckCheck = createLucideIcon(__iconData$80);
+__iconData$82.node;
+var CheckCheck = createLucideIcon(__iconData$82);
 // node_modules/lucide-react/dist/esm/icons/check.mjs
-var __iconData$79 = {
+var __iconData$81 = {
 	name: "check",
 	size: 24,
 	node: [["path", {
@@ -12501,10 +12501,10 @@ var __iconData$79 = {
 		key: "1gmf2c"
 	}]]
 };
-__iconData$79.node;
-var Check = createLucideIcon(__iconData$79);
+__iconData$81.node;
+var Check = createLucideIcon(__iconData$81);
 // node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
-var __iconData$78 = {
+var __iconData$80 = {
 	name: "chevron-down",
 	size: 24,
 	node: [["path", {
@@ -12512,10 +12512,10 @@ var __iconData$78 = {
 		key: "qrunsl"
 	}]]
 };
-__iconData$78.node;
-var ChevronDown = createLucideIcon(__iconData$78);
+__iconData$80.node;
+var ChevronDown = createLucideIcon(__iconData$80);
 // node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
-var __iconData$77 = {
+var __iconData$79 = {
 	name: "chevron-right",
 	size: 24,
 	node: [["path", {
@@ -12523,10 +12523,10 @@ var __iconData$77 = {
 		key: "mthhwq"
 	}]]
 };
-__iconData$77.node;
-var ChevronRight = createLucideIcon(__iconData$77);
+__iconData$79.node;
+var ChevronRight = createLucideIcon(__iconData$79);
 // node_modules/lucide-react/dist/esm/icons/chevron-up.mjs
-var __iconData$76 = {
+var __iconData$78 = {
 	name: "chevron-up",
 	size: 24,
 	node: [["path", {
@@ -12534,10 +12534,10 @@ var __iconData$76 = {
 		key: "153udz"
 	}]]
 };
-__iconData$76.node;
-var ChevronUp = createLucideIcon(__iconData$76);
+__iconData$78.node;
+var ChevronUp = createLucideIcon(__iconData$78);
 // node_modules/lucide-react/dist/esm/icons/circle-check.mjs
-var __iconData$75 = {
+var __iconData$77 = {
 	name: "circle-check",
 	size: 24,
 	node: [["circle", {
@@ -12551,10 +12551,10 @@ var __iconData$75 = {
 	}]],
 	aliases: ["check-circle-2"]
 };
-__iconData$75.node;
-var CircleCheck = createLucideIcon(__iconData$75);
+__iconData$77.node;
+var CircleCheck = createLucideIcon(__iconData$77);
 // node_modules/lucide-react/dist/esm/icons/circle-exclamation-point.mjs
-var __iconData$74 = {
+var __iconData$76 = {
 	name: "circle-exclamation-point",
 	size: 24,
 	node: [
@@ -12581,10 +12581,10 @@ var __iconData$74 = {
 	],
 	aliases: ["alert-circle", "circle-alert"]
 };
-__iconData$74.node;
-var CircleExclamationPoint = createLucideIcon(__iconData$74);
+__iconData$76.node;
+var CircleExclamationPoint = createLucideIcon(__iconData$76);
 // node_modules/lucide-react/dist/esm/icons/clock.mjs
-var __iconData$73 = {
+var __iconData$75 = {
 	name: "clock",
 	size: 24,
 	node: [["circle", {
@@ -12597,10 +12597,10 @@ var __iconData$73 = {
 		key: "mmk7yg"
 	}]]
 };
-__iconData$73.node;
-var Clock = createLucideIcon(__iconData$73);
+__iconData$75.node;
+var Clock = createLucideIcon(__iconData$75);
 // node_modules/lucide-react/dist/esm/icons/code-xml.mjs
-var __iconData$72 = {
+var __iconData$74 = {
 	name: "code-xml",
 	size: 24,
 	node: [
@@ -12619,10 +12619,10 @@ var __iconData$72 = {
 	],
 	aliases: ["code-2"]
 };
-__iconData$72.node;
-var CodeXml = createLucideIcon(__iconData$72);
+__iconData$74.node;
+var CodeXml = createLucideIcon(__iconData$74);
 // node_modules/lucide-react/dist/esm/icons/copy.mjs
-var __iconData$71 = {
+var __iconData$73 = {
 	name: "copy",
 	size: 24,
 	node: [["rect", {
@@ -12638,10 +12638,10 @@ var __iconData$71 = {
 		key: "zix9uf"
 	}]]
 };
-__iconData$71.node;
-var Copy = createLucideIcon(__iconData$71);
+__iconData$73.node;
+var Copy = createLucideIcon(__iconData$73);
 // node_modules/lucide-react/dist/esm/icons/delete.mjs
-var __iconData$70 = {
+var __iconData$72 = {
 	name: "delete",
 	size: 24,
 	node: [
@@ -12659,10 +12659,10 @@ var __iconData$70 = {
 		}]
 	]
 };
-__iconData$70.node;
-var Delete = createLucideIcon(__iconData$70);
+__iconData$72.node;
+var Delete = createLucideIcon(__iconData$72);
 // node_modules/lucide-react/dist/esm/icons/download.mjs
-var __iconData$69 = {
+var __iconData$71 = {
 	name: "download",
 	size: 24,
 	node: [
@@ -12680,10 +12680,10 @@ var __iconData$69 = {
 		}]
 	]
 };
-__iconData$69.node;
-var Download = createLucideIcon(__iconData$69);
+__iconData$71.node;
+var Download = createLucideIcon(__iconData$71);
 // node_modules/lucide-react/dist/esm/icons/ellipsis-vertical.mjs
-var __iconData$68 = {
+var __iconData$70 = {
 	name: "ellipsis-vertical",
 	size: 24,
 	node: [
@@ -12708,10 +12708,10 @@ var __iconData$68 = {
 	],
 	aliases: ["more-vertical"]
 };
-__iconData$68.node;
-var EllipsisVertical = createLucideIcon(__iconData$68);
+__iconData$70.node;
+var EllipsisVertical = createLucideIcon(__iconData$70);
 // node_modules/lucide-react/dist/esm/icons/external-link.mjs
-var __iconData$67 = {
+var __iconData$69 = {
 	name: "external-link",
 	size: 24,
 	node: [
@@ -12729,10 +12729,10 @@ var __iconData$67 = {
 		}]
 	]
 };
-__iconData$67.node;
-var ExternalLink = createLucideIcon(__iconData$67);
+__iconData$69.node;
+var ExternalLink = createLucideIcon(__iconData$69);
 // node_modules/lucide-react/dist/esm/icons/eye-off.mjs
-var __iconData$66 = {
+var __iconData$68 = {
 	name: "eye-off",
 	size: 24,
 	node: [
@@ -12754,10 +12754,10 @@ var __iconData$66 = {
 		}]
 	]
 };
-__iconData$66.node;
-var EyeOff = createLucideIcon(__iconData$66);
+__iconData$68.node;
+var EyeOff = createLucideIcon(__iconData$68);
 // node_modules/lucide-react/dist/esm/icons/eye.mjs
-var __iconData$65 = {
+var __iconData$67 = {
 	name: "eye",
 	size: 24,
 	node: [["path", {
@@ -12770,10 +12770,10 @@ var __iconData$65 = {
 		key: "1v7zrd"
 	}]]
 };
-__iconData$65.node;
-var Eye = createLucideIcon(__iconData$65);
+__iconData$67.node;
+var Eye = createLucideIcon(__iconData$67);
 // node_modules/lucide-react/dist/esm/icons/file-down.mjs
-var __iconData$64 = {
+var __iconData$66 = {
 	name: "file-down",
 	size: 24,
 	node: [
@@ -12795,10 +12795,10 @@ var __iconData$64 = {
 		}]
 	]
 };
-__iconData$64.node;
-var FileDown = createLucideIcon(__iconData$64);
+__iconData$66.node;
+var FileDown = createLucideIcon(__iconData$66);
 // node_modules/lucide-react/dist/esm/icons/file-pen.mjs
-var __iconData$63 = {
+var __iconData$65 = {
 	name: "file-pen",
 	size: 24,
 	node: [
@@ -12817,10 +12817,10 @@ var __iconData$63 = {
 	],
 	aliases: ["file-edit"]
 };
-__iconData$63.node;
-var FilePen = createLucideIcon(__iconData$63);
+__iconData$65.node;
+var FilePen = createLucideIcon(__iconData$65);
 // node_modules/lucide-react/dist/esm/icons/file-text.mjs
-var __iconData$62 = {
+var __iconData$64 = {
 	name: "file-text",
 	size: 24,
 	node: [
@@ -12846,10 +12846,10 @@ var __iconData$62 = {
 		}]
 	]
 };
-__iconData$62.node;
-var FileText = createLucideIcon(__iconData$62);
+__iconData$64.node;
+var FileText = createLucideIcon(__iconData$64);
 // node_modules/lucide-react/dist/esm/icons/fingerprint-pattern.mjs
-var __iconData$61 = {
+var __iconData$63 = {
 	name: "fingerprint-pattern",
 	size: 24,
 	node: [
@@ -12892,10 +12892,31 @@ var __iconData$61 = {
 	],
 	aliases: ["fingerprint"]
 };
-__iconData$61.node;
-var FingerprintPattern = createLucideIcon(__iconData$61);
+__iconData$63.node;
+var FingerprintPattern = createLucideIcon(__iconData$63);
+// node_modules/lucide-react/dist/esm/icons/folder-input.mjs
+var __iconData$62 = {
+	name: "folder-input",
+	size: 24,
+	node: [
+		["path", {
+			d: "M2 13h8",
+			key: "e3bqtz"
+		}],
+		["path", {
+			d: "M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1",
+			key: "fm4g5t"
+		}],
+		["path", {
+			d: "m7 16 3-3-3-3",
+			key: "x3q88a"
+		}]
+	]
+};
+__iconData$62.node;
+var FolderInput = createLucideIcon(__iconData$62);
 // node_modules/lucide-react/dist/esm/icons/folder-open.mjs
-var __iconData$60 = {
+var __iconData$61 = {
 	name: "folder-open",
 	size: 24,
 	node: [["path", {
@@ -12903,10 +12924,10 @@ var __iconData$60 = {
 		key: "usdka0"
 	}]]
 };
-__iconData$60.node;
-var FolderOpen = createLucideIcon(__iconData$60);
+__iconData$61.node;
+var FolderOpen = createLucideIcon(__iconData$61);
 // node_modules/lucide-react/dist/esm/icons/folder-plus.mjs
-var __iconData$59 = {
+var __iconData$60 = {
 	name: "folder-plus",
 	size: 24,
 	node: [
@@ -12924,10 +12945,10 @@ var __iconData$59 = {
 		}]
 	]
 };
-__iconData$59.node;
-var FolderPlus = createLucideIcon(__iconData$59);
+__iconData$60.node;
+var FolderPlus = createLucideIcon(__iconData$60);
 // node_modules/lucide-react/dist/esm/icons/folder.mjs
-var __iconData$58 = {
+var __iconData$59 = {
 	name: "folder",
 	size: 24,
 	node: [["path", {
@@ -12935,10 +12956,10 @@ var __iconData$58 = {
 		key: "1kt360"
 	}]]
 };
-__iconData$58.node;
-var Folder = createLucideIcon(__iconData$58);
+__iconData$59.node;
+var Folder = createLucideIcon(__iconData$59);
 // node_modules/lucide-react/dist/esm/icons/forward.mjs
-var __iconData$57 = {
+var __iconData$58 = {
 	name: "forward",
 	size: 24,
 	node: [["path", {
@@ -12949,10 +12970,10 @@ var __iconData$57 = {
 		key: "jmiej9"
 	}]]
 };
-__iconData$57.node;
-var Forward = createLucideIcon(__iconData$57);
+__iconData$58.node;
+var Forward = createLucideIcon(__iconData$58);
 // node_modules/lucide-react/dist/esm/icons/funnel.mjs
-var __iconData$56 = {
+var __iconData$57 = {
 	name: "funnel",
 	size: 24,
 	node: [["path", {
@@ -12961,10 +12982,10 @@ var __iconData$56 = {
 	}]],
 	aliases: ["filter"]
 };
-__iconData$56.node;
-var Funnel = createLucideIcon(__iconData$56);
+__iconData$57.node;
+var Funnel = createLucideIcon(__iconData$57);
 // node_modules/lucide-react/dist/esm/icons/inbox.mjs
-var __iconData$55 = {
+var __iconData$56 = {
 	name: "inbox",
 	size: 24,
 	node: [["polyline", {
@@ -12975,10 +12996,10 @@ var __iconData$55 = {
 		key: "1gpv7n"
 	}]]
 };
-__iconData$55.node;
-var Inbox = createLucideIcon(__iconData$55);
+__iconData$56.node;
+var Inbox = createLucideIcon(__iconData$56);
 // node_modules/lucide-react/dist/esm/icons/italic.mjs
-var __iconData$54 = {
+var __iconData$55 = {
 	name: "italic",
 	size: 24,
 	node: [
@@ -13005,10 +13026,10 @@ var __iconData$54 = {
 		}]
 	]
 };
-__iconData$54.node;
-var Italic = createLucideIcon(__iconData$54);
+__iconData$55.node;
+var Italic = createLucideIcon(__iconData$55);
 // node_modules/lucide-react/dist/esm/icons/key-round.mjs
-var __iconData$53 = {
+var __iconData$54 = {
 	name: "key-round",
 	size: 24,
 	node: [["path", {
@@ -13022,10 +13043,10 @@ var __iconData$53 = {
 		key: "w0ekpg"
 	}]]
 };
-__iconData$53.node;
-var KeyRound = createLucideIcon(__iconData$53);
+__iconData$54.node;
+var KeyRound = createLucideIcon(__iconData$54);
 // node_modules/lucide-react/dist/esm/icons/keyboard.mjs
-var __iconData$52 = {
+var __iconData$53 = {
 	name: "keyboard",
 	size: 24,
 	node: [
@@ -13071,10 +13092,10 @@ var __iconData$52 = {
 		}]
 	]
 };
-__iconData$52.node;
-var Keyboard = createLucideIcon(__iconData$52);
+__iconData$53.node;
+var Keyboard = createLucideIcon(__iconData$53);
 // node_modules/lucide-react/dist/esm/icons/laptop.mjs
-var __iconData$51 = {
+var __iconData$52 = {
 	name: "laptop",
 	size: 24,
 	node: [["path", {
@@ -13085,10 +13106,10 @@ var __iconData$51 = {
 		key: "14rxg9"
 	}]]
 };
-__iconData$51.node;
-var Laptop = createLucideIcon(__iconData$51);
+__iconData$52.node;
+var Laptop = createLucideIcon(__iconData$52);
 // node_modules/lucide-react/dist/esm/icons/layout-list.mjs
-var __iconData$50 = {
+var __iconData$51 = {
 	name: "layout-list",
 	size: 24,
 	node: [
@@ -13126,10 +13147,10 @@ var __iconData$50 = {
 		}]
 	]
 };
-__iconData$50.node;
-var LayoutList = createLucideIcon(__iconData$50);
+__iconData$51.node;
+var LayoutList = createLucideIcon(__iconData$51);
 // node_modules/lucide-react/dist/esm/icons/letter-b.mjs
-var __iconData$49 = {
+var __iconData$50 = {
 	name: "letter-b",
 	size: 24,
 	node: [["path", {
@@ -13138,10 +13159,10 @@ var __iconData$49 = {
 	}]],
 	aliases: ["bold"]
 };
-__iconData$49.node;
-var LetterB = createLucideIcon(__iconData$49);
+__iconData$50.node;
+var LetterB = createLucideIcon(__iconData$50);
 // node_modules/lucide-react/dist/esm/icons/link-horizontal.mjs
-var __iconData$48 = {
+var __iconData$49 = {
 	name: "link-horizontal",
 	size: 24,
 	node: [
@@ -13163,10 +13184,10 @@ var __iconData$48 = {
 	],
 	aliases: ["link-2"]
 };
-__iconData$48.node;
-var LinkHorizontal = createLucideIcon(__iconData$48);
+__iconData$49.node;
+var LinkHorizontal = createLucideIcon(__iconData$49);
 // node_modules/lucide-react/dist/esm/icons/list-ordered.mjs
-var __iconData$47 = {
+var __iconData$48 = {
 	name: "list-ordered",
 	size: 24,
 	node: [
@@ -13196,10 +13217,10 @@ var __iconData$47 = {
 		}]
 	]
 };
-__iconData$47.node;
-var ListOrdered = createLucideIcon(__iconData$47);
+__iconData$48.node;
+var ListOrdered = createLucideIcon(__iconData$48);
 // node_modules/lucide-react/dist/esm/icons/list.mjs
-var __iconData$46 = {
+var __iconData$47 = {
 	name: "list",
 	size: 24,
 	node: [
@@ -13229,10 +13250,10 @@ var __iconData$46 = {
 		}]
 	]
 };
-__iconData$46.node;
-var List = createLucideIcon(__iconData$46);
+__iconData$47.node;
+var List = createLucideIcon(__iconData$47);
 // node_modules/lucide-react/dist/esm/icons/loader-circle.mjs
-var __iconData$45 = {
+var __iconData$46 = {
 	name: "loader-circle",
 	size: 24,
 	node: [["path", {
@@ -13241,10 +13262,10 @@ var __iconData$45 = {
 	}]],
 	aliases: ["loader-2"]
 };
-__iconData$45.node;
-var LoaderCircle = createLucideIcon(__iconData$45);
+__iconData$46.node;
+var LoaderCircle = createLucideIcon(__iconData$46);
 // node_modules/lucide-react/dist/esm/icons/lock.mjs
-var __iconData$44 = {
+var __iconData$45 = {
 	name: "lock",
 	size: 24,
 	node: [["rect", {
@@ -13260,10 +13281,10 @@ var __iconData$44 = {
 		key: "fwvmzm"
 	}]]
 };
-__iconData$44.node;
-var Lock = createLucideIcon(__iconData$44);
+__iconData$45.node;
+var Lock = createLucideIcon(__iconData$45);
 // node_modules/lucide-react/dist/esm/icons/mail-check.mjs
-var __iconData$43 = {
+var __iconData$44 = {
 	name: "mail-check",
 	size: 24,
 	node: [
@@ -13281,10 +13302,10 @@ var __iconData$43 = {
 		}]
 	]
 };
-__iconData$43.node;
-var MailCheck = createLucideIcon(__iconData$43);
+__iconData$44.node;
+var MailCheck = createLucideIcon(__iconData$44);
 // node_modules/lucide-react/dist/esm/icons/mail-minus.mjs
-var __iconData$42 = {
+var __iconData$43 = {
 	name: "mail-minus",
 	size: 24,
 	node: [
@@ -13302,10 +13323,10 @@ var __iconData$42 = {
 		}]
 	]
 };
-__iconData$42.node;
-var MailMinus = createLucideIcon(__iconData$42);
+__iconData$43.node;
+var MailMinus = createLucideIcon(__iconData$43);
 // node_modules/lucide-react/dist/esm/icons/mail-open.mjs
-var __iconData$41 = {
+var __iconData$42 = {
 	name: "mail-open",
 	size: 24,
 	node: [["path", {
@@ -13316,10 +13337,10 @@ var __iconData$41 = {
 		key: "1qfld7"
 	}]]
 };
-__iconData$41.node;
-var MailOpen = createLucideIcon(__iconData$41);
+__iconData$42.node;
+var MailOpen = createLucideIcon(__iconData$42);
 // node_modules/lucide-react/dist/esm/icons/mail.mjs
-var __iconData$40 = {
+var __iconData$41 = {
 	name: "mail",
 	size: 24,
 	node: [["path", {
@@ -13334,10 +13355,10 @@ var __iconData$40 = {
 		key: "izxlao"
 	}]]
 };
-__iconData$40.node;
-var Mail = createLucideIcon(__iconData$40);
+__iconData$41.node;
+var Mail = createLucideIcon(__iconData$41);
 // node_modules/lucide-react/dist/esm/icons/maximize-2.mjs
-var __iconData$39 = {
+var __iconData$40 = {
 	name: "maximize-2",
 	size: 24,
 	node: [
@@ -13359,10 +13380,10 @@ var __iconData$39 = {
 		}]
 	]
 };
-__iconData$39.node;
-var Maximize2 = createLucideIcon(__iconData$39);
+__iconData$40.node;
+var Maximize2 = createLucideIcon(__iconData$40);
 // node_modules/lucide-react/dist/esm/icons/menu.mjs
-var __iconData$38 = {
+var __iconData$39 = {
 	name: "menu",
 	size: 24,
 	node: [
@@ -13380,10 +13401,10 @@ var __iconData$38 = {
 		}]
 	]
 };
-__iconData$38.node;
-var Menu = createLucideIcon(__iconData$38);
+__iconData$39.node;
+var Menu = createLucideIcon(__iconData$39);
 // node_modules/lucide-react/dist/esm/icons/moon.mjs
-var __iconData$37 = {
+var __iconData$38 = {
 	name: "moon",
 	size: 24,
 	node: [["path", {
@@ -13391,10 +13412,10 @@ var __iconData$37 = {
 		key: "kfwtm"
 	}]]
 };
-__iconData$37.node;
-var Moon = createLucideIcon(__iconData$37);
+__iconData$38.node;
+var Moon = createLucideIcon(__iconData$38);
 // node_modules/lucide-react/dist/esm/icons/palette.mjs
-var __iconData$36 = {
+var __iconData$37 = {
 	name: "palette",
 	size: 24,
 	node: [
@@ -13432,10 +13453,10 @@ var __iconData$36 = {
 		}]
 	]
 };
-__iconData$36.node;
-var Palette = createLucideIcon(__iconData$36);
+__iconData$37.node;
+var Palette = createLucideIcon(__iconData$37);
 // node_modules/lucide-react/dist/esm/icons/paperclip.mjs
-var __iconData$35 = {
+var __iconData$36 = {
 	name: "paperclip",
 	size: 24,
 	node: [["path", {
@@ -13443,10 +13464,10 @@ var __iconData$35 = {
 		key: "1miecu"
 	}]]
 };
-__iconData$35.node;
-var Paperclip = createLucideIcon(__iconData$35);
+__iconData$36.node;
+var Paperclip = createLucideIcon(__iconData$36);
 // node_modules/lucide-react/dist/esm/icons/play.mjs
-var __iconData$34 = {
+var __iconData$35 = {
 	name: "play",
 	size: 24,
 	node: [["path", {
@@ -13454,10 +13475,10 @@ var __iconData$34 = {
 		key: "10ikf1"
 	}]]
 };
-__iconData$34.node;
-var Play = createLucideIcon(__iconData$34);
+__iconData$35.node;
+var Play = createLucideIcon(__iconData$35);
 // node_modules/lucide-react/dist/esm/icons/plus.mjs
-var __iconData$33 = {
+var __iconData$34 = {
 	name: "plus",
 	size: 24,
 	node: [["path", {
@@ -13468,10 +13489,10 @@ var __iconData$33 = {
 		key: "s699le"
 	}]]
 };
-__iconData$33.node;
-var Plus = createLucideIcon(__iconData$33);
+__iconData$34.node;
+var Plus = createLucideIcon(__iconData$34);
 // node_modules/lucide-react/dist/esm/icons/printer.mjs
-var __iconData$32 = {
+var __iconData$33 = {
 	name: "printer",
 	size: 24,
 	node: [
@@ -13493,10 +13514,10 @@ var __iconData$32 = {
 		}]
 	]
 };
-__iconData$32.node;
-var Printer = createLucideIcon(__iconData$32);
+__iconData$33.node;
+var Printer = createLucideIcon(__iconData$33);
 // node_modules/lucide-react/dist/esm/icons/quote.mjs
-var __iconData$31 = {
+var __iconData$32 = {
 	name: "quote",
 	size: 24,
 	node: [["path", {
@@ -13507,10 +13528,10 @@ var __iconData$31 = {
 		key: "1ymkrd"
 	}]]
 };
-__iconData$31.node;
-var Quote = createLucideIcon(__iconData$31);
+__iconData$32.node;
+var Quote = createLucideIcon(__iconData$32);
 // node_modules/lucide-react/dist/esm/icons/receipt.mjs
-var __iconData$30 = {
+var __iconData$31 = {
 	name: "receipt",
 	size: 24,
 	node: [
@@ -13528,10 +13549,10 @@ var __iconData$30 = {
 		}]
 	]
 };
-__iconData$30.node;
-var Receipt = createLucideIcon(__iconData$30);
+__iconData$31.node;
+var Receipt = createLucideIcon(__iconData$31);
 // node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-var __iconData$29 = {
+var __iconData$30 = {
 	name: "refresh-cw",
 	size: 24,
 	node: [
@@ -13553,10 +13574,10 @@ var __iconData$29 = {
 		}]
 	]
 };
-__iconData$29.node;
-var RefreshCw = createLucideIcon(__iconData$29);
+__iconData$30.node;
+var RefreshCw = createLucideIcon(__iconData$30);
 // node_modules/lucide-react/dist/esm/icons/reply-all.mjs
-var __iconData$28 = {
+var __iconData$29 = {
 	name: "reply-all",
 	size: 24,
 	node: [
@@ -13574,10 +13595,10 @@ var __iconData$28 = {
 		}]
 	]
 };
-__iconData$28.node;
-var ReplyAll = createLucideIcon(__iconData$28);
+__iconData$29.node;
+var ReplyAll = createLucideIcon(__iconData$29);
 // node_modules/lucide-react/dist/esm/icons/reply.mjs
-var __iconData$27 = {
+var __iconData$28 = {
 	name: "reply",
 	size: 24,
 	node: [["path", {
@@ -13588,10 +13609,10 @@ var __iconData$27 = {
 		key: "nvlc11"
 	}]]
 };
-__iconData$27.node;
-var Reply = createLucideIcon(__iconData$27);
+__iconData$28.node;
+var Reply = createLucideIcon(__iconData$28);
 // node_modules/lucide-react/dist/esm/icons/rotate-ccw.mjs
-var __iconData$26 = {
+var __iconData$27 = {
 	name: "rotate-ccw",
 	size: 24,
 	node: [["path", {
@@ -13602,10 +13623,10 @@ var __iconData$26 = {
 		key: "1xhq8a"
 	}]]
 };
-__iconData$26.node;
-var RotateCcw = createLucideIcon(__iconData$26);
+__iconData$27.node;
+var RotateCcw = createLucideIcon(__iconData$27);
 // node_modules/lucide-react/dist/esm/icons/save.mjs
-var __iconData$25 = {
+var __iconData$26 = {
 	name: "save",
 	size: 24,
 	node: [
@@ -13623,10 +13644,10 @@ var __iconData$25 = {
 		}]
 	]
 };
-__iconData$25.node;
-var Save = createLucideIcon(__iconData$25);
+__iconData$26.node;
+var Save = createLucideIcon(__iconData$26);
 // node_modules/lucide-react/dist/esm/icons/search.mjs
-var __iconData$24 = {
+var __iconData$25 = {
 	name: "search",
 	size: 24,
 	node: [["path", {
@@ -13639,10 +13660,10 @@ var __iconData$24 = {
 		key: "4ej97u"
 	}]]
 };
-__iconData$24.node;
-var Search = createLucideIcon(__iconData$24);
+__iconData$25.node;
+var Search = createLucideIcon(__iconData$25);
 // node_modules/lucide-react/dist/esm/icons/send.mjs
-var __iconData$23 = {
+var __iconData$24 = {
 	name: "send",
 	size: 24,
 	node: [["path", {
@@ -13653,10 +13674,10 @@ var __iconData$23 = {
 		key: "zlf921"
 	}]]
 };
-__iconData$23.node;
-var Send = createLucideIcon(__iconData$23);
+__iconData$24.node;
+var Send = createLucideIcon(__iconData$24);
 // node_modules/lucide-react/dist/esm/icons/settings.mjs
-var __iconData$22 = {
+var __iconData$23 = {
 	name: "settings",
 	size: 24,
 	node: [["path", {
@@ -13669,10 +13690,10 @@ var __iconData$22 = {
 		key: "1v7zrd"
 	}]]
 };
-__iconData$22.node;
-var Settings = createLucideIcon(__iconData$22);
+__iconData$23.node;
+var Settings = createLucideIcon(__iconData$23);
 // node_modules/lucide-react/dist/esm/icons/share.mjs
-var __iconData$21 = {
+var __iconData$22 = {
 	name: "share",
 	size: 24,
 	node: [
@@ -13690,10 +13711,10 @@ var __iconData$21 = {
 		}]
 	]
 };
-__iconData$21.node;
-var Share = createLucideIcon(__iconData$21);
+__iconData$22.node;
+var Share = createLucideIcon(__iconData$22);
 // node_modules/lucide-react/dist/esm/icons/shield-check.mjs
-var __iconData$20 = {
+var __iconData$21 = {
 	name: "shield-check",
 	size: 24,
 	node: [["path", {
@@ -13704,10 +13725,10 @@ var __iconData$20 = {
 		key: "dzmm74"
 	}]]
 };
-__iconData$20.node;
-var ShieldCheck = createLucideIcon(__iconData$20);
+__iconData$21.node;
+var ShieldCheck = createLucideIcon(__iconData$21);
 // node_modules/lucide-react/dist/esm/icons/shield-exclamation-point.mjs
-var __iconData$19 = {
+var __iconData$20 = {
 	name: "shield-exclamation-point",
 	size: 24,
 	node: [
@@ -13726,10 +13747,10 @@ var __iconData$19 = {
 	],
 	aliases: ["shield-alert"]
 };
-__iconData$19.node;
-var ShieldExclamationPoint = createLucideIcon(__iconData$19);
+__iconData$20.node;
+var ShieldExclamationPoint = createLucideIcon(__iconData$20);
 // node_modules/lucide-react/dist/esm/icons/sliders-horizontal.mjs
-var __iconData$18 = {
+var __iconData$19 = {
 	name: "sliders-horizontal",
 	size: 24,
 	node: [
@@ -13771,10 +13792,10 @@ var __iconData$18 = {
 		}]
 	]
 };
-__iconData$18.node;
-var SlidersHorizontal = createLucideIcon(__iconData$18);
+__iconData$19.node;
+var SlidersHorizontal = createLucideIcon(__iconData$19);
 // node_modules/lucide-react/dist/esm/icons/smartphone.mjs
-var __iconData$17 = {
+var __iconData$18 = {
 	name: "smartphone",
 	size: 24,
 	node: [["rect", {
@@ -13790,10 +13811,10 @@ var __iconData$17 = {
 		key: "mhygvu"
 	}]]
 };
-__iconData$17.node;
-var Smartphone = createLucideIcon(__iconData$17);
+__iconData$18.node;
+var Smartphone = createLucideIcon(__iconData$18);
 // node_modules/lucide-react/dist/esm/icons/sparkles.mjs
-var __iconData$16 = {
+var __iconData$17 = {
 	name: "sparkles",
 	size: 24,
 	node: [
@@ -13818,8 +13839,23 @@ var __iconData$16 = {
 	],
 	aliases: ["stars"]
 };
+__iconData$17.node;
+var Sparkles = createLucideIcon(__iconData$17);
+// node_modules/lucide-react/dist/esm/icons/square-check-big.mjs
+var __iconData$16 = {
+	name: "square-check-big",
+	size: 24,
+	node: [["path", {
+		d: "M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344",
+		key: "2acyp4"
+	}], ["path", {
+		d: "m9 11 3 3L22 4",
+		key: "1pflzl"
+	}]],
+	aliases: ["check-square"]
+};
 __iconData$16.node;
-var Sparkles = createLucideIcon(__iconData$16);
+var SquareCheckBig = createLucideIcon(__iconData$16);
 // node_modules/lucide-react/dist/esm/icons/square-pen.mjs
 var __iconData$15 = {
 	name: "square-pen",
@@ -14219,10 +14255,48 @@ var pushed = 0;
 var pendingProgrammaticPops = 0;
 var syncRequested = false;
 var listening = false;
+var lastNativeCanGoBack = null;
+function getBackWindow() {
+	return typeof window !== "undefined" ? window : null;
+}
+function isNativeAndroidPlatform() {
+	const cap = getBackWindow()?.Capacitor;
+	if (!cap?.isNativePlatform?.()) return false;
+	const platform = cap.getPlatform?.();
+	return !platform || platform === "android";
+}
 function canUseHistory() {
 	return typeof window !== "undefined" && typeof window.history !== "undefined";
 }
+function notifyNativeBackState() {
+	if (!isNativeAndroidPlatform()) return;
+	const canGoBack = layers.length > 0;
+	if (lastNativeCanGoBack === canGoBack) return;
+	lastNativeCanGoBack = canGoBack;
+	try {
+		getBackWindow()?.Capacitor?.Plugins?.FokusMailNative?.setCanGoBack?.({ canGoBack });
+	} catch {}
+}
+/**
+* Handles a system back press/gesture (invoked directly by Android's OnBackPressedDispatcher).
+* Returns true if an open app layer was closed, or false if the app is at the root screen.
+*/
+function handleSystemBack() {
+	const top = layers[layers.length - 1];
+	if (!top) return false;
+	top.close();
+	return true;
+}
+function attachGlobalHandler() {
+	const win = getBackWindow();
+	if (win) win.__fokusMailHandleBack = handleSystemBack;
+}
 function sync() {
+	attachGlobalHandler();
+	if (isNativeAndroidPlatform()) {
+		notifyNativeBackState();
+		return;
+	}
 	if (!canUseHistory()) return;
 	if (pendingProgrammaticPops > 0) {
 		syncRequested = true;
@@ -14256,10 +14330,11 @@ function onPopState(event) {
 		return;
 	}
 	pushed = Math.max(0, target);
-	const top = layers[layers.length - 1];
-	if (top) top.close();
+	handleSystemBack();
 }
 function ensureListening() {
+	attachGlobalHandler();
+	if (isNativeAndroidPlatform()) return;
 	if (listening || !canUseHistory()) return;
 	window.addEventListener("popstate", onPopState);
 	listening = true;
@@ -24044,6 +24119,8 @@ var Avatar = ({ name, size = "md", className = "" }) => {
 };
 // src/components/MailRow.tsx
 var SWIPE_THRESHOLD = 76;
+/** Reserve left/right viewport edges for Android's system back gesture. */
+var SYSTEM_EDGE_GESTURE_PX = 28;
 function getSwipeMeta(action, category) {
 	switch (action) {
 		case "archive": return {
@@ -24079,7 +24156,7 @@ function getSwipeMeta(action, category) {
 		default: return null;
 	}
 }
-var MailRow = import_react.memo(({ message, account, isSelected, isChecked, selectionMode, showAvatar, showCategoryReason, compact, density, previewLines, isVip, threadCount, threadUnreadCount, swipeRight, swipeLeft, onSelect, onToggleCheck, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory, onSnooze, onSetSenderDisposition }) => {
+var MailRow = import_react.memo(({ message, account, isSelected, isChecked, selectionMode, showAvatar, showCategoryReason, compact, density, previewLines, isVip, threadCount, threadUnreadCount, swipeRight, swipeLeft, onSelect, onToggleCheck, onToggleStar, onToggleRead, onArchive, onDelete, onMoveCategory, onMoveToFolder, onOpenMoveModal, onReply, onSnooze, onSetSenderDisposition }) => {
 	const [swipeDir, setSwipeDir] = import_react.useState("none");
 	const [menuOpen, setMenuOpen] = import_react.useState(false);
 	useBackLayer(menuOpen, () => setMenuOpen(false));
@@ -24129,6 +24206,11 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 		const first = e.touches[0];
 		const pressX = first.clientX;
 		const pressY = first.clientY;
+		const vw = typeof window !== "undefined" ? window.innerWidth : 9999;
+		if (pressX < SYSTEM_EDGE_GESTURE_PX || pressX > vw - SYSTEM_EDGE_GESTURE_PX) {
+			startRef.current = null;
+			return;
+		}
 		pressOriginRef.current = {
 			x: pressX,
 			y: pressY
@@ -24544,7 +24626,7 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 											e.stopPropagation();
 											setMenuOpen((v) => !v);
 										},
-										"aria-label": "Absender-Optionen",
+										"aria-label": "Weitere Aktionen",
 										className: `${isComfortableMode ? "min-h-[30px] min-w-[30px]" : "h-7 w-7"} -mr-1.5 flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-container-high)] cursor-pointer`,
 										children: /* @__PURE__ */ import_jsx_runtime.jsx(EllipsisVertical, { className: "h-4 w-4" })
 									})
@@ -24555,51 +24637,203 @@ var MailRow = import_react.memo(({ message, account, isSelected, isChecked, sele
 				})]
 			}),
 			menuOpen && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-				className: "fixed inset-0 z-40",
-				onClick: () => setMenuOpen(false)
+				className: "fixed inset-0 z-40 bg-black/30 sm:bg-transparent",
+				onClick: (e) => {
+					e.stopPropagation();
+					setMenuOpen(false);
+				}
 			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: "absolute right-3 top-10 z-50 w-64 rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-xl p-1.5 anim-scale-in",
-				children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-					className: "px-3 py-1.5 text-[11px] font-medium text-[var(--md-text-muted)] truncate border-b border-[var(--md-outline)] mb-1",
-					children: message.fromEmail
-				}), [
-					{
-						disp: "vip",
-						label: "Als VIP-Absender markieren"
-					},
-					{
-						disp: "relevant",
-						label: "Immer als Relevant behandeln"
-					},
-					{
-						disp: "newsletter",
-						label: "Immer als Newsletter behandeln"
-					},
-					{
-						disp: "notifications",
-						label: "Immer als Benachrichtigung"
-					},
-					{
-						disp: "other",
-						label: "Immer als Sonstiges behandeln"
-					},
-					{
-						disp: "archive",
-						label: "Automatisch archivieren"
-					},
-					{
-						disp: "blocked",
-						label: "Absender blockieren (Spam)"
-					}
-				].map((opt) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-					type: "button",
-					onClick: () => {
-						onSetSenderDisposition(message.fromEmail, message.fromName, opt.disp);
-						setMenuOpen(false);
-					},
-					className: `w-full text-left px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${opt.disp === "blocked" ? "text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40" : "text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
-					children: opt.label
-				}, opt.disp))]
+				onClick: (e) => e.stopPropagation(),
+				role: "menu",
+				"aria-label": "Nachrichten-Aktionen",
+				className: "fixed inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-auto sm:absolute sm:right-3 sm:top-10 z-50 w-full sm:w-72 max-h-[82vh] sm:max-h-[460px] overflow-y-auto mail-scroll rounded-t-[28px] sm:rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-2xl p-2 anim-scale-in",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "px-3 py-2 border-b border-[var(--md-outline)] mb-1",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "text-xs font-semibold text-[var(--md-text)] truncate",
+							children: message.subject || "(Kein Betreff)"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "text-[11px] text-[var(--md-text-muted)] truncate",
+							children: message.fromEmail
+						})]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "px-3 pt-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]",
+						children: "Verschieben"
+					}),
+					onOpenMoveModal && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							setMenuOpen(false);
+							onOpenMoveModal(message);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-semibold text-[var(--md-primary)] hover:bg-[var(--md-primary-container)]/60 cursor-pointer transition-colors",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(FolderInput, { className: "h-4 w-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Verschieben nach …" })]
+					}),
+					message.folder === "archive" || message.folder === "trash" || message.folder === "spam" ? onMoveToFolder && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onMoveToFolder(message.id, "inbox", "Posteingang");
+							setMenuOpen(false);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Inbox, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "In den Posteingang" })]
+					}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onArchive(message.id);
+							setMenuOpen(false);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Archive, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Archivieren" })]
+					}),
+					message.folder === "inbox" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onMoveCategory(message.id, message.category);
+							setMenuOpen(false);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeftRight, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+							"Nach ",
+							message.category === "relevant" ? "Sonstiges" : "Relevant",
+							" verschieben"
+						] })]
+					}),
+					message.folder !== "spam" && onMoveToFolder && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onMoveToFolder(message.id, "spam", "Spam");
+							setMenuOpen(false);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldExclamationPoint, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Als Spam melden" })]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onDelete(message.id);
+							setMenuOpen(false);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-4 w-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: message.folder === "trash" ? "Endgültig löschen" : "In Papierkorb" })]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "my-1.5 border-t border-[var(--md-outline)]" }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]",
+						children: "Nachricht"
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onToggleCheck(message.id);
+							setMenuOpen(false);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(SquareCheckBig, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: isChecked ? "Auswahl aufheben" : "Auswählen" })]
+					}),
+					onReply && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onReply(message, "reply");
+							setMenuOpen(false);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Reply, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Antworten" })]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onReply(message, "forward");
+							setMenuOpen(false);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Forward, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Weiterleiten" })]
+					})] }),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onToggleRead(message.id);
+							setMenuOpen(false);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
+						children: [message.isRead ? /* @__PURE__ */ import_jsx_runtime.jsx(MailOpen, { className: "h-4 w-4 shrink-0 opacity-80" }) : /* @__PURE__ */ import_jsx_runtime.jsx(MailCheck, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: message.isRead ? "Als ungelesen markieren" : "Als gelesen markieren" })]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onToggleStar(message.id);
+							setMenuOpen(false);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Star, { className: `h-4 w-4 shrink-0 ${message.isStarred ? "fill-amber-500 text-amber-500" : "opacity-80"}` }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: message.isStarred ? "Stern entfernen" : "Stern setzen" })]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onSnooze(message.id);
+							setMenuOpen(false);
+						},
+						className: "w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-xl text-xs font-medium text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer transition-colors",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Clock, { className: "h-4 w-4 shrink-0 opacity-80" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Auf morgen zurückstellen" })]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "my-1.5 border-t border-[var(--md-outline)]" }),
+					/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]",
+						children: "Absender-Regel"
+					}),
+					[
+						{
+							disp: "vip",
+							label: "Als VIP-Absender markieren"
+						},
+						{
+							disp: "relevant",
+							label: "Immer als Relevant behandeln"
+						},
+						{
+							disp: "newsletter",
+							label: "Immer als Newsletter behandeln"
+						},
+						{
+							disp: "notifications",
+							label: "Immer als Benachrichtigung"
+						},
+						{
+							disp: "other",
+							label: "Immer als Sonstiges behandeln"
+						},
+						{
+							disp: "archive",
+							label: "Automatisch archivieren"
+						},
+						{
+							disp: "blocked",
+							label: "Absender blockieren (Spam)"
+						}
+					].map((opt) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						role: "menuitem",
+						onClick: () => {
+							onSetSenderDisposition(message.fromEmail, message.fromName, opt.disp);
+							setMenuOpen(false);
+						},
+						className: `w-full text-left px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${opt.disp === "blocked" ? "text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40" : "text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
+						children: opt.label
+					}, opt.disp))
+				]
 			})] })
 		]
 	});
@@ -25324,21 +25558,25 @@ function change(m, action) {
 		case "archive": return {
 			...m,
 			folder: "archive",
+			moveTo: void 0,
 			snoozedUntil: void 0
 		};
 		case "delete": return {
 			...m,
 			folder: "trash",
+			moveTo: void 0,
 			snoozedUntil: void 0
 		};
 		case "spam": return {
 			...m,
 			folder: "spam",
+			moveTo: void 0,
 			snoozedUntil: void 0
 		};
 		case "inbox": return {
 			...m,
 			folder: "inbox",
+			moveTo: void 0,
 			snoozedUntil: void 0
 		};
 		case "relevant":
@@ -25353,6 +25591,36 @@ function change(m, action) {
 }
 function applyBulkAction(messages, ids, action) {
 	return messages.map((m) => ids.has(m.id) ? change(m, action) : m);
+}
+function applyBulkMove(messages, ids, target) {
+	return messages.map((m) => {
+		if (!ids.has(m.id)) return m;
+		if (target.kind === "folder") return {
+			...m,
+			folder: target.folder,
+			moveTo: void 0,
+			snoozedUntil: void 0
+		};
+		if (target.kind === "category") return {
+			...m,
+			folder: "inbox",
+			moveTo: void 0,
+			category: target.category,
+			smartCategory: target.category,
+			categorySource: "manual",
+			categoryReason: "Verschoben",
+			snoozedUntil: void 0
+		};
+		return {
+			...m,
+			folder: target.folder,
+			moveTo: {
+				path: target.path,
+				folder: target.folder
+			},
+			snoozedUntil: void 0
+		};
+	});
 }
 /** Undo: puts the remembered versions back, leaving all other mails as they are now. */
 function restoreMessages(current, before) {
@@ -25752,6 +26020,184 @@ var KeyboardShortcutsModal = ({ open, onClose }) => {
 						})] }, k))
 					})]
 				}, item.label))
+			})]
+		})
+	});
+};
+// src/components/MoveToFolderModal.tsx
+var STANDARD_FOLDERS = [
+	{
+		folder: "inbox",
+		label: "Posteingang",
+		description: "Zurück in den Posteingang",
+		Icon: Inbox
+	},
+	{
+		folder: "archive",
+		label: "Archiv",
+		description: "Aufbewahren ohne Posteingang",
+		Icon: Archive
+	},
+	{
+		folder: "spam",
+		label: "Spam",
+		description: "Als unerwünscht melden",
+		Icon: ShieldExclamationPoint
+	},
+	{
+		folder: "trash",
+		label: "Papierkorb",
+		description: "In den Papierkorb verschieben",
+		Icon: Trash,
+		danger: true
+	}
+];
+var MoveToFolderModal = ({ open, title, currentFolder, currentMailboxPath, currentCategory, customMailboxes, multiAccountSelected = false, onClose, onSelectTarget }) => {
+	useBackLayer(open, onClose);
+	if (!open) return null;
+	const choose = (target) => {
+		onSelectTarget(target);
+		onClose();
+	};
+	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+		className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 p-0 sm:p-4",
+		onClick: onClose,
+		role: "dialog",
+		"aria-modal": "true",
+		"aria-label": "Nachrichten verschieben",
+		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "w-full sm:max-w-md max-h-[82vh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-[var(--md-surface)] border border-[var(--md-outline-strong)] shadow-2xl overflow-hidden anim-scale-in",
+			onClick: (e) => e.stopPropagation(),
+			children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex items-center justify-between gap-3 px-5 pt-4 pb-3 border-b border-[var(--md-outline)] shrink-0",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex items-center gap-2.5 min-w-0",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "h-9 w-9 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center shrink-0",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx(FolderInput, { className: "h-4 w-4" })
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "min-w-0",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+							className: "text-sm font-semibold text-[var(--md-text)]",
+							children: "Verschieben nach …"
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "text-[11px] text-[var(--md-text-muted)] truncate",
+							children: title
+						})]
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					type: "button",
+					onClick: onClose,
+					"aria-label": "Schließen",
+					className: "min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full text-[var(--md-text-muted)] hover:bg-[var(--md-surface-subtle)] cursor-pointer shrink-0",
+					children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "h-4 w-4" })
+				})]
+			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex-1 overflow-y-auto mail-scroll p-2 space-y-3",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]",
+						children: "Standardordner"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "space-y-0.5",
+						children: STANDARD_FOLDERS.map(({ folder, label, description, Icon, danger }) => {
+							const isCurrent = !currentMailboxPath && currentFolder === folder;
+							return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => choose({
+									kind: "folder",
+									folder,
+									label
+								}),
+								className: `w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-colors cursor-pointer ${danger ? "text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40" : isCurrent ? "bg-[var(--md-primary-container)]/50 text-[var(--md-text)]" : "text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx(Icon, { className: "h-4 w-4 shrink-0 opacity-85" }),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "min-w-0 flex-1",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-sm font-medium leading-tight",
+											children: label
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-[11px] text-[var(--md-text-muted)] leading-tight mt-0.5",
+											children: description
+										})]
+									}),
+									isCurrent && /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-4 w-4 text-[var(--md-primary)] shrink-0" })
+								]
+							}, folder);
+						})
+					})] }),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]",
+						children: "Posteingang-Bereich"
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "grid grid-cols-2 gap-1.5 px-1",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => choose({
+								kind: "category",
+								category: "relevant",
+								label: "Relevant"
+							}),
+							className: `flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-medium border transition-colors cursor-pointer ${currentFolder === "inbox" && !currentMailboxPath && currentCategory === "relevant" ? "border-[var(--md-primary)] bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]" : "border-[var(--md-outline)] text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "h-3.5 w-3.5 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "truncate",
+								children: "Relevant"
+							})]
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => choose({
+								kind: "category",
+								category: "other",
+								label: "Sonstiges"
+							}),
+							className: `flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-medium border transition-colors cursor-pointer ${currentFolder === "inbox" && !currentMailboxPath && currentCategory === "other" ? "border-[var(--md-primary)] bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]" : "border-[var(--md-outline)] text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeftRight, { className: "h-3.5 w-3.5 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "truncate",
+								children: "Sonstiges"
+							})]
+						})]
+					})] }),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--md-text-muted)]",
+						children: "Eigene Server-Ordner"
+					}), multiAccountSelected ? /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "px-3 py-2 text-xs text-[var(--md-text-muted)]",
+						children: "Wähle Nachrichten eines einzelnen Kontos aus, um sie in eigene Server-Ordner zu verschieben."
+					}) : customMailboxes.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "px-3 py-2 text-xs text-[var(--md-text-muted)]",
+						children: "Keine eigenen Ordner gefunden. Über „Konten“ kannst du Ordner synchronisieren oder neu anlegen."
+					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "space-y-0.5",
+						children: customMailboxes.map((box) => {
+							const isCurrent = currentMailboxPath === box.path;
+							return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								onClick: () => choose({
+									kind: "mailbox",
+									path: box.path,
+									folder: box.target,
+									label: box.name
+								}),
+								className: `w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-colors cursor-pointer ${isCurrent ? "bg-[var(--md-primary-container)]/50 text-[var(--md-text)]" : "text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)]"}`,
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx(Folder, { className: "h-4 w-4 shrink-0 text-[var(--md-primary)] opacity-85" }),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "min-w-0 flex-1",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-sm font-medium truncate",
+											children: box.name
+										}), box.path !== box.name && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "text-[11px] text-[var(--md-text-muted)] truncate",
+											children: box.path
+										})]
+									}),
+									isCurrent && /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "h-4 w-4 text-[var(--md-primary)] shrink-0" })
+								]
+							}, box.path);
+						})
+					})] })
+				]
 			})]
 		})
 	});
@@ -26998,7 +27444,7 @@ var SandboxedMailFrame = ({ srcDoc, title, initialHeight, naturalWidthHint, hasR
 		})
 	});
 };
-var ReadingPane = ({ message, account, isVip, threadMessages = [], canReplyAll = false, isLoadingFull = false, downloadingAttachmentId = null, blockExternalImages, isImageSenderTrusted = false, localAssistantEnabled, isDarkMode = false, onBack, onToggleStar, onToggleRead, onArchive, onDelete, onRestore, onMoveCategory, onSetSenderDisposition, onSnooze, onScheduleFollowUp, onReply, onQuickReply, onLoadFullMessage, onDownloadAttachment, onTrustImageSender, onUnsubscribe, onRsvpReply }) => {
+var ReadingPane = ({ message, account, isVip, threadMessages = [], canReplyAll = false, isLoadingFull = false, downloadingAttachmentId = null, blockExternalImages, isImageSenderTrusted = false, localAssistantEnabled, isDarkMode = false, onBack, onToggleStar, onToggleRead, onArchive, onDelete, onRestore, onMoveCategory, onSetSenderDisposition, onSnooze, onScheduleFollowUp, onReply, onQuickReply, onLoadFullMessage, onDownloadAttachment, onTrustImageSender, onUnsubscribe, onRsvpReply, onOpenMoveModal }) => {
 	const [replyText, setReplyText] = import_react.useState("");
 	const [showThread, setShowThread] = import_react.useState(false);
 	const [activeAttachment, setActiveAttachment] = import_react.useState(null);
@@ -27174,6 +27620,7 @@ var ReadingPane = ({ message, account, isVip, threadMessages = [], canReplyAll =
 	useBackLayer(pendingExternalLink !== null, () => setPendingExternalLink(null));
 	useBackLayer(showHeadersModal, () => setShowHeadersModal(false));
 	useBackLayer(showUnsubscribeConfirm, () => setShowUnsubscribeConfirm(false));
+	useBackLayer(showScoreDetail, () => setShowScoreDetail(false));
 	const renderedHtmlDoc = import_react.useMemo(() => {
 		if (!message?.bodyHtml) return null;
 		const initialViewport = typeof window === "undefined" ? 390 : Math.min(window.innerWidth, 720);
@@ -27354,6 +27801,14 @@ var ReadingPane = ({ message, account, isVip, threadMessages = [], canReplyAll =
 							title: message.folder === "trash" ? "Endgültig löschen" : "Löschen",
 							"aria-label": "Löschen",
 							children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash, { className: "h-5 w-5" })
+						}),
+						onOpenMoveModal && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: onOpenMoveModal,
+							className: "min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[var(--md-text-secondary)] hover:bg-[var(--md-surface-subtle)] hover:text-[var(--md-primary)] cursor-pointer",
+							title: "Verschieben nach …",
+							"aria-label": "Verschieben nach …",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(FolderInput, { className: "h-5 w-5" })
 						})
 					]
 				}), message.folder === "inbox" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -30693,7 +31148,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-BKJ8_5Qa.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-CFv6sDw6.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokusmail_mail";
 var channelInitialized = false;
@@ -31072,6 +31527,7 @@ function App() {
 	const [outbox, setOutbox] = import_react.useState([]);
 	const [appLocked, setAppLocked] = import_react.useState(false);
 	const [shortcutsOpen, setShortcutsOpen] = import_react.useState(false);
+	const [moveDialogIds, setMoveDialogIds] = import_react.useState(null);
 	const outboxRef = import_react.useRef([]);
 	const outboxFlushRef = import_react.useRef(false);
 	const hiddenAtRef = import_react.useRef(null);
@@ -31588,7 +32044,13 @@ function App() {
 			if (activeAccountId !== "all" && m.accountId !== activeAccountId) return false;
 			if (!useSearchMode) {
 				if (activeMailbox) {
-					if (!messageBelongsToMailbox(m.id, activeMailbox.accountId, activeMailbox.path)) return false;
+					if (m.accountId !== activeMailbox.accountId) return false;
+					if (m.moveTo) {
+						if (m.moveTo.path !== activeMailbox.path) return false;
+					} else {
+						if (!messageBelongsToMailbox(m.id, activeMailbox.accountId, activeMailbox.path)) return false;
+						if (m.folder === "trash" || m.folder === "spam") return false;
+					}
 				} else if (activeFolder === "inbox") {
 					if (activeView === "snoozed") {
 						if (!m.snoozedUntil) return false;
@@ -31597,7 +32059,7 @@ function App() {
 					} else if (activeView === "starred") {
 						if (!m.isStarred || m.folder === "trash") return false;
 					} else {
-						if (m.folder !== "inbox" || m.snoozedUntil) return false;
+						if (m.folder !== "inbox" || m.snoozedUntil || m.moveTo) return false;
 						switch (activeView) {
 							case "relevant":
 								if (settings.focusedInboxEnabled && m.category !== "relevant") return false;
@@ -31822,9 +32284,10 @@ function App() {
 		setMessages((prev) => prev.map((m) => m.id === id ? {
 			...m,
 			folder,
+			moveTo: void 0,
 			snoozedUntil: void 0
 		} : m));
-		if (selectedMailId === id && activeFolder !== folder) setSelectedMailId(null);
+		if (selectedMailId === id && (activeMailbox || activeFolder !== folder)) setSelectedMailId(null);
 		if (folder === "spam") recordBehaviorAndSuggest(prevMsg.fromEmail, prevMsg.fromName, (p) => ({
 			...p,
 			spamCount: p.spamCount + 1
@@ -31837,6 +32300,7 @@ function App() {
 				setMessages((prev) => prev.map((m) => m.id === id ? {
 					...m,
 					folder: prevMsg.folder,
+					moveTo: prevMsg.moveTo,
 					snoozedUntil: prevMsg.snoozedUntil
 				} : m));
 				setToast(null);
@@ -31846,6 +32310,7 @@ function App() {
 		messages,
 		selectedMailId,
 		activeFolder,
+		activeMailbox,
 		recordBehaviorAndSuggest,
 		showToast
 	]);
@@ -31855,6 +32320,7 @@ function App() {
 		setMessages((prev) => prev.map((m) => m.id === id ? {
 			...m,
 			folder: "archive",
+			moveTo: void 0,
 			snoozedUntil: void 0
 		} : m));
 		if (selectedMailId === id) setSelectedMailId(null);
@@ -31868,7 +32334,8 @@ function App() {
 			onAction: () => {
 				setMessages((prev) => prev.map((m) => m.id === id ? {
 					...m,
-					folder: prevMsg.folder
+					folder: prevMsg.folder,
+					moveTo: prevMsg.moveTo
 				} : m));
 				setToast(null);
 			}
@@ -31893,6 +32360,7 @@ function App() {
 		setMessages((prev) => prev.map((m) => m.id === id ? {
 			...m,
 			folder: "trash",
+			moveTo: void 0,
 			snoozedUntil: void 0
 		} : m));
 		if (selectedMailId === id) setSelectedMailId(null);
@@ -31906,7 +32374,8 @@ function App() {
 			onAction: () => {
 				setMessages((prev) => prev.map((m) => m.id === id ? {
 					...m,
-					folder: prevMsg.folder
+					folder: prevMsg.folder,
+					moveTo: prevMsg.moveTo
 				} : m));
 				setToast(null);
 			}
@@ -31921,6 +32390,7 @@ function App() {
 		setMessages((prev) => prev.map((m) => m.id === id ? {
 			...m,
 			folder: "inbox",
+			moveTo: void 0,
 			snoozedUntil: void 0
 		} : m));
 		showToast({ title: "Zurück im Posteingang" });
@@ -32124,6 +32594,66 @@ function App() {
 		clearSelection();
 		showToast({ title: `${ids.size} Nachrichten endgültig gelöscht` });
 	};
+	const handleMoveMessagesToTarget = import_react.useCallback((idsList, target) => {
+		if (idsList.length === 0) return;
+		const idSet = new Set(idsList);
+		const before = messages.filter((m) => idSet.has(m.id));
+		if (before.length === 0) return;
+		setMessages((prev) => applyBulkMove(prev, idSet, target));
+		if (selectedMailId && idSet.has(selectedMailId)) {
+			const stillInMailbox = activeMailbox && target.kind === "mailbox" && target.path === activeMailbox.path;
+			const stillInFolder = !activeMailbox && target.kind === "folder" && target.folder === activeFolder;
+			if (!stillInMailbox && !stillInFolder) setSelectedMailId(null);
+		}
+		if (target.kind === "folder" && target.folder === "spam") for (const msg of before) recordBehaviorAndSuggest(msg.fromEmail, msg.fromName, (p) => ({
+			...p,
+			spamCount: p.spamCount + 1
+		}));
+		clearSelection();
+		showToast({
+			title: before.length === 1 ? `In „${target.label}“ verschoben` : `${before.length} Nachrichten nach „${target.label}“ verschoben`,
+			actionLabel: "Rückgängig",
+			onAction: () => {
+				setMessages((prev) => restoreMessages(prev, before));
+				setToast(null);
+			}
+		});
+	}, [
+		messages,
+		selectedMailId,
+		activeFolder,
+		activeMailbox,
+		recordBehaviorAndSuggest,
+		showToast
+	]);
+	const openMoveDialogForIds = import_react.useCallback((ids) => {
+		if (ids.length === 0) return;
+		setMoveDialogIds(ids);
+	}, []);
+	const moveDialogMeta = import_react.useMemo(() => {
+		if (!moveDialogIds || moveDialogIds.length === 0) return null;
+		const idSet = new Set(moveDialogIds);
+		const items = messages.filter((m) => idSet.has(m.id));
+		if (items.length === 0) return null;
+		const accountIds = new Set(items.map((m) => m.accountId));
+		const singleAccountId = accountIds.size === 1 ? items[0].accountId : null;
+		const customMailboxes = singleAccountId ? getNavCustomMailboxes(accountMap.get(singleAccountId)?.mailboxes) : [];
+		const single = items.length === 1 ? items[0] : null;
+		return {
+			ids: items.map((m) => m.id),
+			title: single ? single.subject || single.fromEmail : `${items.length} Nachrichten ausgewählt`,
+			currentFolder: single?.folder,
+			currentMailboxPath: single?.moveTo?.path ?? activeMailbox?.path,
+			currentCategory: single?.category,
+			customMailboxes,
+			multiAccountSelected: accountIds.size > 1
+		};
+	}, [
+		moveDialogIds,
+		messages,
+		accountMap,
+		activeMailbox
+	]);
 	const openCompose = import_react.useCallback((draft) => {
 		if (accounts.length === 0) {
 			setSection("accounts");
@@ -33962,7 +34492,10 @@ function App() {
 		const map = /* @__PURE__ */ new Map();
 		for (const g of customMailboxNavGroups) for (const box of g.mailboxes) {
 			let unread = 0;
-			for (const m of messages) if (!m.isRead && messageBelongsToMailbox(m.id, g.account.id, box.path)) unread += 1;
+			for (const m of messages) {
+				if (m.isRead || m.accountId !== g.account.id) continue;
+				if (m.moveTo ? m.moveTo.path === box.path : messageBelongsToMailbox(m.id, g.account.id, box.path) && m.folder !== "trash" && m.folder !== "spam") unread += 1;
+			}
 			if (unread > 0) map.set(`${g.account.id}::${box.path}`, unread);
 		}
 		return map;
@@ -34017,6 +34550,7 @@ function App() {
 	}, [activeView]);
 	const isFocusedTabSelected = navView === "relevant" || navView === "other";
 	useBackLayer(composeOpen, () => setComposeOpen(false));
+	useBackLayer(shortcutsOpen, () => setShortcutsOpen(false));
 	useBackLayer(permissionsModalOpen, () => setPermissionsModalOpen(false));
 	useBackLayer(mobileDrawerOpen, () => setMobileDrawerOpen(false));
 	useBackLayer(filterPanelOpen, () => setFilterPanelOpen(false));
@@ -34523,7 +35057,12 @@ function App() {
 										Icon: StarOff,
 										run: () => handleBulkAction("unstar")
 									},
-									activeFolder === "trash" || activeFolder === "spam" || activeFolder === "archive" ? {
+									{
+										label: "Verschieben",
+										Icon: FolderInput,
+										run: () => openMoveDialogForIds(Array.from(selectedIds))
+									},
+									activeFolder === "trash" || activeFolder === "spam" || activeFolder === "archive" || activeMailbox ? {
 										label: "Posteingang",
 										Icon: Inbox,
 										run: () => handleBulkAction("inbox")
@@ -34537,7 +35076,7 @@ function App() {
 										Icon: ShieldExclamationPoint,
 										run: () => handleBulkAction("spam")
 									},
-									activeFolder === "inbox" ? {
+									activeFolder === "inbox" && !activeMailbox ? {
 										label: primaryActiveCat === "relevant" ? "Sonstiges" : "Relevant",
 										Icon: ArrowLeftRight,
 										run: () => handleBulkAction(primaryActiveCat === "relevant" ? "other" : "relevant")
@@ -35048,6 +35587,9 @@ function App() {
 										onArchive: handleArchive,
 										onDelete: handleDelete,
 										onMoveCategory: handleRowMoveCategory,
+										onMoveToFolder: handleMoveToFolder,
+										onOpenMoveModal: (m) => openMoveDialogForIds([m.id]),
+										onReply: (m, mode) => openInteractiveReply(m, mode),
 										onSnooze: handleRowSnooze,
 										onSetSenderDisposition: handleSetSenderDisposition
 									}, msg.id);
@@ -35112,6 +35654,7 @@ function App() {
 						if (!selectedMessage) return;
 						openInteractiveReply(selectedMessage, mode);
 					},
+					onOpenMoveModal: selectedMessage ? () => openMoveDialogForIds([selectedMessage.id]) : void 0,
 					onQuickReply: handleQuickReply,
 					onLoadFullMessage: () => void handleLoadFullMessage(),
 					onDownloadAttachment: (att) => void handleDownloadAttachment(att),
@@ -35331,6 +35874,19 @@ function App() {
 			/* @__PURE__ */ import_jsx_runtime.jsx(KeyboardShortcutsModal, {
 				open: shortcutsOpen,
 				onClose: () => setShortcutsOpen(false)
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx(MoveToFolderModal, {
+				open: Boolean(moveDialogMeta),
+				title: moveDialogMeta?.title ?? "",
+				currentFolder: moveDialogMeta?.currentFolder,
+				currentMailboxPath: moveDialogMeta?.currentMailboxPath,
+				currentCategory: moveDialogMeta?.currentCategory,
+				customMailboxes: moveDialogMeta?.customMailboxes ?? [],
+				multiAccountSelected: moveDialogMeta?.multiAccountSelected,
+				onClose: () => setMoveDialogIds(null),
+				onSelectTarget: (target) => {
+					if (moveDialogMeta) handleMoveMessagesToTarget(moveDialogMeta.ids, target);
+				}
 			}),
 			appLocked && settings.appLock?.enabled && settings.appLock.salt && settings.appLock.pinHash && /* @__PURE__ */ import_jsx_runtime.jsx(AppLockOverlay, {
 				salt: settings.appLock.salt,

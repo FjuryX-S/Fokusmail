@@ -9,6 +9,7 @@ import android.os.Looper;
 import android.view.View;
 import android.view.Window;
 import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -26,6 +27,7 @@ public class MainActivity extends BridgeActivity {
     private static final long SPLASH_TIMEOUT_MS = 3000;
 
     private volatile boolean pageVisible = false;
+    private OnBackPressedCallback backCallback;
 
     private static String[] notificationTarget;
     private static String[] incomingIntent;
@@ -100,6 +102,28 @@ public class MainActivity extends BridgeActivity {
             }
         });
 
+        // Standard Android back handling for both 3-button nav bar and edge-swipe gesture navigation
+        // (including Android 13+ predictive back when disabled at the root inbox screen).
+        backCallback = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                if (webView == null) {
+                    exitViaSystemBack();
+                    return;
+                }
+                webView.evaluateJavascript(
+                    "(function(){ return window.__fokusMailHandleBack ? window.__fokusMailHandleBack() : false; })()",
+                    value -> {
+                        if (!"true".equals(value)) {
+                            exitViaSystemBack();
+                        }
+                    }
+                );
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, backCallback);
+
         Window window = getWindow();
         // Consistent inset handling across Android 10–16+ (including mandatory Android 15 edge-to-edge).
         WindowCompat.setDecorFitsSystemWindows(window, false);
@@ -141,5 +165,18 @@ public class MainActivity extends BridgeActivity {
             WindowCompat.getInsetsController(window, decorView);
         controller.setAppearanceLightStatusBars(!isDark);
         controller.setAppearanceLightNavigationBars(!isDark);
+    }
+
+    public void setCanGoBack(boolean canGoBack) {
+        if (backCallback != null) {
+            backCallback.setEnabled(canGoBack);
+        }
+    }
+
+    private void exitViaSystemBack() {
+        if (backCallback != null) {
+            backCallback.setEnabled(false);
+        }
+        getOnBackPressedDispatcher().onBackPressed();
     }
 }

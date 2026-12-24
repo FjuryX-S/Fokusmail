@@ -210,7 +210,7 @@ public class FokusMailSyncJobService extends JobService {
 
     private static void fetchPreview(BufferedInputStream in, OutputStream out, String tag, NewMail mail) throws Exception {
         writeCmd(out, tag + " UID FETCH " + mail.uid
-            + " (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.16384>)");
+            + " (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.32768>)");
         String headers = "";
         String body = "";
         Pattern literal = Pattern.compile("\\{(\\d+)\\}$");
@@ -232,9 +232,10 @@ public class FokusMailSyncJobService extends JobService {
             if (line.toUpperCase(Locale.ROOT).contains("BODY[HEADER")) headers = value;
             else body = value;
         }
-        mail.from = MailPreview.words(MailPreview.header(headers, "From"))
-            .replaceAll("\\s*<[^>]*>\\s*$", "").replace("\"", "");
-        mail.subject = MailPreview.words(MailPreview.header(headers, "Subject"));
+        String rawFrom = MailPreview.words(MailPreview.header(headers, "From"));
+        String strippedFrom = rawFrom.replaceAll("\\s*<[^>]*>\\s*$", "").replace("\"", "").trim();
+        mail.from = strippedFrom.isEmpty() ? rawFrom.replaceAll("[<>\"']", "").trim() : strippedFrom;
+        mail.subject = MailPreview.words(MailPreview.header(headers, "Subject")).trim();
         mail.snippet = MailPreview.snippet(headers, body);
     }
 

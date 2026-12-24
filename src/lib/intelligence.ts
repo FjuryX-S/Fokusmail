@@ -160,10 +160,11 @@ export function inspectLinkSafety(rawUrl: string, visibleText = ''): LinkSafetyR
 
   // Safe mailto / tel links pass without phishing noise
   if (rawScheme === 'mailto' || rawScheme === 'tel') {
+    const cleanSchemeUrl = trimmed.replace(/[\r\n\0]+/g, '');
     return {
       rawUrl: trimmed,
-      normalizedUrl: trimmed,
-      visibleText: visibleText.trim() || trimmed,
+      normalizedUrl: cleanSchemeUrl,
+      visibleText: visibleText.trim() || cleanSchemeUrl,
       hostname: '',
       registrableDomain: '',
       protocol: `${rawScheme}:`,
@@ -292,7 +293,9 @@ export function inspectLinkSafety(rawUrl: string, visibleText = ''): LinkSafetyR
     let visibleDomain = '';
     const explicitUrl = /https?:\/\/([^\s/]+)/i.exec(cleanVisible);
     if (explicitUrl) {
-      visibleDomain = getRegistrableDomain(explicitUrl[1]);
+      const authority = explicitUrl[1];
+      const hostPart = authority.includes('@') ? authority.slice(authority.lastIndexOf('@') + 1) : authority;
+      visibleDomain = getRegistrableDomain(hostPart.replace(/:\d+$/, ''));
     } else if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(cleanVisible)) {
       const m = DOMAIN_LIKE_TEXT.exec(cleanVisible);
       if (m) visibleDomain = getRegistrableDomain(m[1]);

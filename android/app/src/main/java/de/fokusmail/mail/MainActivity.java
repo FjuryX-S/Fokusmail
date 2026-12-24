@@ -33,6 +33,7 @@ public class MainActivity extends BridgeActivity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private OnBackPressedCallback backCallback;
     private boolean hasOpenLayers = false;
+    private final Runnable splashTimeoutRunnable = () -> pageVisible = true;
     private final Runnable rearmExitConfirmation = () -> {
         if (!hasOpenLayers && backCallback != null) {
             backCallback.setEnabled(true);
@@ -94,7 +95,7 @@ public class MainActivity extends BridgeActivity {
         // Keep the start image until the web page has drawn the same envelope (no blank frame in between).
         SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
         splashScreen.setKeepOnScreenCondition(() -> !pageVisible);
-        new Handler(Looper.getMainLooper()).postDelayed(() -> pageVisible = true, SPLASH_TIMEOUT_MS);
+        mainHandler.postDelayed(splashTimeoutRunnable, SPLASH_TIMEOUT_MS);
 
         rememberNotificationTarget(getIntent());
         registerPlugin(FokusMailNativePlugin.class);
@@ -226,6 +227,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        mainHandler.removeCallbacks(splashTimeoutRunnable);
         mainHandler.removeCallbacks(rearmExitConfirmation);
         super.onDestroy();
     }

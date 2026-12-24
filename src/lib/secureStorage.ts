@@ -21,12 +21,12 @@ interface EncryptedPayload {
 
 let cachedKeyPromise: Promise<CryptoKey | null> | null = null;
 
+function isBackupCryptoAvailable(): boolean {
+  return typeof window !== 'undefined' && !!window.crypto?.subtle;
+}
+
 function isWebCryptoAvailable(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    !!window.crypto?.subtle &&
-    typeof indexedDB !== 'undefined'
-  );
+  return isBackupCryptoAvailable() && typeof indexedDB !== 'undefined';
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -417,7 +417,11 @@ export interface EncryptedBackupEnvelope {
 
 const BACKUP_ITERATIONS = 310_000;
 
-async function deriveBackupKey(password: string, salt: Uint8Array): Promise<CryptoKey> {
+async function deriveBackupKey(
+  password: string,
+  salt: Uint8Array,
+  iterations = BACKUP_ITERATIONS
+): Promise<CryptoKey> {
   const baseKey = await window.crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(password),
@@ -429,7 +433,7 @@ async function deriveBackupKey(password: string, salt: Uint8Array): Promise<Cryp
     {
       name: 'PBKDF2',
       salt: salt.buffer as ArrayBuffer,
-      iterations: BACKUP_ITERATIONS,
+      iterations,
       hash: 'SHA-256',
     },
     baseKey,
@@ -443,7 +447,7 @@ export async function exportEncryptedBackup(
   data: unknown,
   password: string
 ): Promise<EncryptedBackupEnvelope> {
-  if (!isWebCryptoAvailable()) {
+  if (!isBackupCryptoAvailable()) {
     throw new Error('Verschlüsselung wird in diesem Browser nicht unterstützt.');
   }
   if (password.length < 8) {
@@ -471,7 +475,7 @@ export async function importEncryptedBackup<T>(
   rawJson: string,
   password: string
 ): Promise<T> {
-  if (!isWebCryptoAvailable()) {
+  if (!isBackupCryptoAvailable()) {
     throw new Error('Verschlüsselung wird in diesem Browser nicht unterstützt.');
   }
   if (rawJson.length > 15_000_000) {
@@ -499,7 +503,8 @@ export async function importEncryptedBackup<T>(
   if (salt.byteLength !== 16 || iv.byteLength !== 12 || ct.byteLength < 16) {
     throw new Error('Beschädigte FokusMail-Backup-Datei.');
   }
-  const key = await deriveBackupKey(password, salt);
+  const iterations = typeof parsed.iterations === 'number' ? parsed.iterations : BACKUP_ITERATIONS;
+  const key = await deriveBackupKey(password, salt, iterations);
 
   try {
     const plainBuf = await window.crypto.subtle.decrypt(

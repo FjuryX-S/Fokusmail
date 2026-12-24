@@ -446,12 +446,16 @@ export function reconcileServerFlags(params: {
 
     const base = state.baseline[msg.id];
     // Conflict guard: preserve any local change that has not been written back yet.
+    const hasPendingCustomMove = Boolean(
+      msg.moveTo && msg.moveTo.folder === msg.folder && !samePath(msg.moveTo.path, mailboxPath)
+    );
     const hasPendingLocalEdit = Boolean(
-      base &&
-        (msg.isRead !== base.isRead ||
-          msg.isStarred !== base.isStarred ||
-          msg.folder !== base.folder ||
-          (base.category !== undefined && msg.category !== base.category))
+      hasPendingCustomMove ||
+        (base &&
+          (msg.isRead !== base.isRead ||
+            msg.isStarred !== base.isStarred ||
+            msg.folder !== base.folder ||
+            (base.category !== undefined && msg.category !== base.category)))
     );
     if (hasPendingLocalEdit) {
       nextMessages.push(msg);

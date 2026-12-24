@@ -204,7 +204,11 @@ export function buildEmlContent(msg: MailMessage): string {
 
   const normText = (msg.body || '').replace(/\r?\n/g, '\r\n');
   if (msg.bodyHtml && msg.bodyHtml.trim().length > 0) {
-    const boundary = `=_FokusMail_EML_${Date.now().toString(36)}`;
+    const rand =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '')
+        : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    const boundary = `=_FokusMail_EML_${rand}`;
     lines.push(`Content-Type: multipart/alternative; boundary="${boundary}"`);
     lines.push('');
     lines.push(`--${boundary}`);

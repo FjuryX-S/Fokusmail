@@ -112,7 +112,11 @@ public class FokusMailSyncJobService extends JobService {
             int port = acc.optInt("port", 993);
             String username = acc.optString("username", "");
             String password = acc.optString("password", "");
-            if (id.isEmpty() || host.isEmpty() || port != 993 || username.isEmpty() || password.isEmpty()) continue;
+            if (id.isEmpty() || !isValidPublicHostname(host) || port != 993
+                || username.isEmpty() || password.isEmpty()
+                || hasControlChars(username) || hasControlChars(password)) {
+                continue;
+            }
 
             String uidKey = KEY_LAST_UID_PREFIX + id;
             long prevHighest = prefs.getLong(uidKey, -1L);
@@ -141,29 +145,7 @@ public class FokusMailSyncJobService extends JobService {
                                        long prevHighest, boolean showPreview, List<NewMail> found) {
         SSLSocket socket = null;
         try {
-            InetAddress[] addrs = InetAddress.getAllByName(host);
-            InetAddress target = null;
-            for (InetAddress a : addrs) {
-                if (isPublicAddress(a)) {
-                    target = a;
-                    break;
-                }
-            }
-            if (target == null) return -1L;
-
-            Socket raw = new Socket();
-            raw.connect(new InetSocketAddress(target, port), 10_000);
-            raw.setSoTimeout(15_000);
-            SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
-            socket = (SSLSocket) factory.createSocket(raw, host, port, true);
-            SSLParameters sslParams = socket.getSSLParameters();
-            sslParams.setServerNames(Collections.singletonList(new SNIHostName(host)));
-            socket.setSSLParameters(sslParams);
-            socket.startHandshake();
-            HostnameVerifier hv = HttpsURLConnection.getDefaultHostnameVerifier();
-            if (!hv.verify(host, socket.getSession())) {
-                return -1L;
-            }
+            socket = openVerifiedTlsSocket(host, port);
 
             BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
             OutputStream out = socket.getOutputStream();
@@ -385,22 +367,128 @@ public class FokusMailSyncJobService extends JobService {
         NotificationManagerCompat.from(this).notify(SUMMARY_NOTIFICATION_ID + Math.abs(accountId.hashCode() % 100), summary.build());
     }
 
+    private static final Pattern HOSTNAME_PATTERN =
+        Pattern.compile("^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$");
+    private static final Pattern CONTROL_CHARS = Pattern.compile("[\\x00-\\x1f\\x7f]");
+
+    static boolean hasControlChars(String s) {
+        return s != null && CONTROL_CHARS.matcher(s).find();
+    }
+
+    static boolean isValidPublicHostname(String host) {
+        if (host == null || host.isEmpty() || hasControlChars(host)) return false;
+        String lower = host.trim().toLowerCase(Locale.ROOT);
+        if ("localhost".equals(lower) || lower.endsWith(".local") || lower.endsWith(".internal")
+            || "metadata.google.internal".equals(lower)) {
+            return false;
+        }
+        return HOSTNAME_PATTERN.matcher(lower).matches();
+    }
+
+    static SSLSocket openVerifiedTlsSocket(String host, int port) throws Exception {
+        if (!isValidPublicHostname(host)) {
+            throw new SecurityException("Blocked hostname");
+        }
+        InetAddress[] addrs = InetAddress.getAllByName(host);
+        if (addrs == null || addrs.length == 0) {
+            throw new SecurityException("No DNS results");
+        }
+        // Reject if ANY resolved address is private/reserved (prevents dual-stack SSRF bypass)
+        for (InetAddress a : addrs) {
+            if (!isPublicAddress(a)) {
+                throw new SecurityException("Blocked non-public address");
+            }
+        }
+        InetAddress target = addrs[0];
+        Socket raw = new Socket();
+        raw.connect(new InetSocketAddress(target, port), 10_000);
+        raw.setSoTimeout(15_000);
+        SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
+        SSLSocket socket = (SSLSocket) factory.createSocket(raw, host, port, true);
+        try {
+            List<String> enabled = new ArrayList<>();
+            for (String proto : socket.getSupportedProtocols()) {
+                if ("TLSv1.3".equals(proto) || "TLSv1.2".equals(proto)) {
+                    enabled.add(proto);
+                }
+            }
+            if (!enabled.isEmpty()) {
+                socket.setEnabledProtocols(enabled.toArray(new String[0]));
+            }
+            SSLParameters sslParams = socket.getSSLParameters();
+            sslParams.setServerNames(Collections.singletonList(new SNIHostName(host)));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                sslParams.setEndpointIdentificationAlgorithm("HTTPS");
+            }
+            socket.setSSLParameters(sslParams);
+            socket.startHandshake();
+            HostnameVerifier hv = HttpsURLConnection.getDefaultHostnameVerifier();
+            if (!hv.verify(host, socket.getSession())) {
+                throw new SecurityException("TLS hostname verification failed");
+            }
+            return socket;
+        } catch (Exception e) {
+            try {
+                socket.close();
+            } catch (Exception ignored) {
+                // ignore close error
+            }
+            throw e;
+        }
+    }
+
     static boolean isPublicAddress(InetAddress addr) {
-        if (addr.isAnyLocalAddress() || addr.isLoopbackAddress() || addr.isLinkLocalAddress()
-            || addr.isSiteLocalAddress() || addr.isMulticastAddress()) {
+        if (addr == null || addr.isAnyLocalAddress() || addr.isLoopbackAddress()
+            || addr.isLinkLocalAddress() || addr.isSiteLocalAddress() || addr.isMulticastAddress()) {
             return false;
         }
         if (addr instanceof Inet4Address) {
             byte[] b = addr.getAddress();
             int a = b[0] & 0xff;
             int c = b[1] & 0xff;
-            if (a == 100 && c >= 64 && c <= 127) return false;
-            if (a == 0 || a >= 224) return false;
+            if (a == 100 && c >= 64 && c <= 127) return false; // CGNAT
+            if (a == 0 || a >= 224) return false; // "this network" / multicast / reserved
+            if (a == 192 && c == 0 && (b[2] & 0xff) == 2) return false; // TEST-NET-1
+            if (a == 198 && (c == 18 || c == 19)) return false; // benchmarking
             return true;
         }
         if (addr instanceof Inet6Address) {
             byte[] b = addr.getAddress();
-            if ((b[0] & 0xfe) == 0xfc) return false;
+            if (b.length != 16) return false;
+            int b0 = b[0] & 0xff;
+            int b1 = b[1] & 0xff;
+            int b2 = b[2] & 0xff;
+            int b3 = b[3] & 0xff;
+            // Unique local fc00::/7
+            if ((b0 & 0xfe) == 0xfc) return false;
+            // Discard-only 100::/64
+            if (b0 == 0x01 && b1 == 0x00 && b2 == 0x00 && b3 == 0x00) return false;
+            // Documentation 2001:db8::/32
+            if (b0 == 0x20 && b1 == 0x01 && b2 == 0x0d && b3 == 0xb8) return false;
+            // 6to4 2002::/16
+            if (b0 == 0x20 && b1 == 0x02) return false;
+            // NAT64 64:ff9b::/96
+            if (b0 == 0x00 && b1 == 0x64 && b2 == 0xff && b3 == 0x9b) return false;
+            // IPv4-mapped (::ffff:a.b.c.d) or IPv4-compatible (::a.b.c.d)
+            boolean zeroPrefix = true;
+            for (int i = 0; i < 10; i++) {
+                if (b[i] != 0) {
+                    zeroPrefix = false;
+                    break;
+                }
+            }
+            if (zeroPrefix) {
+                boolean isMapped = (b[10] & 0xff) == 0xff && (b[11] & 0xff) == 0xff;
+                boolean isCompat = b[10] == 0 && b[11] == 0;
+                if (isMapped || isCompat) {
+                    try {
+                        byte[] v4 = new byte[] {b[12], b[13], b[14], b[15]};
+                        return isPublicAddress(InetAddress.getByAddress(v4));
+                    } catch (Exception e) {
+                        return false;
+                    }
+                }
+            }
             return true;
         }
         return false;

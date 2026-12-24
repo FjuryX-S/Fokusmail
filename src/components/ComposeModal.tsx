@@ -408,7 +408,7 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
 
   const handleInsertLink = () => {
     const raw = linkUrlInput.trim();
-    if (!/^https?:\/\/|^mailto:/i.test(raw)) {
+    if (/[\r\n\0]/.test(raw) || !/^https?:\/\/|^mailto:/i.test(raw)) {
       setError('Bitte gib eine gültige URL (https://… oder mailto:…) ein.');
       return;
     }

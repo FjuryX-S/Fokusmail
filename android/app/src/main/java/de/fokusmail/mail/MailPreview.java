@@ -13,7 +13,7 @@ final class MailPreview {
 
     static String header(String headers, String name) {
         String unfolded = headers.replaceAll("\r?\n[ \t]+", " ");
-        Matcher m = Pattern.compile("(?im)^" + name + ":[ \t]*(.*?)\r?$").matcher(unfolded);
+        Matcher m = Pattern.compile("(?im)^" + Pattern.quote(name) + ":[ \t]*(.*?)\r?$").matcher(unfolded);
         return m.find() ? m.group(1).trim() : "";
     }
 
@@ -46,7 +46,8 @@ final class MailPreview {
             if (!b.find()) return "";
             String html = "";
             String[] parts = body.split(Pattern.quote("--" + b.group(1)));
-            for (int i = 1; i < parts.length; i++) {
+            int maxParts = Math.min(parts.length, 40);
+            for (int i = 1; i < maxParts; i++) {
                 String p = parts[i].replaceFirst("^\r?\n", "");
                 String[] split = p.split("\r?\n\r?\n", 2);
                 if (split.length < 2 || header(split[0], "Content-Disposition").toLowerCase(java.util.Locale.ROOT).startsWith("attachment")) continue;
@@ -89,7 +90,11 @@ final class MailPreview {
     private static byte[] base64(String s) {
         String clean = s.replaceAll("[^A-Za-z0-9+/]", "");
         clean = clean.substring(0, clean.length() - clean.length() % 4);
-        return Base64.decode(clean, Base64.DEFAULT);
+        try {
+            return Base64.decode(clean, Base64.DEFAULT);
+        } catch (IllegalArgumentException e) {
+            return new byte[0];
+        }
     }
 
     private static byte[] quoted(String s) {

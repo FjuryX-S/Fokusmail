@@ -27,6 +27,8 @@ function sanitizeCssBlock(css: string, allowExternalImages: boolean): {css: stri
     .replace(/expression\s*\([^)]*\)/gi, '')
     .replace(/behavior\s*:[^;"]*;?/gi, '')
     .replace(/-moz-binding\s*:[^;"]*;?/gi, '')
+    // Prevent email CSS from pinning floating overlays inside the reading pane
+    .replace(/position\s*:\s*(?:fixed|sticky)(?:\s*!important)?\s*;?/gi, 'position: static;')
     // Prevent email CSS rules from hiding the entire document body
     .replace(
       /(^|[}\s,])(html|body|\.fm-mail-root)\s*\{([^}]*)\}/gi,
@@ -41,7 +43,7 @@ function sanitizeCssBlock(css: string, allowExternalImages: boolean): {css: stri
     );
 
   out = out.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (_m, _q: string, rawTarget: string) => {
-    const t = rawTarget.trim();
+    const t = rawTarget.replace(/[\r\n\\]/g, '').trim();
     if (/^(javascript|vbscript|data:text|file)/i.test(t)) return 'none';
     if (/^https?:\/\//i.test(t)) {
       if (!allowExternalImages) {

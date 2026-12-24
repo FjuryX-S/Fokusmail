@@ -14379,8 +14379,11 @@ var KEY_ID = "device_aes_gcm_256";
 var ENC_PREFIX = "fokusmail_enc_";
 var htmlMemoryCache = /* @__PURE__ */ new Map();
 var cachedKeyPromise = null;
+function isBackupCryptoAvailable() {
+	return typeof window !== "undefined" && !!window.crypto?.subtle;
+}
 function isWebCryptoAvailable() {
-	return typeof window !== "undefined" && !!window.crypto?.subtle && typeof indexedDB !== "undefined";
+	return isBackupCryptoAvailable() && typeof indexedDB !== "undefined";
 }
 function bytesToBase64$1(bytes) {
 	const CHUNK_SIZE = 32768;
@@ -14653,12 +14656,12 @@ function isEncryptionSupported() {
 	return isWebCryptoAvailable();
 }
 var BACKUP_ITERATIONS = 31e4;
-async function deriveBackupKey(password, salt) {
+async function deriveBackupKey(password, salt, iterations = BACKUP_ITERATIONS) {
 	const baseKey = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
 	return window.crypto.subtle.deriveKey({
 		name: "PBKDF2",
 		salt: salt.buffer,
-		iterations: BACKUP_ITERATIONS,
+		iterations,
 		hash: "SHA-256"
 	}, baseKey, {
 		name: "AES-GCM",
@@ -14666,7 +14669,7 @@ async function deriveBackupKey(password, salt) {
 	}, false, ["encrypt", "decrypt"]);
 }
 async function exportEncryptedBackup(data, password) {
-	if (!isWebCryptoAvailable()) throw new Error("Verschlüsselung wird in diesem Browser nicht unterstützt.");
+	if (!isBackupCryptoAvailable()) throw new Error("Verschlüsselung wird in diesem Browser nicht unterstützt.");
 	if (password.length < 8) throw new Error("Das Backup-Passwort muss mindestens 8 Zeichen lang sein.");
 	const salt = window.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16));
 	const iv = window.crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(12));
@@ -14688,7 +14691,7 @@ async function exportEncryptedBackup(data, password) {
 	};
 }
 async function importEncryptedBackup(rawJson, password) {
-	if (!isWebCryptoAvailable()) throw new Error("Verschlüsselung wird in diesem Browser nicht unterstützt.");
+	if (!isBackupCryptoAvailable()) throw new Error("Verschlüsselung wird in diesem Browser nicht unterstützt.");
 	if (rawJson.length > 15e6) throw new Error("Backup-Datei überschreitet die maximale Größe.");
 	const parsed = JSON.parse(rawJson);
 	if (parsed.format !== "fokusmail-backup" && parsed.format !== "fokuspost-backup" || parsed.version !== 1 || !parsed.salt || !parsed.iv || !parsed.ct) throw new Error("Ungültige FokusMail-Backup-Datei.");
@@ -14697,7 +14700,7 @@ async function importEncryptedBackup(rawJson, password) {
 	const iv = base64ToBytes$1(parsed.iv);
 	const ct = base64ToBytes$1(parsed.ct);
 	if (salt.byteLength !== 16 || iv.byteLength !== 12 || ct.byteLength < 16) throw new Error("Beschädigte FokusMail-Backup-Datei.");
-	const key = await deriveBackupKey(password, salt);
+	const key = await deriveBackupKey(password, salt, typeof parsed.iterations === "number" ? parsed.iterations : BACKUP_ITERATIONS);
 	try {
 		const plainBuf = await window.crypto.subtle.decrypt({
 			name: "AES-GCM",
@@ -17481,7 +17484,7 @@ function buildEmlContent(msg) {
 	lines.push("MIME-Version: 1.0");
 	const normText = (msg.body || "").replace(/\r?\n/g, "\r\n");
 	if (msg.bodyHtml && msg.bodyHtml.trim().length > 0) {
-		const boundary = `=_FokusMail_EML_${Date.now().toString(36)}`;
+		const boundary = `=_FokusMail_EML_${typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().replace(/-/g, "") : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`}`;
 		lines.push(`Content-Type: multipart/alternative; boundary="${boundary}"`);
 		lines.push("");
 		lines.push(`--${boundary}`);
@@ -17816,7 +17819,8 @@ function collectMimeParts(headers, rawBody, acc, depth) {
 		if (boundary) {
 			const delimiter = `--${boundary}`;
 			const segments = rawBody.split(delimiter);
-			for (let i = 1; i < segments.length; i += 1) {
+			const maxSegments = Math.min(segments.length, 150);
+			for (let i = 1; i < maxSegments; i += 1) {
 				const seg = segments[i];
 				if (seg.startsWith("--")) break;
 				const trimmedStart = seg.replace(/^\r?\n/, "");
@@ -18387,7 +18391,7 @@ async function sendRealMail(req) {
 		};
 	}
 	const controller = new AbortController();
-	const timeout = window.setTimeout(() => controller.abort(), 2e4);
+	const timeout = window.setTimeout(() => controller.abort(), 55e3);
 	try {
 		const res = await fetch("/api/smtp/send", {
 			method: "POST",
@@ -18563,7 +18567,7 @@ function normalizeFlagStates(raw) {
 		if (!item || typeof item !== "object") continue;
 		const o = item;
 		if (typeof o.uid !== "string" || !/^\d{1,10}$/.test(o.uid)) continue;
-		const keywords = Array.isArray(o.keywords) ? o.keywords.filter((k) => typeof k === "string") : [];
+		const keywords = Array.isArray(o.keywords) ? o.keywords.filter((k) => typeof k === "string" && /^\$?[A-Za-z0-9._-]{1,64}$/.test(k)) : [];
 		out.push({
 			uid: o.uid,
 			isRead: Boolean(o.isRead),
@@ -18948,7 +18952,7 @@ async function appendServerMessage(req) {
 		message: "Server-Entwurfssync auf Web/Desktop aktiv."
 	};
 	const controller = new AbortController();
-	const timeout = window.setTimeout(() => controller.abort(), 2e4);
+	const timeout = window.setTimeout(() => controller.abort(), 45e3);
 	try {
 		const res = await fetch("/api/imap/append", {
 			method: "POST",
@@ -22623,7 +22627,7 @@ var ComposeModal = ({ open, accounts, templates, contacts = [], initialDraft, on
 	};
 	const handleInsertLink = () => {
 		const raw = linkUrlInput.trim();
-		if (!/^https?:\/\/|^mailto:/i.test(raw)) {
+		if (/[\r\n\0]/.test(raw) || !/^https?:\/\/|^mailto:/i.test(raw)) {
 			setError("Bitte gib eine gültige URL (https://… oder mailto:…) ein.");
 			return;
 		}
@@ -24146,23 +24150,26 @@ function inspectLinkSafety(rawUrl, visibleText = "") {
 		isIpAddress: false,
 		hasUserInfo: false
 	};
-	if (rawScheme === "mailto" || rawScheme === "tel") return {
-		rawUrl: trimmed,
-		normalizedUrl: trimmed,
-		visibleText: visibleText.trim() || trimmed,
-		hostname: "",
-		registrableDomain: "",
-		protocol: `${rawScheme}:`,
-		risk: "safe",
-		reasons: [],
-		isMismatch: false,
-		isPunycode: false,
-		isShortener: false,
-		isInsecureHttp: false,
-		isBlockedScheme: false,
-		isIpAddress: false,
-		hasUserInfo: false
-	};
+	if (rawScheme === "mailto" || rawScheme === "tel") {
+		const cleanSchemeUrl = trimmed.replace(/[\r\n\0]+/g, "");
+		return {
+			rawUrl: trimmed,
+			normalizedUrl: cleanSchemeUrl,
+			visibleText: visibleText.trim() || cleanSchemeUrl,
+			hostname: "",
+			registrableDomain: "",
+			protocol: `${rawScheme}:`,
+			risk: "safe",
+			reasons: [],
+			isMismatch: false,
+			isPunycode: false,
+			isShortener: false,
+			isInsecureHttp: false,
+			isBlockedScheme: false,
+			isIpAddress: false,
+			hasUserInfo: false
+		};
+	}
 	let parsed;
 	try {
 		parsed = new URL(trimmed);
@@ -24251,8 +24258,10 @@ function inspectLinkSafety(rawUrl, visibleText = "") {
 	if (cleanVisible) {
 		let visibleDomain = "";
 		const explicitUrl = /https?:\/\/([^\s/]+)/i.exec(cleanVisible);
-		if (explicitUrl) visibleDomain = getRegistrableDomain(explicitUrl[1]);
-		else if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(cleanVisible)) {
+		if (explicitUrl) {
+			const authority = explicitUrl[1];
+			visibleDomain = getRegistrableDomain((authority.includes("@") ? authority.slice(authority.lastIndexOf("@") + 1) : authority).replace(/:\d+$/, ""));
+		} else if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(cleanVisible)) {
 			const m = DOMAIN_LIKE_TEXT.exec(cleanVisible);
 			if (m) visibleDomain = getRegistrableDomain(m[1]);
 		}
@@ -25779,7 +25788,8 @@ function reconcileServerFlags(params) {
 			continue;
 		}
 		const base = state.baseline[msg.id];
-		if (Boolean(base && (msg.isRead !== base.isRead || msg.isStarred !== base.isStarred || msg.folder !== base.folder || base.category !== void 0 && msg.category !== base.category))) {
+		const hasPendingCustomMove = Boolean(msg.moveTo && msg.moveTo.folder === msg.folder && !samePath(msg.moveTo.path, mailboxPath));
+		if (Boolean(hasPendingCustomMove || base && (msg.isRead !== base.isRead || msg.isStarred !== base.isStarred || msg.folder !== base.folder || base.category !== void 0 && msg.category !== base.category))) {
 			nextMessages.push(msg);
 			continue;
 		}
@@ -27049,11 +27059,11 @@ var PWAInstallButton = ({ variant = "card" }) => {
 var SAFE_IMAGE_DATA_URI = /^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=\s]+$/i;
 function sanitizeCssBlock(css, allowExternalImages) {
 	let blockedUrls = 0;
-	let out = css.replace(/<\/\s*style/gi, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\*[\s\S]*$/g, "").replace(/@import[^;]*;?/gi, "").replace(/expression\s*\([^)]*\)/gi, "").replace(/behavior\s*:[^;"]*;?/gi, "").replace(/-moz-binding\s*:[^;"]*;?/gi, "").replace(/(^|[}\s,])(html|body|\.fm-mail-root)\s*\{([^}]*)\}/gi, (_m, prefix, selector, decls) => {
+	let out = css.replace(/<\/\s*style/gi, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\*[\s\S]*$/g, "").replace(/@import[^;]*;?/gi, "").replace(/expression\s*\([^)]*\)/gi, "").replace(/behavior\s*:[^;"]*;?/gi, "").replace(/-moz-binding\s*:[^;"]*;?/gi, "").replace(/position\s*:\s*(?:fixed|sticky)(?:\s*!important)?\s*;?/gi, "position: static;").replace(/(^|[}\s,])(html|body|\.fm-mail-root)\s*\{([^}]*)\}/gi, (_m, prefix, selector, decls) => {
 		return `${prefix} ${selector} {${decls.replace(/display\s*:\s*none\s*(?:!important)?\s*;?/gi, "").replace(/visibility\s*:\s*hidden\s*(?:!important)?\s*;?/gi, "").replace(/opacity\s*:\s*0(?:\.0+)?\s*(?:!important)?\s*;?/gi, "").replace(/overflow(?:-[xy])?\s*:\s*hidden\s*(?:!important)?\s*;?/gi, "")}}`;
 	});
 	out = out.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (_m, _q, rawTarget) => {
-		const t = rawTarget.trim();
+		const t = rawTarget.replace(/[\r\n\\]/g, "").trim();
 		if (/^(javascript|vbscript|data:text|file)/i.test(t)) return "none";
 		if (/^https?:\/\//i.test(t)) {
 			if (!allowExternalImages) {
@@ -27616,15 +27626,15 @@ function parseIcsEvents(rawIcs) {
 		const rawKey = trimmed.slice(0, colonIdx);
 		const keyName = rawKey.split(";")[0].toUpperCase();
 		const rawVal = trimmed.slice(colonIdx + 1);
-		if (keyName === "UID") current.uid = rawVal.trim().slice(0, 180);
-		else if (keyName === "SUMMARY") current.summary = unescapeIcsText(rawVal).slice(0, 200);
-		else if (keyName === "LOCATION") current.location = unescapeIcsText(rawVal).slice(0, 240);
-		else if (keyName === "DESCRIPTION") current.description = unescapeIcsText(rawVal).slice(0, 600);
-		else if (keyName === "STATUS") current.status = rawVal.trim().toUpperCase();
+		if (keyName === "UID") current.uid = rawVal.replace(/[\r\n\0]+/g, " ").trim().slice(0, 180);
+		else if (keyName === "SUMMARY") current.summary = unescapeIcsText(rawVal).replace(/[\r\n\0]+/g, " ").trim().slice(0, 200);
+		else if (keyName === "LOCATION") current.location = unescapeIcsText(rawVal).replace(/[\r\n\0]+/g, " ").trim().slice(0, 240);
+		else if (keyName === "DESCRIPTION") current.description = unescapeIcsText(rawVal).replace(/\0+/g, "").slice(0, 600);
+		else if (keyName === "STATUS") current.status = rawVal.replace(/[\r\n\0]+/g, "").trim().toUpperCase();
 		else if (keyName === "ORGANIZER") {
 			const cnMatch = /CN=(?:"([^"]+)"|([^;:]+))/i.exec(rawKey);
-			const email = rawVal.replace(/^mailto:/i, "").trim();
-			const cn = cnMatch ? (cnMatch[1] || cnMatch[2] || "").trim() : "";
+			const email = rawVal.replace(/^mailto:/i, "").replace(/[\r\n\0]+/g, "").trim();
+			const cn = cnMatch ? (cnMatch[1] || cnMatch[2] || "").replace(/[\r\n\0]+/g, " ").trim() : "";
 			current.organizer = cn && email ? `${cn} <${email}>` : cn || email;
 		} else if (keyName === "DTSTART") {
 			const parsed = parseIcsDate(rawVal);
@@ -27700,7 +27710,7 @@ var SAFE_INLINE_IMAGE_EXT = /\.(?:png|jpe?g|gif|webp)$/i;
 function getSafeInlinePreviewKind(att) {
 	const mime = (att.mimeType || "").toLowerCase();
 	const name = (att.name || "").toLowerCase();
-	if (mime.includes("svg") || name.endsWith(".svg") || mime.includes("html") || name.endsWith(".html")) return null;
+	if (mime.includes("svg") || name.endsWith(".svg") || mime.includes("html") || mime.includes("xhtml") || mime.includes("xml") || name.endsWith(".html") || name.endsWith(".htm") || name.endsWith(".xhtml") || name.endsWith(".xml")) return null;
 	if (SAFE_INLINE_IMAGE_MIME.test(mime) || !mime && SAFE_INLINE_IMAGE_EXT.test(name)) return "image";
 	if (mime === "application/pdf" || !mime && name.endsWith(".pdf")) return "pdf";
 	return null;
@@ -31971,7 +31981,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-DADCJkb9.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-BSa-onts.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/lib/notifications.ts
 var ANDROID_CHANNEL_ID = "fokusmail_mail";
 var channelInitialized = false;
@@ -32351,6 +32361,7 @@ function App() {
 	const [appLocked, setAppLocked] = import_react.useState(false);
 	const [shortcutsOpen, setShortcutsOpen] = import_react.useState(false);
 	const [moveDialogIds, setMoveDialogIds] = import_react.useState(null);
+	const [pendingBulkDeleteIds, setPendingBulkDeleteIds] = import_react.useState(null);
 	const outboxRef = import_react.useRef([]);
 	const outboxFlushRef = import_react.useRef(false);
 	const hiddenAtRef = import_react.useRef(null);
@@ -33405,17 +33416,22 @@ function App() {
 			}
 		});
 	};
-	/** Permanently deletes the selection (only offered inside the trash). */
+	/** Opens confirmation dialog for permanent deletion (only offered inside the trash). */
 	const handleBulkDeleteForever = () => {
-		const ids = selectedIds;
-		if (ids.size === 0) return;
-		if (!window.confirm(`${ids.size} Nachrichten endgültig löschen? Das lässt sich nicht rückgängig machen.`)) return;
+		const ids = Array.from(selectedIds);
+		if (ids.length === 0) return;
+		setPendingBulkDeleteIds(ids);
+	};
+	const confirmBulkDeleteForever = () => {
+		if (!pendingBulkDeleteIds || pendingBulkDeleteIds.length === 0) return;
+		const ids = new Set(pendingBulkDeleteIds);
 		for (const id of ids) serverSyncRef.current = addDeleteIntent(serverSyncRef.current, id);
 		saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current);
 		setMessages((prev) => prev.filter((m) => !ids.has(m.id)));
 		if (selectedMailId && ids.has(selectedMailId)) setSelectedMailId(null);
 		clearSelection();
-		showToast({ title: `${ids.size} Nachrichten endgültig gelöscht` });
+		setPendingBulkDeleteIds(null);
+		showToast({ title: `${ids.size} ${ids.size === 1 ? "Nachricht" : "Nachrichten"} endgültig gelöscht` });
 	};
 	const handleMoveMessagesToTarget = import_react.useCallback((idsList, target) => {
 		if (idsList.length === 0) return;
@@ -33568,7 +33584,7 @@ function App() {
 		const fromName = draft.fromNameOverride || acc.displayName;
 		const effectiveSig = (draft.aliasId ? acc.aliases?.find((a) => a.id === draft.aliasId)?.signature : void 0) || acc.signature;
 		const fullBody = appendSignature(draft.body, effectiveSig, draft.includeSignature !== false);
-		const fullBodyHtml = draft.bodyHtml && draft.bodyHtml.trim().length > 0 ? draft.includeSignature !== false && effectiveSig ? `${draft.bodyHtml}<br><br><div style="color:#64748b;">-- <br>${effectiveSig.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")}</div>` : draft.bodyHtml : void 0;
+		const fullBodyHtml = draft.bodyHtml && draft.bodyHtml.trim().length > 0 ? draft.includeSignature !== false && effectiveSig ? `${draft.bodyHtml}<br><br><div style="color:#64748b;">-- <br>${effectiveSig.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>")}</div>` : draft.bodyHtml : void 0;
 		const creds = await loadAccountCredentials(acc.id);
 		if (creds) {
 			if (!options?.fromOutboxId) showToast({
@@ -35373,6 +35389,7 @@ function App() {
 	}, [activeView]);
 	const isFocusedTabSelected = navView === "relevant" || navView === "other";
 	useBackLayer(composeOpen, () => setComposeOpen(false));
+	useBackLayer(pendingBulkDeleteIds !== null, () => setPendingBulkDeleteIds(null));
 	useBackLayer(shortcutsOpen, () => setShortcutsOpen(false));
 	useBackLayer(permissionsModalOpen, () => setPermissionsModalOpen(false));
 	useBackLayer(mobileDrawerOpen, () => setMobileDrawerOpen(false));
@@ -36507,8 +36524,9 @@ function App() {
 					},
 					onUnsubscribe: (msg) => {
 						if (msg.listUnsubscribeUrl) {
+							if (!/^https?:\/\//i.test(msg.listUnsubscribeUrl.trim())) return;
 							const a = document.createElement("a");
-							a.href = msg.listUnsubscribeUrl;
+							a.href = msg.listUnsubscribeUrl.trim();
 							a.target = "_blank";
 							a.rel = "noopener noreferrer nofollow";
 							a.click();
@@ -36723,6 +36741,42 @@ function App() {
 				onSelectTarget: (target) => {
 					if (moveDialogMeta) handleMoveMessagesToTarget(moveDialogMeta.ids, target);
 				}
+			}),
+			pendingBulkDeleteIds && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "fixed inset-0 z-[70] flex items-center justify-center bg-black/45 p-4",
+				role: "dialog",
+				"aria-modal": "true",
+				"aria-labelledby": "bulk-delete-confirm-title",
+				onClick: () => setPendingBulkDeleteIds(null),
+				children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "w-full max-w-sm rounded-3xl bg-[var(--md-surface-container-high)] p-6 shadow-2xl border border-[var(--md-outline-variant)]/40",
+					onClick: (e) => e.stopPropagation(),
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+							id: "bulk-delete-confirm-title",
+							className: "text-lg font-semibold text-[var(--md-on-surface)]",
+							children: "Endgültig löschen?"
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "mt-2 text-sm text-[var(--md-on-surface-variant)]",
+							children: pendingBulkDeleteIds.length === 1 ? "1 Nachricht wird dauerhaft entfernt. Das lässt sich nicht rückgängig machen." : `${pendingBulkDeleteIds.length} Nachrichten werden dauerhaft entfernt. Das lässt sich nicht rückgängig machen.`
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "mt-6 flex justify-end gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: () => setPendingBulkDeleteIds(null),
+								className: "rounded-full px-4 py-2 text-sm font-medium text-[var(--md-primary)] hover:bg-[var(--md-primary)]/10 transition-colors",
+								children: "Abbrechen"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: confirmBulkDeleteForever,
+								className: "rounded-full bg-[var(--md-error)] px-5 py-2 text-sm font-medium text-[var(--md-on-error)] hover:opacity-90 transition-opacity",
+								children: "Löschen"
+							})]
+						})
+					]
+				})
 			}),
 			appLocked && settings.appLock?.enabled && settings.appLock.salt && settings.appLock.pinHash && /* @__PURE__ */ import_jsx_runtime.jsx(AppLockOverlay, {
 				salt: settings.appLock.salt,

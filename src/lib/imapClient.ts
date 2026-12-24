@@ -633,7 +633,8 @@ function collectMimeParts(
     if (boundary) {
       const delimiter = `--${boundary}`;
       const segments = rawBody.split(delimiter);
-      for (let i = 1; i < segments.length; i += 1) {
+      const maxSegments = Math.min(segments.length, 150);
+      for (let i = 1; i < maxSegments; i += 1) {
         const seg = segments[i];
         if (seg.startsWith('--')) break; // Epilogue
         const trimmedStart = seg.replace(/^\r?\n/, '');
@@ -1435,7 +1436,7 @@ export async function sendRealMail(req: SendMailRequest): Promise<SendMailRespon
   }
 
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 20_000);
+  const timeout = window.setTimeout(() => controller.abort(), 55_000);
 
   try {
     const res = await fetch('/api/smtp/send', {
@@ -1641,7 +1642,7 @@ function normalizeFlagStates(raw: unknown): SyncMailboxFlagsItem[] {
     const o = item as Record<string, unknown>;
     if (typeof o.uid !== 'string' || !/^\d{1,10}$/.test(o.uid)) continue;
     const keywords = Array.isArray(o.keywords)
-      ? o.keywords.filter((k): k is string => typeof k === 'string')
+      ? o.keywords.filter((k): k is string => typeof k === 'string' && /^\$?[A-Za-z0-9._-]{1,64}$/.test(k))
       : [];
     out.push({
       uid: o.uid,
@@ -2082,7 +2083,7 @@ export async function appendServerMessage(
     return {ok: false, message: 'Server-Entwurfssync auf Web/Desktop aktiv.'};
   }
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 20_000);
+  const timeout = window.setTimeout(() => controller.abort(), 45_000);
   try {
     const res = await fetch('/api/imap/append', {
       method: 'POST',

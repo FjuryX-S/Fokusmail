@@ -73,11 +73,15 @@ function isPrivateOrReservedIp(ip: string): boolean {
   if (ver === 6) {
     const lower = ip.toLowerCase();
     if (lower === '::1' || lower === '::') return true;
-    // IPv4-mapped IPv6 addresses (dotted-quad ::ffff:127.0.0.1 or hex ::ffff:7f00:1)
-    if (lower.startsWith('::ffff:')) {
-      const mapped = lower.slice(7);
-      if (net.isIP(mapped) === 4) return isPrivateOrReservedIpv4(mapped);
-      const hexPair = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped);
+    // IPv4-mapped IPv6 addresses (dotted-quad ::ffff:127.0.0.1, expanded 0:0:0:0:0:ffff:..., or hex ::ffff:7f00:1)
+    const mappedPrefix = lower.startsWith('::ffff:')
+      ? lower.slice(7)
+      : lower.startsWith('0:0:0:0:0:ffff:')
+        ? lower.slice(15)
+        : null;
+    if (mappedPrefix !== null) {
+      if (net.isIP(mappedPrefix) === 4) return isPrivateOrReservedIpv4(mappedPrefix);
+      const hexPair = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mappedPrefix);
       if (hexPair) {
         const hi = parseInt(hexPair[1], 16);
         const lo = parseInt(hexPair[2], 16);
@@ -86,8 +90,13 @@ function isPrivateOrReservedIp(ip: string): boolean {
       }
       return true;
     }
+    // Deprecated IPv4-compatible IPv6 (::127.0.0.1)
+    const compatMatch = /^::(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
+    if (compatMatch && net.isIP(compatMatch[1]) === 4) {
+      return isPrivateOrReservedIpv4(compatMatch[1]);
+    }
     // Unique local (fc00::/7), link-local (fe80::/10), multicast (ff00::/8),
-    // NAT64 (64:ff9b::/96), 6to4 (2002::/16), documentation (2001:db8::/32)
+    // NAT64 (64:ff9b::/96), 6to4 (2002::/16), documentation (2001:db8::/32), discard-only (100::/64)
     if (
       lower.startsWith('fc') ||
       lower.startsWith('fd') ||
@@ -99,7 +108,9 @@ function isPrivateOrReservedIp(ip: string): boolean {
       lower.startsWith('64:ff9b:') ||
       lower.startsWith('2002:') ||
       lower.startsWith('2001:db8:') ||
-      lower.startsWith('2001:0db8:')
+      lower.startsWith('2001:0db8:') ||
+      lower.startsWith('100::') ||
+      lower.startsWith('0100:')
     ) {
       return true;
     }
@@ -142,12 +153,16 @@ function isSameOrigin(req: Request): boolean {
   }
   try {
     const originHost = new URL(origin).host.toLowerCase();
-    const forwardedHost = String(req.headers['x-forwarded-host'] || '')
-      .split(',')[0]
-      .trim()
-      .toLowerCase();
     const host = String(req.headers.host || '').trim().toLowerCase();
-    return originHost === host || (forwardedHost !== '' && originHost === forwardedHost);
+    if (originHost === host) return true;
+    if (!activeDesktopToken) {
+      const forwardedHost = String(req.headers['x-forwarded-host'] || '')
+        .split(',')[0]
+        .trim()
+        .toLowerCase();
+      return forwardedHost !== '' && originHost === forwardedHost;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -293,7 +308,7 @@ function buildRfc5322Message(params: {
     ? params.cc
         .split(/[;,]+/)
         .map((s) => s.trim())
-        .filter(Boolean)
+        .filter((addr) => addr !== '' && EMAIL_REGEX.test(addr) && !CONTROL_CHAR_REGEX.test(addr))
         .map((addr) => `<${addr}>`)
         .join(', ')
     : '';
@@ -409,6 +424,7 @@ async function fetchImapOverTls(
     let inboxTotal: number | undefined;
     const allUids: string[] = [];
     let totalUids = 0;
+    let candidateCount = 0;
     let endOffset = 0;
     const items: RawFetchedMail[] = [];
     let inItem = false;
@@ -471,6 +487,7 @@ async function fetchImapOverTls(
         excludeUids && excludeUids.size > 0
           ? allUids.filter((u) => !excludeUids.has(u))
           : allUids;
+      candidateCount = candidateUids.length;
       const start = Math.min(offset, candidateUids.length);
       endOffset = Math.min(start + limit, candidateUids.length);
       const pageUids = start < endOffset ? candidateUids.slice(start, endOffset) : [];
@@ -514,7 +531,7 @@ async function fetchImapOverTls(
             : 'Zeitüberschreitung beim Abruf vom IMAP-Server.',
         inboxTotal,
         totalUids,
-        hasMore: endOffset < totalUids,
+        hasMore: endOffset < candidateCount,
         nextOffset: endOffset,
         items,
       });
@@ -525,15 +542,15 @@ async function fetchImapOverTls(
         if (waitingLiteralBytes > 0) {
           if (rawBuf.length < waitingLiteralBytes) return;
           const literalBuf = rawBuf.subarray(0, waitingLiteralBytes);
-          let literalChunk: string;
-          try {
-            literalChunk = new TextDecoder('utf-8', {fatal: true}).decode(literalBuf);
-          } catch {
-            literalChunk = new TextDecoder('windows-1252').decode(literalBuf);
-          }
           rawBuf = rawBuf.subarray(waitingLiteralBytes);
           waitingLiteralBytes = 0;
-          if (inItem) {
+          if (inItem && waitingLiteralTarget !== 'discard') {
+            let literalChunk: string;
+            try {
+              literalChunk = new TextDecoder('utf-8', {fatal: true}).decode(literalBuf);
+            } catch {
+              literalChunk = new TextDecoder('windows-1252').decode(literalBuf);
+            }
             if (waitingLiteralTarget === 'headers') {
               curHeaders += literalChunk;
             } else if (waitingLiteralTarget === 'body') {
@@ -554,13 +571,16 @@ async function fetchImapOverTls(
           if (upper.startsWith('F10 OK') || upper.startsWith('F10 NO') || upper.startsWith('F10 BAD')) {
             flushCurrentItem();
             stage = 'done';
+            const isOk = upper.startsWith('F10 OK') || items.length > 0;
             finish({
-              ok: true,
-              code: 'OK',
-              message: 'Posteingang erfolgreich abgerufen.',
+              ok: isOk,
+              code: isOk ? 'OK' : 'CONNECT_FAILED',
+              message: isOk
+                ? 'Posteingang erfolgreich abgerufen.'
+                : 'Nachrichten konnten vom IMAP-Server nicht abgerufen werden.',
               inboxTotal,
               totalUids,
-              hasMore: endOffset < totalUids,
+              hasMore: endOffset < candidateCount,
               nextOffset: endOffset,
               items,
             });
@@ -585,14 +605,32 @@ async function fetchImapOverTls(
         const litMatch = /\{(\d+)\}$/.exec(line);
         if (litMatch) {
           const byteLen = Number(litMatch[1]);
-          if (Number.isInteger(byteLen) && byteLen > 0 && byteLen <= 524_288) {
-            const upper = line.toUpperCase();
-            if (upper.includes('BODY[HEADER')) {
-              waitingLiteralTarget = 'headers';
-            } else if (upper.includes('BODY[TEXT]')) {
-              waitingLiteralTarget = 'body';
+          if (Number.isInteger(byteLen) && byteLen > 0) {
+            if (byteLen > 50_000_000) {
+              flushCurrentItem();
+              finish({
+                ok: items.length > 0,
+                code: items.length > 0 ? 'OK' : 'CONNECT_FAILED',
+                message: 'Nachricht überschreitet das Größenlimit.',
+                inboxTotal,
+                totalUids,
+                hasMore: endOffset < candidateCount,
+                nextOffset: endOffset,
+                items,
+              });
+              return;
+            }
+            if (byteLen <= 524_288) {
+              const upper = line.toUpperCase();
+              if (upper.includes('BODY[HEADER')) {
+                waitingLiteralTarget = 'headers';
+              } else if (upper.includes('BODY[TEXT]')) {
+                waitingLiteralTarget = 'body';
+              } else {
+                waitingLiteralTarget = pendingTarget;
+              }
             } else {
-              waitingLiteralTarget = pendingTarget;
+              waitingLiteralTarget = 'discard';
             }
             pendingTarget = 'discard';
             waitingLiteralBytes = byteLen;
@@ -669,7 +707,7 @@ async function fetchImapOverTls(
           message: 'Antwortgröße des IMAP-Servers überschritten.',
           inboxTotal,
           totalUids,
-          hasMore: endOffset < totalUids,
+          hasMore: endOffset < candidateCount,
           nextOffset: endOffset,
           items,
         });
@@ -691,7 +729,7 @@ async function fetchImapOverTls(
     socket.on('end', () => {
       if (!settled) {
         finish({
-          ok: false,
+          ok: items.length > 0,
           code: items.length > 0 ? 'OK' : 'CONNECT_FAILED',
           message:
             items.length > 0
@@ -1156,16 +1194,18 @@ async function fetchSingleImapMessageOverTls(
         if (waitingLiteralBytes > 0) {
           if (rawBuf.length < waitingLiteralBytes) return;
           const literalBuf = rawBuf.subarray(0, waitingLiteralBytes);
-          let literalChunk: string;
-          try {
-            literalChunk = new TextDecoder('utf-8', {fatal: true}).decode(literalBuf);
-          } catch {
-            literalChunk = new TextDecoder('windows-1252').decode(literalBuf);
-          }
           rawBuf = rawBuf.subarray(waitingLiteralBytes);
           waitingLiteralBytes = 0;
-          if (waitingLiteralTarget === 'headers') curHeaders += literalChunk;
-          else if (waitingLiteralTarget === 'body') curBody += literalChunk;
+          if (waitingLiteralTarget !== 'discard') {
+            let literalChunk: string;
+            try {
+              literalChunk = new TextDecoder('utf-8', {fatal: true}).decode(literalBuf);
+            } catch {
+              literalChunk = new TextDecoder('windows-1252').decode(literalBuf);
+            }
+            if (waitingLiteralTarget === 'headers') curHeaders += literalChunk;
+            else if (waitingLiteralTarget === 'body') curBody += literalChunk;
+          }
           waitingLiteralTarget = 'discard';
           continue;
         }
@@ -1216,11 +1256,19 @@ async function fetchSingleImapMessageOverTls(
         const litMatch = /\{(\d+)\}$/.exec(line);
         if (litMatch) {
           const byteLen = Number(litMatch[1]);
-          if (Number.isInteger(byteLen) && byteLen > 0 && byteLen <= MAX_FULL_BODY_BYTES + 262_144) {
-            const upper = line.toUpperCase();
-            if (upper.includes('BODY[HEADER')) waitingLiteralTarget = 'headers';
-            else if (upper.includes('BODY[TEXT]')) waitingLiteralTarget = 'body';
-            else waitingLiteralTarget = pendingTarget;
+          if (Number.isInteger(byteLen) && byteLen > 0) {
+            if (byteLen > 50_000_000) {
+              finish({ok: false, code: 'CONNECT_FAILED', message: 'Nachricht überschreitet das Größenlimit.'});
+              return;
+            }
+            if (byteLen <= MAX_FULL_BODY_BYTES + 262_144) {
+              const upper = line.toUpperCase();
+              if (upper.includes('BODY[HEADER')) waitingLiteralTarget = 'headers';
+              else if (upper.includes('BODY[TEXT]')) waitingLiteralTarget = 'body';
+              else waitingLiteralTarget = pendingTarget;
+            } else {
+              waitingLiteralTarget = 'discard';
+            }
             pendingTarget = 'discard';
             waitingLiteralBytes = byteLen;
             continue;
@@ -1370,7 +1418,7 @@ async function searchImapOverTls(
     });
     const timer = setTimeout(() => {
       flushCurrentItem();
-      finish({ok: items.length > 0, code: items.length > 0 ? 'OK' : 'CONNECT_FAILED', message: 'Zeitüberschreitung bei der Server-Suche.', totalMatches: allUids.length, items});
+      finish({ok: items.length > 0, code: items.length > 0 ? 'OK' : 'CONNECT_FAILED', message: 'Zeitüberschreitung bei der Server-Suche.', totalMatches: new Set(allUids).size, items});
     }, 25_000);
 
     const processBuffer = () => {
@@ -1378,15 +1426,15 @@ async function searchImapOverTls(
         if (waitingLiteralBytes > 0) {
           if (rawBuf.length < waitingLiteralBytes) return;
           const literalBuf = rawBuf.subarray(0, waitingLiteralBytes);
-          let literalChunk: string;
-          try {
-            literalChunk = new TextDecoder('utf-8', {fatal: true}).decode(literalBuf);
-          } catch {
-            literalChunk = new TextDecoder('windows-1252').decode(literalBuf);
-          }
           rawBuf = rawBuf.subarray(waitingLiteralBytes);
           waitingLiteralBytes = 0;
-          if (inItem) {
+          if (inItem && waitingLiteralTarget !== 'discard') {
+            let literalChunk: string;
+            try {
+              literalChunk = new TextDecoder('utf-8', {fatal: true}).decode(literalBuf);
+            } catch {
+              literalChunk = new TextDecoder('windows-1252').decode(literalBuf);
+            }
             if (waitingLiteralTarget === 'headers') curHeaders += literalChunk;
             else if (waitingLiteralTarget === 'body') curBody += literalChunk;
           }
@@ -1401,10 +1449,11 @@ async function searchImapOverTls(
         if (stage === 'fetching') {
           if (/^Q5\s+(OK|NO|BAD)\b/i.test(line)) {
             flushCurrentItem();
+            const isOk = /^Q5\s+OK\b/i.test(line) || items.length > 0;
             finish({
-              ok: true,
-              code: 'OK',
-              message: `${items.length} Treffer gefunden.`,
+              ok: isOk,
+              code: isOk ? 'OK' : 'CONNECT_FAILED',
+              message: isOk ? `${items.length} Treffer gefunden.` : 'Suche auf dem Server fehlgeschlagen.',
               totalMatches: new Set(allUids).size,
               items,
             });
@@ -1429,11 +1478,26 @@ async function searchImapOverTls(
         const litMatch = /\{(\d+)\}$/.exec(line);
         if (litMatch) {
           const byteLen = Number(litMatch[1]);
-          if (Number.isInteger(byteLen) && byteLen > 0 && byteLen <= 524_288) {
-            const upper = line.toUpperCase();
-            if (upper.includes('BODY[HEADER')) waitingLiteralTarget = 'headers';
-            else if (upper.includes('BODY[TEXT]')) waitingLiteralTarget = 'body';
-            else waitingLiteralTarget = pendingTarget;
+          if (Number.isInteger(byteLen) && byteLen > 0) {
+            if (byteLen > 50_000_000) {
+              flushCurrentItem();
+              finish({
+                ok: items.length > 0,
+                code: items.length > 0 ? 'OK' : 'CONNECT_FAILED',
+                message: 'Trefferliste begrenzt.',
+                totalMatches: new Set(allUids).size,
+                items,
+              });
+              return;
+            }
+            if (byteLen <= 524_288) {
+              const upper = line.toUpperCase();
+              if (upper.includes('BODY[HEADER')) waitingLiteralTarget = 'headers';
+              else if (upper.includes('BODY[TEXT]')) waitingLiteralTarget = 'body';
+              else waitingLiteralTarget = pendingTarget;
+            } else {
+              waitingLiteralTarget = 'discard';
+            }
             pendingTarget = 'discard';
             waitingLiteralBytes = byteLen;
             continue;
@@ -1492,7 +1556,13 @@ async function searchImapOverTls(
       if (settled) return;
       if (rawBuf.length + chunk.length > 15_000_000) {
         flushCurrentItem();
-        finish({ok: items.length > 0, code: 'OK', message: 'Trefferliste begrenzt.', totalMatches: allUids.length, items});
+        finish({
+          ok: items.length > 0,
+          code: items.length > 0 ? 'OK' : 'CONNECT_FAILED',
+          message: 'Trefferliste begrenzt.',
+          totalMatches: new Set(allUids).size,
+          items,
+        });
         return;
       }
       rawBuf = Buffer.concat([rawBuf, chunk]);
@@ -1785,11 +1855,19 @@ async function sendSmtpOverTls(params: {
       | 'rcpt_queue'
       | 'data_cmd'
       | 'data_body' = 'greeting';
-    const rcptQueue: string[] = [
+    const seenRcpt = new Set<string>();
+    const rcptQueue: string[] = [];
+    for (const candidate of [
       params.toEmail,
       ...params.cc.split(/[;,]+/).map((s) => s.trim()).filter(Boolean),
       ...(params.bcc ? params.bcc.split(/[;,]+/).map((s) => s.trim()).filter(Boolean) : []),
-    ];
+    ]) {
+      const lower = candidate.toLowerCase();
+      if (!seenRcpt.has(lower)) {
+        seenRcpt.add(lower);
+        rcptQueue.push(candidate);
+      }
+    }
     let activeSocket: net.Socket | tls.TLSSocket;
 
     const finish = (outcome: ImapCheckOutcome) => {
@@ -1974,7 +2052,7 @@ async function sendSmtpOverTls(params: {
 
     const timer = setTimeout(() => {
       finish({ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim E-Mail-Versand.'});
-    }, 15_000);
+    }, 45_000);
 
     if (params.port === 465) {
       activeSocket = tls.connect({
@@ -2406,7 +2484,7 @@ export interface StartedServer {
 async function createApp(options?: StartServerOptions) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  app.set('trust proxy', options?.desktopToken ? false : 1);
 
   // Strict security headers on all server responses
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -2420,8 +2498,11 @@ async function createApp(options?: StartServerOptions) {
     next();
   });
 
-  // Allow larger message payload strictly on /api/smtp/send (attachments) and UID exclusion lists on /api/imap/fetch.
+  // Allow larger message payloads strictly on routes that accept attachments or UID batches.
   app.use('/api/smtp/send', express.json({limit: '22mb'}));
+  app.use('/api/imap/append', express.json({limit: '22mb'}));
+  app.use('/api/imap/actions', express.json({limit: '64kb'}));
+  app.use('/api/imap/sync-flags', express.json({limit: '64kb'}));
   app.use('/api/imap/fetch', express.json({limit: '32kb'}));
   app.use(express.json({limit: '4kb'}));
   app.use((err: Error, _req: Request, res: Response, next: NextFunction) => {
@@ -2661,7 +2742,7 @@ async function createApp(options?: StartServerOptions) {
       return;
     }
 
-    if (mailbox.length > 255 || CONTROL_CHAR_REGEX.test(mailbox)) {
+    if (!isValidMailboxPath(mailbox)) {
       res.status(400).json({ok: false, code: 'INVALID_MAILBOX', message: 'Ungültiger Ordnername.'});
       return;
     }
@@ -2870,6 +2951,14 @@ async function createApp(options?: StartServerOptions) {
       res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Empfängeradresse.'});
       return;
     }
+    const ccList = cc
+      .split(/[;,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (ccList.some((a) => !EMAIL_REGEX.test(a) || CONTROL_CHAR_REGEX.test(a))) {
+      res.status(400).json({ok: false, code: 'INVALID_ADDRESS', message: 'Ungültige Kopie-Adresse (Cc).'});
+      return;
+    }
 
     const dnsResult = await resolvePublicMailHost(imapHost);
     if (!dnsResult.ok) {
@@ -2881,7 +2970,7 @@ async function createApp(options?: StartServerOptions) {
       fromEmail,
       fromName,
       toEmail,
-      cc,
+      cc: ccList.join(', '),
       inReplyTo: sanitizeRfcMessageId(body.inReplyTo),
       references: sanitizeRfcReferences(body.references),
       subject: subject || '(Ohne Betreff)',
@@ -3090,7 +3179,9 @@ async function createApp(options?: StartServerOptions) {
     const password = typeof body.password === 'string' ? body.password : '';
     const mailbox = typeof body.mailbox === 'string' && body.mailbox.trim() ? body.mailbox.trim() : 'INBOX';
     const query = sanitizeSearchQuery(body.query);
-    const limit = Number.isFinite(Number(body.limit)) ? Math.max(1, Math.min(50, Number(body.limit))) : 30;
+    const limit = Number.isFinite(Number(body.limit))
+      ? Math.max(1, Math.min(50, Math.floor(Number(body.limit))))
+      : 30;
     if (!imapHost || isBlockedHostname(imapHost) || CONTROL_CHAR_REGEX.test(imapHost)) {
       res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger IMAP-Server.'});
       return;
@@ -3149,7 +3240,7 @@ async function createApp(options?: StartServerOptions) {
     const replyTo = typeof reqBody.replyTo === 'string' ? reqBody.replyTo.trim() : '';
     const autoSubmitted = reqBody.autoSubmitted === true;
     const subject = typeof reqBody.subject === 'string' ? reqBody.subject.replace(CONTROL_CHAR_GLOBAL_REGEX, '').trim().slice(0, 250) : '';
-    const mailBody = typeof reqBody.body === 'string' ? reqBody.body : '';
+    const mailBody = typeof reqBody.body === 'string' ? reqBody.body.slice(0, 500_000) : '';
 
     if (!smtpHost || isBlockedHostname(smtpHost) || CONTROL_CHAR_REGEX.test(smtpHost)) {
       res.status(400).json({ok: false, code: 'INVALID_HOST', message: 'Ungültiger oder blockierter SMTP-Server-Hostname.'});
@@ -3245,11 +3336,20 @@ async function createApp(options?: StartServerOptions) {
     const distDir = path.resolve(
       options?.distDir || process.env.FOKUSMAIL_DIST_DIR || path.join(__dirname, 'dist')
     );
+    app.all('/api/{*splat}', (_req: Request, res: Response) => {
+      res.status(404).json({ok: false, code: 'NOT_FOUND', message: 'Unbekannter API-Endpunkt.'});
+    });
     app.use(express.static(distDir));
     app.get('/{*splat}', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    void err;
+    if (res.headersSent) return;
+    res.status(500).json({ok: false, code: 'INTERNAL_ERROR', message: 'Interner Serverfehler.'});
+  });
 
   return app;
 }

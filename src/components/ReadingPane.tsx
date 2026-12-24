@@ -103,7 +103,17 @@ const SAFE_INLINE_IMAGE_EXT = /\.(?:png|jpe?g|gif|webp)$/i;
 function getSafeInlinePreviewKind(att: Attachment): 'image' | 'pdf' | null {
   const mime = (att.mimeType || '').toLowerCase();
   const name = (att.name || '').toLowerCase();
-  if (mime.includes('svg') || name.endsWith('.svg') || mime.includes('html') || name.endsWith('.html')) {
+  if (
+    mime.includes('svg') ||
+    name.endsWith('.svg') ||
+    mime.includes('html') ||
+    mime.includes('xhtml') ||
+    mime.includes('xml') ||
+    name.endsWith('.html') ||
+    name.endsWith('.htm') ||
+    name.endsWith('.xhtml') ||
+    name.endsWith('.xml')
+  ) {
     return null;
   }
   if (SAFE_INLINE_IMAGE_MIME.test(mime) || (!mime && SAFE_INLINE_IMAGE_EXT.test(name))) {

@@ -367,6 +367,7 @@ export default function App() {
   const [appLocked, setAppLocked] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [moveDialogIds, setMoveDialogIds] = useState<string[] | null>(null);
+  const [pendingBulkDeleteIds, setPendingBulkDeleteIds] = useState<string[] | null>(null);
   const outboxRef = useRef<OutboxItem[]>([]);
   const outboxFlushRef = useRef(false);
   const hiddenAtRef = useRef<number | null>(null);
@@ -1678,17 +1679,23 @@ export default function App() {
     });
   };
 
-  /** Permanently deletes the selection (only offered inside the trash). */
+  /** Opens confirmation dialog for permanent deletion (only offered inside the trash). */
   const handleBulkDeleteForever = () => {
-    const ids = selectedIds;
-    if (ids.size === 0) return;
-    if (!window.confirm(`${ids.size} Nachrichten endgültig löschen? Das lässt sich nicht rückgängig machen.`)) return;
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    setPendingBulkDeleteIds(ids);
+  };
+
+  const confirmBulkDeleteForever = () => {
+    if (!pendingBulkDeleteIds || pendingBulkDeleteIds.length === 0) return;
+    const ids = new Set(pendingBulkDeleteIds);
     for (const id of ids) serverSyncRef.current = addDeleteIntent(serverSyncRef.current, id);
     void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current);
     setMessages((prev) => prev.filter((m) => !ids.has(m.id)));
     if (selectedMailId && ids.has(selectedMailId)) setSelectedMailId(null);
     clearSelection();
-    showToast({title: `${ids.size} Nachrichten endgültig gelöscht`});
+    setPendingBulkDeleteIds(null);
+    showToast({title: `${ids.size} ${ids.size === 1 ? 'Nachricht' : 'Nachrichten'} endgültig gelöscht`});
   };
 
   const handleMoveMessagesToTarget = useCallback(
@@ -1887,7 +1894,7 @@ export default function App() {
     const fullBodyHtml =
       draft.bodyHtml && draft.bodyHtml.trim().length > 0
         ? draft.includeSignature !== false && effectiveSig
-          ? `${draft.bodyHtml}<br><br><div style="color:#64748b;">-- <br>${effectiveSig.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')}</div>`
+          ? `${draft.bodyHtml}<br><br><div style="color:#64748b;">-- <br>${effectiveSig.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</div>`
           : draft.bodyHtml
         : undefined;
 
@@ -4308,6 +4315,7 @@ export default function App() {
   // System back gesture / back button: close the topmost layer instead of leaving the app.
   // Layers close in the reverse order of opening. With nothing open, back exits as usual.
   useBackLayer(composeOpen, () => setComposeOpen(false));
+  useBackLayer(pendingBulkDeleteIds !== null, () => setPendingBulkDeleteIds(null));
   useBackLayer(shortcutsOpen, () => setShortcutsOpen(false));
   useBackLayer(permissionsModalOpen, () => setPermissionsModalOpen(false));
   useBackLayer(mobileDrawerOpen, () => setMobileDrawerOpen(false));
@@ -5751,8 +5759,9 @@ export default function App() {
               }}
               onUnsubscribe={(msg) => {
                 if (msg.listUnsubscribeUrl) {
+                  if (!/^https?:\/\//i.test(msg.listUnsubscribeUrl.trim())) return;
                   const a = document.createElement('a');
-                  a.href = msg.listUnsubscribeUrl;
+                  a.href = msg.listUnsubscribeUrl.trim();
                   a.target = '_blank';
                   a.rel = 'noopener noreferrer nofollow';
                   a.click();
@@ -6025,6 +6034,49 @@ export default function App() {
           }
         }}
       />
+
+      {pendingBulkDeleteIds && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/45 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="bulk-delete-confirm-title"
+          onClick={() => setPendingBulkDeleteIds(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl bg-[var(--md-surface-container-high)] p-6 shadow-2xl border border-[var(--md-outline-variant)]/40"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2
+              id="bulk-delete-confirm-title"
+              className="text-lg font-semibold text-[var(--md-on-surface)]"
+            >
+              Endgültig löschen?
+            </h2>
+            <p className="mt-2 text-sm text-[var(--md-on-surface-variant)]">
+              {pendingBulkDeleteIds.length === 1
+                ? '1 Nachricht wird dauerhaft entfernt. Das lässt sich nicht rückgängig machen.'
+                : `${pendingBulkDeleteIds.length} Nachrichten werden dauerhaft entfernt. Das lässt sich nicht rückgängig machen.`}
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingBulkDeleteIds(null)}
+                className="rounded-full px-4 py-2 text-sm font-medium text-[var(--md-primary)] hover:bg-[var(--md-primary)]/10 transition-colors"
+              >
+                Abbrechen
+              </button>
+              <button
+                type="button"
+                onClick={confirmBulkDeleteForever}
+                className="rounded-full bg-[var(--md-error)] px-5 py-2 text-sm font-medium text-[var(--md-on-error)] hover:opacity-90 transition-opacity"
+              >
+                Löschen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {appLocked &&
         settings.appLock?.enabled &&

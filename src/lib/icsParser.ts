@@ -93,19 +93,19 @@ export function parseIcsEvents(rawIcs: string): ParsedCalendarEvent[] {
     const rawVal = trimmed.slice(colonIdx + 1);
 
     if (keyName === 'UID') {
-      current.uid = rawVal.trim().slice(0, 180);
+      current.uid = rawVal.replace(/[\r\n\0]+/g, ' ').trim().slice(0, 180);
     } else if (keyName === 'SUMMARY') {
-      current.summary = unescapeIcsText(rawVal).slice(0, 200);
+      current.summary = unescapeIcsText(rawVal).replace(/[\r\n\0]+/g, ' ').trim().slice(0, 200);
     } else if (keyName === 'LOCATION') {
-      current.location = unescapeIcsText(rawVal).slice(0, 240);
+      current.location = unescapeIcsText(rawVal).replace(/[\r\n\0]+/g, ' ').trim().slice(0, 240);
     } else if (keyName === 'DESCRIPTION') {
-      current.description = unescapeIcsText(rawVal).slice(0, 600);
+      current.description = unescapeIcsText(rawVal).replace(/\0+/g, '').slice(0, 600);
     } else if (keyName === 'STATUS') {
-      current.status = rawVal.trim().toUpperCase();
+      current.status = rawVal.replace(/[\r\n\0]+/g, '').trim().toUpperCase();
     } else if (keyName === 'ORGANIZER') {
       const cnMatch = /CN=(?:"([^"]+)"|([^;:]+))/i.exec(rawKey);
-      const email = rawVal.replace(/^mailto:/i, '').trim();
-      const cn = cnMatch ? (cnMatch[1] || cnMatch[2] || '').trim() : '';
+      const email = rawVal.replace(/^mailto:/i, '').replace(/[\r\n\0]+/g, '').trim();
+      const cn = cnMatch ? (cnMatch[1] || cnMatch[2] || '').replace(/[\r\n\0]+/g, ' ').trim() : '';
       current.organizer = cn && email ? `${cn} <${email}>` : cn || email;
     } else if (keyName === 'DTSTART') {
       const parsed = parseIcsDate(rawVal);

@@ -110,6 +110,43 @@ public class FokusMailNativePlugin extends Plugin {
     private static final Pattern UID_ATTR_PATTERN = Pattern.compile("\\bUID\\s+(\\d+)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern FLAGS_ATTR_PATTERN = Pattern.compile("\\bFLAGS\\s*\\(([^)]*)\\)", Pattern.CASE_INSENSITIVE);
     private static final Pattern SAFE_KEYWORD_PATTERN = Pattern.compile("^\\$?[A-Za-z0-9._-]{1,64}$");
+    private static final Pattern RFC_MSG_ID_PATTERN = Pattern.compile("^<[^\\s<>\\r\\n]{1,250}>$");
+    private static final long MAX_DISCARD_LITERAL_BYTES = 50_000_000L;
+
+    private static String sanitizeRfcMessageId(String raw) {
+        if (raw == null) return "";
+        String t = raw.trim();
+        if (t.isEmpty() || CONTROL_CHARS.matcher(t).find()) return "";
+        if (!t.startsWith("<")) t = "<" + t;
+        if (!t.endsWith(">")) t = t + ">";
+        return RFC_MSG_ID_PATTERN.matcher(t).matches() ? t : "";
+    }
+
+    private static List<String> sanitizeRfcReferences(JSArray rawArr, String rawStr) {
+        List<String> out = new ArrayList<>();
+        if (rawArr != null) {
+            for (int i = 0; i < rawArr.length() && out.size() < 20; i++) {
+                String id = sanitizeRfcMessageId(rawArr.optString(i, ""));
+                if (!id.isEmpty() && !out.contains(id)) out.add(id);
+            }
+        } else if (rawStr != null && !rawStr.trim().isEmpty()) {
+            for (String token : rawStr.trim().split("\\s+")) {
+                if (out.size() >= 20) break;
+                String id = sanitizeRfcMessageId(token);
+                if (!id.isEmpty() && !out.contains(id)) out.add(id);
+            }
+        }
+        return out;
+    }
+
+    private static int compareNumericUidsDesc(String a, String b) {
+        String na = a.replaceFirst("^0+", "");
+        String nb = b.replaceFirst("^0+", "");
+        if (na.isEmpty()) na = "0";
+        if (nb.isEmpty()) nb = "0";
+        if (nb.length() != na.length()) return Integer.compare(nb.length(), na.length());
+        return nb.compareTo(na);
+    }
 
     private static String joinSafeKeywords(org.json.JSONArray arr) {
         if (arr == null || arr.length() == 0) return "";
@@ -1116,6 +1153,7 @@ public class FokusMailNativePlugin extends Plugin {
                     : new ArrayList<>();
 
                 JSArray items = new JSArray();
+                boolean batchOk = true;
                 if (!pageUids.isEmpty()) {
                     // Fetch the entire batch in one fast RFC 3501 UID FETCH round-trip
                     StringBuilder uidSet = new StringBuilder();
@@ -1130,13 +1168,20 @@ public class FokusMailNativePlugin extends Plugin {
                         tag + " UID FETCH " + uidSet.toString() +
                         " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO CC REPLY-TO SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES LIST-UNSUBSCRIBE LIST-UNSUBSCRIBE-POST CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] BODY.PEEK[TEXT]<0." + effectiveBodyBytes + ">)"
                     );
-                    items = readImapFetchBatch(in, tag);
+                    ImapFetchResult batchRes = readImapFetchBatchWithStatus(in, tag, 262_144);
+                    items = batchRes.items;
+                    batchOk = batchRes.ok || items.length() > 0;
                 }
 
                 try {
                     sendCommand(out, "A99 LOGOUT");
                 } catch (IOException ignored) {
                     // ignore logout write error
+                }
+
+                if (!batchOk) {
+                    resolveError(call, "CONNECT_FAILED", "Nachrichten konnten vom IMAP-Server nicht abgerufen werden.");
+                    return;
                 }
 
                 boolean hasMore = end < candidateCount;
@@ -1176,9 +1221,16 @@ public class FokusMailNativePlugin extends Plugin {
         final String cc = safeTrim(call.getString("cc", ""));
         final String bcc = safeTrim(call.getString("bcc", ""));
         final String replyTo = safeTrim(call.getString("replyTo", ""));
+        final String inReplyTo = sanitizeRfcMessageId(call.getString("inReplyTo", ""));
+        final List<String> references = sanitizeRfcReferences(call.getArray("references", null), call.getString("references", ""));
         final boolean autoSubmitted = Boolean.TRUE.equals(call.getBoolean("autoSubmitted", false));
         final String subject = stripControlChars(call.getString("subject", ""));
-        final String body = call.getString("body", "");
+        final String rawBody = call.getString("body", "");
+        final String body = rawBody != null && rawBody.length() > 500_000 ? rawBody.substring(0, 500_000) : (rawBody == null ? "" : rawBody);
+        final String rawBodyHtml = call.getString("bodyHtml", null);
+        final String bodyHtml = rawBodyHtml != null && !rawBodyHtml.trim().isEmpty()
+            ? (rawBodyHtml.length() > 300_000 ? rawBodyHtml.substring(0, 300_000) : rawBodyHtml)
+            : null;
         final JSArray rawAttachments = call.getArray("attachments", null);
 
         if (!isValidPublicHostname(host)) {
@@ -1278,27 +1330,21 @@ public class FokusMailNativePlugin extends Plugin {
                     return;
                 }
 
-                sendCommand(session.out, "RCPT TO:<" + toEmail + ">");
-                SmtpReply rcpt = readSmtpReply(session.in);
-                if (rcpt.code != 250 && rcpt.code != 251) {
-                    resolveError(call, "SEND_FAILED", "Empfängeradresse wurde vom SMTP-Server abgelehnt.");
-                    return;
-                }
-
+                Set<String> seenRcpt = new LinkedHashSet<>();
+                List<String> rcptQueue = new ArrayList<>();
+                if (seenRcpt.add(toEmail.toLowerCase(Locale.ROOT))) rcptQueue.add(toEmail);
                 for (String ccAddr : ccList) {
-                    sendCommand(session.out, "RCPT TO:<" + ccAddr + ">");
-                    SmtpReply ccReply = readSmtpReply(session.in);
-                    if (ccReply.code != 250 && ccReply.code != 251) {
-                        resolveError(call, "SEND_FAILED", "Eine Kopie-Adresse (Cc) wurde vom SMTP-Server abgelehnt.");
-                        return;
-                    }
+                    if (seenRcpt.add(ccAddr.toLowerCase(Locale.ROOT))) rcptQueue.add(ccAddr);
+                }
+                for (String bccAddr : bccList) {
+                    if (seenRcpt.add(bccAddr.toLowerCase(Locale.ROOT))) rcptQueue.add(bccAddr);
                 }
 
-                for (String bccAddr : bccList) {
-                    sendCommand(session.out, "RCPT TO:<" + bccAddr + ">");
-                    SmtpReply bccReply = readSmtpReply(session.in);
-                    if (bccReply.code != 250 && bccReply.code != 251) {
-                        resolveError(call, "SEND_FAILED", "Eine Blindkopie-Adresse (Bcc) wurde vom SMTP-Server abgelehnt.");
+                for (String rcptAddr : rcptQueue) {
+                    sendCommand(session.out, "RCPT TO:<" + rcptAddr + ">");
+                    SmtpReply rcptReply = readSmtpReply(session.in);
+                    if (rcptReply.code != 250 && rcptReply.code != 251) {
+                        resolveError(call, "SEND_FAILED", "Eine Empfängeradresse wurde vom SMTP-Server abgelehnt.");
                         return;
                     }
                 }
@@ -1310,7 +1356,10 @@ public class FokusMailNativePlugin extends Plugin {
                     return;
                 }
 
-                String rfc5322 = buildRfc5322Message(fromEmail, fromName, toEmail, ccList, replyTo, autoSubmitted, subject, body, attachments);
+                String rfc5322 = buildRfc5322Message(
+                    fromEmail, fromName, toEmail, ccList, replyTo,
+                    inReplyTo, references, autoSubmitted, subject, body, bodyHtml, attachments
+                );
                 session.out.write(rfc5322.getBytes(StandardCharsets.UTF_8));
                 session.out.write("\r\n.\r\n".getBytes(StandardCharsets.US_ASCII));
                 session.out.flush();
@@ -1404,6 +1453,10 @@ public class FokusMailNativePlugin extends Plugin {
                 ret.put("message", "Nachricht vollständig geladen.");
                 ret.put("item", batch.getJSONObject(0));
                 call.resolve(ret);
+            } catch (BlockedHostException e) {
+                resolveError(call, "BLOCKED_IP", e.getMessage());
+            } catch (SSLHandshakeException | SSLPeerUnverifiedException e) {
+                resolveError(call, "CONNECT_FAILED", "TLS-Zertifikat des IMAP-Servers ist ungültig oder nicht vertrauenswürdig.");
             } catch (Exception e) {
                 resolveError(call, "CONNECT_FAILED", "Nachricht konnte nicht vollständig geladen werden.");
             } finally {
@@ -1476,7 +1529,7 @@ public class FokusMailNativePlugin extends Plugin {
                         }
                     }
                 }
-                Collections.sort(matched, (a, b) -> Long.compare(Long.parseLong(b), Long.parseLong(a)));
+                Collections.sort(matched, FokusMailNativePlugin::compareNumericUidsDesc);
                 int totalMatches = matched.size();
                 if (matched.isEmpty()) {
                     try {
@@ -1516,6 +1569,10 @@ public class FokusMailNativePlugin extends Plugin {
                 ret.put("message", items.length() + " Treffer gefunden.");
                 ret.put("items", items);
                 call.resolve(ret);
+            } catch (BlockedHostException e) {
+                resolveError(call, "BLOCKED_IP", e.getMessage());
+            } catch (SSLHandshakeException | SSLPeerUnverifiedException e) {
+                resolveError(call, "CONNECT_FAILED", "TLS-Zertifikat des IMAP-Servers ist ungültig oder nicht vertrauenswürdig.");
             } catch (Exception e) {
                 resolveError(call, "CONNECT_FAILED", "Server-Suche fehlgeschlagen.");
             } finally {
@@ -1556,7 +1613,33 @@ public class FokusMailNativePlugin extends Plugin {
             JSONArray arr = new JSONArray();
             for (int i = 0; i < accounts.length(); i++) {
                 JSONObject o = accounts.optJSONObject(i);
-                if (o != null) arr.put(o);
+                if (o == null) continue;
+                String id = safeTrim(o.optString("id", ""));
+                String accHost = trimLower(o.optString("host", ""));
+                int accPort = o.optInt("port", 993);
+                String accUser = o.optString("username", "");
+                String accPass = o.optString("password", "");
+                if (id.isEmpty() || !isValidPublicHostname(accHost) || accPort != 993
+                    || !isValidCredential(accUser, 254) || !isValidCredential(accPass, 256)) {
+                    continue;
+                }
+                JSONObject clean = new JSONObject();
+                clean.put("id", id);
+                clean.put("displayName", stripControlChars(o.optString("displayName", "Postfach")));
+                clean.put("host", accHost);
+                clean.put("port", 993);
+                clean.put("username", accUser);
+                clean.put("password", accPass);
+                arr.put(clean);
+            }
+            if (arr.length() == 0) {
+                prefs.edit()
+                    .putBoolean(FokusMailSyncJobService.KEY_ENABLED, false)
+                    .remove(FokusMailSyncJobService.KEY_ACCOUNTS_ENC)
+                    .apply();
+                if (scheduler != null) scheduler.cancel(FokusMailSyncJobService.JOB_ID);
+                resolveError(call, "INVALID_ACCOUNTS", "Keine gültigen Kontodaten für den Hintergrund-Abruf.");
+                return;
             }
             String enc = FokusMailSyncJobService.encryptWithKeystore(arr.toString());
             if (enc == null) {
@@ -1852,12 +1935,15 @@ public class FokusMailNativePlugin extends Plugin {
             if (line == null) {
                 throw new IOException("IMAP connection closed unexpectedly.");
             }
-            // Drain literal bytes if server sent any
+            // Drain literal bytes if server sent any (never ignore literal length to avoid parser desync)
             Matcher lit = LITERAL_LEN_PATTERN.matcher(line);
             if (lit.find()) {
-                int len = parseIntSafe(lit.group(1), 0);
-                if (len > 0 && len <= 262_144) {
-                    readExactBytes(in, len);
+                long len = parseLongSafe(lit.group(1), -1L);
+                if (len > MAX_DISCARD_LITERAL_BYTES) {
+                    throw new IOException("IMAP literal exceeded safety limit.");
+                }
+                if (len > 0) {
+                    skipExactBytes(in, len);
                 }
             }
             String upper = line.toUpperCase(Locale.ROOT);
@@ -1874,13 +1960,24 @@ public class FokusMailNativePlugin extends Plugin {
         }
     }
 
-    private JSArray readImapFetchBatch(BufferedInputStream in, String tag) throws IOException {
-        return readImapFetchBatch(in, tag, 262_144);
+    private static final class ImapFetchResult {
+        final boolean ok;
+        final JSArray items;
+
+        ImapFetchResult(boolean ok, JSArray items) {
+            this.ok = ok;
+            this.items = items;
+        }
     }
 
     private JSArray readImapFetchBatch(BufferedInputStream in, String tag, int maxLiteralBytes) throws IOException {
+        return readImapFetchBatchWithStatus(in, tag, maxLiteralBytes).items;
+    }
+
+    private ImapFetchResult readImapFetchBatchWithStatus(BufferedInputStream in, String tag, int maxLiteralBytes) throws IOException {
         String upperTag = tag.toUpperCase(Locale.ROOT);
         JSArray results = new JSArray();
+        boolean tagOk = false;
         boolean inItem = false;
         String curUid = "";
         StringBuilder headers = new StringBuilder();
@@ -1913,6 +2010,7 @@ public class FokusMailNativePlugin extends Plugin {
             String upper = line.toUpperCase(Locale.ROOT);
 
             if (upper.startsWith(upperTag + " OK") || upper.startsWith(upperTag + " NO") || upper.startsWith(upperTag + " BAD")) {
+                tagOk = upper.startsWith(upperTag + " OK");
                 if (inItem && !curUid.isEmpty()) {
                     JSObject obj = new JSObject();
                     obj.put("uid", curUid);
@@ -1981,9 +2079,12 @@ public class FokusMailNativePlugin extends Plugin {
 
             Matcher lit = LITERAL_LEN_PATTERN.matcher(line);
             if (lit.find()) {
-                int len = parseIntSafe(lit.group(1), 0);
+                long len = parseLongSafe(lit.group(1), -1L);
+                if (len > MAX_DISCARD_LITERAL_BYTES) {
+                    throw new IOException("IMAP literal exceeded safety limit.");
+                }
                 if (len > 0 && len <= maxLiteralBytes) {
-                    byte[] data = readExactBytes(in, len);
+                    byte[] data = readExactBytes(in, (int) len);
                     if (inItem) {
                         String text = decodeMailBytes(data);
                         if (upper.contains("BODY[HEADER")) {
@@ -1997,6 +2098,10 @@ public class FokusMailNativePlugin extends Plugin {
                             pendingHeader = false;
                         }
                     }
+                } else if (len > 0) {
+                    skipExactBytes(in, len);
+                    pendingHeader = false;
+                    pendingBody = false;
                 }
             } else if (inItem) {
                 if (upper.contains("BODY[HEADER")) pendingHeader = true;
@@ -2004,7 +2109,7 @@ public class FokusMailNativePlugin extends Plugin {
             }
         }
 
-        return results;
+        return new ImapFetchResult(tagOk, results);
     }
 
     private String decodeMailBytes(byte[] data) {
@@ -2073,9 +2178,43 @@ public class FokusMailNativePlugin extends Plugin {
         return result;
     }
 
+    private void skipExactBytes(InputStream in, long length) throws IOException {
+        byte[] discard = new byte[8192];
+        long remaining = length;
+        while (remaining > 0) {
+            int toRead = (int) Math.min(discard.length, remaining);
+            int read = in.read(discard, 0, toRead);
+            if (read == -1) {
+                throw new IOException("Unexpected end of IMAP literal stream.");
+            }
+            remaining -= read;
+        }
+    }
+
+    private long parseLongSafe(String s, long fallback) {
+        try {
+            return Long.parseLong(s);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
     private void sendCommand(OutputStream out, String command) throws IOException {
         out.write((command + "\r\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
+    }
+
+    private String dotStuff(String input) {
+        StringBuilder normalizedBody = new StringBuilder();
+        String normalized = input.replace("\r\n", "\n").replace("\r", "\n");
+        String[] lines = normalized.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            if (line.startsWith(".")) normalizedBody.append('.');
+            normalizedBody.append(line);
+            if (i < lines.length - 1) normalizedBody.append("\r\n");
+        }
+        return normalizedBody.toString();
     }
 
     private String buildRfc5322Message(
@@ -2084,9 +2223,12 @@ public class FokusMailNativePlugin extends Plugin {
         String toEmail,
         List<String> ccList,
         String replyTo,
+        String inReplyTo,
+        List<String> references,
         boolean autoSubmitted,
         String subject,
         String body,
+        String bodyHtml,
         List<String[]> attachments
     ) {
         SimpleDateFormat sdf = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", Locale.US);
@@ -2118,6 +2260,17 @@ public class FokusMailNativePlugin extends Plugin {
         if (replyTo != null && !replyTo.isEmpty()) {
             sb.append("Reply-To: <").append(replyTo).append(">\r\n");
         }
+        if (inReplyTo != null && !inReplyTo.isEmpty()) {
+            sb.append("In-Reply-To: ").append(inReplyTo).append("\r\n");
+        }
+        if (references != null && !references.isEmpty()) {
+            sb.append("References: ");
+            for (int i = 0; i < references.size(); i++) {
+                if (i > 0) sb.append(' ');
+                sb.append(references.get(i));
+            }
+            sb.append("\r\n");
+        }
         if (autoSubmitted) {
             sb.append("Auto-Submitted: auto-replied\r\n");
             sb.append("Precedence: bulk\r\n");
@@ -2127,29 +2280,53 @@ public class FokusMailNativePlugin extends Plugin {
         sb.append("Message-ID: <").append(UUID.randomUUID().toString()).append("@").append(domain).append(">\r\n");
         sb.append("MIME-Version: 1.0\r\n");
 
-        StringBuilder normalizedBody = new StringBuilder();
-        String normalized = body.replace("\r\n", "\n").replace("\r", "\n");
-        String[] lines = normalized.split("\n", -1);
-        for (int i = 0; i < lines.length; i++) {
-            String line = lines[i];
-            if (line.startsWith(".")) normalizedBody.append('.');
-            normalizedBody.append(line);
-            if (i < lines.length - 1) normalizedBody.append("\r\n");
-        }
+        String normalizedBody = dotStuff(body);
+        boolean hasHtml = bodyHtml != null && !bodyHtml.trim().isEmpty();
+        boolean hasAtt = attachments != null && !attachments.isEmpty();
 
-        if (attachments == null || attachments.isEmpty()) {
+        if (!hasAtt && !hasHtml) {
             sb.append("Content-Type: text/plain; charset=UTF-8\r\n");
             sb.append("Content-Transfer-Encoding: 8bit\r\n\r\n");
             sb.append(normalizedBody);
             return sb.toString();
         }
 
+        if (!hasAtt) {
+            String altBoundary = "=_FokusMailAlt_" + UUID.randomUUID().toString().replace("-", "");
+            sb.append("Content-Type: multipart/alternative; boundary=\"").append(altBoundary).append("\"\r\n\r\n");
+            sb.append("--").append(altBoundary).append("\r\n");
+            sb.append("Content-Type: text/plain; charset=UTF-8\r\n");
+            sb.append("Content-Transfer-Encoding: 8bit\r\n\r\n");
+            sb.append(normalizedBody).append("\r\n");
+            sb.append("--").append(altBoundary).append("\r\n");
+            sb.append("Content-Type: text/html; charset=UTF-8\r\n");
+            sb.append("Content-Transfer-Encoding: 8bit\r\n\r\n");
+            sb.append(dotStuff(bodyHtml)).append("\r\n");
+            sb.append("--").append(altBoundary).append("--");
+            return sb.toString();
+        }
+
         String boundary = "=_FokusMail_" + UUID.randomUUID().toString().replace("-", "");
         sb.append("Content-Type: multipart/mixed; boundary=\"").append(boundary).append("\"\r\n\r\n");
-        sb.append("--").append(boundary).append("\r\n");
-        sb.append("Content-Type: text/plain; charset=UTF-8\r\n");
-        sb.append("Content-Transfer-Encoding: 8bit\r\n\r\n");
-        sb.append(normalizedBody).append("\r\n");
+        if (hasHtml) {
+            String altBoundary = "=_FokusMailAlt_" + UUID.randomUUID().toString().replace("-", "");
+            sb.append("--").append(boundary).append("\r\n");
+            sb.append("Content-Type: multipart/alternative; boundary=\"").append(altBoundary).append("\"\r\n\r\n");
+            sb.append("--").append(altBoundary).append("\r\n");
+            sb.append("Content-Type: text/plain; charset=UTF-8\r\n");
+            sb.append("Content-Transfer-Encoding: 8bit\r\n\r\n");
+            sb.append(normalizedBody).append("\r\n");
+            sb.append("--").append(altBoundary).append("\r\n");
+            sb.append("Content-Type: text/html; charset=UTF-8\r\n");
+            sb.append("Content-Transfer-Encoding: 8bit\r\n\r\n");
+            sb.append(dotStuff(bodyHtml)).append("\r\n");
+            sb.append("--").append(altBoundary).append("--\r\n");
+        } else {
+            sb.append("--").append(boundary).append("\r\n");
+            sb.append("Content-Type: text/plain; charset=UTF-8\r\n");
+            sb.append("Content-Transfer-Encoding: 8bit\r\n\r\n");
+            sb.append(normalizedBody).append("\r\n");
+        }
 
         for (String[] att : attachments) {
             String name = att[0];

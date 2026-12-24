@@ -7,21 +7,12 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import java.io.BufferedInputStream;
 import java.io.OutputStream;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import javax.net.ssl.HostnameVerifier;
-import javax.net.ssl.HttpsURLConnection;
-import javax.net.ssl.SNIHostName;
-import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
-import javax.net.ssl.SSLSocketFactory;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -36,7 +27,7 @@ public class FokusMailNotificationActionReceiver extends BroadcastReceiver {
     public static final String ACTION_DELETE = "de.fokusmail.mail.ACTION_DELETE";
     public static final String EXTRA_NOTIFICATION_ID = "fm_notification_id";
 
-    private static final Pattern LIST_NAME_QUOTED = Pattern.compile("\"([^\"]+)\"\\s*$");
+    private static final Pattern LIST_NAME_QUOTED = Pattern.compile("\"((?:\\\\.|[^\"\\\\])*)\"\\s*$");
     private static final Pattern LIST_NAME_UNQUOTED = Pattern.compile("\\s([^\\s\"]+)\\s*$");
 
     @Override
@@ -51,7 +42,7 @@ public class FokusMailNotificationActionReceiver extends BroadcastReceiver {
         final String accountId = intent.getStringExtra(FokusMailSyncJobService.EXTRA_ACCOUNT);
         final String uidStr = intent.getStringExtra(FokusMailSyncJobService.EXTRA_UID);
         final int notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0);
-        if (accountId == null || uidStr == null || !uidStr.matches("^\\d+$")) return;
+        if (accountId == null || uidStr == null || !uidStr.matches("^\\d{1,10}$")) return;
 
         final PendingResult pending = goAsync();
         new Thread(() -> {
@@ -97,31 +88,16 @@ public class FokusMailNotificationActionReceiver extends BroadcastReceiver {
         int port = targetAcc.optInt("port", 993);
         String username = targetAcc.optString("username", "");
         String password = targetAcc.optString("password", "");
-        if (host.isEmpty() || port != 993 || username.isEmpty() || password.isEmpty()) return;
+        if (!FokusMailSyncJobService.isValidPublicHostname(host) || port != 993
+            || username.isEmpty() || password.isEmpty()
+            || FokusMailSyncJobService.hasControlChars(username)
+            || FokusMailSyncJobService.hasControlChars(password)) {
+            return;
+        }
 
         SSLSocket socket = null;
         try {
-            InetAddress[] addrs = InetAddress.getAllByName(host);
-            InetAddress targetIp = null;
-            for (InetAddress a : addrs) {
-                if (FokusMailSyncJobService.isPublicAddress(a)) {
-                    targetIp = a;
-                    break;
-                }
-            }
-            if (targetIp == null) return;
-
-            Socket raw = new Socket();
-            raw.connect(new InetSocketAddress(targetIp, port), 10_000);
-            raw.setSoTimeout(15_000);
-            SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
-            socket = (SSLSocket) factory.createSocket(raw, host, port, true);
-            SSLParameters sslParams = socket.getSSLParameters();
-            sslParams.setServerNames(Collections.singletonList(new SNIHostName(host)));
-            socket.setSSLParameters(sslParams);
-            socket.startHandshake();
-            HostnameVerifier hv = HttpsURLConnection.getDefaultHostnameVerifier();
-            if (!hv.verify(host, socket.getSession())) return;
+            socket = FokusMailSyncJobService.openVerifiedTlsSocket(host, port);
 
             BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
             OutputStream out = socket.getOutputStream();
@@ -133,6 +109,17 @@ public class FokusMailNotificationActionReceiver extends BroadcastReceiver {
                     + " " + FokusMailSyncJobService.escapeImap(password)
             );
             if (!FokusMailSyncJobService.waitOk(in, "N1", null)) return;
+
+            List<String> capLines = new ArrayList<>();
+            FokusMailSyncJobService.writeCmd(out, "N1C CAPABILITY");
+            FokusMailSyncJobService.waitOk(in, "N1C", capLines);
+            StringBuilder capsBuf = new StringBuilder();
+            for (String line : capLines) {
+                capsBuf.append(' ').append(line.toUpperCase(Locale.ROOT));
+            }
+            String caps = capsBuf.toString();
+            boolean hasMove = caps.contains(" MOVE");
+            boolean hasUidPlus = caps.contains(" UIDPLUS");
 
             FokusMailSyncJobService.writeCmd(out, "N2 SELECT \"INBOX\"");
             if (!FokusMailSyncJobService.waitOk(in, "N2", null)) return;
@@ -147,21 +134,30 @@ public class FokusMailNotificationActionReceiver extends BroadcastReceiver {
                 boolean isArchive = ACTION_ARCHIVE.equals(action);
                 String dest = findTargetMailbox(listLines, isArchive);
                 if (dest != null && !dest.isEmpty()) {
-                    FokusMailSyncJobService.writeCmd(
-                        out,
-                        "N4 UID COPY " + uid + " " + FokusMailSyncJobService.escapeImap(dest)
-                    );
-                    if (FokusMailSyncJobService.waitOk(in, "N4", null)) {
-                        FokusMailSyncJobService.writeCmd(out, "N5 UID STORE " + uid + " +FLAGS.SILENT (\\Deleted)");
-                        if (FokusMailSyncJobService.waitOk(in, "N5", null)) {
-                            FokusMailSyncJobService.writeCmd(out, "N6 EXPUNGE");
-                            FokusMailSyncJobService.waitOk(in, "N6", null);
+                    if (hasMove) {
+                        FokusMailSyncJobService.writeCmd(
+                            out,
+                            "N4 UID MOVE " + uid + " " + FokusMailSyncJobService.escapeImap(dest)
+                        );
+                        FokusMailSyncJobService.waitOk(in, "N4", null);
+                    } else {
+                        FokusMailSyncJobService.writeCmd(
+                            out,
+                            "N4 UID COPY " + uid + " " + FokusMailSyncJobService.escapeImap(dest)
+                        );
+                        if (FokusMailSyncJobService.waitOk(in, "N4", null)) {
+                            FokusMailSyncJobService.writeCmd(out, "N5 UID STORE " + uid + " +FLAGS.SILENT (\\Deleted)");
+                            if (FokusMailSyncJobService.waitOk(in, "N5", null) && hasUidPlus) {
+                                // Only remove this exact UID; never run bare EXPUNGE which wipes other \Deleted mails
+                                FokusMailSyncJobService.writeCmd(out, "N6 UID EXPUNGE " + uid);
+                                FokusMailSyncJobService.waitOk(in, "N6", null);
+                            }
                         }
                     }
                 } else if (!isArchive) {
                     FokusMailSyncJobService.writeCmd(out, "N4 UID STORE " + uid + " +FLAGS.SILENT (\\Deleted)");
-                    if (FokusMailSyncJobService.waitOk(in, "N4", null)) {
-                        FokusMailSyncJobService.writeCmd(out, "N5 EXPUNGE");
+                    if (FokusMailSyncJobService.waitOk(in, "N4", null) && hasUidPlus) {
+                        FokusMailSyncJobService.writeCmd(out, "N5 UID EXPUNGE " + uid);
                         FokusMailSyncJobService.waitOk(in, "N5", null);
                     }
                 }
@@ -212,9 +208,15 @@ public class FokusMailNotificationActionReceiver extends BroadcastReceiver {
 
     private static String extractMailboxName(String listLine) {
         Matcher q = LIST_NAME_QUOTED.matcher(listLine);
-        if (q.find()) return q.group(1);
+        if (q.find()) {
+            String unescaped = q.group(1).replace("\\\"", "\"").replace("\\\\", "\\");
+            return FokusMailSyncJobService.hasControlChars(unescaped) ? null : unescaped;
+        }
         Matcher u = LIST_NAME_UNQUOTED.matcher(listLine);
-        if (u.find()) return u.group(1);
+        if (u.find()) {
+            String raw = u.group(1);
+            return FokusMailSyncJobService.hasControlChars(raw) ? null : raw;
+        }
         return null;
     }
 }

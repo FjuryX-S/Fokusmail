@@ -22,6 +22,6 @@ jobs:
     with:
       target: deb
       label: Debian / Ubuntu / Mint (.deb)
-      arch: ${{ inputs.arch || 'all' }}
+      arch: ${{ github.event.inputs.arch || 'all' }}
       publish_release: true
       release_tag_prefix: linux-deb

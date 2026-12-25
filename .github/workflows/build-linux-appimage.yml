@@ -22,6 +22,6 @@ jobs:
     with:
       target: AppImage
       label: Universal (AppImage)
-      arch: ${{ inputs.arch || 'all' }}
+      arch: ${{ github.event.inputs.arch || 'all' }}
       publish_release: true
       release_tag_prefix: linux-appimage

@@ -52,7 +52,7 @@ jobs:
           TARGET: ${{ inputs.target }}
         run: |
           sudo apt-get update -qq
-          BASE_PKGS="libsecret-1-0 desktop-file-utils fakeroot"
+          BASE_PKGS="libsecret-1-0 desktop-file-utils fakeroot xz-utils"
           case "$TARGET" in
             AppImage)
               EXTRA_PKGS="fuse3"
@@ -61,7 +61,7 @@ jobs:
               EXTRA_PKGS="dpkg"
               ;;
             rpm)
-              EXTRA_PKGS="rpm"
+              EXTRA_PKGS="rpm binutils"
               ;;
             pacman)
               EXTRA_PKGS="libarchive-tools zstd"
@@ -131,6 +131,8 @@ jobs:
           TARGET: ${{ inputs.target }}
         run: |
           mkdir -p out-assets
+          echo "Inhalt von release/:"
+          ls -lh release/ || true
           case "$TARGET" in
             AppImage)
               find release -maxdepth 1 -type f -name '*.AppImage' -exec cp {} out-assets/ \;

@@ -37,7 +37,7 @@ jobs:
     with:
       target: ${{ matrix.target }}
       label: ${{ matrix.label }}
-      arch: ${{ inputs.arch || 'all' }}
+      arch: ${{ github.event.inputs.arch || 'all' }}
       publish_release: false
 
   release:
@@ -70,7 +70,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APP_VERSION: 1.0.${{ github.run_number }}
           TAG: linux-v1.0.${{ github.run_number }}
-          ARCH: ${{ inputs.arch || 'all' }}
+          ARCH: ${{ github.event.inputs.arch || 'all' }}
         run: |
           NOTES="$(cat <<'EOF'
           ## FokusMail für Linux

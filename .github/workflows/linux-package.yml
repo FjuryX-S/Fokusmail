@@ -163,6 +163,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TARGET: ${{ inputs.target }}
           LABEL: ${{ inputs.label }}
           ARCH: ${{ inputs.arch }}
@@ -178,10 +179,11 @@ jobs:
           Prüfsummen liegen in \`SHA256SUMS-${TARGET}.txt\`.
           EOF
           )"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" * --clobber
+          if gh release view "$TAG" --repo "$GH_REPO" > /dev/null 2>&1; then
+            gh release upload "$TAG" * --repo "$GH_REPO" --clobber
           else
             gh release create "$TAG" * \
+              --repo "$GH_REPO" \
               --target "$GITHUB_SHA" \
               --title "FokusMail ${APP_VERSION} – ${LABEL}" \
               --notes "$NOTES" \

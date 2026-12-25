@@ -1,85 +1,122 @@
-name: Linux Desktop bauen
+name: Linux Desktop bauen (alle Plattformen)
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Zielarchitektur für alle Linux-Installer'
+        required: false
+        type: choice
+        default: all
+        options:
+          - all
+          - x64
+          - arm64
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  build-linux:
-    name: FokusMail Linux (.AppImage & .deb)
+  build:
+    name: Build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: AppImage
+            label: Universal (AppImage)
+          - target: deb
+            label: Debian / Ubuntu / Mint (.deb)
+          - target: rpm
+            label: Fedora / RHEL / openSUSE (.rpm)
+          - target: pacman
+            label: Arch / Manjaro / EndeavourOS (.pacman)
+    uses: ./.github/workflows/linux-package.yml
+    with:
+      target: ${{ matrix.target }}
+      label: ${{ matrix.label }}
+      arch: ${{ inputs.arch || 'all' }}
+      publish_release: false
+
+  release:
+    name: GitHub Release veröffentlichen
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
 
     steps:
-      - name: Code auschecken
-        uses: actions/checkout@v7
-
-      - name: Node.js einrichten
-        uses: actions/setup-node@v7
+      - name: Alle Linux-Installer herunterladen
+        uses: actions/download-artifact@v8
         with:
-          node-version: 24
+          pattern: FokusMail-Linux-*
+          merge-multiple: true
+          path: release-assets
 
-      - name: Bun einrichten
-        uses: oven-sh/setup-bun@v2.2.0
-        with:
-          bun-version: latest
-
-      - name: System-Pakete für Linux-Packaging installieren
+      - name: Prüfsummen (SHA256) erzeugen
         shell: bash
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libsecret-1-0 fuse3 desktop-file-utils
+          cd release-assets
+          rm -f SHA256SUMS*.txt
+          ls -lh
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' -printf '%f\n' | sort | xargs sha256sum > "$RUNNER_TEMP/SHA256SUMS.txt"
+          mv "$RUNNER_TEMP/SHA256SUMS.txt" SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
-      - name: Abhängigkeiten installieren
-        shell: bash
-        run: |
-          echo "Node: $(node -v) | npm: $(npm -v) | Bun: $(bun -v)"
-          if [ -f bun.lock ] || [ -f bun.lockb ]; then
-            bun install --frozen-lockfile || bun install || npm install --no-audit --no-fund --legacy-peer-deps
-          elif [ -f package-lock.json ]; then
-            npm ci || npm install --no-audit --no-fund --legacy-peer-deps
-          else
-            npm install --no-audit --no-fund --legacy-peer-deps
-          fi
-
-      - name: Frontend und lokales Server-Backend bauen
-        run: npm run desktop:build
-
-      - name: Electron & electron-builder temporär installieren
-        shell: bash
-        run: |
-          npm install --no-save --no-audit --no-fund --legacy-peer-deps electron@^45 electron-builder@^26
-
-      - name: AppImage und Debian-Paket (.deb) bauen
+      - name: Kombiniertes Linux-Release erstellen
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           APP_VERSION: 1.0.${{ github.run_number }}
+          TAG: linux-v1.0.${{ github.run_number }}
+          ARCH: ${{ inputs.arch || 'all' }}
         run: |
-          ELECTRON_VERSION="$(node -p "require('./node_modules/electron/package.json').version")"
-          echo "Baue FokusMail ${APP_VERSION} mit Electron ${ELECTRON_VERSION}"
-          npx --no-install electron-builder --linux AppImage deb \
-            --x64 \
-            --config electron-builder.yml \
-            --publish never \
-            -c.electronVersion="${ELECTRON_VERSION}" \
-            -c.extraMetadata.version="${APP_VERSION}"
+          NOTES="$(cat <<'EOF'
+          ## FokusMail für Linux
 
-      - name: Artefakte prüfen
-        shell: bash
-        run: |
-          ls -lh release/
-          test -n "$(find release -maxdepth 1 -name '*.AppImage' -print -quit)"
-          test -n "$(find release -maxdepth 1 -name '*.deb' -print -quit)"
+          Verfügbare Installer (Architekturen: `__ARCH__`, Version `__VER__`):
 
-      - name: FokusMail Linux (.AppImage & .deb) bereitstellen
-        uses: actions/upload-artifact@v7
-        with:
-          name: FokusMail-Linux-x64
-          path: |
-            release/*.AppImage
-            release/*.deb
-          if-no-files-found: error
-          retention-days: 30
+          ### Debian / Ubuntu / Linux Mint / Pop!_OS (`.deb`)
+          ```bash
+          sudo apt install ./FokusMail-__VER__-*.deb
+          ```
+
+          ### Fedora / RHEL / Rocky / AlmaLinux (`.rpm`)
+          ```bash
+          sudo dnf install ./FokusMail-__VER__-*.rpm
+          ```
+
+          ### openSUSE (`.rpm`)
+          ```bash
+          sudo zypper install ./FokusMail-__VER__-*.rpm
+          ```
+
+          ### Arch Linux / Manjaro / EndeavourOS (`.pacman` / `.pkg.tar.*`)
+          ```bash
+          sudo pacman -U ./FokusMail-__VER__-*
+          ```
+
+          ### Distributionsunabhängig (`.AppImage`)
+          ```bash
+          chmod +x FokusMail-__VER__-*.AppImage
+          ./FokusMail-__VER__-*.AppImage
+          ```
+
+          ### Integritätsprüfung
+          ```bash
+          sha256sum -c SHA256SUMS.txt --ignore-missing
+          ```
+          EOF
+          )"
+          NOTES="${NOTES//__VER__/$APP_VERSION}"
+          NOTES="${NOTES//__ARCH__/$ARCH}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* \
+              --target "$GITHUB_SHA" \
+              --title "FokusMail Linux ${APP_VERSION}" \
+              --notes "$NOTES" \
+              --latest=false
+          fi

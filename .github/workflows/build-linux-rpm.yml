@@ -1,0 +1,27 @@
+name: Linux – Fedora/openSUSE (.rpm) bauen & releasen
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Zielarchitektur'
+        required: false
+        type: choice
+        default: all
+        options:
+          - all
+          - x64
+          - arm64
+
+permissions:
+  contents: write
+
+jobs:
+  build-rpm:
+    uses: ./.github/workflows/linux-package.yml
+    with:
+      target: rpm
+      label: Fedora / RHEL / openSUSE (.rpm)
+      arch: ${{ inputs.arch || 'all' }}
+      publish_release: true
+      release_tag_prefix: linux-rpm

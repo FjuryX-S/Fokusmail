@@ -1,0 +1,27 @@
+name: Linux – Arch/Manjaro (.pacman) bauen & releasen
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Zielarchitektur'
+        required: false
+        type: choice
+        default: all
+        options:
+          - all
+          - x64
+          - arm64
+
+permissions:
+  contents: write
+
+jobs:
+  build-pacman:
+    uses: ./.github/workflows/linux-package.yml
+    with:
+      target: pacman
+      label: Arch / Manjaro / EndeavourOS (.pacman)
+      arch: ${{ inputs.arch || 'all' }}
+      publish_release: true
+      release_tag_prefix: linux-pacman

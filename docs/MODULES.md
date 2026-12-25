@@ -12,7 +12,7 @@ Dieses Dokument bietet eine kompakte Landkarte über sämtliche Quell- und Testd
 | `vite.config.ts` | Vite-8-Konfiguration mit React, Tailwind CSS v4, `vite-plugin-pwa` (Workbox-Caching, Web-Manifest) und Asset-Kopier-Hook. |
 | `vitest.config.ts` | Vitest-Konfiguration (`node`-Umgebung) inkl. gezielter V8-Coverage-Liste für `src/lib/`. |
 | `capacitor.config.json` | Capacitor-7-Konfiguration (`de.fokusmail.mail`, HTTPS-Scheme, kein Cleartext/Mixed Content, Icon-/Statusleisten-Defaults). |
-| `electron-builder.yml` | Packaging-Konfiguration für Linux `.AppImage` und `.deb` (inkl. `mailto:`-Zuordnung und `libsecret-1-0`-Abhängigkeit). |
+| `electron-builder.yml` | Packaging-Konfiguration für Linux-Installer (`.AppImage`, `.deb`, `.rpm`, `.pacman` für `x64` und `arm64`, inkl. `mailto:`-Zuordnung und `libsecret`-Abhängigkeiten). |
 | `metadata.json` | App-Metadaten (Name, Beschreibung, Fähigkeiten). |
 | `index.html` | HTML-Einstiegspunkt mit Titel, Meta-Tags und PWA-/Icon-Links. |
 

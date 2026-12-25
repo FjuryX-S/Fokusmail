@@ -18,9 +18,19 @@ linux:
     - target: AppImage
       arch:
         - x64
+        - arm64
     - target: deb
       arch:
         - x64
+        - arm64
+    - target: rpm
+      arch:
+        - x64
+        - arm64
+    - target: pacman
+      arch:
+        - x64
+        - arm64
   icon: public/pwa-512x512.png
   category: Network;Email;
   executableName: fokusmail
@@ -38,7 +48,7 @@ linux:
       StartupWMClass: fokusmail
       MimeType: x-scheme-handler/mailto;
 deb:
-  artifactName: FokusMail-${version}-${arch}.deb
+  artifactName: FokusMail-${version}-${arch}.${ext}
   depends:
     - libgtk-3-0
     - libnotify4
@@ -49,5 +59,28 @@ deb:
     - libatspi2.0-0
     - libuuid1
     - libsecret-1-0
+rpm:
+  artifactName: FokusMail-${version}-${arch}.${ext}
+  depends:
+    - gtk3
+    - libnotify
+    - nss
+    - libXScrnSaver
+    - libXtst
+    - xdg-utils
+    - at-spi2-core
+    - libuuid
+    - libsecret
+pacman:
+  artifactName: FokusMail-${version}-${arch}.${ext}
+  depends:
+    - gtk3
+    - libnotify
+    - nss
+    - libxss
+    - libxtst
+    - xdg-utils
+    - at-spi2-core
+    - libsecret
 appImage:
-  artifactName: FokusMail-${version}-${arch}.AppImage
+  artifactName: FokusMail-${version}-${arch}.${ext}

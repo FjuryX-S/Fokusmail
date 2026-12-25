@@ -72,7 +72,12 @@ Die App ist anschließend unter `http://localhost:3000` erreichbar. Beim Start b
 │   └── MODULES.md                  # Vollständiges kommentiertes Modulverzeichnis
 ├── .github/workflows/
 │   ├── build-apk.yml               # GitHub Actions: Android-APK bauen & veröffentlichen
-│   ├── build-linux.yml             # GitHub Actions: Linux .AppImage & .deb bauen
+│   ├── build-linux.yml             # GitHub Actions: Alle Linux-Installer bauen & releasen
+│   ├── linux-package.yml           # Wiederverwendbarer Linux-Packaging-Workflow
+│   ├── build-linux-appimage.yml    # Manueller Release-Workflow: AppImage
+│   ├── build-linux-deb.yml         # Manueller Release-Workflow: Debian/Ubuntu (.deb)
+│   ├── build-linux-rpm.yml         # Manueller Release-Workflow: Fedora/openSUSE (.rpm)
+│   ├── build-linux-pacman.yml      # Manueller Release-Workflow: Arch/Manjaro (.pacman)
 │   └── tests.yml                   # GitHub Actions: Typprüfung & Vitest-Abdeckung
 ├── README_ANDROID.md               # Build- & Signieranleitung für Android
 └── README_LINUX.md                 # Build- & Installationsanleitung für Linux
@@ -109,4 +114,4 @@ Eine Vorlage befindet sich in `.env.example`.
 
 - **Tests lokal ausführen:** `npm run lint && npm test`
 - **Coverage:** `npm run test:coverage` (prüft gezielt die in `vitest.config.ts` hinterlegten Kernmodule in `src/lib/`).
-- **Automatisierung:** Drei GitHub-Actions-Workflows (`.github/workflows/`) prüfen Typen und Tests bei jedem Push/PR und bauen auf `main`/`master` automatisch die Android-APK (inkl. Release) sowie die Linux-Pakete (`.AppImage` und `.deb`).
+- **Automatisierung:** Die GitHub-Actions-Workflows (`.github/workflows/`) prüfen Typen und Tests bei jedem Push/PR und bauen auf `main`/`master` automatisch die Android-APK sowie alle Linux-Installer (`AppImage`, `.deb`, `.rpm`, `.pacman` für `x64` und `arm64`) inkl. `SHA256SUMS.txt` direkt unter **Releases**. Jedes Linux-Format lässt sich zudem einzeln manuell starten.

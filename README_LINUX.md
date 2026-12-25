@@ -1,4 +1,4 @@
-# FokusMail als Linux-Desktop-App (.AppImage & .deb)
+# FokusMail als Linux-Desktop-App (Installer & Releases)
 
 FokusMail lässt sich über den enthaltenen **Electron-Wrapper** (`electron/`) direkt als eigenständige Linux-Desktop-App bauen. Dabei werden die bestehende Oberfläche (`dist/`) und das komplette lokale IMAP/SMTP-Backend (`dist-electron/server.mjs`) gemeinsam gebündelt – es wird kein externer Server benötigt.
 
@@ -10,25 +10,53 @@ FokusMail lässt sich über den enthaltenen **Electron-Wrapper** (`electron/`) d
 
 ---
 
-## Option 1: Automatisch über GitHub Actions bauen
+## Unterstützte Linux-Plattformen & Formate
+
+Alle Formate werden jeweils für **`x64` (`x86_64`/`amd64`)** und **`arm64` (`aarch64`)** erzeugt:
+
+| Plattform / Distribution | Format | Manueller Workflow |
+| :--- | :--- | :--- |
+| Distributionsunabhängig | `.AppImage` | `build-linux-appimage.yml` |
+| Debian, Ubuntu, Linux Mint, Pop!_OS | `.deb` | `build-linux-deb.yml` |
+| Fedora, RHEL, Rocky, AlmaLinux, openSUSE | `.rpm` | `build-linux-rpm.yml` |
+| Arch Linux, Manjaro, EndeavourOS | `.pacman` / `.pkg.tar.*` | `build-linux-pacman.yml` |
+
+---
+
+## Option 1: Automatisch über GitHub Actions & Releases
 
 1. Projekt über den **GitHub-Button** in dein Repository synchronisieren.
-2. Auf GitHub den Reiter **Actions** → **Linux Desktop bauen** öffnen.
-3. Nach ca. 2–3 Minuten kannst du unten unter **Artifacts** das Paket **`FokusMail-Linux-x64`** herunterladen:
-   - **`FokusMail-1.0.<nr>-x86_64.AppImage`** (läuft ohne Installation auf fast jeder Linux-Distribution)
-   - **`FokusMail-1.0.<nr>-amd64.deb`** (für Debian, Ubuntu, Linux Mint, Pop!_OS – direkt per Update über bestehende Versionen installierbar)
+2. Bei jedem Push auf `main`/`master` baut **`Linux Desktop bauen (alle Plattformen)`** (`.github/workflows/build-linux.yml`) parallel alle vier Paketformate für `x64` und `arm64`, erzeugt **`SHA256SUMS.txt`** und veröffentlicht alle Dateien gemeinsam unter **Releases** (Tag: `linux-v1.0.<nr>`).
+3. Einzelne Plattformen lassen sich bei Bedarf zusätzlich separat unter **Actions** starten (z. B. *„Linux – Fedora/openSUSE (.rpm) bauen & releasen“*) und legen ebenfalls ein eigenes Release mit Prüfsumme an (`linux-<format>-v1.0.<nr>`). Dabei kannst du die Architektur (`all`, `x64` oder `arm64`) frei wählen.
 
 ### Installation auf Linux
-- **AppImage:**
+- **Debian / Ubuntu / Linux Mint / Pop!_OS (`.deb`):**
+  ```bash
+  sudo apt install ./FokusMail-*.deb
+  ```
+- **Fedora / RHEL / Rocky / AlmaLinux (`.rpm`):**
+  ```bash
+  sudo dnf install ./FokusMail-*.rpm
+  ```
+- **openSUSE (`.rpm`):**
+  ```bash
+  sudo zypper install ./FokusMail-*.rpm
+  ```
+- **Arch Linux / Manjaro / EndeavourOS (`.pacman` / `.pkg.tar.*`):**
+  ```bash
+  sudo pacman -U ./FokusMail-*
+  ```
+- **AppImage (distributionsunabhängig):**
   ```bash
   chmod +x FokusMail-*.AppImage
   ./FokusMail-*.AppImage
   ```
-  *(Falls eine Distribution unprivilegierte User-Namespaces per AppArmor einschränkt, kann alternativ die `.deb`-Variante genutzt werden – sie richtet `chrome-sandbox` automatisch korrekt ein.)*
-- **Debian / Ubuntu (`.deb`):**
-  ```bash
-  sudo apt install ./FokusMail-*.deb
-  ```
+  *(Falls eine Distribution unprivilegierte User-Namespaces per AppArmor einschränkt, kann alternativ das native Systempaket `.deb`/`.rpm`/`.pacman` genutzt werden – es richtet `chrome-sandbox` automatisch korrekt ein.)*
+
+### Prüfsumme prüfen
+```bash
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
 
 ---
 
@@ -38,8 +66,10 @@ FokusMail lässt sich über den enthaltenen **Electron-Wrapper** (`electron/`) d
 npm install
 npm run desktop:build
 npm install --no-save electron electron-builder
-npx electron-builder --linux AppImage deb --x64 --config electron-builder.yml --publish never
+npx electron-builder --linux AppImage deb rpm pacman --x64 --arm64 --config electron-builder.yml --publish never
 ```
+
+*(Für `.rpm` wird lokal das Systempaket `rpm`, für `.pacman` `libarchive-tools` (`bsdtar`) und `zstd` benötigt.)*
 
 Die fertigen Dateien liegen anschließend im Ordner `release/`.
 

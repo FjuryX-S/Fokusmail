@@ -1,3 +1,6 @@
+/**
+ * Plattformabhängige Schaltfläche bzw. Anleitung zur Installation von FokusMail als PWA.
+ */
 import React, {useState} from 'react';
 import {Capacitor} from '@capacitor/core';
 import {Check, Copy, Download, Share, Smartphone, X} from 'lucide-react';

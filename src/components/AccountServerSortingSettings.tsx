@@ -1,3 +1,7 @@
+/**
+ * Einstellungssektion pro Konto für serverseitige Kategorie-Sortierung
+ * (IMAP-Keywords im FokusMail-/Thunderbird-Format sowie optionales Verschieben von *Sonstiges*).
+ */
 import React, {useState} from 'react';
 import {AlertCircle, CheckCircle2, ChevronDown, FolderPlus, Loader2, Tag} from 'lucide-react';
 import {createMailbox, listMailboxes, loadAccountCredentials} from '../lib/imapClient';

@@ -1,3 +1,6 @@
+/**
+ * React-Hook zur Integration überlagernder UI-Ebenen in den zentralen Zurück-Stapel (`backStack.ts`).
+ */
 import {useEffect, useRef} from 'react';
 import {registerBackLayer} from '../lib/backStack';
 

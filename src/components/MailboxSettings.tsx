@@ -1,3 +1,7 @@
+/**
+ * Konfiguriert pro Konto die abgerufenen IMAP-Ordner, deren Rollen-Zuordnung,
+ * Synchronisationstiefe sowie das Anlegen eigener Unterordner.
+ */
 import React, {useState} from 'react';
 import {AlertCircle, ChevronDown, Loader2, RefreshCw} from 'lucide-react';
 import {listMailboxes, loadAccountCredentials} from '../lib/imapClient';

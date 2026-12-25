@@ -1,3 +1,7 @@
+/**
+ * Verwaltung intelligenter Sortierregeln inkl. Bedingungs-Editor, Regex-Vorlagen,
+ * ReDoS-Prüfung, Live-Tester, Konflikt-Warnungen und Lernvorschlägen.
+ */
 import React, {useMemo, useState} from 'react';
 import {
   AlertTriangle,

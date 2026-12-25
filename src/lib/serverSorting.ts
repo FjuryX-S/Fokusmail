@@ -1,3 +1,7 @@
+/**
+ * Serverseitige Kategorie-Synchronisation für *Relevant* und *Sonstiges*:
+ * IMAP-Keyword-Modi (`fokusmail`, `thunderbird`, `off`), Flag-Parsing und Zielordner-Auflösung.
+ */
 import type {
   MailAccount,
   MailCategory,

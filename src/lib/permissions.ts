@@ -1,3 +1,6 @@
+/**
+ * Plattformübergreifende Abfrage und Öffnung von Benachrichtigungs- und Akku-Optimierungsrechten.
+ */
 import {Capacitor} from '@capacitor/core';
 import {
   getNativeSystemPermissionsStatus,

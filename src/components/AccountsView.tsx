@@ -1,3 +1,7 @@
+/**
+ * Ansicht zur Verwaltung von E-Mail-Konten: Anbieter-Auto-Erkennung, Live-IMAP/SMTP-Verbindungstest,
+ * Alias-Verwaltung, Ordner-, Signatur- und Server-Sortiereinstellungen.
+ */
 import React, {useState} from 'react';
 import {useBackLayer} from '../hooks/useBackLayer';
 import {

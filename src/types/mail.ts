@@ -1,3 +1,11 @@
+/**
+ * Zentrale Domain-Typen für FokusMail.
+ *
+ * Definiert alle gemeinsam genutzten Datenstrukturen zwischen UI, Geschäftslogik (`src/lib/`),
+ * Sync-Planung und den Plattform-Adaptern (Konten, Ordner, Nachrichten, Regeln, Absenderprofile,
+ * Einstellungen, Filteransichten und Benachrichtigungen).
+ */
+
 /** Legacy Outlook-compatible primary inbox tab */
 export type MailCategory = 'relevant' | 'other';
 

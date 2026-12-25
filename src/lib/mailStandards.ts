@@ -1,3 +1,7 @@
+/**
+ * E-Mail-Standardfunktionen: `List-Unsubscribe`-Parsing, RFC-5322-Threading (`Message-ID`/`References`),
+ * PGP-Statuserkennung, `.eml`-Export, ausgehende HTML-Bereinigung, HTML-zu-Text und `mailto:`-Parsing.
+ */
 import DOMPurify from 'dompurify';
 import type {Attachment, MailMessage} from '../types/mail';
 

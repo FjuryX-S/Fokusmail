@@ -1,3 +1,7 @@
+/**
+ * Modaler Zielordner-Dialog zum Verschieben einer oder mehrerer ausgewählter Nachrichten
+ * in Systemordner, Relevant / Sonstiges oder eigene IMAP-Ordner.
+ */
 import React from 'react';
 import {
   Archive,

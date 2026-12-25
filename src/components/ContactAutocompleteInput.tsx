@@ -1,3 +1,6 @@
+/**
+ * Empfänger-Eingabefeld mit lokaler Autovervollständigung aus bisherigen Nachrichten und Konten.
+ */
 import React, {useMemo, useState} from 'react';
 import {
   applyContactSuggestion,

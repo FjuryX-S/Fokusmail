@@ -1,3 +1,6 @@
+/**
+ * Offline-Ausgangskorb und geplantes Senden inkl. Erkennung temporärer Netzwerk-/Serverfehler.
+ */
 import type {OutgoingAttachmentItem} from './mailCompose';
 
 export type OutboxItemStatus = 'queued' | 'scheduled' | 'sending' | 'failed';

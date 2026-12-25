@@ -1,3 +1,6 @@
+/**
+ * Lernende Absenderprofile, Regelvorschläge, Regelkonflikt-Erkennung und Nachfass-Hinweise.
+ */
 import {
   LearningSuggestion,
   MailMessage,

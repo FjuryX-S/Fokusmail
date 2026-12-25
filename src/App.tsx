@@ -1,3 +1,11 @@
+/**
+ * Zentrale Anwendungs-Komponente von FokusMail.
+ *
+ * Orchestriert den verschlüsselten App-Zustand (`fokusmail_vault`), Konten, Nachrichten,
+ * Konversations-Threading, Regeln/Lernvorschläge, Offline-Ausgangskorb, Baseline-Sync
+ * (`serverSync.ts`), Benachrichtigungen, App-Sperre, Tastenkürzel, Mehrfachauswahl,
+ * `backStack`-Integration sowie alle Hauptansichten und Dialoge.
+ */
 import React, {useCallback, useEffect, useMemo, useRef, useState, useTransition} from 'react';
 import {Capacitor} from '@capacitor/core';
 import {StatusBar, Style} from '@capacitor/status-bar';

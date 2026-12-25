@@ -1,3 +1,7 @@
+/**
+ * Vollbild-Sperrbildschirm mit PIN-Tastenfeld (PBKDF2-Verifikation) und optionaler
+ * nativer Android-Geräte-Entsperrung (Biometrie / PIN / Muster).
+ */
 import React, {useState} from 'react';
 import {Delete, Fingerprint, Lock} from 'lucide-react';
 import {verifyAppLockPin} from '../lib/appLock';

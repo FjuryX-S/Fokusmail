@@ -1,3 +1,7 @@
+/**
+ * Vordefinierte TLS-IMAP/SMTP-Profile gängiger Mail-Anbieter (Gmail, Outlook, iCloud, GMX,
+ * WEB.DE, Yahoo, T-Online, Posteo, Custom) inkl. automatischer Erkennung anhand der E-Mail-Domain.
+ */
 import {ProviderId, ProviderProfile} from '../types/mail';
 
 export const PROVIDER_PROFILES: ProviderProfile[] = [

@@ -2,6 +2,10 @@
 
 const {contextBridge, ipcRenderer} = require('electron');
 
+/**
+ * Minimale, unveränderbare Renderer-Brücke (`window.fokusMailDesktop`).
+ * Alle Aufrufe landen in `electron/main.cjs`, wo Origin, Protokolle und Größenlimits geprüft werden.
+ */
 contextBridge.exposeInMainWorld('fokusMailDesktop', Object.freeze({
   isDesktop: true,
   platform: process.platform,

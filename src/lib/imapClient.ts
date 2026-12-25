@@ -1,3 +1,11 @@
+/**
+ * Zentraler Mail-Transportadapter und MIME-Parser für FokusMail.
+ *
+ * Routet IMAP-/SMTP-Operationen zur Laufzeit automatisch über das native Capacitor-Plugin
+ * (`FokusMailNativePlugin.java` auf Android) oder über die lokalen HTTP-Endpunkte (`server.ts`
+ * im Web und unter Linux Desktop). Enthält außerdem die vollständige Dekodierung von
+ * RFC-2047-Headern, Multipart-Körpern, Base64, Quoted-Printable und Zeichenkodierungen.
+ */
 import {Capacitor, registerPlugin} from '@capacitor/core';
 import {isEncryptionSupported, loadEncrypted, saveEncrypted} from './secureStorage';
 import type {ListedMailbox} from './mailboxes';

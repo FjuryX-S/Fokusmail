@@ -1,3 +1,9 @@
+/**
+ * Lokale Phishing-, Link- und Anhang-Risikoanalyse (ohne externe Datenübertragung).
+ *
+ * Erkennt Abweichungen zwischen sichtbarem Linktext und Ziel-Domain, IP-URLs, unverschlüsselte
+ * `http:`-Links, riskante Dateitypen und Tracking-Bildhinweise für die Leseansicht.
+ */
 import {Attachment, MailMessage} from '../types/mail';
 
 export interface LocalAnalysis {

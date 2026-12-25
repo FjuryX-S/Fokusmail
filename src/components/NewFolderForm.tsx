@@ -1,3 +1,6 @@
+/**
+ * Kompaktes Formular zum Anlegen neuer IMAP-Ordner inkl. Validierung und modifiziertem UTF-7.
+ */
 import React, {useState} from 'react';
 import {FolderPlus, Loader2} from 'lucide-react';
 import type {MailAccount} from '../types/mail';

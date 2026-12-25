@@ -1,3 +1,7 @@
+/**
+ * Parser für iCalendar-Anhänge (`text/calendar` / `.ics`).
+ * Extrahiert Termindetails, formatiert Zeitfenster für die Leseansicht und baut RSVP-Antworten.
+ */
 export interface ParsedCalendarEvent {
   uid: string;
   summary: string;

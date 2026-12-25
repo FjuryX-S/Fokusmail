@@ -1,3 +1,7 @@
+/**
+ * Komfortfunktionen für den Mail-Alltag: Signaturen, Abwesenheitsnotiz (inkl. Schleifenschutz),
+ * Warnung bei vergessenen Anhängen, Standard-Vorlagen, Sende-Verzögerungen und Empfänger-Parsing.
+ */
 import {validateEmailAddress} from './security';
 import type {MailAccount, MailMessage, MailTemplate, VacationSettings} from '../types/mail';
 

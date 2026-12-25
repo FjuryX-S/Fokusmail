@@ -1,3 +1,7 @@
+/**
+ * Editor-Dialog zum Verfassen, Antworten und Weiterleiten von E-Mails inkl. HTML-Formatierung,
+ * Vorlagen, Alias-Auswahl, Anhängen, Auto-Entwurf, fehlender-Anhang-Warnung und Sende-Verzögerung.
+ */
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   AlertTriangle,

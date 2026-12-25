@@ -1,3 +1,6 @@
+/**
+ * Geführter Berechtigungs-Dialog für Benachrichtigungen und Android-Akku-Optimierung.
+ */
 import React from 'react';
 import {
   BatteryCharging,

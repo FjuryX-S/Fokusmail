@@ -20,6 +20,14 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
+/**
+ * Haupt-Activity der FokusMail-Android-App (Capacitor 7).
+ *
+ * Registriert das native Plugin {@link FokusMailNativePlugin}, verwaltet den Startbildschirm
+ * inkl. Timeout, passt Status- und Navigationsleiste an das App-Theme an, fängt eingehende
+ * {@code mailto:}- und Teilen-Intents ab und verbindet Androids {@code OnBackPressedDispatcher}
+ * mit dem Web-Zurück-Stapel (`window.__fokusMailHandleBack()`) samt Beenden-Bestätigung.
+ */
 public class MainActivity extends BridgeActivity {
     private static final int LIGHT_BAR_COLOR = Color.parseColor("#FFFFFF");
     private static final int DARK_BAR_COLOR = Color.parseColor("#0F141B");

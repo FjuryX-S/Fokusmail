@@ -1,3 +1,6 @@
+/**
+ * Konfigurationsbereich pro Konto für die E-Mail-Signatur und die automatische Abwesenheitsnotiz.
+ */
 import React, {useState} from 'react';
 import {ChevronDown, Mail, Palmtree, RotateCcw} from 'lucide-react';
 import {DEFAULT_VACATION_SETTINGS, isVacationActive} from '../lib/mailFeatures';

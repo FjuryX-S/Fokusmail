@@ -1,3 +1,6 @@
+/**
+ * Standard-Einstellungen, voreingestellte Smart-Views und Demo-Nachrichten für den Offline-Einstieg.
+ */
 import {
   AppSettings,
   MailAccount,

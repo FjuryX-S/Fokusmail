@@ -1,3 +1,17 @@
+/**
+ * Lokales Express-5-Backend und direkter TLS-IMAP/SMTP-Client für FokusMail.
+ *
+ * Aufgaben:
+ * - Bietet unter `/api/*` abgesicherte Endpunkte für Konto-Verifikation, Ordnerverwaltung,
+ *   Nachrichtenabruf, Suche, Batch-Aktionen, Flag-Sync, APPEND und SMTP-Versand.
+ * - Erzwingt verschlüsselte Mail-Ports (IMAP 993, SMTP 465/587), TLS 1.2+ mit Zertifikatsprüfung,
+ *   DNS-basierten SSRF-Schutz gegen private/reservierte IP-Bereiche sowie IP-Rate-Limiting.
+ * - Unterstützt im Desktop-Modus (`startServer({ desktopToken })`) die Bindung auf `127.0.0.1`
+ *   mit obligatorischem Sitzungs-Token (`X-FokusMail-Desktop-Token`).
+ * - Liefert im Web-Modus im Entwicklungsbetrieb Vite-Middleware und in Produktion `dist/` aus.
+ *
+ * Schnittstellenübersicht: siehe `docs/API.md` und `docs/SECURITY.md`.
+ */
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';

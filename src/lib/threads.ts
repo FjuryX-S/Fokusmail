@@ -1,3 +1,7 @@
+/**
+ * Konversations-Gruppierung: normalisiert Betreffs und bündelt zusammengehörige Nachrichten
+ * über `Message-ID`, `In-Reply-To`, `References` oder bereinigten Betreff zu Threads.
+ */
 import type {MailMessage} from '../types/mail';
 import {normalizeMessageId} from './mailStandards';
 

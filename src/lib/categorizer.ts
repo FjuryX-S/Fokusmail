@@ -1,3 +1,10 @@
+/**
+ * Intelligente Klassifizierungs-Engine für FokusMail.
+ *
+ * Bewertet Nachrichten in fester Priorität: explizite Benutzerregeln → gelernte Absenderprofile
+ * → Heuristiken (Header, Absender, Betreff, Text) und ordnet sie einer `SmartCategory` sowie
+ * dem Haupttab (*Relevant* oder *Sonstiges*) zu.
+ */
 import {
   MailCategory,
   MailFolder,

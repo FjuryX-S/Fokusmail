@@ -1,5 +1,14 @@
 'use strict';
 
+/**
+ * Electron-Hauptprozess für die FokusMail-Linux-Desktop-App.
+ *
+ * Startet das gebündelte Loopback-Backend (`dist-electron/server.mjs`) ausschließlich auf
+ * `127.0.0.1` (zufälliger Port) mit einem pro Start erzeugten 256-Bit-Sitzungs-Token,
+ * härtet die Chromium-Session (Sandbox, `contextIsolation`, Origin-Sperre) und stellt
+ * abgesicherte IPC-Handler für OS-Benachrichtigungen, Badge/Tray, externe Links sowie
+ * die System-Schlüsselbund-Verschlüsselung (`safeStorage` / `libsecret`) bereit.
+ */
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');

@@ -1,3 +1,7 @@
+/**
+ * Typsicherer Wrapper um die Electron-Preload-Brücke (`window.fokusMailDesktop`).
+ * Bietet sichere Web-Fallbacks für Benachrichtigungen, Badge-Zähler und externe Links.
+ */
 export interface FokusMailDesktopBridge {
   readonly isDesktop: true;
   readonly platform: string;

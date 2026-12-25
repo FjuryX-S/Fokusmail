@@ -1,3 +1,7 @@
+/**
+ * IMAP-Ordnerverwaltung: Dekodierung von modifiziertem UTF-7, RFC-6154-Rollen-Erkennung,
+ * hierarchische Sortierung und Auswahl der in der Navigation sichtbaren Unterordner.
+ */
 import type {MailboxRole, MailboxSyncDepth, MailFolder, SyncMailbox} from '../types/mail';
 
 /** A mailbox as announced by the server (IMAP LIST). */

@@ -1,3 +1,7 @@
+/**
+ * Darstellungsoptionen für die Nachrichtenliste: Listendichte (`compact`, `balanced`, `comfortable`)
+ * und Anzahl der Vorschauzeilen.
+ */
 import type {AppSettings, MailListDensity, MailPreviewLines} from '../types/mail';
 
 export interface DensityOptionMeta {

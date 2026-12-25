@@ -1,3 +1,8 @@
+/**
+ * Reine Helfer für das Verfassen, Antworten und Weiterleiten von E-Mails:
+ * Antwort-Entwürfe (`reply`/`replyAll`/`forward`), CC-Berechnung, Anhang-Dateinamen-Sanitisierung
+ * und Größenformatierung (Limits: 10 Anhänge, 10 MB/Datei, 15 MB gesamt).
+ */
 import {formatFullDateTime} from './format';
 import {parseRecipientList} from './mailFeatures';
 import {buildReplyThreadingHeaders} from './mailStandards';

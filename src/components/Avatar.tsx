@@ -1,3 +1,6 @@
+/**
+ * Kreisrundes Initialen-Avatar-Badge mit deterministischem Farbton (`format.ts`).
+ */
 import React from 'react';
 import {getAvatarTone, getInitials} from '../lib/format';
 

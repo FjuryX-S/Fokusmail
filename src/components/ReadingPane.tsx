@@ -1,3 +1,8 @@
+/**
+ * Leseansicht für Nachrichten und Konversationen: sandgeboxter HTML-Viewer (`fluid`/`fit`),
+ * Bild-Freigabe, Phishing-/Link-Warnungen, ICS-Kalenderkarte mit RSVP, Anhänge,
+ * `List-Unsubscribe`, `.eml`-Export sowie schnelle Antwort- und Ordnungsaktionen.
+ */
 import React, {useEffect, useMemo, useState} from 'react';
 import {
   AlertTriangle,

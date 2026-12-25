@@ -1,3 +1,10 @@
+/**
+ * Lokale App-Sperre (PIN-Schutz).
+ *
+ * Speichert niemals Klartext-PINs: Jede 4–8-stellige PIN wird mit zufälligem 16-Byte-Salt per
+ * `PBKDF2-SHA256` (120.000 Iterationen) gehasht und zeitkonstant (`timingSafeEqual`) geprüft.
+ * Steuert außerdem das automatische erneute Sperren nach Hintergrundzeit.
+ */
 const PBKDF2_ITERATIONS = 120_000;
 
 function bytesToBase64(bytes: Uint8Array): string {

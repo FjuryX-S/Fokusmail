@@ -1,3 +1,10 @@
+/**
+ * Sichere Aufbereitung von HTML-E-Mails für die Darstellung im isolierten `iframe`.
+ *
+ * Bereinigt gefährliches HTML via DOMPurify, blockiert optional externe Tracking-Bilder,
+ * unterstützt Hell-/Dunkelmodus-Kontrastabgleich und skaliert starre Desktop-Tabellen
+ * (`fluid` vs. `fit`, z. B. DHL-/Amazon-Versandmails) sauber auf Mobilbildschirme.
+ */
 import DOMPurify from 'dompurify';
 import {inspectLinkSafety} from './intelligence';
 

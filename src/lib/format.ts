@@ -1,3 +1,7 @@
+/**
+ * Hilfsfunktionen für deutschsprachige Datums-/Zeitformate, Datumsgruppen,
+ * Avatar-Initialen und deterministische Avatar-Farben.
+ */
 export function formatMailTime(iso: string): string {
   const date = new Date(iso);
   const now = new Date();

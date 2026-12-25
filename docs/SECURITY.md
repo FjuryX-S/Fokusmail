@@ -1,0 +1,61 @@
+# Sicherheitskonzept – FokusMail
+
+FokusMail verarbeitet vertrauliche E-Mail-Zugangsdaten und potenziell bösartige Inhalte aus dem Internet. Sicherheit ist deshalb schichtübergreifend verankert.
+
+---
+
+## 1. Transport- & Netzwerksicherheit
+
+- **Nur verschlüsselte Mail-Ports:** `server.ts`, `src/lib/security.ts` und `FokusMailNativePlugin.java` akzeptieren ausschließlich **IMAP Port 993 (SSL/TLS)** sowie **SMTP Ports 465 (SMTPS) und 587 (STARTTLS)**. Klartext-Ports (143, 25, 110) werden abgelehnt.
+- **TLS 1.2+ und Zertifikatsprüfung:** Keine abgeschwächte TLS-Prüfung (`rejectUnauthorized: true`).
+- **SSRF-Schutz (`server.ts`):** Hostnamen werden per Regex validiert und vor Verbindungsaufbau per DNS aufgelöst. Alle privaten, reservierten und Loopback-Adressen (IPv4 inkl. CGNAT/Multicast/Link-Local sowie IPv6 inkl. IPv4-mapped `::ffff:*`, `fc00::/7`, `fe80::/10`, `64:ff9b::/96`, `2002::/16`, `2001:db8::/32`) werden blockiert.
+- **Same-Origin & Desktop-Token:** Im Desktop-Modus lauscht `server.mjs` ausschließlich auf `127.0.0.1` und verlangt pro Start ein zufälliges 256-Bit-Token (`X-FokusMail-Desktop-Token`), das Chromium via `onBeforeSendHeaders` streng nur an lokale `/api/*`-Pfade anhängt.
+- **Rate-Limiting:** Schützt Login-/Protokoll-Endpunkte vor Missbrauch (mit speicherbegrenzter Bucket-Map).
+
+---
+
+## 2. Schutz vor Injektion & DoS
+
+- **CRLF-/Header-Injection:** Sämtliche Mail-Felder (Adressen, Betreff, Ordnernamen, IMAP-Suchbegriffe, Keywords) werden auf Steuerzeichen (`\r`, `\n`, `\0`, `0x01–0x1f`, `0x7f`) geprüft bzw. bereinigt.
+- **IMAP-Befehls-Sicherheit:** Keywords werden gegen `SAFE_IMAP_KEYWORD_REGEX` (`/^\$?[A-Za-z0-9._-]{1,64}$/`) geprüft; Ordnerpfade und UID-Listen werden separat validiert (`imapActions.ts`).
+- **ReDoS-Schutz (`ruleRegex.ts`):** Benutzerdefinierte Regex-Regeln werden vor dem Kompilieren auf maximale Länge (`256` Zeichen), verschachtelte Quantifizierer und gefährliche Backtracking-Muster untersucht (`isSafeRegexPattern`).
+- **Dateinamen- & Anhang-Limits:** Max. `10` Anhänge, `10 MB` je Datei, `15 MB` gesamt. `sanitizeAttachmentFilename()` entfernt Pfadseparatoren und kritische Zeichen.
+
+---
+
+## 3. Sichere Mail-Darstellung & Phishing-Schutz
+
+- **Sandboxed HTML-Rendering (`htmlMailRenderer.ts`):** Eingehendes HTML wird durch **DOMPurify** bereinigt und in einem isolierten `iframe` dargestellt. Gefährliche Tags (`<script>`, `<style>`-Reste, ungeschlossene Kommentare) werden bereits vor der Speicherung in `imapClient.ts` neutralisiert.
+- **Tracking-Schutz:** Externe Bilder werden erst nach expliziter Freigabe geladen; `getExternalImageWarning()` weist darauf hin.
+- **Lokale Phishing- & Link-Analyse (`intelligence.ts`):** Prüft jedes Linkziel lokal (ohne Datenweitergabe) auf:
+  - Abweichung zwischen sichtbarem Linktext/Domain und echtem Ziel (`getRegistrableDomain`),
+  - IP-URLs, unsicheres `http:`, Unicode-/Punycode-Ähnlichkeiten, riskante URL-Muster,
+  - gefährliche Dateianhänge (`isRiskyAttachment`).
+
+---
+
+## 4. Verschlüsselung & lokaler Datenschutz
+
+| Bereich | Mechanismus |
+| :--- | :--- |
+| App-Speicher (Mails, Konten, Zugangsdaten) | Web Crypto `AES-256-GCM` mit zufälligem 96-Bit-IV; nicht exportierbarer Schlüssel in IndexedDB (`fokusmail_vault`) |
+| Exportierte Backups | `PBKDF2-SHA256` (`310.000` Iterationen, 16-Byte-Salt) + `AES-256-GCM` (`fokusmail-backup` v1) |
+| App-Sperre (`appLock.ts`) | `PBKDF2-SHA256` (`120.000` Iterationen, 16-Byte-Salt, zeitkonstanter Vergleich) + optionale automatische Sperre nach Hintergrundzeit + native Android-Biometrie |
+| Linux-Schlüsselbund | Electron `safeStorage` (`libsecret` / GNOME Keyring / KWallet) per abgesichertem IPC |
+| Android-Benachrichtigungs-Receiver | `exported="false"`, um Fremd-Broadcasts an `FokusMailNotificationActionReceiver` zu verhindern |
+| Electron-Fenster | `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `allowRunningInsecureContent: false`, strenge `will-navigate`-/`setWindowOpenHandler`-Sperren |
+
+---
+
+## 5. Benachrichtigungen & Vorschau-Bereinigung
+
+- **Ruhezeiten & Bereichsfilter (`notifications.ts`):** Nutzer können Benachrichtigungen auf *Relevant*, *Priorität*, *Alle* oder *Aus* begrenzen und Ruhezeiten festlegen.
+- **Sichere Textvorschau (`MailPreview.java`):** Entfernt eingebettetes HTML (inkl. unvollständiger `<style>`/`<script>`-Blöcke und Kommentare), Markdown-Links/Bilder und Tracking-URLs und dekodiert Base64-/Quoted-Printable-Header verlustfrei inklusive Padding-Korrektur.
+- **Electron-Textsanitisierung (`electron/security.cjs`):** `sanitizeDesktopText()` entfernt Steuerzeichen und begrenzt die Textlänge für OS-Benachrichtigungen und Tooltips.
+
+---
+
+## 6. Abhängigkeiten & Verifikation
+
+- Die Sicherheitsfunktionen werden unter anderem durch `security.test.ts`, `intelligence.test.ts`, `htmlMailRenderer.test.ts`, `ruleRegex.test.ts`, `secureStorage.test.ts`, `imapActions.test.ts`, `desktop.test.ts` und `auditFixes.test.ts` automatisch geprüft.
+- Regelmäßige Audit-Prüfung erfolgt über `bun audit` / CI-Workflow `.github/workflows/tests.yml`.

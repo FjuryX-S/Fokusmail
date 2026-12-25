@@ -1,3 +1,7 @@
+/**
+ * React-Hook für den PWA-Installationsprompt (`beforeinstallprompt`) inkl. Erkennung,
+ * ob die App bereits im Standalone-Modus läuft.
+ */
 import {useEffect, useState} from 'react';
 
 interface BeforeInstallPromptEvent extends Event {

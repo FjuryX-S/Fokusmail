@@ -1,3 +1,6 @@
+/**
+ * React-Hook zur Überwachung der Netzwerkverbindung (`navigator.onLine` + Browser-Events).
+ */
 import {useEffect, useState} from 'react';
 
 export function useOnlineStatus() {

@@ -1,0 +1,112 @@
+# FokusMail
+
+**FokusMail** ist eine moderne, datenschutzfreundliche E-Mail-Anwendung im Material-You-Design. Sie läuft aus **derselben Codebasis** als:
+
+- **Web-App & PWA** (mit lokalem Express-Backend `server.ts` für echte IMAP-/SMTP-Verbindungen über TLS)
+- **Eigenständige Android-APK** (Capacitor 7 mit nativem Java-IMAP/SMTP-Plugin, Hintergrund-Sync, Benachrichtigungs-Aktionen und biometrischer Entsperrung)
+- **Linux-Desktop-App** (Electron `.AppImage` und `.deb` mit gebündeltem Loopback-Backend, Tray-Icon und Schlüsselbund-Integration über `libsecret`)
+
+## Kernfunktionen
+
+- **Intelligente Sortierung:** Automatische Trennung in *Relevant* und *Sonstiges* sowie smarte Kategorien (*Priorität*, *Newsletter*, *Benachrichtigungen*, *Bestellungen*, *Termine*), lernende Absender-Profile und frei konfigurierbare Regeln inkl. geprüfter Regex-Vorlagen.
+- **Echte IMAP-/SMTP-Anbindung:** SSL/TLS (Port 993) bzw. STARTTLS/SMTPS (Ports 465/587), RFC-6154-Ordnererkennung, modifiziertes UTF-7, Unterordner, Keyword-Synchronisation (FokusMail & Thunderbird) sowie optionale Server-Ordnersortierung.
+- **Sicherheit & Datenschutz:** Lokale AES-256-GCM-Verschlüsselung (`fokusmail_vault` mit nicht exportierbarem IndexedDB-Schlüssel), Phishing- und Link-Analyse, sandgeboxte HTML-Mail-Darstellung (`iframe` + DOMPurify), Schutz vor ReDoS, CRLF-Injection und SSRF sowie optionale App-Sperre (PIN / Biometrie).
+- **Komfort & Produktivität:** Konversations-Threading, verzögertes Senden (*Undo Send*), Offline-Ausgangskorb, Anhänge bis 10 MB/Datei (15 MB gesamt), Signaturen, Aliase, Vorlagen, Abwesenheitsnotiz, ICS-Kalendervorschau mit RSVP, `.eml`-Export, Snooze, Nachfass-Erinnerungen und verschlüsselte Backups.
+- **Plattform-Integration:** Android-Zurück-Stapel (`backStack.ts`) mit Bestätigung vor dem Schließen, Ruhezeiten für Benachrichtigungen, Tastenkürzel, Mehrfachauswahl & Verschieben-Dialog sowie 5 Farbpaletten inkl. Dunkelmodus.
+
+---
+
+## Schnellstart (Web / Entwicklung)
+
+```bash
+npm install
+npm run dev
+```
+
+Die App ist anschließend unter `http://localhost:3000` erreichbar. Beim Start bindet `server.ts` das Vite-Dev-Middleware (oder im Produktionsmodus das gebaute `dist/`-Verzeichnis) und stellt die `/api/*`-Endpunkte bereit.
+
+### Wichtige npm-Skripte
+
+| Befehl | Beschreibung |
+| :--- | :--- |
+| `npm run dev` | Startet `server.ts` per `tsx` inkl. Vite-Dev-Server auf Port `3000` |
+| `npm run build` | Erstellt das Produktions-Frontend (inkl. PWA-Service-Worker) unter `dist/` |
+| `npm start` | Startet das Produktions-Backend (`node server.ts`) |
+| `npm run lint` | TypeScript-Typprüfung (`tsc --noEmit`) |
+| `npm test` | Führt alle Unit-Tests mit Vitest aus |
+| `npm run test:coverage` | Führt Unit-Tests inkl. V8-Abdeckungsbericht aus |
+| `npm run android:sync` | Baut `dist/` und synchronisiert nach `android/` (`npx cap sync android`) |
+| `npm run android:open` | Öffnet das Android-Projekt in Android Studio |
+| `npm run desktop:server` | Bündelt `server.ts` mit esbuild nach `dist-electron/server.mjs` |
+| `npm run desktop:build` | Baut Frontend (`dist/`) und Desktop-Backend (`dist-electron/server.mjs`) |
+
+---
+
+## Projektstruktur
+
+```text
+.
+├── server.ts                       # Express-5-Backend mit TLS-IMAP/SMTP-Protokollclients & SSRF-Schutz
+├── electron/                       # Linux-Desktop-Wrapper (Electron)
+│   ├── main.cjs                    # Hauptprozess, Loopback-Serverstart, IPC, Tray, Menü
+│   ├── preload.cjs                 # Restriktive contextBridge-API (window.fokusMailDesktop)
+│   └── security.cjs                # URL-, Origin-, Berechtigungs- & Nutzlast-Validierung
+├── android/app/src/main/java/de/fokusmail/mail/
+│   ├── MainActivity.java           # Capacitor-Activity, Edge-to-Edge-Bars, Back-Bestätigung, Intents
+│   ├── FokusMailNativePlugin.java  # 19 @PluginMethod-Endpunkte (IMAP/SMTP, Keystore/Biometrie, Sync)
+│   ├── FokusMailSyncJobService.java # Periodischer Hintergrund-Abruf & native Benachrichtigungen
+│   ├── FokusMailNotificationActionReceiver.java # Direktaktionen (Gelesen/Archivieren/Löschen)
+│   └── MailPreview.java            # RFC-2047-, Base64-, HTML- & Markdown-Bereinigung für Vorschauen
+├── src/
+│   ├── main.tsx                    # React-Einstiegspunkt & PWA-Service-Worker-Registrierung
+│   ├── App.tsx                     # Zentraler Anwendungszustand, Navigation, Sync-Orchestrierung
+│   ├── types/mail.ts               # Gemeinsame Domain-Typen für Konten, Mails, Regeln & Einstellungen
+│   ├── hooks/                      # React-Hooks (Back-Layer, Online-Status, PWA-Install)
+│   ├── lib/                        # Reine Geschäftslogik, Protokolle, Sicherheit & Persistence (31 Module)
+│   │   └── __tests__/              # 32 Vitest-Testdateien
+│   └── components/                 # 18 UI-Komponenten (Material You)
+├── docs/
+│   ├── ARCHITECTURE.md             # Schichtenmodell, Sync-Logik, Render-Sandbox & Datenflüsse
+│   ├── API.md                      # HTTP-API, Capacitor-Plugin & Electron-IPC-Referenz
+│   ├── SECURITY.md                 # Sicherheitskonzept, Kryptografie & Härtungsmaßnahmen
+│   └── MODULES.md                  # Vollständiges kommentiertes Modulverzeichnis
+├── .github/workflows/
+│   ├── build-apk.yml               # GitHub Actions: Android-APK bauen & veröffentlichen
+│   ├── build-linux.yml             # GitHub Actions: Linux .AppImage & .deb bauen
+│   └── tests.yml                   # GitHub Actions: Typprüfung & Vitest-Abdeckung
+├── README_ANDROID.md               # Build- & Signieranleitung für Android
+└── README_LINUX.md                 # Build- & Installationsanleitung für Linux
+```
+
+---
+
+## Weiterführende Dokumentation
+
+- **[Architekturhandbuch (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)** – Zusammenspiel von UI, Logikmodulen, Plattform-Adaptern, Baseline-Sync, Sortierpipeline und HTML-Sandbox.
+- **[API-Referenz (`docs/API.md`)](docs/API.md)** – Alle HTTP-Routen von `server.ts`, sämtliche `FokusMailNativePlugin`-Methoden und die Electron-IPC-Schnittstelle.
+- **[Sicherheitsdokumentation (`docs/SECURITY.md`)](docs/SECURITY.md)** – Bedrohungsmodell, Kryptografie, Validierungen und Plattform-Härtung.
+- **[Modulverzeichnis (`docs/MODULES.md`)](docs/MODULES.md)** – Kurzbeschreibung jeder einzelnen Quell- und Testdatei.
+- **[Android-Build (`README_ANDROID.md`)](README_ANDROID.md)** & **[Linux-Build (`README_LINUX.md`)](README_LINUX.md)** – Packaging- und Installationshinweise.
+
+---
+
+## Umgebungsvariablen
+
+Eine Vorlage befindet sich in `.env.example`.
+
+| Variable | Zweck |
+| :--- | :--- |
+| `PORT` | HTTP-Port für `server.ts` (Standard: `3000`, im Desktop-Modus `0` für zufälligen freien Port) |
+| `HOST` | Bind-Adresse (Standard: `0.0.0.0`, im Desktop-Modus zwingend `127.0.0.1`) |
+| `NODE_ENV` | `production` aktiviert Auslieferung des gebauten `dist/`-Verzeichnisses |
+| `FOKUSMAIL_DESKTOP_TOKEN` | Optionales Sitzungs-Token für den geschützten lokalen Desktop-Modus |
+| `DISABLE_HMR` | Steuert Vite-HMR/File-Watching in `vite.config.ts` |
+| `GEMINI_API_KEY` / `APP_URL` | Umgebungsvorlagen der Laufzeitumgebung (werden vom E-Mail-Kern nicht für KI-Aufrufe genutzt) |
+
+---
+
+## Tests & CI/CD
+
+- **Tests lokal ausführen:** `npm run lint && npm test`
+- **Coverage:** `npm run test:coverage` (prüft gezielt die in `vitest.config.ts` hinterlegten Kernmodule in `src/lib/`).
+- **Automatisierung:** Drei GitHub-Actions-Workflows (`.github/workflows/`) prüfen Typen und Tests bei jedem Push/PR und bauen auf `main`/`master` automatisch die Android-APK (inkl. Release) sowie die Linux-Pakete (`.AppImage` und `.deb`).

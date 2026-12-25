@@ -59,6 +59,13 @@ Ab dem nächsten Build erzeugt GitHub automatisch eine **signierte und geprüfte
 
 ---
 
-## Hinweis zu IMAP / SMTP auf Android
+## Natives IMAP / SMTP & Hintergrund-Sync auf Android
 
-WebViews und lokale Demo-Konten arbeiten offline und speichern Kontoprofile sowie Sortierregeln direkt auf dem Gerät. Für echten Live-Abruf von Gmail, Outlook, GMX, WEB.DE, iCloud & IMAP wird ein kleiner Relay-Backend-Dienst oder ein natives Capacitor-IMAP-Plugin angebunden.
+FokusMail enthält eine vollständige native Java-Implementierung unter `android/app/src/main/java/de/fokusmail/mail/`:
+
+- **`FokusMailNativePlugin.java`**: Direkte SSL/TLS-Verbindungen zu IMAP (Port 993) und SMTP (Ports 465/587) für Gmail, Outlook, GMX, WEB.DE, iCloud, Posteo, T-Online, Yahoo und eigene Mailserver – ganz ohne externes Relay.
+- **`FokusMailSyncJobService.java` & `MailPreview.java`**: Periodischer Hintergrund-Abruf neuer E-Mails mit bereinigten Benachrichtigungsvorschauen.
+- **`FokusMailNotificationActionReceiver.java`**: Direktaktionen (*Gelesen*, *Archivieren*, *Löschen*) direkt aus der Benachrichtigung (`exported="false"`).
+- **`MainActivity.java`**: Edge-to-Edge-Systemleisten, `mailto:`-/Teilen-Intents, biometrische Geräte-Entsperrung sowie Android-Zurück-Stapel mit Schließen-Bestätigung.
+
+Weitere Details findest du in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) und [`docs/API.md`](docs/API.md).

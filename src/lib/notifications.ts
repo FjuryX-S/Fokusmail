@@ -1,3 +1,7 @@
+/**
+ * Verwaltung von Push-Benachrichtigungen (Web, Electron & Capacitor):
+ * Berechtigungsabfrage, Ruhezeiten, Kategorie-Filterung, Deduplizierung und Auslieferung.
+ */
 import {Capacitor} from '@capacitor/core';
 import {LocalNotifications} from '@capacitor/local-notifications';
 import {AppSettings, MailCategory, MailMessage, SmartCategory} from '../types/mail';

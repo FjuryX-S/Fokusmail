@@ -1,3 +1,8 @@
+/**
+ * Zentrale Einstellungsansicht: Erscheinungsbild & Farbpaletten, Listendichte, Swipe-Gesten,
+ * Benachrichtigungen & Ruhezeiten, App-Sperre, Mail-Vorlagen, verschlüsselte Backups
+ * sowie vollständiges Zurücksetzen lokaler Daten.
+ */
 import React, {useRef, useState} from 'react';
 import {
   ArrowDown,

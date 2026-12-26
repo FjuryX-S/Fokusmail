@@ -80,7 +80,8 @@ Die App ist anschließend unter `http://localhost:3000` erreichbar. Beim Start b
 │   ├── build-linux-pacman.yml      # Manueller Release-Workflow: Arch/Manjaro (.pacman)
 │   └── tests.yml                   # GitHub Actions: Typprüfung & Vitest-Abdeckung
 ├── README_ANDROID.md               # Build- & Signieranleitung für Android
-└── README_LINUX.md                 # Build- & Installationsanleitung für Linux
+├── README_LINUX.md                 # Build- & Installationsanleitung für Linux
+└── THIRD_PARTY_NOTICES.md          # Drittanbieter-Lizenzen (Schriften, Pakete) & Markenhinweis
 ```
 
 ---
@@ -91,6 +92,7 @@ Die App ist anschließend unter `http://localhost:3000` erreichbar. Beim Start b
 - **[API-Referenz (`docs/API.md`)](docs/API.md)** – Alle HTTP-Routen von `server.ts`, sämtliche `FokusMailNativePlugin`-Methoden und die Electron-IPC-Schnittstelle.
 - **[Sicherheitsdokumentation (`docs/SECURITY.md`)](docs/SECURITY.md)** – Bedrohungsmodell, Kryptografie, Validierungen und Plattform-Härtung.
 - **[Modulverzeichnis (`docs/MODULES.md`)](docs/MODULES.md)** – Kurzbeschreibung jeder einzelnen Quell- und Testdatei.
+- **[Drittanbieter-Lizenzen & Hinweise (`THIRD_PARTY_NOTICES.md`)](THIRD_PARTY_NOTICES.md)** – Übersicht der eingebundenen Schriften (lokal gebündelt, SIL OFL 1.1, ohne Google-Fonts-CDN), Paketlizenzen und Markenhinweise.
 - **[Android-Build (`README_ANDROID.md`)](README_ANDROID.md)** & **[Linux-Build (`README_LINUX.md`)](README_LINUX.md)** – Packaging- und Installationshinweise.
 
 ---
@@ -114,4 +116,8 @@ Eine Vorlage befindet sich in `.env.example`.
 
 - **Tests lokal ausführen:** `npm run lint && npm test`
 - **Coverage:** `npm run test:coverage` (prüft gezielt die in `vitest.config.ts` hinterlegten Kernmodule in `src/lib/`).
-- **Automatisierung:** Die GitHub-Actions-Workflows (`.github/workflows/`) prüfen Typen und Tests bei jedem Push/PR und bauen auf `main`/`master` automatisch die Android-APK sowie alle Linux-Installer (`AppImage`, `.deb`, `.rpm`, `.pacman` für `x64` und `arm64`) inkl. `SHA256SUMS.txt` direkt unter **Releases**. Jedes Linux-Format lässt sich zudem einzeln manuell starten.
+- **Automatisierung (kontingentsparend):** `tests.yml` prüft Typen und Tests bei Code-Änderungen (reine Doku-Änderungen an `*.md` / `docs/**` werden übersprungen). Die Release-Builds für **Android-APK** (`build-apk.yml`) und **alle Linux-Installer** (`build-linux.yml` als einzelner gebündelter Job für `AppImage`, `.deb`, `.rpm`, `.pacman` in `x64` und `arm64` inkl. `SHA256SUMS.txt`) laufen nur bei einem Versions-Tag (`v*`) oder manuell über **Actions → Run workflow** – mit Bun-, Gradle- und Electron-Cache.
+
+## Datenschutz, Schriften & Rechtliches
+
+Alle verwendeten Schriften (`DM Sans`, `Plus Jakarta Sans`, `JetBrains Mono`) sind lokal über `@fontsource/*` im Build gebündelt – es erfolgen keine Anfragen an Google Fonts oder andere Schrift-CDNs. Lizenzdetails zu Drittanbietern sowie ein Markenhinweis zu den vorkonfigurierten E-Mail-Anbietern stehen in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Für eine öffentliche Verbreitung sollte zusätzlich eine eigene Projekt-`LICENSE` ergänzt werden.

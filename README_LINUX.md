@@ -23,11 +23,14 @@ Alle Formate werden jeweils für **`x64` (`x86_64`/`amd64`)** und **`arm64` (`aa
 
 ---
 
-## Option 1: Automatisch über GitHub Actions & Releases
+## Option 1: Über GitHub Actions & Releases
 
 1. Projekt über den **GitHub-Button** in dein Repository synchronisieren.
-2. Bei jedem Push auf `main`/`master` baut **`Linux Desktop bauen (alle Plattformen)`** (`.github/workflows/build-linux.yml`) parallel alle vier Paketformate für `x64` und `arm64`, erzeugt **`SHA256SUMS.txt`** und veröffentlicht alle Dateien gemeinsam unter **Releases** (Tag: `linux-v1.0.<nr>`).
-3. Einzelne Plattformen lassen sich bei Bedarf zusätzlich separat unter **Actions** starten (z. B. *„Linux – Fedora/openSUSE (.rpm) bauen & releasen“*) und legen ebenfalls ein eigenes Release mit Prüfsumme an (`linux-<format>-v1.0.<nr>`). Dabei kannst du die Architektur (`all`, `x64` oder `arm64`) frei wählen.
+2. Um GitHub-Actions-Minuten zu sparen, startet **`Linux Desktop bauen (alle Plattformen)`** (`.github/workflows/build-linux.yml`) **nur bei einem Versions-Tag (`v*`)** oder **manuell** unter **Actions → Run workflow**:
+   - Alle gewählten Paketformate (`AppImage`, `.deb`, `.rpm`, `.pacman`) und Architekturen (`x64`, `arm64`) werden in **einem einzigen Job** mit Bun-, Electron- und `electron-builder`-Cache gebaut.
+   - Beim manuellen Start lassen sich `format` (`all`, `AppImage`, `deb`, `rpm`, `pacman`) und `arch` (`all`, `x64`, `arm64`) direkt auswählen.
+   - Anschließend entstehen **`SHA256SUMS.txt`** und ein Eintrag unter **Releases** (Tag: das gepushte `v*`-Tag bzw. `linux-v1.0.<nr>` bei manuellem Start).
+3. Einzelne Plattformen lassen sich bei Bedarf zusätzlich über die separaten Workflows unter **Actions** starten (z. B. *„Linux – Fedora/openSUSE (.rpm) bauen & releasen“*) und legen ebenfalls ein eigenes Release mit Prüfsumme an (`linux-<format>-v1.0.<nr>`).
 
 ### Installation auf Linux
 - **Debian / Ubuntu / Linux Mint / Pop!_OS (`.deb`):**

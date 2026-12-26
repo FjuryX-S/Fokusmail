@@ -46,6 +46,17 @@ jobs:
         with:
           bun-version: latest
 
+      - name: Abhängigkeits- & Electron-Caches laden
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: linux-build-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: |
+            linux-build-${{ runner.os }}-
+
       - name: Zielspezifische System-Pakete installieren
         shell: bash
         env:

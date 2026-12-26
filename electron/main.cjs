@@ -124,10 +124,13 @@ function configureSessionSecurity() {
     return isAllowedPermission(permission, originUrl, serverOrigin);
   });
 
+  // Disable Chromium spellchecker so no .bdic dictionaries are downloaded from Google (redirector.gvt1.com).
   try {
-    defaultSession.setSpellCheckerLanguages(['de', 'en-US']);
+    if (typeof defaultSession.setSpellCheckerEnabled === 'function') {
+      defaultSession.setSpellCheckerEnabled(false);
+    }
   } catch {
-    // Ignore when system dictionaries are unavailable
+    // Ignore when unavailable in older Electron builds
   }
 }
 
@@ -313,7 +316,7 @@ function createMainWindow() {
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      spellcheck: true,
+      spellcheck: false,
     },
   });
 

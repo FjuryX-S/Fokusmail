@@ -451,8 +451,8 @@ Folgen Sie uns auf unseren Social-Media-Kanälen oder passen Sie Ihre Themen hie
     {
       id: 'm-7',
       accountId: 'acc-gmx',
-      fromName: 'DHL Paketservice',
-      fromEmail: 'noreply@dhl-tracking.example',
+      fromName: 'NordPost Paketservice',
+      fromEmail: 'noreply@paketservice.example',
       toEmail: 'max.weber@gmx.de',
       subject: 'Ihr Paket wird heute zwischen 12:30 und 15:00 Uhr zugestellt',
       preview: 'Gute Nachrichten: Ihre Sendung befindet sich im Zustellfahrzeug. Sendungsnummer 003404341928…',
@@ -604,7 +604,7 @@ hier schon mal meine kurze Packliste:
     {
       id: 'm-13',
       accountId: 'acc-gmx',
-      fromName: 'PayPal Sicherheitsteam',
+      fromName: 'Zahlungsdienst Sicherheitsteam',
       fromEmail: 'alert@secure-verify-account.xyz',
       toEmail: 'max.weber@gmx.de',
       subject: 'Letzte Warnung: Ihr Konto wird heute gesperrt – sofort handeln',

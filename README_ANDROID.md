@@ -12,10 +12,10 @@ Nativ integriert:
 ## Option 1: Automatisch als APK über GitHub bauen (ohne Android Studio)
 
 1. Synchronisiere dieses Projekt über den **GitHub-Button** in AI Studio in dein GitHub-Repository.
-2. Öffne auf GitHub den Reiter **Actions** → **Android APK bauen**.
-3. Nach ca. 2 Minuten kannst du unten unter **Artifacts** die fertige Datei **`FokusMail-Android-APK`** herunterladen, entpacken und auf deinem Android-Smartphone installieren.
+2. Öffne auf GitHub den Reiter **Actions** → **Android APK bauen** und klicke auf **Run workflow** (oder pushe ein Versions-Tag wie `v1.0.0`).
+3. Nach dem Build stehen die fertige Datei **`FokusMail.apk`** unter **Releases** und das Archiv **`FokusMail-Android-APK`** unter **Artifacts** zum Download bereit.
 
-*(Der Workflow startet bei jedem Push automatisch oder manuell per Klick auf „Run workflow“.)*
+*(Um GitHub-Actions-Minuten zu sparen, startet der Workflow nicht mehr bei jedem normalen Push, sondern nur bei `v*`-Tags oder manuell – inkl. Gradle- und Bun-Cache.)*
 
 ### Direkt auf Android updaten (ohne Neuinstallation)
 

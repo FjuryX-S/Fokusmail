@@ -38,9 +38,10 @@ describe('buildSafeMailDocument: Sicherheit', () => {
     expect(srcDoc).toContain('no-referrer');
   });
 
-  it('erlaubt externe Bilder in der CSP nur auf Wunsch', () => {
+  it('erlaubt externe Bilder in der CSP nur auf Wunsch (nur HTTPS)', () => {
     const on = render('<p>Hi</p>', {allowExternalImages: true, isDarkMode: false}).srcDoc;
-    expect(on).toContain('img-src data: https: http:');
+    expect(on).toContain('img-src data: https:;');
+    expect(on).not.toContain('img-src data: https: http:');
   });
 
   it('schreibt keine Skripte in das Dokument', () => {

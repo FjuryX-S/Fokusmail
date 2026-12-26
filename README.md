@@ -81,6 +81,7 @@ Die App ist anschließend unter `http://localhost:3000` erreichbar. Beim Start b
 │   └── tests.yml                   # GitHub Actions: Typprüfung & Vitest-Abdeckung
 ├── README_ANDROID.md               # Build- & Signieranleitung für Android
 ├── README_LINUX.md                 # Build- & Installationsanleitung für Linux
+├── LICENSE                         # Projektlizenz (AGPL-3.0-only)
 └── THIRD_PARTY_NOTICES.md          # Drittanbieter-Lizenzen (Schriften, Pakete) & Markenhinweis
 ```
 
@@ -118,6 +119,8 @@ Eine Vorlage befindet sich in `.env.example`.
 - **Coverage:** `npm run test:coverage` (prüft gezielt die in `vitest.config.ts` hinterlegten Kernmodule in `src/lib/`).
 - **Automatisierung (kontingentsparend):** `tests.yml` prüft Typen und Tests bei Code-Änderungen (reine Doku-Änderungen an `*.md` / `docs/**` werden übersprungen). Die Release-Builds für **Android-APK** (`build-apk.yml`) und **alle Linux-Installer** (`build-linux.yml` als einzelner gebündelter Job für `AppImage`, `.deb`, `.rpm`, `.pacman` in `x64` und `arm64` inkl. `SHA256SUMS.txt`) laufen nur bei einem Versions-Tag (`v*`) oder manuell über **Actions → Run workflow** – mit Bun-, Gradle- und Electron-Cache.
 
-## Datenschutz, Schriften & Rechtliches
+## Lizenz, Datenschutz & Rechtliches
 
-Alle verwendeten Schriften (`DM Sans`, `Plus Jakarta Sans`, `JetBrains Mono`) sind lokal über `@fontsource/*` im Build gebündelt – es erfolgen keine Anfragen an Google Fonts oder andere Schrift-CDNs. Lizenzdetails zu Drittanbietern sowie ein Markenhinweis zu den vorkonfigurierten E-Mail-Anbietern stehen in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Für eine öffentliche Verbreitung sollte zusätzlich eine eigene Projekt-`LICENSE` ergänzt werden.
+FokusMail steht unter der **[GNU Affero General Public License v3.0](LICENSE)** (`SPDX: AGPL-3.0-only`, Copyright © 2026 Adrian Wilde). Die App ist damit echte Open-Source-Software; wer veränderte Versionen weitergibt oder als Netzwerk-/Webdienst anbietet, muss den zugehörigen Quellcode ebenfalls unter der AGPL-3.0 offenlegen. Der Rechteinhaber behält sich darüber hinaus die Vergabe separater kommerzieller Lizenzen vor (Dual-Licensing).
+
+Alle verwendeten Schriften (`DM Sans`, `Plus Jakarta Sans`, `JetBrains Mono`) sind lokal über `@fontsource/*` im Build gebündelt – es erfolgen keine Anfragen an Google Fonts oder andere Schrift-CDNs. Lizenzdetails zu Drittanbietern sowie ein Markenhinweis zu den vorkonfigurierten E-Mail-Anbietern stehen in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

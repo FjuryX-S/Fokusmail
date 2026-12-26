@@ -1,0 +1,35 @@
+GNU Affero General Public License v3.0 (AGPL-3.0-only)
+
+SPDX-License-Identifier: AGPL-3.0-only
+Official full text: https://www.gnu.org/licenses/agpl-3.0.txt
+                    https://www.gnu.org/licenses/agpl-3.0.html
+
+Copyright (C) 2026 Adrian Wilde
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, version 3 of the License.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+---
+
+Commercial Licensing / Dual-Licensing Notice:
+The copyright holder (Adrian Wilde) retains all rights to use, modify,
+distribute, and license FokusMail under separate commercial terms.
+If you wish to use FokusMail or derivative works without the obligations
+of the GNU AGPL v3.0 (e.g. in proprietary or closed-source products),
+please obtain a separate commercial license from the copyright holder.
+
+Note on Third-Party Components:
+Bundled open-source libraries and fonts remain under their own respective
+licenses (all compatible with AGPL-3.0); see THIRD_PARTY_NOTICES.md.
+
+Before public release, please place the verbatim full text of AGPL-3.0
+from https://www.gnu.org/licenses/agpl-3.0.txt into this LICENSE file.

@@ -32,4 +32,4 @@ Die in der Anbieter-Erkennung (`src/lib/providers.ts`) genannten Namen und Domai
 
 ## Eigene Projektlizenz
 
-Für eine öffentliche Verbreitung sollte im Root-Verzeichnis eine passende `LICENSE`-Datei für FokusMail selbst ergänzt werden (z. B. MIT, Apache-2.0 oder GPL-3.0). Bei einem öffentlichen Web-/Store-Angebot sind zudem Impressum und Datenschutzerklärung erforderlich.
+FokusMail steht unter der **GNU Affero General Public License v3.0** (`SPDX: AGPL-3.0-only`, Copyright © 2026 Adrian Wilde, siehe [`LICENSE`](LICENSE)). Alle oben genannten direkten Abhängigkeiten (`MIT`, `ISC`, `BSD-2-Clause`, `Apache-2.0`) sind mit der AGPL-3.0 kompatibel; die lokal eingebetteten Schriftarten verbleiben unter der SIL OFL 1.1. Der Rechteinhaber behält sich eine kommerzielle Nutzung sowie die Vergabe separater kommerzieller Lizenzen ausdrücklich vor. Bei einem öffentlichen Web-/Store-Angebot sind zudem Impressum und Datenschutzerklärung erforderlich.

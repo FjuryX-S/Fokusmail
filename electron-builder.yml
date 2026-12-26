@@ -1,6 +1,6 @@
 appId: de.fokusmail.mail
 productName: FokusMail
-copyright: Copyright © 2026 FokusMail
+copyright: Copyright © 2026 Adrian Wilde
 extraMetadata:
   main: electron/main.cjs
 directories:
@@ -12,6 +12,8 @@ files:
   - public/pwa-192x192.png
   - public/pwa-512x512.png
   - package.json
+  - LICENSE
+  - THIRD_PARTY_NOTICES.md
 asar: true
 linux:
   target:

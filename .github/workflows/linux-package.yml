@@ -62,28 +62,102 @@ jobs:
         env:
           TARGET: ${{ inputs.target }}
         run: |
-          sudo apt-get update -qq
-          BASE_PKGS="libsecret-1-0 desktop-file-utils fakeroot xz-utils"
           case "$TARGET" in
-            AppImage)
-              EXTRA_PKGS="fuse3"
-              ;;
-            deb)
-              EXTRA_PKGS="dpkg"
-              ;;
-            rpm)
-              EXTRA_PKGS="rpm binutils"
-              ;;
-            pacman)
-              EXTRA_PKGS="libarchive-tools zstd"
-              ;;
+            AppImage|deb|rpm|pacman) ;;
             *)
               echo "::error::Unbekanntes Linux-Zielformat: $TARGET"
               exit 1
               ;;
           esac
-          # shellcheck disable=SC2086
-          sudo apt-get install -y --no-install-recommends $BASE_PKGS $EXTRA_PKGS
+
+          MISSING=()
+          command -v fakeroot > /dev/null 2>&1 || MISSING+=("fakeroot")
+          command -v xz > /dev/null 2>&1 || MISSING+=("xz")
+          command -v update-desktop-database > /dev/null 2>&1 || MISSING+=("desktop-file-utils")
+          case "$TARGET" in
+            AppImage)
+              command -v fusermount3 > /dev/null 2>&1 || command -v fusermount > /dev/null 2>&1 || MISSING+=("fuse3")
+              ;;
+            deb)
+              command -v dpkg-deb > /dev/null 2>&1 || MISSING+=("dpkg")
+              ;;
+            rpm)
+              command -v rpmbuild > /dev/null 2>&1 || MISSING+=("rpmbuild")
+              command -v objcopy > /dev/null 2>&1 || MISSING+=("binutils")
+              ;;
+            pacman)
+              command -v bsdtar > /dev/null 2>&1 || MISSING+=("bsdtar")
+              command -v zstd > /dev/null 2>&1 || MISSING+=("zstd")
+              ;;
+          esac
+
+          if [ "${#MISSING[@]}" -eq 0 ]; then
+            echo "Alle benötigten System-Tools sind bereits vorhanden – Installation übersprungen."
+            exit 0
+          fi
+
+          echo "Fehlende System-Tools: ${MISSING[*]}"
+          if [ "$(id -u)" -eq 0 ]; then
+            SUDO=""
+          elif command -v sudo > /dev/null 2>&1; then
+            SUDO="sudo -n"
+          else
+            echo "::error::Fehlende System-Tools: ${MISSING[*]}. Kein root/sudo verfügbar – bitte manuell auf dem Runner installieren."
+            exit 1
+          fi
+
+          if command -v apt-get > /dev/null 2>&1; then
+            PKGS="libsecret-1-0 desktop-file-utils fakeroot xz-utils"
+            case "$TARGET" in
+              AppImage) PKGS="$PKGS fuse3" ;;
+              deb)      PKGS="$PKGS dpkg" ;;
+              rpm)      PKGS="$PKGS rpm binutils" ;;
+              pacman)   PKGS="$PKGS libarchive-tools zstd" ;;
+            esac
+            $SUDO apt-get update -qq && $SUDO apt-get install -y --no-install-recommends $PKGS || {
+              echo "::error::Automatische Installation per apt-get fehlgeschlagen. Bitte manuell installieren: sudo apt-get install -y $PKGS"
+              exit 1
+            }
+          elif command -v dnf > /dev/null 2>&1; then
+            PKGS="libsecret desktop-file-utils fakeroot xz"
+            case "$TARGET" in
+              AppImage) PKGS="$PKGS fuse3" ;;
+              deb)      PKGS="$PKGS dpkg" ;;
+              rpm)      PKGS="$PKGS rpm-build binutils" ;;
+              pacman)   PKGS="$PKGS bsdtar zstd" ;;
+            esac
+            $SUDO dnf install -y $PKGS || {
+              echo "::error::Automatische Installation per dnf fehlgeschlagen. Bitte manuell installieren: sudo dnf install -y $PKGS"
+              exit 1
+            }
+          elif command -v pacman > /dev/null 2>&1; then
+            PKGS="libsecret desktop-file-utils fakeroot xz"
+            case "$TARGET" in
+              AppImage) PKGS="$PKGS fuse3" ;;
+              deb)      PKGS="$PKGS dpkg" ;;
+              rpm)      PKGS="$PKGS rpm-tools binutils" ;;
+              pacman)   PKGS="$PKGS libarchive zstd" ;;
+            esac
+            $SUDO pacman -S --needed --noconfirm $PKGS || {
+              echo "::error::Automatische Installation per pacman fehlgeschlagen. Bitte manuell installieren: sudo pacman -S --needed $PKGS"
+              exit 1
+            }
+          elif command -v zypper > /dev/null 2>&1; then
+            PKGS="libsecret-1-0 desktop-file-utils fakeroot xz"
+            case "$TARGET" in
+              AppImage) PKGS="$PKGS fuse3" ;;
+              deb)      PKGS="$PKGS dpkg" ;;
+              rpm)      PKGS="$PKGS rpm-build binutils" ;;
+              pacman)   PKGS="$PKGS bsdtar zstd" ;;
+            esac
+            $SUDO zypper --non-interactive install $PKGS || {
+              echo "::error::Automatische Installation per zypper fehlgeschlagen. Bitte manuell installieren: sudo zypper install $PKGS"
+              exit 1
+            }
+          else
+            echo "::error::Kein unterstützter Paketmanager gefunden (apt-get, dnf, pacman, zypper). Fehlende Tools: ${MISSING[*]}"
+            exit 1
+          fi
 
       - name: Abhängigkeiten installieren
         shell: bash

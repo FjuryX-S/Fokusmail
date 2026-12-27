@@ -23,7 +23,7 @@ concurrency:
 jobs:
   tests:
     name: Typprüfung und Unit-Tests
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
 
     steps:
       - name: Code auschecken

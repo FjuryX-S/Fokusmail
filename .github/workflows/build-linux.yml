@@ -36,7 +36,7 @@ concurrency:
 jobs:
   build-and-release:
     name: Linux-Installer bauen & releasen
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
 
     steps:
       - name: Code auschecken
@@ -145,6 +145,7 @@ jobs:
           esac
 
           echo "Baue FokusMail ${APP_VERSION} [${TARGET_ARGS} | ${ARCH_FLAGS}] mit Electron ${ELECTRON_VERSION}"
+          rm -rf release release-assets
           # shellcheck disable=SC2086
           npx --no-install electron-builder --linux $TARGET_ARGS $ARCH_FLAGS \
             --config electron-builder.yml \

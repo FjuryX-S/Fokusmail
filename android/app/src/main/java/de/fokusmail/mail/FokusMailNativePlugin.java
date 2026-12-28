@@ -1096,7 +1096,7 @@ public class FokusMailNativePlugin extends Plugin {
                 }
 
                 sendCommand(out, "A2 SELECT " + escapeImapQuoted(mailbox));
-                ImapCommandResult selectRes = readImapUntilTag(in, "A2");
+                ImapCommandResult selectRes = readImapUntilTagKeepTagged(in, "A2");
                 if (!selectRes.ok) {
                     resolveError(
                         call,

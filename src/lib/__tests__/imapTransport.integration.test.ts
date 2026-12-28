@@ -120,7 +120,7 @@ async function runFlagScenario(uids: string[]) {
         if (line.startsWith('A1 LOGIN ')) {
           socket.write('A1 OK logged in\r\n');
         } else if (line.startsWith('A2 EXAMINE ')) {
-          socket.write('* 1 EXISTS\r\n* OK [UIDVALIDITY 888] selected\r\nA2 OK selected\r\n');
+          socket.write('* 1 EXISTS\r\nA2 OK [UIDVALIDITY 888] selected\r\n');
         } else if (line.startsWith('A3 UID FETCH ')) {
           socket.write('* 1 FETCH (UID 42 FLAGS (\\Seen \\Flagged))\r\nA3 OK flags complete\r\n');
         } else if (line === 'A99 LOGOUT') {

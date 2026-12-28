@@ -35,7 +35,7 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     socket.setEncoding('utf8');
-    socket.write('220 smtp.fokusmail.test ESMTP test\\r\\n');
+    socket.write('220 smtp.fokusmail.test ESMTP test\r\n');
 
     let buffer = '';
     let inData = false;
@@ -43,7 +43,7 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
       receivedCommands += chunk.toString();
       buffer += chunk.toString();
       let end: number;
-      while ((end = buffer.indexOf('\\r\\n')) !== -1) {
+      while ((end = buffer.indexOf('\r\n')) !== -1) {
         const line = buffer.slice(0, end);
         buffer = buffer.slice(end + 2);
         if (inData) {
@@ -51,34 +51,34 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
             inData = false;
             protocolState = 'terminator-received';
             if (scenario === 'disconnect-after-data') socket.destroy();
-            else if (scenario === 'accept') socket.write('250 2.0.0 queued\\r\\n');
+            else if (scenario === 'accept') socket.write('250 2.0.0 queued\r\n');
           } else {
-            receivedMessage += line + '\\r\\n';
+            receivedMessage += line + '\r\n';
           }
           continue;
         }
 
         if (line.startsWith('EHLO ')) {
           protocolState = 'ehlo';
-          socket.write('250-smtp.fokusmail.test\\r\\n250 AUTH PLAIN\\r\\n');
+          socket.write('250-smtp.fokusmail.test\r\n250 AUTH PLAIN\r\n');
         } else if (line.startsWith('AUTH PLAIN ')) {
           protocolState = 'auth';
-          socket.write('235 2.7.0 authenticated\\r\\n');
+          socket.write('235 2.7.0 authenticated\r\n');
         } else if (line.startsWith('MAIL FROM:')) {
           protocolState = 'mail-from';
-          socket.write('250 2.1.0 sender ok\\r\\n');
+          socket.write('250 2.1.0 sender ok\r\n');
         } else if (line.startsWith('RCPT TO:')) {
           protocolState = 'rcpt';
-          socket.write('250 2.1.5 recipient ok\\r\\n');
+          socket.write('250 2.1.5 recipient ok\r\n');
         } else if (line === 'DATA') {
           if (scenario === 'disconnect-before-data') socket.destroy();
           else {
             protocolState = 'data-body';
             inData = true;
-            socket.write('354 end with dot\\r\\n');
+            socket.write('354 end with dot\r\n');
           }
         } else if (line === 'QUIT') {
-          socket.end('221 bye\\r\\n');
+          socket.end('221 bye\r\n');
         }
       }
     });

@@ -88,6 +88,7 @@ import {
   locateMessage,
   planServerSync,
   reconcileServerFlags,
+  resetMailboxUidNamespace,
   registerBaselines,
   shouldAutoSyncOnOpen,
   type SyncState,
@@ -3079,26 +3080,25 @@ export default function App() {
                 uidNamespaceChanged = true;
                 seenHighestUid = undefined;
                 localMailboxCount = 0;
-                const staleMessages = workingMessages.filter((m) => messageBelongsToMailbox(m.id, acc.id, mailbox.path));
-                const staleIds = new Set(staleMessages.map((m) => m.id));
-                const detachedIds = new Map(staleMessages.map((m) => [m.id, `local-uidreset-${acc.id}-${Date.now()}-${m.id}`]));
-                for (const message of staleMessages) {
-                  const newId = detachedIds.get(message.id);
-                  if (newId && message.hasHtmlBody) {
-                    void loadEncryptedHtml(message.id).then((html) => {
+                const reset = resetMailboxUidNamespace({
+                  messages: workingMessages,
+                  state: serverSyncRef.current,
+                  accountId: acc.id,
+                  mailboxPath: mailbox.path,
+                });
+                for (const [oldId, newId] of Object.entries(reset.rekeyed)) {
+                  const message = workingMessages.find((item) => item.id === oldId);
+                  if (message?.hasHtmlBody) {
+                    void loadEncryptedHtml(oldId).then((html) => {
                       if (html) void saveEncryptedHtmlBatch([{id: newId, html}]);
                     });
                   }
                 }
-                workingMessages = workingMessages.map((m) =>
-                  detachedIds.has(m.id) ? {...m, id: detachedIds.get(m.id)!} : m
-                );
-                for (const id of staleIds) existingIds.delete(id);
-                setSelectedMailId((cur) => (cur && staleIds.has(cur) ? null : cur));
-                const currentSync = serverSyncRef.current;
-                const nextBaseline = {...currentSync.baseline};
-                for (const id of staleIds) delete nextBaseline[id];
-                persistServerSync({baseline: nextBaseline, deleteIntents: currentSync.deleteIntents.filter((id) => !staleIds.has(id))});
+                workingMessages = reset.messages;
+                for (const id of reset.staleIds) existingIds.delete(id);
+                const staleIdSet = new Set(reset.staleIds);
+                setSelectedMailId((cur) => (cur && staleIdSet.has(cur) ? null : cur));
+                persistServerSync(reset.state);
                 setMessages(workingMessages);
               } else if (cachedUids.length > 0) {
               const rec = reconcileServerFlags({

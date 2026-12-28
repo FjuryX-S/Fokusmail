@@ -30,10 +30,13 @@ export async function collectBackupHtmlBodies(
 export function normalizeBackupHtmlBodies(value: unknown): BackupHtmlBody[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) throw new Error('Ungültige HTML-Daten im Backup.');
+  const seenIds = new Set<string>();
   return value.map((entry) => {
     if (!isRecord(entry) || typeof entry.id !== 'string' || entry.id.length === 0 || typeof entry.html !== 'string') {
       throw new Error('Ungültiger HTML-Eintrag im Backup.');
     }
+    if (seenIds.has(entry.id)) throw new Error('Doppelter HTML-Eintrag im Backup.');
+    seenIds.add(entry.id);
     return {id: entry.id, html: entry.html};
   });
 }

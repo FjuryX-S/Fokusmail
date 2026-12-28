@@ -1,6 +1,6 @@
 # FokusMail – Codebase-Map
 
-> Stand: 28.12.2026 · Branch: `main`
+> Stand: 28.12.2026 · Audit-Branch: `docs/project-roadmap-audit` (Ausgangsinventar von `main`)
 >
 > Inventar aus dem Git-Tree. Die Beschreibung ordnet Dateien nach Verantwortung; sie ist kein Beleg dafür, dass jede dokumentierte Funktion zur Laufzeit vollständig funktioniert.
 

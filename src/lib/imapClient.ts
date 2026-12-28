@@ -39,6 +39,7 @@ interface FokusMailNativeResult {
   code: string;
   message: string;
   folders?: FokusMailNativeFolder[];
+  uidValidity?: string;
   inboxTotal?: number;
   inboxUnseen?: number;
   totalUids?: number;
@@ -283,6 +284,7 @@ export interface FetchInboxResponse {
   status: 'ok' | 'auth_failed' | 'server_error' | 'offline_no_server';
   message: string;
   inboxTotal?: number;
+  uidValidity?: string;
   totalUids?: number;
   hasMore?: boolean;
   nextOffset?: number;
@@ -1157,6 +1159,7 @@ export async function fetchRealInbox(
           status: 'ok',
           message: res.message || 'Posteingang abgerufen.',
           inboxTotal: typeof res.inboxTotal === 'number' ? res.inboxTotal : undefined,
+          uidValidity: typeof res.uidValidity === 'string' ? res.uidValidity : undefined,
           totalUids: typeof res.totalUids === 'number' ? res.totalUids : undefined,
           hasMore: Boolean(res.hasMore),
           nextOffset: typeof res.nextOffset === 'number' ? res.nextOffset : undefined,
@@ -1224,6 +1227,7 @@ export async function fetchRealInbox(
       code?: string;
       message?: string;
       inboxTotal?: number;
+       uidValidity?: string;
       totalUids?: number;
       hasMore?: boolean;
       nextOffset?: number;
@@ -1237,6 +1241,7 @@ export async function fetchRealInbox(
         status: 'ok',
         message: data.message || 'Posteingang abgerufen.',
         inboxTotal: typeof data.inboxTotal === 'number' ? data.inboxTotal : undefined,
+         uidValidity: typeof data.uidValidity === 'string' ? data.uidValidity : undefined,
         totalUids: typeof data.totalUids === 'number' ? data.totalUids : undefined,
         hasMore: Boolean(data.hasMore),
         nextOffset: typeof data.nextOffset === 'number' ? data.nextOffset : undefined,
@@ -1693,6 +1698,7 @@ export async function syncMailboxFlags(
           status: 'ok',
           complete: Boolean(res.complete),
           message: res.message || '',
+           uidValidity: typeof res.uidValidity === 'string' ? res.uidValidity : undefined,
           states: normalizeFlagStates(res.states),
         };
       }
@@ -1734,6 +1740,7 @@ export async function syncMailboxFlags(
       code?: string;
       message?: string;
       complete?: boolean;
+       uidValidity?: string;
       states?: unknown;
     };
     if (res.ok && data.ok) {
@@ -1742,6 +1749,7 @@ export async function syncMailboxFlags(
         status: 'ok',
         complete: Boolean(data.complete),
         message: data.message || '',
+         uidValidity: typeof data.uidValidity === 'string' ? data.uidValidity : undefined,
         states: normalizeFlagStates(data.states),
       };
     }

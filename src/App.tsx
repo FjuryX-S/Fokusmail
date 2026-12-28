@@ -1934,6 +1934,38 @@ export default function App() {
         })),
       });
       if (!sendRes.ok) {
+        if (sendRes.status === 'delivery_unknown') {
+          const item = createOutboxItem({
+            accountId: acc.id,
+            fromEmail,
+            fromName,
+            to: draft.to,
+            cc: draft.cc || '',
+            bcc: draft.bcc,
+            subject: draft.subject,
+            body: draft.body,
+            bodyHtml: draft.bodyHtml,
+            includeSignature: draft.includeSignature,
+            inReplyTo: draft.inReplyTo,
+            references: draft.references,
+            draftId: draft.draftId,
+            attachments: draft.attachments,
+          });
+          if (options?.fromOutboxId) {
+            setOutbox((prev) => prev.map((x) => x.id === options.fromOutboxId
+              ? {...x, status: 'uncertain', lastError: 'DELIVERY_UNKNOWN'} : x));
+          } else {
+            setOutbox((prev) => [{...item, status: 'uncertain', lastError: 'DELIVERY_UNKNOWN'}, ...prev]);
+          }
+          if (!options?.fromOutboxId) {
+            showToast({
+              title: 'Zustellung unklar',
+              description: 'Der Server könnte die Nachricht angenommen haben. Bitte prüfe den Empfänger, bevor du erneut sendest.',
+              tone: 'warning',
+            });
+          }
+          return false;
+        }
         if (!options?.fromOutboxId && isTransientSendError(sendRes.status, sendRes.message)) {
           const item = createOutboxItem(
             {
@@ -2096,9 +2128,9 @@ export default function App() {
           x.id === item.id
             ? {
                 ...x,
-                status: 'failed',
-                attempts: x.attempts + 1,
-                lastError: 'Versand konnte noch nicht abgeschlossen werden.',
+                status: x.status === 'uncertain' ? 'uncertain' : 'failed',
+                attempts: x.status === 'uncertain' ? x.attempts : x.attempts + 1,
+                lastError: x.status === 'uncertain' ? 'DELIVERY_UNKNOWN' : 'Versand konnte noch nicht abgeschlossen werden.',
               }
             : x
         )
@@ -5502,7 +5534,11 @@ export default function App() {
                                 })}`
                               : item.status === 'sending'
                                 ? 'Wird gesendet…'
-                                : 'Wartet auf Verbindung'}
+                                : item.status === 'uncertain'
+                                  ? 'Zustellung unklar – nicht automatisch erneut'
+                                  : item.status === 'failed'
+                                    ? 'Versand fehlgeschlagen'
+                                    : 'Wartet auf Verbindung'}
                           </div>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">

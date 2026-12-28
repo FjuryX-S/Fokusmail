@@ -3079,8 +3079,20 @@ export default function App() {
                 uidNamespaceChanged = true;
                 seenHighestUid = undefined;
                 localMailboxCount = 0;
-                const staleIds = new Set(workingMessages.filter((m) => messageBelongsToMailbox(m.id, acc.id, mailbox.path)).map((m) => m.id));
-                workingMessages = workingMessages.map((m) => staleIds.has(m.id) ? {...m, id: `local-uidreset-${acc.id}-${Date.now()}-${m.id}`} : m);
+                const staleMessages = workingMessages.filter((m) => messageBelongsToMailbox(m.id, acc.id, mailbox.path));
+                const staleIds = new Set(staleMessages.map((m) => m.id));
+                const detachedIds = new Map(staleMessages.map((m) => [m.id, `local-uidreset-${acc.id}-${Date.now()}-${m.id}`]));
+                for (const message of staleMessages) {
+                  const newId = detachedIds.get(message.id);
+                  if (newId && message.hasHtmlBody) {
+                    void loadEncryptedHtml(message.id).then((html) => {
+                      if (html) void saveEncryptedHtmlBatch([{id: newId, html}]);
+                    });
+                  }
+                }
+                workingMessages = workingMessages.map((m) =>
+                  detachedIds.has(m.id) ? {...m, id: detachedIds.get(m.id)!} : m
+                );
                 for (const id of staleIds) existingIds.delete(id);
                 setSelectedMailId((cur) => (cur && staleIds.has(cur) ? null : cur));
                 const currentSync = serverSyncRef.current;

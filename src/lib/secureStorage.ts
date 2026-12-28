@@ -458,8 +458,7 @@ export async function exportEncryptedBackup(
   const key = await deriveBackupKey(password, salt);
   const encoded = new TextEncoder().encode(JSON.stringify(data));
   const ctBuf = await window.crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, encoded);
-
-  return {
+  const envelope: EncryptedBackupEnvelope = {
     format: 'fokusmail-backup',
     version: 1,
     createdAt: new Date().toISOString(),
@@ -469,6 +468,10 @@ export async function exportEncryptedBackup(
     iv: bytesToBase64(iv),
     ct: bytesToBase64(new Uint8Array(ctBuf)),
   };
+  if (new TextEncoder().encode(JSON.stringify(envelope)).byteLength > 15_000_000) {
+    throw new Error('Backup-Datei überschreitet die maximale Größe von 15 MB.');
+  }
+  return envelope;
 }
 
 export async function importEncryptedBackup<T>(

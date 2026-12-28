@@ -27,6 +27,8 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 - [ ] **P1** Dokumentierte Funktionen gegen den tatsächlichen Code und einen manuellen Plattform-Test abgleichen.
 - [ ] **P1** Ein kleines Release-Checkprotokoll mit Build-SHA, Artefakten und Testergebnis etablieren.
 
+**Zwischenstand 28.12.2026:** Das CI-Protokoll liegt in [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md). Der letzte sichtbare Tests-Lauf auf `main` war erfolgreich (Commit `464e4ed`), aber für diesen Arbeitsbranch liegt kein eigener Lauf vor. Der Produktionsbuild ist weiterhin nicht verifiziert; ein aktueller Linux-Paketierungslauf scheiterte am nicht vorhandenen `apt-get` auf dem self-hosted Runner.
+
 **Abnahmekriterien:** Ein frischer Checkout lässt sich nach dokumentierter Anleitung bauen; Version und Commit sind in jedem Release eindeutig nachvollziehbar.
 
 ## Phase 1 – Datenintegrität und Mail-Kern

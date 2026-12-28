@@ -51,9 +51,10 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 
 **IMAP-Transporttests – nächste Erweiterung (28.12.2026):**
 
-- [x] Vier weitere lokale TLS-Szenarien ergänzt: leere Mailbox ohne FETCH, vorzeitiger Disconnect während SEARCH, Timeout ohne SEARCH-Abschluss sowie UID-Paging (Offset 1 / Limit 1 über drei gefundene UIDs).
-- [ ] Für den aktuellen Teststand nach Commit `b8d1f3f` liegt noch kein neuer GitHub-Actions-Lauf vor. Die neuen Szenarien sind daher eingecheckt, aber noch nicht als grün verifiziert. Der zuvor erfolgreiche Lauf #23 deckte den älteren Stand mit 915 Tests ab.
-- [ ] UIDVALIDITY-Wechsel, mehrere FETCH-Antworten sowie MOVE-/COPY-Fallbacks auf Transportebene bleiben offen. Paging/Offset hat jetzt einen ersten Transport-Regressionstest.
+- [x] Vier lokale TLS-Szenarien ergänzt: leere Mailbox ohne FETCH, vorzeitiger Disconnect während SEARCH, Timeout ohne SEARCH-Abschluss sowie UID-Paging (Offset 1 / Limit 1 über drei gefundene UIDs).
+- [x] Zusätzlicher Transport-Regressionstest für mehrere getrennte FETCH-Antworten innerhalb eines UID-FETCH-Kommandos (Commit `ec8e30a`).
+- [ ] Für die neueren Teststände einschließlich Commit `ec8e30a` liegt noch kein neuer GitHub-Actions-Lauf vor. Die zusätzlichen Szenarien sind eingecheckt, aber noch nicht als grün verifiziert. Der zuvor erfolgreiche Lauf #23 deckte den älteren Stand mit 915 Tests ab.
+- [ ] UIDVALIDITY-Wechsel und MOVE-/COPY-Fallbacks auf Transportebene bleiben offen. Der aktuelle `fetchImapOverTls`-Pfad wertet den `UIDVALIDITY`-Code aus der SELECT-Antwort noch nicht aus und transportiert ihn nicht im Fetch-Ergebnis; eine belastbare Abdeckung benötigt daher zuerst eine abgestimmte Sync-Vertragsänderung für Web/Desktop und Android.
 
 **Abnahmekriterien:** Kritische Mail-Operationen sind idempotent oder besitzen dokumentierte Wiederherstellungslogik; Fehler führen nicht zu stillschweigendem Datenverlust.
 

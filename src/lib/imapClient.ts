@@ -1649,6 +1649,7 @@ export interface SyncMailboxFlagsResponse {
   status: 'ok' | 'auth_failed' | 'server_error' | 'offline_no_server';
   complete: boolean;
   message: string;
+  uidValidity?: string;
   states: SyncMailboxFlagsItem[];
 }
 

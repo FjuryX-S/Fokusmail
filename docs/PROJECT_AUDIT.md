@@ -26,7 +26,7 @@ Inventar des untersuchten Git-Trees:
 | Vitest-Testdateien | 32 |
 | Coverage-Include-Einträge | 26 |
 
-**Nicht durchgeführt:** lokaler Checkout, Android-/Linux-Installation, Live-IMAP-/SMTP-Tests, dynamischer Security-Test oder unabhängiger Penetrationstest. Der GitHub-hosted CI-Lauf `52390027747` hat `bun install --frozen-lockfile`, Typprüfung und Coverage-Tests erfolgreich ausgeführt (32 Testdateien, 908 Tests). Der Produktionsbuild ist separat im Folgecommit `b53168b` in den Workflow aufgenommen; dessen Ergebnis ist noch ausstehend. Es werden keine Laufzeit-Erfolge oder Sicherheitsgarantien behauptet.
+**Nicht durchgeführt:** lokaler Checkout, Android-/Linux-Installation, Live-IMAP-/SMTP-Tests, dynamischer Security-Test oder unabhängiger Penetrationstest. Der GitHub-hosted CI-Lauf `52390027747` hat `bun install --frozen-lockfile`, Typprüfung und Coverage-Tests erfolgreich ausgeführt (32 Testdateien, 908 Tests). Der Produktionsbuild ist im Folgecommit `b53168b` ergänzt und im Run `52390991695` erfolgreich durchgelaufen. Es werden keine Laufzeit-Erfolge oder Sicherheitsgarantien behauptet.
 
 ## 3. Was bereits vorhanden ist
 
@@ -77,7 +77,7 @@ Diese Liste bestätigt das Vorhandensein von Code, Tests oder Dokumentation – 
 **Beobachtung:** 32 Testdateien; CI führt Typprüfung und Coverage aus. Der Workflow nutzt `runs-on: self-hosted`.  
 **Risiko:** Ohne aktuellen erfolgreichen Lauf ist nicht belegt, dass der aktuelle Commit baut oder die Tests besteht. Self-hosted Runner können außerdem eine nicht dokumentierte Abhängigkeit darstellen.  
 **Empfehlung:** GitHub-hosted Baseline als Standard-Testpfad beibehalten; Self-hosted Runner-Anforderungen separat dokumentieren. Bun ist auf `1.5.0` gepinnt und `bun install --frozen-lockfile` ist verpflichtend.  
-**Verifikation:** Teilweise erfüllt: Run `52390027747`, Commit `f71e62d617ccfb00e51fa1bcc44667d9cb2637ab`, Typprüfung und 908/908 Unit-Tests erfolgreich; Coverage 91,65 % Statements, 85,65 % Branches, 91,75 % Functions, 93,27 % Lines. Produktionsbuild läuft als zusätzlicher Schritt im Folgecommit `b53168b` und muss noch erfolgreich nachgewiesen werden.
+**Verifikation:** Teilweise erfüllt: Run `52390027747`, Commit `f71e62d617ccfb00e51fa1bcc44667d9cb2637ab`, Typprüfung und 908/908 Unit-Tests erfolgreich; Coverage 91,65 % Statements, 85,65 % Branches, 91,75 % Functions, 93,27 % Lines. Produktionsbuild als zusätzlicher Schritt im Folgecommit `b53168b` ebenfalls erfolgreich (Run `52390991695`).
 
 ### A-03 – Mail-Sync ist ein kritischer Datenintegritätspfad
 
@@ -149,7 +149,7 @@ Diese Liste bestätigt das Vorhandensein von Code, Tests oder Dokumentation – 
 
 ## 7. Ergänzende Phase-0-Prüfung im Arbeitsbranch
 
-Der Audit wurde im Branch `docs/project-roadmap-audit` vertieft. Typprüfung und Unit-Test-Baseline sind durch den erfolgreichen GitHub-hosted Lauf `52390027747` belegt; der Produktionsbuild ist im Folgecommit `b53168b` zum Workflow hinzugefügt und noch ausstehend. Details und Status sind in [PHASE_0_VALIDATION.md](PHASE_0_VALIDATION.md) festgehalten.
+Der Audit wurde im Branch `docs/project-roadmap-audit` vertieft. Typprüfung, Unit-Test-Baseline und Produktionsbuild sind durch den erfolgreichen GitHub-hosted Lauf `52390991695` auf Commit `b53168b` belegt. Details und Status sind in [PHASE_0_VALIDATION.md](PHASE_0_VALIDATION.md) festgehalten.
 
 Zusätzliche Quelltextbefunde:
 - Android-Plugin-Pfad: `android/app/src/main/java/de/fokusmail/mail/FokusMailNativePlugin.java`. Die native Implementierung nutzt DNS-Prüfung, TLS-Socket mit Hostname-Prüfung und Keystore-gestützte Verschlüsselung der Hintergrund-Sync-Kontodaten.
@@ -161,4 +161,4 @@ Zusätzliche Quelltextbefunde:
 
 ### Phase-0-Entscheidung
 
-Die statische Audit-Arbeit und die Dokumentation sind abgeschlossen. Typprüfung und Unit-Test-/Coverage-Baseline sind auf einem GitHub-hosted Runner erfolgreich nachgewiesen (Run `52390027747`, Commit `f71e62d`; 908/908 Tests). Die vollständige technische Baseline bleibt **bis zum erfolgreichen Produktionsbuild** offen; `bun run build` wurde im Folgecommit `b53168b` in den Workflow aufgenommen. Es wurden weder Laufzeittests noch Live-Mailserver- oder Penetrationstests durchgeführt.
+Die statische Audit-Arbeit und die Dokumentation sowie die GitHub-hosted CI-/Build-Baseline sind abgeschlossen. Run `52390991695` auf Commit `b53168b` ist erfolgreich: frozen-lockfile-Installation, Typprüfung, 908/908 Unit-Tests/Coverage und Produktionsbuild. Die Phase-0-Restpunkte sind Produktversionierung und manueller Plattformabgleich. Es wurden weder Laufzeittests über echte IMAP-/SMTP-Verbindungen noch Android-Gerätetests oder Penetrationstests durchgeführt.

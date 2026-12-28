@@ -4160,6 +4160,9 @@ export default function App() {
         : message
     );
     const nextOutbox = normalizeBackupOutbox(payload.outbox);
+    if (nextOutbox.some((item) => !nextAcc.some((account) => account.id === item.accountId))) {
+      throw new Error('Backup enthält Postausgangsnachrichten für ein nicht vorhandenes Konto.');
+    }
     const nextSuggestions = Array.isArray(payload.suggestions) ? payload.suggestions : [];
     const nextMessageIds = new Set(nextMsgs.map((message) => message.id));
     if (nextHtmlBodies.some((entry) => !nextMessageIds.has(entry.id))) {

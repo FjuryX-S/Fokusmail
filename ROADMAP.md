@@ -42,6 +42,13 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 - [ ] **P1** Provider-Kompatibilität mit realen Testkonten (z. B. Gmail, Outlook, GMX/Web.de und einem unabhängigen IMAP-Anbieter) dokumentieren.
 - [ ] **P1** MIME-/Zeichensatz-/RFC-Fälle ergänzen: Multipart/Alternative, verschachtelte Multipart-Strukturen, RFC 2047, Quoted-Printable, Base64, Inline-Bilder und fehlerhafte Serverantworten.
 
+**Fortschritt / Verifikation (28.12.2026, Arbeitsbranch `docs/project-roadmap-audit`):**
+
+- [x] SMTP-TLS-Testharness: vier lokale Szenarien (Abbruch vor DATA, Abbruch nach DATA-Terminator, finale 250-Annahme, Timeout nach DATA); zusätzlich BCC- und Dot-Stuffing-Assertions.
+- [x] IMAP-TLS-Testharness: lokales TLS-Zertifikat, fragmentierte FETCH-Antwort mit Header-/Body-Literals, `BODY.PEEK`, UID-Suche sowie abgewiesenes LOGIN ohne nachfolgendes SELECT.
+- [x] GitHub-hosted CI für Commit `3ccf6ee` erfolgreich: Typprüfung, 34 Testdateien / 915 Tests, Coverage (91,63 % Statements; 85,60 % Branches; 91,77 % Funktionen; 93,28 % Lines) und Produktionsbuild. [Run #23](https://github.com/FjuryX-S/Fokusmail/actions/runs/52394698867).
+- [ ] Phase 1 bleibt offen: IMAP-Disconnect/Timeout/UIDVALIDITY/Paging und MOVE-/COPY-Fallbacks sind noch nicht vollständig durch Transport-Integrationstests abgedeckt; STARTTLS und weitere SMTP-Fehler-/Empfängerfälle fehlen ebenfalls. Android-Build/-Transporttests, Live-Provider-Kompatibilität sowie die in Phase 1 genannten Datenverlust-, Backup-/Restore- und MIME-Szenarien sind nicht abgenommen.
+
 **Abnahmekriterien:** Kritische Mail-Operationen sind idempotent oder besitzen dokumentierte Wiederherstellungslogik; Fehler führen nicht zu stillschweigendem Datenverlust.
 
 ## Phase 2 – Security und Privacy verifizieren

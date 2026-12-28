@@ -1110,7 +1110,7 @@ async function syncImapFlagsOverTls(
               return;
             }
             stage = 'fetch';
-            socket.write(`A3 UID FETCH ${uidSet} (UID FLAGS)\\r\\n`);
+            socket.write(`A3 UID FETCH ${uidSet} (UID FLAGS)\r\n`);
           } else if (/^A2\s+(NO|BAD)\b/i.test(line)) {
             finish({ok: false, code: 'MAILBOX_NOT_FOUND', message: 'Ordner auf dem Server nicht gefunden.', complete: false, states: []});
             return;

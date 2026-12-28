@@ -3,6 +3,7 @@ import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createServer, type TLSSocket} from 'node:tls';
+import {createServer as createNetServer} from 'node:net';
 import {afterAll, describe, expect, it} from 'vitest';
 import {sendSmtpOverTls} from '../../../server';
 
@@ -120,11 +121,68 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
   }
 }
 
+async function runStartTlsRefusal() {
+  let receivedCommands = '';
+  const server = createNetServer((socket) => {
+    socket.setEncoding('utf8');
+    socket.write('220 smtp.fokusmail.test ESMTP test\\r\\n');
+    let buffer = '';
+    socket.on('data', (chunk) => {
+      receivedCommands += chunk;
+      buffer += chunk;
+      let end: number;
+      while ((end = buffer.indexOf('\\r\\n')) !== -1) {
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        if (line.startsWith('EHLO ')) socket.write('250-smtp.fokusmail.test\\r\\n250 AUTH PLAIN\\r\\n');
+        else if (line === 'STARTTLS') socket.write('454 4.7.0 TLS temporarily unavailable\\r\\n');
+      }
+    });
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('SMTP STARTTLS test server did not bind a TCP port');
+  try {
+    const result = await sendSmtpOverTls({
+      resolvedIp: '127.0.0.1',
+      servername: 'smtp.fokusmail.test',
+      port: 587,
+      socketPort: address.port,
+      username: 'test-user',
+      password: 'test-password',
+      fromEmail: 'sender@example.test',
+      fromName: 'FokusMail Test',
+      toEmail: 'recipient@example.test',
+      cc: '',
+      subject: 'STARTTLS refusal test',
+      body: 'Must not be sent in cleartext',
+      timeoutMs: 1_000,
+    });
+    return {result, receivedCommands};
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
 afterAll(() => {
   rmSync(fixtureDir, {recursive: true, force: true});
 });
 
 describe('SMTP TLS transport integration', () => {
+  it('refuses to send credentials or message when mandatory STARTTLS is rejected', async () => {
+    const {result, receivedCommands} = await runStartTlsRefusal();
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('CONNECT_FAILED');
+    expect(receivedCommands).toContain('EHLO fokusmail.local');
+    expect(receivedCommands).toContain('STARTTLS');
+    expect(receivedCommands).not.toContain('AUTH PLAIN');
+    expect(receivedCommands).not.toContain('MAIL FROM:');
+  });
+
+
   it('returns AUTH_FAILED when the SMTP server rejects credentials', async () => {
     const {result, receivedCommands} = await runSmtpScenario('auth-reject');
     expect(result.ok).toBe(false);

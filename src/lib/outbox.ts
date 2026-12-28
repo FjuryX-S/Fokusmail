@@ -3,7 +3,7 @@
  */
 import type {OutgoingAttachmentItem} from './mailCompose';
 
-export type OutboxItemStatus = 'queued' | 'scheduled' | 'sending' | 'failed';
+export type OutboxItemStatus = 'queued' | 'scheduled' | 'sending' | 'failed' | 'uncertain';
 
 export interface OutboxItem {
   id: string;
@@ -34,7 +34,7 @@ const MAX_AUTO_RETRIES = 3;
 /** Returns outbox items that are ready to send right now (queued or due scheduled messages). */
 export function getDueOutboxItems(items: OutboxItem[], nowMs = Date.now()): OutboxItem[] {
   return items.filter((item) => {
-    if (item.status === 'sending') return false;
+    if (item.status === 'sending' || item.status === 'uncertain') return false;
     if (item.status === 'scheduled') {
       if (!item.scheduledFor) return false;
       const dueAt = Date.parse(item.scheduledFor);

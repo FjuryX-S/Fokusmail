@@ -23,9 +23,9 @@ const privateKey = readFileSync(privateKeyPath);
 
 afterAll(() => rmSync(fixtureDir, {recursive: true, force: true}));
 
-type Scenario = 'fetch' | 'auth-reject' | 'empty' | 'disconnect' | 'timeout';
+type Scenario = 'fetch' | 'auth-reject' | 'empty' | 'disconnect' | 'timeout' | 'paging';
 
-async function runImapScenario(scenario: Scenario) {
+async function runImapScenario(scenario: Scenario, page = {limit: 10, offset: 0}) {
   const sockets = new Set<TLSSocket>();
   let receivedCommands = '';
   let receivedFetchCommand = '';
@@ -55,14 +55,17 @@ async function runImapScenario(scenario: Scenario) {
           } else if (scenario === 'disconnect') {
             socket.end();
           } else if (scenario !== 'timeout') {
-            socket.write('* SEARCH 42\r\nA3 OK search complete\r\n');
+            socket.write(scenario === 'paging'
+              ? '* SEARCH 40 41 42\r\nA3 OK search complete\r\n'
+              : '* SEARCH 42\r\nA3 OK search complete\r\n');
           }
         } else if (line.startsWith('F10 UID FETCH ')) {
           receivedFetchCommand = line;
           const headerBytes = Buffer.byteLength(headers, 'utf8');
           const bodyBytes = Buffer.byteLength(body, 'utf8');
+          const fetchedUid = scenario === 'paging' ? '41' : '42';
           const response =
-            `* 1 FETCH (UID 42 FLAGS () BODY[HEADER.FIELDS (FROM SUBJECT)] {${headerBytes}}\r\n` +
+            `* 1 FETCH (UID ${fetchedUid} FLAGS () BODY[HEADER.FIELDS (FROM SUBJECT)] {${headerBytes}}\r\n` +
             headers +
             ` BODY[TEXT]<0.16384> {${bodyBytes}}\r\n` +
             body +
@@ -83,7 +86,7 @@ async function runImapScenario(scenario: Scenario) {
   try {
     const result = await fetchImapOverTls(
       '127.0.0.1', 'imap.fokusmail.test', 993,
-      'user@example.test', 'fixture-password', 10, 0, 'INBOX', 16_384, undefined,
+      'user@example.test', 'fixture-password', page.limit, page.offset, 'INBOX', 16_384, undefined,
       {tlsCa: certificate, timeoutMs: scenario === 'timeout' ? 150 : 1_000, socketPort: address.port}
     );
     return {result, receivedCommands, receivedFetchCommand};
@@ -138,6 +141,16 @@ describe('IMAP TLS transport integration', () => {
     expect(result.message).toContain('Zeitüberschreitung');
     expect(receivedCommands).toContain('A3 UID SEARCH ALL');
     expect(receivedCommands).not.toContain('UID FETCH');
+  });
+
+  it('applies UID search paging offsets and reports the next page', async () => {
+    const {result, receivedFetchCommand} = await runImapScenario('paging', {limit: 1, offset: 1});
+    expect(result.ok).toBe(true);
+    expect(result.totalUids).toBe(3);
+    expect(result.items.map((item) => item.uid)).toEqual(['41']);
+    expect(result.hasMore).toBe(true);
+    expect(result.nextOffset).toBe(2);
+    expect(receivedFetchCommand).toContain('UID FETCH 41 ');
   });
 
 });

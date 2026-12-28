@@ -1835,7 +1835,7 @@ async function appendImapMessageOverTls(params: {
   });
 }
 
-async function sendSmtpOverTls(params: {
+export async function sendSmtpOverTls(params: {
   resolvedIp: string;
   servername: string;
   port: number;
@@ -1854,11 +1854,15 @@ async function sendSmtpOverTls(params: {
   body: string;
   bodyHtml?: string;
   attachments?: OutgoingAttachmentPayload[];
+  /** Test-only trust anchor and deadline for deterministic local TLS integration tests. */
+  tlsCa?: Buffer;
+  timeoutMs?: number;
 }): Promise<ImapCheckOutcome> {
   return new Promise<ImapCheckOutcome>((resolve) => {
     let settled = false;
     let buffer = '';
     let tlsUpgraded = params.port === 465;
+    let dataTerminatorFlushed = false;
     let stage:
       | 'greeting'
       | 'ehlo_plain'
@@ -1903,7 +1907,7 @@ async function sendSmtpOverTls(params: {
     };
 
     const handleTlsError = (err: NodeJS.ErrnoException) => {
-      if (stage === 'data_body') {
+      if (stage === 'data_body' && dataTerminatorFlushed) {
         finish({ok: false, code: 'DELIVERY_UNKNOWN', message: 'Zustellung unklar: Die Verbindung brach nach Übermittlung der Nachricht ab. Bitte prüfe den Empfänger, bevor du erneut sendest.'});
         return;
       }
@@ -2049,7 +2053,9 @@ async function sendSmtpOverTls(params: {
               bodyHtml: params.bodyHtml,
               attachments: params.attachments,
             });
-            sock.write(`${message}\r\n.\r\n`);
+            sock.write(`${message}\r\n.\r\n`, () => {
+              dataTerminatorFlushed = true;
+            });
           } else if (stage === 'data_body') {
             if (code === 250) {
               finish({ok: true, code: 'OK', message: 'E-Mail verschlüsselt über SMTP versendet.'});
@@ -2063,7 +2069,7 @@ async function sendSmtpOverTls(params: {
 
       sock.on('end', () => {
         if (!settled) {
-          finish(stage === 'data_body'
+          finish(stage === 'data_body' && dataTerminatorFlushed
             ? {ok: false, code: 'DELIVERY_UNKNOWN', message: 'Zustellung unklar: Der SMTP-Server hat nach Übermittlung der Nachricht die Verbindung beendet. Bitte prüfe den Empfänger, bevor du erneut sendest.'}
             : {ok: false, code: 'CONNECT_FAILED', message: 'Der SMTP-Server hat die Verbindung unerwartet beendet.'});
         }
@@ -2071,10 +2077,10 @@ async function sendSmtpOverTls(params: {
     };
 
     const timer = setTimeout(() => {
-      finish(stage === 'data_body'
+      finish(stage === 'data_body' && dataTerminatorFlushed
         ? {ok: false, code: 'DELIVERY_UNKNOWN', message: 'Zustellung unklar: Zeitüberschreitung nach Übermittlung der Nachricht. Bitte prüfe den Empfänger, bevor du erneut sendest.'}
         : {ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim E-Mail-Versand.'});
-    }, 45_000);
+    }, params.timeoutMs ?? 45_000);
 
     if (params.port === 465) {
       activeSocket = tls.connect({
@@ -2083,6 +2089,7 @@ async function sendSmtpOverTls(params: {
         servername: params.servername,
         minVersion: 'TLSv1.2',
         rejectUnauthorized: true,
+        ...(params.tlsCa ? {ca: params.tlsCa} : {}),
       });
     } else {
       activeSocket = net.connect({host: params.resolvedIp, port: params.port});

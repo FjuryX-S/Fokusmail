@@ -22,12 +22,13 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 
 - [x] Vorhandene Architektur-, API-, Sicherheits- und Modul-Dokumentation erfassen.
 - [x] Vorhandene Testbasis identifizieren (32 Vitest-Testdateien).
-- [ ] **P0** Aktuellen Stand reproduzierbar auschecken, Abhängigkeiten installieren und `npm run lint`, `npm test` sowie `npm run build` erfolgreich ausführen; Ergebnisse mit Commit-SHA dokumentieren.
+- [x] **P0 (CI-Testbaseline)** Typprüfung und vollständige Unit-Tests/Coverage auf GitHub-hosted Runner nachweisen: Run `52390027747`, Commit `f71e62d`; 32 Testdateien, 908 Tests bestanden.
+- [ ] **P0 (Build)** `bun run build` auf dem GitHub-hosted Runner erfolgreich ausführen und Ergebnis mit Commit-SHA dokumentieren (Schritt im Workflow ab Commit `b53168b` ergänzt).
 - [ ] **P0** Versions-/Build-Metadaten bereinigen: `package.json` heißt aktuell `react-example` und hat Version `0.0.0`; eine eindeutige Produktversionierungsquelle festlegen.
 - [ ] **P1** Dokumentierte Funktionen gegen den tatsächlichen Code und einen manuellen Plattform-Test abgleichen.
 - [ ] **P1** Ein kleines Release-Checkprotokoll mit Build-SHA, Artefakten und Testergebnis etablieren.
 
-**Zwischenstand 28.12.2026:** Das CI-Protokoll liegt in [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md). Der letzte sichtbare Tests-Lauf auf `main` war erfolgreich (Commit `464e4ed`), aber für diesen Arbeitsbranch liegt kein eigener Lauf vor. Der Produktionsbuild ist weiterhin nicht verifiziert; ein aktueller Linux-Paketierungslauf scheiterte am nicht vorhandenen `apt-get` auf dem self-hosted Runner.
+**Zwischenstand 28.12.2026:** Der GitHub-hosted CI-Lauf für den Arbeitsbranch ist erfolgreich: [Run 52390027747](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390027747), Commit `f71e62d`; Typprüfung und 908/908 Unit-Tests bestanden. Coverage: 91,65 % Statements, 85,65 % Branches, 91,75 % Functions, 93,27 % Lines. Der Workflow führt seit Commit `b53168b` zusätzlich `bun run build` aus; dessen Ergebnis steht noch aus. Details: [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md).
 
 **Abnahmekriterien:** Ein frischer Checkout lässt sich nach dokumentierter Anleitung bauen; Version und Commit sind in jedem Release eindeutig nachvollziehbar.
 
@@ -105,7 +106,8 @@ Erst nach Stabilisierung der vorigen Phasen priorisieren:
 - [x] Statische Codebase-/Plattforminventur und Sicherheitsreview dokumentiert.
 - [x] CI-Installationsschritt auf gepinnte Bun-Version und strikt eingefrorenes Lockfile umgestellt.
 - [x] Android-Native-Plugin und Plattform-Sicherheitskonfiguration im Quelltext lokalisiert und statisch geprüft.
-- [ ] **Technische Abnahme offen:** Branch-CI-Run `52388201053` ist weiterhin queued; Typprüfung, Tests, Coverage und Build für den Branch sind nicht belegt.
+- [x] GitHub-hosted Typprüfung und Unit-Test-/Coverage-Baseline erfolgreich (Run `52390027747`; 908/908 Tests).
+- [ ] **Build-Abnahme offen:** `bun run build` wurde im Folgecommit `b53168b` zum GitHub-hosted Workflow hinzugefügt; Ergebnis abwarten.
 - [ ] Produktmetadaten und Versionierung bereinigen.
 
-Die detaillierte Abnahmeentscheidung und offenen P0/P1-Punkte stehen in [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md). Phase 0 ist damit als Audit-/Dokumentationspaket abgeschlossen, aber nicht als grüner Build-/Test-Gate.
+Die detaillierte Abnahmeentscheidung und offenen P0/P1-Punkte stehen in [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md). Die Testbaseline ist grün; Phase 0 wird erst nach erfolgreichem Produktionsbuild vollständig technisch abgenommen. Produktmetadaten und manuelle Plattformabgleiche bleiben als separate Phase-0-Aufgaben offen.

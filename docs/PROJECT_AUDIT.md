@@ -2,7 +2,7 @@
 
 > **Audit-Typ:** statische Erstaufnahme des Repositorys, kein Penetrationstest und kein ausgeführter Build-/Testlauf  
 > **Stand:** 28.12.2026  
-> **Geprüfter Stand:** Branch `main`  
+> **Ausgangsstand:** Branch `main`; ergänzende Verifikation: `docs/project-roadmap-audit`  
 > **Zweck:** Ist-Zustand, belegte Beobachtungen, Risiken und nächste Verifikationsschritte festhalten.
 
 ## 1. Zusammenfassung
@@ -76,7 +76,7 @@ Diese Liste bestätigt das Vorhandensein von Code, Tests oder Dokumentation – 
 **Priorität:** P0  
 **Beobachtung:** 32 Testdateien; CI führt Typprüfung und Coverage aus. Der Workflow nutzt `runs-on: self-hosted`.  
 **Risiko:** Ohne aktuellen erfolgreichen Lauf ist nicht belegt, dass der aktuelle Commit baut oder die Tests besteht. Self-hosted Runner können außerdem eine nicht dokumentierte Abhängigkeit darstellen.  
-**Empfehlung:** Baseline für exakt einen Commit ausführen und Runner-Anforderungen dokumentieren. Lockfile-Strategie prüfen: der Workflow versucht `bun install --frozen-lockfile`, fällt bei Fehler aber auf `bun install` zurück.  
+**Empfehlung:** Baseline für exakt einen Commit ausführen und Runner-Anforderungen dokumentieren. Der ursprüngliche Fallback auf `bun install` wurde im Audit-Branch entfernt; Bun ist dort auf `1.5.0` gepinnt und `bun install --frozen-lockfile` ist verpflichtend. Der zugehörige Branch-Lauf ist noch queued.  
 **Verifikation:** Erfolgreiche CI mit Commit-SHA, reproduzierbarer Abhängigkeitsauflösung und archiviertem Coverage-Bericht.
 
 ### A-03 – Mail-Sync ist ein kritischer Datenintegritätspfad
@@ -145,3 +145,20 @@ Diese Liste bestätigt das Vorhandensein von Code, Tests oder Dokumentation – 
 - Die Roadmap ist das umsetzungsorientierte Gegenstück: [ROADMAP.md](../ROADMAP.md).
 - Die Architekturübersicht liegt in [CODEBASE_MAP.md](CODEBASE_MAP.md).
 - Bei jeder größeren Änderung Inventar und Befunde gegen den aktuellen `main`-Branch prüfen.
+
+
+## 7. Ergänzende Phase-0-Prüfung im Arbeitsbranch
+
+Der Audit wurde im Branch `docs/project-roadmap-audit` vertieft. Die technische CI-Abnahme ist weiterhin offen; Details und Status sind in [PHASE_0_VALIDATION.md](PHASE_0_VALIDATION.md) festgehalten.
+
+Zusätzliche Quelltextbefunde:
+- Android-Plugin-Pfad: `android/app/src/main/java/de/fokusmail/mail/FokusMailNativePlugin.java`. Die native Implementierung nutzt DNS-Prüfung, TLS-Socket mit Hostname-Prüfung und Keystore-gestützte Verschlüsselung der Hintergrund-Sync-Kontodaten.
+- Android-Manifest deaktiviert Backup und Cleartext-Traffic; die Network-Security-Config vertraut nur System-CAs; Capacitor deaktiviert Mixed Content.
+- PWA-Service-Worker und Workbox-Precache sind konfiguriert; praktische Offline-/Update-Tests fehlen.
+- Electron-Build-Metadaten definieren AppImage/deb/rpm/pacman für x64/arm64; erfolgreiche aktuelle Artefakt-Builds wurden in dieser Sitzung nicht nachgewiesen.
+- Rate-Limits werden pro Prozess in einer Map verwaltet und basieren auf `req.ip`; Skalierung über mehrere Instanzen und Proxy-Konfiguration bleiben offene Deployment-Fragen.
+- `package.json` verwendet weiterhin `react-example` und `0.0.0`.
+
+### Phase-0-Entscheidung
+
+Die statische Audit-Arbeit und die Dokumentation sind abgeschlossen. Die technische Baseline ist **nicht abgenommen**, solange der branch-eigene Tests-Workflow queued bleibt und kein erfolgreicher Lint-/Test-/Coverage-/Build-Nachweis für denselben Commit vorliegt. Es wurden weder Laufzeittests noch Live-Mailserver- oder Penetrationstests durchgeführt.

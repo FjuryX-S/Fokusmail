@@ -48,7 +48,7 @@ async function runImapScenario(scenario: Scenario, page = {limit: 10, offset: 0}
         if (line.startsWith('A1 LOGIN ')) {
           socket.write(scenario === 'auth-reject' ? 'A1 NO invalid credentials\r\n' : 'A1 OK logged in\r\n');
         } else if (line.startsWith('A2 SELECT ')) {
-          socket.write('* 1 EXISTS\r\nA2 OK selected\r\n');
+          socket.write('* 1 EXISTS\r\nA2 OK [UIDVALIDITY 777] selected\r\n');
         } else if (line === 'A3 UID SEARCH ALL') {
           if (scenario === 'empty') {
             socket.write('* SEARCH\r\nA3 OK search complete\r\n');
@@ -106,6 +106,7 @@ describe('IMAP TLS transport integration', () => {
     expect(result.ok).toBe(true);
     expect(result.items).toHaveLength(1);
     expect(result.items[0].uid).toBe('42');
+    expect(result.uidValidity).toBe('777');
     expect(result.items[0].rawHeaders).toContain('Subject: IMAP integration test');
     expect(result.items[0].rawBody).toContain('Hello from local IMAP TLS fixture.');
     expect(receivedFetchCommand).toContain('BODY.PEEK[HEADER.FIELDS');

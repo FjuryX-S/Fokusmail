@@ -321,7 +321,8 @@ export interface SendMailResponse {
   message: string;
 }
 
-function mapNativeStatus(code?: string): 'auth_failed' | 'server_error' {
+function mapNativeStatus(code?: string): 'auth_failed' | 'server_error' | 'delivery_unknown' {
+  if (code === 'DELIVERY_UNKNOWN') return 'delivery_unknown';
   return code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error';
 }
 

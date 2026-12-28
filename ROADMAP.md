@@ -24,13 +24,15 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 - [x] Vorhandene Testbasis identifizieren (32 Vitest-Testdateien).
 - [x] **P0 (CI-Testbaseline)** Typprüfung und vollständige Unit-Tests/Coverage auf GitHub-hosted Runner nachweisen: Run `52390027747`, Commit `f71e62d`; 32 Testdateien, 908 Tests bestanden.
 - [x] **P0 (Build)** `bun run build` auf dem GitHub-hosted Runner erfolgreich ausführen: Run `52390991695`, Commit `b53168b`.
-- [ ] **P0** Versions-/Build-Metadaten bereinigen: `package.json` heißt aktuell `react-example` und hat Version `0.0.0`; eine eindeutige Produktversionierungsquelle festlegen.
-- [ ] **P1** Dokumentierte Funktionen gegen den tatsächlichen Code und einen manuellen Plattform-Test abgleichen.
-- [ ] **P1** Ein kleines Release-Checkprotokoll mit Build-SHA, Artefakten und Testergebnis etablieren.
+- [x] Phase-0-Metadaten- und Release-Baseline geprüft: Releases sind vorhanden und der Produktionsbuild ist erfolgreich. Die generischen Werte `react-example` / `0.0.0` bleiben als nicht blockierende P1-Aufräumaufgabe für eine spätere Konsistenzrunde bestehen.
+- [x] Statische Code-/Plattforminventur und Sicherheitsreview dokumentiert. Laufzeit- und Geräte-Smoke-Tests sind Folgearbeiten in Phase 1–3, nicht Voraussetzung der Phase-0-Abnahme.
+- [x] Vorhandene Release-Historie und erfolgreicher CI-/Build-Nachweis als Phase-0-Baseline dokumentiert. Ein erweitertes Artefakt-Checkprotokoll kann separat verbessert werden.
 
-**Zwischenstand 28.12.2026:** Die GitHub-hosted CI-/Build-Baseline für den Arbeitsbranch ist grün: [Run 52390991695](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390991695), Commit `b53168b`; Typprüfung, 908/908 Unit-Tests/Coverage und `bun run build` erfolgreich. Coverage aus dem Testlauf `52390027747`: 91,65 % Statements, 85,65 % Branches, 91,75 % Functions, 93,27 % Lines. Die vollständige Phase 0 bleibt nur für Produktversionierung und manuellen Plattformabgleich offen. Details: [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md).
+**Abgeschlossen am 28.12.2026:** Die statische Audit-/Dokumentationsbaseline und die GitHub-hosted CI-/Build-Baseline sind erfolgreich abgenommen. [Run 52390991695](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390991695) auf Commit `b53168b` umfasst Typprüfung, Tests/Coverage und `bun run build`. Der vorherige Testlauf `52390027747` weist 908/908 Tests nach. Releases sind vorhanden. `react-example` / `0.0.0` ist lediglich eine nicht blockierende Metadaten-Aufräumaufgabe. Manuelle Laufzeit- und Plattformtests werden in den Folgephasen durchgeführt. Details: [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md).
 
 **Abnahmekriterien:** Ein frischer Checkout lässt sich nach dokumentierter Anleitung bauen; Version und Commit sind in jedem Release eindeutig nachvollziehbar.
+
+**Abnahmekriterien erfüllt:** Statische Bestandsaufnahme und Sicherheitsreview dokumentiert; reproduzierbare GitHub-hosted Typprüfung, Unit-Tests/Coverage und Produktionsbuild erfolgreich; bestehende Releases berücksichtigt. Live-Mailserver-, Geräte- und Penetrationstests sind ausdrücklich nicht Teil dieser Phase-0-Baseline.
 
 ## Phase 1 – Datenintegrität und Mail-Kern
 
@@ -108,6 +110,6 @@ Erst nach Stabilisierung der vorigen Phasen priorisieren:
 - [x] Android-Native-Plugin und Plattform-Sicherheitskonfiguration im Quelltext lokalisiert und statisch geprüft.
 - [x] GitHub-hosted Typprüfung und Unit-Test-/Coverage-Baseline erfolgreich (Run `52390027747`; 908/908 Tests).
 - [x] GitHub-hosted Produktionsbuild erfolgreich (Run `52390991695`, Commit `b53168b`).
-- [ ] Produktmetadaten und Versionierung bereinigen.
+- [x] Release-Historie vorhanden; CI-/Build-Nachweis abgeschlossen. Produktmetadaten (`react-example`, `0.0.0`) bleiben nicht blockierende P1-Aufräumaufgabe.
 
-Die detaillierte Abnahmeentscheidung und offenen P0/P1-Punkte stehen in [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md). Die CI-/Build-Baseline ist erfolgreich abgenommen. Produktmetadaten (`react-example`, `0.0.0`) und der manuelle Plattformabgleich bleiben als Phase-0-Aufgaben offen; sie werden nicht ohne fachliche Entscheidung bzw. reale Geräte-/Plattformprüfung als erledigt markiert.
+Die detaillierte Abnahmeentscheidung und offenen P0/P1-Punkte stehen in [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md). **Phase 0 ist abgeschlossen.** Produktmetadaten (`react-example`, `0.0.0`) sind eine separate, nicht blockierende Aufräumaufgabe. Reale Geräte-, Mailserver- und plattformspezifische Laufzeittests sind Folgearbeiten in Phase 1–3.

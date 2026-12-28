@@ -32,9 +32,15 @@ describe('outbox', () => {
     expect(getDueOutboxItems([queued, future], now + 2 * 60 * 60_000)).toHaveLength(2);
   });
 
+  it('never automatically retries items with an uncertain delivery outcome', () => {
+    const uncertain = {...createOutboxItem({accountId:'a1', fromEmail:'a@b.de', fromName:'A', to:'b@c.de', cc:'', subject:'Unklar', body:'Hallo'}), status:'uncertain' as const};
+    expect(getDueOutboxItems([uncertain])).toEqual([]);
+  });
+
   it('classifies transient offline errors vs auth failures', () => {
     expect(isTransientSendError('offline_no_server')).toBe(true);
     expect(isTransientSendError('error', 'Netzwerk-Zeitüberschreitung')).toBe(true);
     expect(isTransientSendError('auth_failed', 'Falsches Passwort')).toBe(false);
+    expect(isTransientSendError('delivery_unknown', 'Zustellung unklar')).toBe(false);
   });
 });

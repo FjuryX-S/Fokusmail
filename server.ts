@@ -2006,6 +2006,7 @@ export async function sendSmtpOverTls(params: {
               servername: params.servername,
               minVersion: 'TLSv1.2',
               rejectUnauthorized: true,
+              ...(params.tlsCa ? {ca: params.tlsCa} : {}),
             });
             activeSocket = tlsSock;
             tlsUpgraded = true;
@@ -2118,7 +2119,7 @@ export async function sendSmtpOverTls(params: {
         ...(params.tlsCa ? {ca: params.tlsCa} : {}),
       });
     } else {
-      activeSocket = net.connect({host: params.resolvedIp, port: params.port});
+      activeSocket = net.connect({host: params.resolvedIp, port: params.socketPort ?? params.port});
     }
 
     activeSocket.on('error', handleTlsError);

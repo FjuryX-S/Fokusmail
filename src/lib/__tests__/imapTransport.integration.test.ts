@@ -50,7 +50,13 @@ async function runImapScenario(scenario: Scenario) {
         } else if (line.startsWith('A2 SELECT ')) {
           socket.write('* 1 EXISTS\r\nA2 OK selected\r\n');
         } else if (line === 'A3 UID SEARCH ALL') {
-          socket.write('* SEARCH 42\r\nA3 OK search complete\r\n');
+          if (scenario === 'empty') {
+            socket.write('* SEARCH\r\nA3 OK search complete\r\n');
+          } else if (scenario === 'disconnect') {
+            socket.end();
+          } else if (scenario !== 'timeout') {
+            socket.write('* SEARCH 42\r\nA3 OK search complete\r\n');
+          }
         } else if (line.startsWith('F10 UID FETCH ')) {
           receivedFetchCommand = line;
           const headerBytes = Buffer.byteLength(headers, 'utf8');

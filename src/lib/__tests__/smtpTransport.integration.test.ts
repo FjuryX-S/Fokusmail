@@ -2,7 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createServer, type TLSSocket} from 'node:tls';
+import {createSecureContext, createServer, TLSSocket} from 'node:tls';
 import {createServer as createNetServer} from 'node:net';
 import {afterAll, describe, expect, it} from 'vitest';
 import {sendSmtpOverTls} from '../../../server';
@@ -167,11 +167,122 @@ async function runStartTlsRefusal() {
   }
 }
 
+
+async function runStartTlsSuccess() {
+  let plaintextCommands = '';
+  let encryptedCommands = '';
+  let receivedMessage = '';
+  const sockets = new Set<TLSSocket>();
+  const server = createNetServer((plainSocket) => {
+    plainSocket.setEncoding('utf8');
+    plainSocket.write('220 smtp.fokusmail.test ESMTP test\\r\\n');
+    let plainBuffer = '';
+    const onPlainData = (chunk: string) => {
+      plaintextCommands += chunk;
+      plainBuffer += chunk;
+      let end: number;
+      while ((end = plainBuffer.indexOf('\\r\\n')) !== -1) {
+        const line = plainBuffer.slice(0, end);
+        plainBuffer = plainBuffer.slice(end + 2);
+        if (line.startsWith('EHLO ')) {
+          plainSocket.write('250-smtp.fokusmail.test\\r\\n250-STARTTLS\\r\\n250 AUTH PLAIN\\r\\n');
+        } else if (line === 'STARTTLS') {
+          plainSocket.write('220 2.0.0 Ready to start TLS\\r\\n', () => {
+            plainSocket.removeListener('data', onPlainData);
+            const secureSocket = new TLSSocket(plainSocket, {
+              isServer: true,
+              secureContext: createSecureContext({key: privateKey, cert: certificate}),
+            });
+            sockets.add(secureSocket);
+            secureSocket.on('close', () => sockets.delete(secureSocket));
+            secureSocket.setEncoding('utf8');
+            let secureBuffer = '';
+            let inData = false;
+            secureSocket.on('data', (secureChunk) => {
+              encryptedCommands += secureChunk.toString();
+              secureBuffer += secureChunk.toString();
+              let secureEnd: number;
+              while ((secureEnd = secureBuffer.indexOf('\\r\\n')) !== -1) {
+                const secureLine = secureBuffer.slice(0, secureEnd);
+                secureBuffer = secureBuffer.slice(secureEnd + 2);
+                if (inData) {
+                  if (secureLine === '.') {
+                    inData = false;
+                    secureSocket.write('250 2.0.0 queued\\r\\n');
+                  } else {
+                    receivedMessage += secureLine + '\\r\\n';
+                  }
+                } else if (secureLine.startsWith('EHLO ')) {
+                  secureSocket.write('250-smtp.fokusmail.test\\r\\n250 AUTH PLAIN\\r\\n');
+                } else if (secureLine.startsWith('AUTH PLAIN ')) {
+                  secureSocket.write('235 2.7.0 authenticated\\r\\n');
+                } else if (secureLine.startsWith('MAIL FROM:')) {
+                  secureSocket.write('250 2.1.0 sender ok\\r\\n');
+                } else if (secureLine.startsWith('RCPT TO:')) {
+                  secureSocket.write('250 2.1.5 recipient ok\\r\\n');
+                } else if (secureLine === 'DATA') {
+                  inData = true;
+                  secureSocket.write('354 end with dot\\r\\n');
+                } else if (secureLine === 'QUIT') {
+                  secureSocket.end('221 bye\\r\\n');
+                }
+              }
+            });
+          });
+        }
+      }
+    };
+    plainSocket.on('data', onPlainData);
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('SMTP STARTTLS test server did not bind a TCP port');
+  try {
+    const result = await sendSmtpOverTls({
+      resolvedIp: '127.0.0.1',
+      servername: 'smtp.fokusmail.test',
+      port: 587,
+      socketPort: address.port,
+      username: 'test-user',
+      password: 'test-password',
+      fromEmail: 'sender@example.test',
+      fromName: 'FokusMail STARTTLS Test',
+      toEmail: 'recipient@example.test',
+      cc: '',
+      subject: 'STARTTLS success test',
+      body: 'This message must be sent only after TLS is active.',
+      tlsCa: certificate,
+      timeoutMs: 2_000,
+    });
+    return {result, plaintextCommands, encryptedCommands, receivedMessage};
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
 afterAll(() => {
   rmSync(fixtureDir, {recursive: true, force: true});
 });
 
 describe('SMTP TLS transport integration', () => {
+  it('upgrades with STARTTLS before AUTH and sends the message only inside TLS', async () => {
+    const {result, plaintextCommands, encryptedCommands, receivedMessage} = await runStartTlsSuccess();
+    expect(result).toMatchObject({ok: true, code: 'OK'});
+    expect(plaintextCommands).toContain('EHLO fokusmail.local');
+    expect(plaintextCommands).toContain('STARTTLS');
+    expect(plaintextCommands).not.toContain('AUTH PLAIN');
+    expect(plaintextCommands).not.toContain('MAIL FROM:');
+    expect(encryptedCommands).toContain('EHLO fokusmail.local');
+    expect(encryptedCommands).toContain('AUTH PLAIN ');
+    expect(encryptedCommands).toContain('MAIL FROM:<sender@example.test>');
+    expect(receivedMessage).toContain('Subject: STARTTLS success test');
+    expect(receivedMessage).toContain('This message must be sent only after TLS is active.');
+  });
+
   it('refuses to send credentials or message when mandatory STARTTLS is rejected', async () => {
     const {result, receivedCommands} = await runStartTlsRefusal();
     expect(result.ok).toBe(false);

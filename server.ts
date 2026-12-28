@@ -807,11 +807,10 @@ async function listImapFoldersOverTls(
 
     const socket = tls.connect({
       host: resolvedIp,
-      port: testOptions?.socketPort ?? port,
+      port,
       servername,
       minVersion: 'TLSv1.2',
       rejectUnauthorized: true,
-      ...(testOptions?.tlsCa ? {ca: testOptions.tlsCa} : {}),
     });
 
     const timer = setTimeout(() => {
@@ -821,7 +820,7 @@ async function listImapFoldersOverTls(
         message: 'Zeitüberschreitung beim Abruf der Ordnerliste.',
         folders: [],
       });
-    }, testOptions?.timeoutMs ?? 20_000);
+    }, 20_000);
 
     socket.on('data', (chunk: Buffer) => {
       if (settled) return;

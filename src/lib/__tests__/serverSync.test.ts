@@ -13,6 +13,7 @@ import {
   registerBaselines,
   resetMailboxUidNamespace,
   shouldAutoSyncOnOpen,
+  type SyncState,
 } from '../serverSync';
 
 const mailboxes: SyncMailbox[] = [
@@ -40,7 +41,7 @@ describe('resetMailboxUidNamespace', () => {
       msg(archiveId, {folder: 'archive'}),
       msg('local-draft-1', {folder: 'drafts'}),
     ];
-    const state = {
+    const state: SyncState = {
       baseline: {
         [inboxId]: {accountId: 'acc1', path: 'INBOX', uid: '42', folder: 'inbox', isRead: false, isStarred: false},
         [archiveId]: {accountId: 'acc1', path: 'Archive', uid: '7', folder: 'archive', isRead: false, isStarred: false},

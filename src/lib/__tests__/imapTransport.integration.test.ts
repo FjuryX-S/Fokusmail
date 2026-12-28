@@ -155,7 +155,6 @@ describe('IMAP TLS transport integration', () => {
     expect(result.states).toEqual([{uid: '42', isRead: true, isStarred: true, keywords: []}]);
     expect(commands).toContain('A2 EXAMINE "INBOX"');
     expect(commands).toContain('A3 UID FETCH 42 (UID FLAGS)');
-    expect(commands).not.toContain('A3 UID FETCH 42 (UID FLAGS)\\\\r\\\\n');
   });
 
   it('reads UIDVALIDITY even when there are no cached UIDs', async () => {

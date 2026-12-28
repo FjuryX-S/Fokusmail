@@ -1111,7 +1111,7 @@ public class FokusMailNativePlugin extends Plugin {
                 int inboxTotal = -1;
                 String uidValidity = null;
                 for (String line : selectRes.untaggedLines) {
-                    Matcher vm = Pattern.compile("\\\\[UIDVALIDITY\\\\s+(\\\\d+)\\\\]", Pattern.CASE_INSENSITIVE).matcher(line);
+                    Matcher vm = Pattern.compile("\\[UIDVALIDITY\\s+(\\d+)\\]", Pattern.CASE_INSENSITIVE).matcher(line);
                     if (vm.find()) uidValidity = vm.group(1);
                     Matcher m = Pattern.compile("^\\*\\s+(\\d+)\\s+EXISTS", Pattern.CASE_INSENSITIVE).matcher(line);
                     if (m.find()) {

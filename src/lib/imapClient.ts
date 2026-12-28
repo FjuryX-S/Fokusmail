@@ -321,9 +321,13 @@ export interface SendMailResponse {
   message: string;
 }
 
-function mapNativeStatus(code?: string): 'auth_failed' | 'server_error' | 'delivery_unknown' {
-  if (code === 'DELIVERY_UNKNOWN') return 'delivery_unknown';
+function mapNativeStatus(code?: string): 'auth_failed' | 'server_error' {
   return code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error';
+}
+
+function mapNativeSendStatus(code?: string): 'auth_failed' | 'server_error' | 'delivery_unknown' {
+  if (code === 'DELIVERY_UNKNOWN') return 'delivery_unknown';
+  return mapNativeStatus(code);
 }
 
 function decodeBase64Bytes(b64: string, charset: string): string {
@@ -1432,7 +1436,7 @@ export async function sendRealMail(req: SendMailRequest): Promise<SendMailRespon
       }
       return {
         ok: false,
-        status: mapNativeStatus(res.code),
+        status: mapNativeSendStatus(res.code),
         message: res.message || 'E-Mail konnte nicht versendet werden.',
       };
     } catch {

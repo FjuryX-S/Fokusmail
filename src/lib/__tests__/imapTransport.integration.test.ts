@@ -154,7 +154,8 @@ describe('IMAP TLS transport integration', () => {
     expect(result.items).toHaveLength(2);
     expect(result.items[0].rawBody).toContain('Hello from local IMAP TLS fixture.');
     expect(result.items[1].rawHeaders).toContain('Subject: IMAP integration test');
-    expect(receivedFetchCommand).toContain('UID FETCH 42,43 ');
+    // FETCH UIDs are sent newest-first; returned items retain ascending order.
+    expect(receivedFetchCommand).toContain('UID FETCH 43,42 ');
   });
 
   it('applies UID search paging offsets and reports the next page', async () => {

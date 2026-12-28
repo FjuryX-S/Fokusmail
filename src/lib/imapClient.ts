@@ -317,7 +317,7 @@ export interface SendMailRequest {
 
 export interface SendMailResponse {
   ok: boolean;
-  status: 'sent' | 'auth_failed' | 'server_error' | 'offline_no_server';
+  status: 'sent' | 'auth_failed' | 'server_error' | 'offline_no_server' | 'delivery_unknown';
   message: string;
 }
 
@@ -1241,7 +1241,7 @@ export async function fetchRealInbox(
 
     return {
       ok: false,
-      status: res.status === 401 || data.code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error',
+      status: data.code === 'DELIVERY_UNKNOWN' ? 'delivery_unknown' : res.status === 401 || data.code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error',
       message: data.message || 'Posteingang konnte nicht abgerufen werden.',
       messages: [],
     };

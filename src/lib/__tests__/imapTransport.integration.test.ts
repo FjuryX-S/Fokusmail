@@ -108,23 +108,23 @@ async function runFlagScenario(uids: string[]) {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     socket.setEncoding('utf8');
-    socket.write('* OK local IMAP flags fixture ready\\r\\n');
+    socket.write('* OK local IMAP flags fixture ready\r\n');
     let buffer = '';
     socket.on('data', (chunk) => {
       buffer += chunk.toString();
       let end: number;
-      while ((end = buffer.indexOf('\\r\\n')) !== -1) {
+      while ((end = buffer.indexOf('\r\n')) !== -1) {
         const line = buffer.slice(0, end);
         buffer = buffer.slice(end + 2);
         commands.push(line);
         if (line.startsWith('A1 LOGIN ')) {
-          socket.write('A1 OK logged in\\r\\n');
+          socket.write('A1 OK logged in\r\n');
         } else if (line.startsWith('A2 EXAMINE ')) {
-          socket.write('* 1 EXISTS\\r\\n* OK [UIDVALIDITY 888] selected\\r\\nA2 OK selected\\r\\n');
+          socket.write('* 1 EXISTS\r\n* OK [UIDVALIDITY 888] selected\r\nA2 OK selected\r\n');
         } else if (line.startsWith('A3 UID FETCH ')) {
-          socket.write('* 1 FETCH (UID 42 FLAGS (\\\\Seen \\\\Flagged))\\r\\nA3 OK flags complete\\r\\n');
+          socket.write('* 1 FETCH (UID 42 FLAGS (\\Seen \\Flagged))\r\nA3 OK flags complete\r\n');
         } else if (line === 'A99 LOGOUT') {
-          socket.end('* BYE logout\\r\\n');
+          socket.end('* BYE logout\r\n');
         }
       }
     });

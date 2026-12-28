@@ -23,7 +23,7 @@ const privateKey = readFileSync(privateKeyPath);
 
 afterAll(() => rmSync(fixtureDir, {recursive: true, force: true}));
 
-type Scenario = 'fetch' | 'auth-reject' | 'empty' | 'disconnect' | 'timeout' | 'paging';
+type Scenario = 'fetch' | 'auth-reject' | 'empty' | 'disconnect' | 'timeout' | 'paging' | 'multi-fetch';
 
 async function runImapScenario(scenario: Scenario, page = {limit: 10, offset: 0}) {
   const sockets = new Set<TLSSocket>();
@@ -57,19 +57,23 @@ async function runImapScenario(scenario: Scenario, page = {limit: 10, offset: 0}
           } else if (scenario !== 'timeout') {
             socket.write(scenario === 'paging'
               ? '* SEARCH 40 41 42\r\nA3 OK search complete\r\n'
-              : '* SEARCH 42\r\nA3 OK search complete\r\n');
+              : scenario === 'multi-fetch'
+                ? '* SEARCH 42 43\r\nA3 OK search complete\r\n'
+                : '* SEARCH 42\r\nA3 OK search complete\r\n');
           }
         } else if (line.startsWith('F10 UID FETCH ')) {
           receivedFetchCommand = line;
           const headerBytes = Buffer.byteLength(headers, 'utf8');
           const bodyBytes = Buffer.byteLength(body, 'utf8');
-          const fetchedUid = scenario === 'paging' ? '41' : '42';
-          const response =
-            `* 1 FETCH (UID ${fetchedUid} FLAGS () BODY[HEADER.FIELDS (FROM SUBJECT)] {${headerBytes}}\r\n` +
+          const fetchedUids = scenario === 'paging' ? ['41'] : scenario === 'multi-fetch' ? ['42', '43'] : ['42'];
+          const responses = fetchedUids.map((fetchedUid, index) =>
+            `* ${index + 1} FETCH (UID ${fetchedUid} FLAGS () BODY[HEADER.FIELDS (FROM SUBJECT)] {${headerBytes}}\r\n` +
             headers +
             ` BODY[TEXT]<0.16384> {${bodyBytes}}\r\n` +
             body +
-            '\r\n)\r\nF10 OK fetch complete\r\n';
+            '\r\n)\r\n'
+          );
+          const response = responses.join('') + 'F10 OK fetch complete\r\n';
           // Deliberately split the response to exercise fragmented TCP delivery.
           socket.write(response.slice(0, 37));
           setTimeout(() => socket.write(response.slice(37)), 5);
@@ -141,6 +145,16 @@ describe('IMAP TLS transport integration', () => {
     expect(result.message).toContain('Zeitüberschreitung');
     expect(receivedCommands).toContain('A3 UID SEARCH ALL');
     expect(receivedCommands).not.toContain('UID FETCH');
+  });
+
+  it('collects multiple separate FETCH responses in one UID FETCH command', async () => {
+    const {result, receivedFetchCommand} = await runImapScenario('multi-fetch');
+    expect(result.ok).toBe(true);
+    expect(result.items.map((item) => item.uid)).toEqual(['42', '43']);
+    expect(result.items).toHaveLength(2);
+    expect(result.items[0].rawBody).toContain('Hello from local IMAP TLS fixture.');
+    expect(result.items[1].rawHeaders).toContain('Subject: IMAP integration test');
+    expect(receivedFetchCommand).toContain('UID FETCH 42,43 ');
   });
 
   it('applies UID search paging offsets and reports the next page', async () => {

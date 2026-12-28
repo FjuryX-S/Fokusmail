@@ -105,6 +105,9 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
       toEmail: 'recipient@example.test',
       cc: '',
       bcc: 'blind-copy@example.test',
+      inReplyTo: '<parent@example.test>',
+      references: ['<root@example.test>', '<parent@example.test>'],
+      attachments: [{name: 'large-fixture.txt', mimeType: 'text/plain', contentBase64: Buffer.from('attachment-payload-'.repeat(8_000)).toString('base64')}],
       subject: 'SMTP integration test',
       body: 'Test message\n.leading dot\n..double dot',
       tlsCa: certificate,
@@ -138,6 +141,10 @@ describe('SMTP TLS transport integration', () => {
     const {result, receivedMessage, protocolState, receivedCommands, tlsServerError} = await runSmtpScenario('accept');
     expect(result, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toMatchObject({ok: true, code: 'OK'});
     expect(receivedMessage).toContain('Subject: SMTP integration test');
+    expect(receivedMessage).toContain('In-Reply-To: <parent@example.test>');
+    expect(receivedMessage).toContain('References: <root@example.test> <parent@example.test>');
+    expect(receivedMessage).toContain('filename=\"large-fixture.txt\"');
+    expect(receivedMessage).toContain(Buffer.from('attachment-payload-'.repeat(8_000)).toString('base64').slice(0, 120));
     expect(receivedMessage).toContain('\r\n..leading dot\r\n...double dot');
     expect(receivedMessage).not.toMatch(/^Bcc:/im);
     expect(receivedCommands).toContain('RCPT TO:<blind-copy@example.test>');

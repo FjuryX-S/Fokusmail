@@ -5504,7 +5504,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        const due = outbox.filter((i) => i.status !== 'sending');
+                        const due = outbox.filter((i) => i.status !== 'sending' && i.status !== 'uncertain');
                         for (const item of due) {
                           void flushOutboxItem(item);
                         }

@@ -3055,6 +3055,8 @@ export default function App() {
           const isInitialEmpty = localMailboxCount === 0;
           const hasMailboxBaseline = !isInitialEmpty || prevMeta?.highestUid !== undefined;
           let seenHighestUid = baselineHighestUid;
+          let mailboxUidValidity = prevMeta?.uidValidity;
+          let uidNamespaceChanged = false;
 
           if (options?.loadMore && prevMeta && !prevMeta.hasMoreOnServer) {
             continue;
@@ -3062,7 +3064,7 @@ export default function App() {
 
           // Two-way sync: reconcile read/star/keyword flags & removed UIDs for already loaded mails
           // (read-only EXAMINE + UID FETCH FLAGS, zero bodies transferred, pending local edits protected).
-          if (!options?.loadMore && cachedUids.length > 0 && !authFailed) {
+          if (!options?.loadMore && !authFailed) {
             const flagRes = await syncMailboxFlags({
               imapHost: acc.imapHost,
               imapPort: acc.imapPort,
@@ -3072,6 +3074,21 @@ export default function App() {
               uids: cachedUids,
             });
             if (flagRes.ok && flagRes.complete) {
+              mailboxUidValidity = flagRes.uidValidity ?? mailboxUidValidity;
+              if (prevMeta?.uidValidity && flagRes.uidValidity && prevMeta.uidValidity !== flagRes.uidValidity) {
+                uidNamespaceChanged = true;
+                seenHighestUid = undefined;
+                localMailboxCount = 0;
+                const staleIds = new Set(workingMessages.filter((m) => messageBelongsToMailbox(m.id, acc.id, mailbox.path)).map((m) => m.id));
+                workingMessages = workingMessages.map((m) => staleIds.has(m.id) ? {...m, id: `local-uidreset-${acc.id}-${Date.now()}-${m.id}`} : m);
+                for (const id of staleIds) existingIds.delete(id);
+                setSelectedMailId((cur) => (cur && staleIds.has(cur) ? null : cur));
+                const currentSync = serverSyncRef.current;
+                const nextBaseline = {...currentSync.baseline};
+                for (const id of staleIds) delete nextBaseline[id];
+                persistServerSync({baseline: nextBaseline, deleteIntents: currentSync.deleteIntents.filter((id) => !staleIds.has(id))});
+                setMessages(workingMessages);
+              } else if (cachedUids.length > 0) {
               const rec = reconcileServerFlags({
                 messages: workingMessages,
                 state: serverSyncRef.current,
@@ -3094,6 +3111,7 @@ export default function App() {
                 totalFlagUpdated += rec.updatedCount;
                 totalFlagRemoved += rec.removedCount;
               }
+              }
             } else if (!flagRes.ok && flagRes.status === 'auth_failed') {
               authFailed = true;
               firstError = firstError || `${acc.displayName}: ${flagRes.message}`;
@@ -3106,7 +3124,7 @@ export default function App() {
 
           // When excluding already-cached UIDs on refresh, always start at offset 0 of the
           // missing/new UIDs so zero already-downloaded email bodies are transferred over mobile data.
-          const useExcludeUids = !options?.loadMore && !options?.forceFull && cachedUids.length > 0;
+          const useExcludeUids = !uidNamespaceChanged && !options?.loadMore && !options?.forceFull && cachedUids.length > 0;
           const startOffset = options?.loadMore
             ? Math.max(prevMeta?.nextOffset ?? 0, localMailboxCount)
             : 0;
@@ -3149,6 +3167,7 @@ export default function App() {
               syncedCount += 1;
             }
 
+            mailboxUidValidity = res.uidValidity ?? mailboxUidValidity;
             const serverTotal = res.totalUids ?? res.inboxTotal;
             if (typeof serverTotal === 'number' && Number.isFinite(serverTotal)) {
               mailboxTotal = serverTotal;
@@ -3429,6 +3448,7 @@ export default function App() {
                           nextOffset: metaNextOffset,
                           lastSyncedAt: new Date().toISOString(),
                           highestUid: seenHighestUid,
+                          uidValidity: mailboxUidValidity,
                         },
                       },
                     }

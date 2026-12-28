@@ -1857,6 +1857,7 @@ export async function sendSmtpOverTls(params: {
   /** Test-only trust anchor and deadline for deterministic local TLS integration tests. */
   tlsCa?: Buffer;
   timeoutMs?: number;
+  socketPort?: number;
 }): Promise<ImapCheckOutcome> {
   return new Promise<ImapCheckOutcome>((resolve) => {
     let settled = false;
@@ -2085,7 +2086,7 @@ export async function sendSmtpOverTls(params: {
     if (params.port === 465) {
       activeSocket = tls.connect({
         host: params.resolvedIp,
-        port: params.port,
+        port: params.socketPort ?? params.port,
         servername: params.servername,
         minVersion: 'TLSv1.2',
         rejectUnauthorized: true,

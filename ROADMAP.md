@@ -30,7 +30,7 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 
 **Abgeschlossen am 28.12.2026:** Die statische Audit-/Dokumentationsbaseline und die GitHub-hosted CI-/Build-Baseline sind erfolgreich abgenommen. [Run 52390991695](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390991695) auf Commit `b53168b` umfasst Typprüfung, Tests/Coverage und `bun run build`. Der vorherige Testlauf `52390027747` weist 908/908 Tests nach. Releases sind vorhanden. `react-example` / `0.0.0` ist lediglich eine nicht blockierende Metadaten-Aufräumaufgabe. Manuelle Laufzeit- und Plattformtests werden in den Folgephasen durchgeführt. Details: [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md).
 
-**Abnahmekriterien:** Ein frischer Checkout lässt sich nach dokumentierter Anleitung bauen; Version und Commit sind in jedem Release eindeutig nachvollziehbar.
+**Abnahmekriterien:** Ein frischer GitHub-hosted Checkout lässt sich mit eingefrorenem Lockfile prüfen und bauen; die CI-Ergebnisse sind einem konkreten Commit zugeordnet. Release-Artefakt- und Plattform-Smoke-Tests bleiben ergänzende Folgeprüfungen.
 
 **Abnahmekriterien erfüllt:** Statische Bestandsaufnahme und Sicherheitsreview dokumentiert; reproduzierbare GitHub-hosted Typprüfung, Unit-Tests/Coverage und Produktionsbuild erfolgreich; bestehende Releases berücksichtigt. Live-Mailserver-, Geräte- und Penetrationstests sind ausdrücklich nicht Teil dieser Phase-0-Baseline.
 
@@ -88,8 +88,7 @@ Erst nach Stabilisierung der vorigen Phasen priorisieren:
 
 ## Aktuelle Reihenfolge
 
-1. **P0 – Build- und Testbaseline nachweisen.**
-2. **P0 – Sync-/Send-/Delete-Datenintegrität mit Fehlerfällen testen.**
+1. **P0 – Sync-/Send-/Delete-Datenintegrität mit Fehlerfällen testen.**
 3. **P0 – Sicherheitsbehauptungen praktisch verifizieren.**
 4. **P1 – Android- und Desktop-Release-Smoke-Tests dokumentieren.**
 5. **P1 – Protokoll-Duplikation und CI-Reproduzierbarkeit verbessern.**

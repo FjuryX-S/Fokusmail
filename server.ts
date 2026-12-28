@@ -1447,7 +1447,7 @@ async function searchImapOverTls(
     const timer = setTimeout(() => {
       flushCurrentItem();
       finish({ok: items.length > 0, code: items.length > 0 ? 'OK' : 'CONNECT_FAILED', message: 'Zeitüberschreitung bei der Server-Suche.', totalMatches: new Set(allUids).size, items});
-    }, testOptions?.timeoutMs ?? 25_000);
+    }, 25_000);
 
     const processBuffer = () => {
       while (!settled) {

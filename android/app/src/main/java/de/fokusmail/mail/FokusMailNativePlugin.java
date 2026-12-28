@@ -882,17 +882,6 @@ public class FokusMailNativePlugin extends Plugin {
                 }
             }
         }
-        if (uidSet.isEmpty()) {
-            JSObject emptyRet = new JSObject();
-            emptyRet.put("ok", true);
-            emptyRet.put("code", "OK");
-            emptyRet.put("complete", true);
-            emptyRet.put("message", "Keine Nachrichten zu prüfen.");
-            emptyRet.put("states", new JSArray());
-            call.resolve(emptyRet);
-            return;
-        }
-
         final List<String> uidList = new ArrayList<>(uidSet);
 
         executor.execute(() -> {
@@ -922,6 +911,11 @@ public class FokusMailNativePlugin extends Plugin {
                     return;
                 }
 
+                String uidValidity = null;
+                for (String line : exRes.untaggedLines) {
+                    Matcher vm = Pattern.compile("\\\\[UIDVALIDITY\\\\s+(\\\\d+)\\\\]", Pattern.CASE_INSENSITIVE).matcher(line);
+                    if (vm.find()) uidValidity = vm.group(1);
+                }
                 JSArray states = new JSArray();
                 Set<String> seenUids = new HashSet<>();
                 int tagNum = 3;
@@ -991,6 +985,7 @@ public class FokusMailNativePlugin extends Plugin {
                 ret.put("code", "OK");
                 ret.put("complete", true);
                 ret.put("message", "Status abgeglichen.");
+                if (uidValidity != null) ret.put("uidValidity", uidValidity);
                 ret.put("states", states);
                 call.resolve(ret);
             } catch (BlockedHostException e) {
@@ -1114,7 +1109,10 @@ public class FokusMailNativePlugin extends Plugin {
                 }
 
                 int inboxTotal = -1;
+                String uidValidity = null;
                 for (String line : selectRes.untaggedLines) {
+                    Matcher vm = Pattern.compile("\\\\[UIDVALIDITY\\\\s+(\\\\d+)\\\\]", Pattern.CASE_INSENSITIVE).matcher(line);
+                    if (vm.find()) uidValidity = vm.group(1);
                     Matcher m = Pattern.compile("^\\*\\s+(\\d+)\\s+EXISTS", Pattern.CASE_INSENSITIVE).matcher(line);
                     if (m.find()) {
                         inboxTotal = parseIntSafe(m.group(1), -1);
@@ -1192,6 +1190,7 @@ public class FokusMailNativePlugin extends Plugin {
                 ret.put("message", isInbox ? "Posteingang erfolgreich abgerufen." : "Ordner erfolgreich abgerufen.");
                 ret.put("items", items);
                 ret.put("totalUids", totalUids);
+                if (uidValidity != null) ret.put("uidValidity", uidValidity);
                 ret.put("hasMore", hasMore);
                 ret.put("nextOffset", end);
                 if (inboxTotal >= 0) ret.put("inboxTotal", inboxTotal);

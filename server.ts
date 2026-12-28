@@ -1139,7 +1139,7 @@ async function syncImapFlagsOverTls(
   });
 }
 
-interface ImapActionsOutcome {
+export interface ImapActionsOutcome {
   ok: boolean;
   code: string;
   message: string;
@@ -1593,14 +1593,15 @@ async function searchImapOverTls(
  * Applies flag changes / moves / deletes to one mailbox. One TLS connection,
  * commands are sent strictly one after another (tag -> tagged answer).
  */
-async function applyImapActionsOverTls(
+export async function applyImapActionsOverTls(
   resolvedIp: string,
   servername: string,
   port: number,
   username: string,
   password: string,
   mailbox: string,
-  actions: ServerAction[]
+  actions: ServerAction[],
+  testOptions?: {tlsCa?: Buffer; timeoutMs?: number; socketPort?: number}
 ): Promise<ImapActionsOutcome> {
   return new Promise<ImapActionsOutcome>((resolve) => {
     let settled = false;
@@ -1609,7 +1610,14 @@ async function applyImapActionsOverTls(
     let pending: {tag: string; lines: string[]; done: (ok: boolean, lines: string[]) => void} | null = null;
     const results: ServerActionResult[] = [];
 
-    const socket = tls.connect({host: resolvedIp, port, servername, minVersion: 'TLSv1.2', rejectUnauthorized: true});
+    const socket = tls.connect({
+      host: resolvedIp,
+      port: testOptions?.socketPort ?? port,
+      servername,
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+      ...(testOptions?.tlsCa ? {ca: testOptions.tlsCa} : {}),
+    });
 
     const finish = (outcome: ImapActionsOutcome) => {
       if (settled) return;
@@ -1631,7 +1639,10 @@ async function applyImapActionsOverTls(
 
     const fail = (code: string, message: string) => finish({ok: false, code, message, results});
 
-    const timer = setTimeout(() => fail('CONNECT_FAILED', 'Zeitüberschreitung beim Ändern auf dem Server.'), 60_000);
+    const timer = setTimeout(
+      () => fail('CONNECT_FAILED', 'Zeitüberschreitung beim Ändern auf dem Server.'),
+      testOptions?.timeoutMs ?? 60_000
+    );
 
     const send = (command: string): Promise<{ok: boolean; lines: string[]}> =>
       new Promise((res) => {

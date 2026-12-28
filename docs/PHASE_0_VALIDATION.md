@@ -5,7 +5,7 @@
 
 ## Abnahmeentscheidung
 
-<badge>Abgeschlossen</badge>
+**Status: abgeschlossen**
 
 **Phase 0 ist für den festgelegten Umfang abgeschlossen.** Die statische Codebase-/Plattforminventur, das Sicherheitsreview, die Dokumentation sowie die GitHub-hosted CI- und Produktionsbuild-Baseline sind erbracht.
 

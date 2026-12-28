@@ -11,6 +11,7 @@ import {
   planServerSync,
   reconcileServerFlags,
   registerBaselines,
+  resetMailboxUidNamespace,
   shouldAutoSyncOnOpen,
 } from '../serverSync';
 
@@ -29,6 +30,39 @@ const msg = (id: string, over: Partial<MailMessage> = {}): MailMessage =>
   ({id, accountId: 'acc1', folder: 'inbox', isRead: false, isStarred: false, ...over}) as MailMessage;
 
 const resolver = (acc: MailAccount, folder: MailFolder) => destinationPath(folder, acc.mailboxes);
+
+describe('resetMailboxUidNamespace', () => {
+  it('detaches messages from the changed mailbox and clears only their UID-bound sync state', () => {
+    const inboxId = messageIdFor('acc1', 'INBOX', '42');
+    const archiveId = messageIdFor('acc1', 'Archive', '7');
+    const messages = [
+      msg(inboxId, {hasHtmlBody: true}),
+      msg(archiveId, {folder: 'archive'}),
+      msg('local-draft-1', {folder: 'drafts'}),
+    ];
+    const state = {
+      baseline: {
+        [inboxId]: {accountId: 'acc1', path: 'INBOX', uid: '42', folder: 'inbox', isRead: false, isStarred: false},
+        [archiveId]: {accountId: 'acc1', path: 'Archive', uid: '7', folder: 'archive', isRead: false, isStarred: false},
+      },
+      deleteIntents: [inboxId, archiveId],
+    };
+
+    const result = resetMailboxUidNamespace({messages, state, accountId: 'acc1', mailboxPath: 'INBOX', nowMs: 123});
+
+    expect(result.staleIds).toEqual([inboxId]);
+    expect(result.rekeyed[inboxId]).toBe(`local-uidreset-acc1-123-${inboxId}`);
+    expect(result.messages[0].id).toBe(result.rekeyed[inboxId]);
+    expect(result.messages[0].hasHtmlBody).toBe(true);
+    expect(result.messages[1]).toEqual(messages[1]);
+    expect(result.messages[2]).toEqual(messages[2]);
+    expect(result.state.baseline).not.toHaveProperty(inboxId);
+    expect(result.state.baseline[archiveId]).toEqual(state.baseline[archiveId]);
+    expect(result.state.deleteIntents).toEqual([archiveId]);
+    expect(state.baseline).toHaveProperty(inboxId);
+    expect(state.deleteIntents).toContain(inboxId);
+  });
+});
 
 describe('locateMessage', () => {
   const accs = [account()];

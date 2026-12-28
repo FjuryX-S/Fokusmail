@@ -28,6 +28,7 @@ type Scenario = 'disconnect-before-data' | 'disconnect-after-data' | 'accept' | 
 async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
   const sockets = new Set<TLSSocket>();
   let receivedMessage = '';
+  let protocolState = 'greeting';
   const server = createServer({cert: certificate, key: privateKey}, (socket) => {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
@@ -45,6 +46,7 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
         if (inData) {
           if (line === '.') {
             inData = false;
+            protocolState = 'terminator-received';
             if (scenario === 'disconnect-after-data') socket.destroy();
             else if (scenario === 'accept') socket.write('250 2.0.0 queued\\r\\n');
           } else {
@@ -54,16 +56,21 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
         }
 
         if (line.startsWith('EHLO ')) {
+          protocolState = 'ehlo';
           socket.write('250-smtp.fokusmail.test\\r\\n250 AUTH PLAIN\\r\\n');
         } else if (line.startsWith('AUTH PLAIN ')) {
+          protocolState = 'auth';
           socket.write('235 2.7.0 authenticated\\r\\n');
         } else if (line.startsWith('MAIL FROM:')) {
+          protocolState = 'mail-from';
           socket.write('250 2.1.0 sender ok\\r\\n');
         } else if (line.startsWith('RCPT TO:')) {
+          protocolState = 'rcpt';
           socket.write('250 2.1.5 recipient ok\\r\\n');
         } else if (line === 'DATA') {
           if (scenario === 'disconnect-before-data') socket.destroy();
           else {
+            protocolState = 'data-body';
             inData = true;
             socket.write('354 end with dot\\r\\n');
           }
@@ -98,7 +105,7 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
       tlsCa: certificate,
       timeoutMs,
     });
-    return {result, receivedMessage};
+    return {result, receivedMessage, protocolState};
   } finally {
     for (const socket of sockets) socket.destroy();
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -117,20 +124,20 @@ describe('SMTP TLS transport integration', () => {
   });
 
   it('returns DELIVERY_UNKNOWN when the server disconnects after the DATA terminator', async () => {
-    const {result} = await runSmtpScenario('disconnect-after-data');
-    expect(result.ok).toBe(false);
-    expect(result.code).toBe('DELIVERY_UNKNOWN');
+    const {result, protocolState, receivedMessage} = await runSmtpScenario('disconnect-after-data');
+    expect(result.ok, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toBe(false);
+    expect(result.code, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toBe('DELIVERY_UNKNOWN');
   });
 
   it('returns success only after the final SMTP 250 response', async () => {
-    const {result, receivedMessage} = await runSmtpScenario('accept');
-    expect(result).toMatchObject({ok: true, code: 'OK'});
+    const {result, receivedMessage, protocolState} = await runSmtpScenario('accept');
+    expect(result, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toMatchObject({ok: true, code: 'OK'});
     expect(receivedMessage).toContain('Subject: SMTP integration test');
   });
 
   it('returns DELIVERY_UNKNOWN when the final response times out after DATA', async () => {
-    const {result} = await runSmtpScenario('hold-after-data', 100);
-    expect(result.ok).toBe(false);
-    expect(result.code).toBe('DELIVERY_UNKNOWN');
+    const {result, protocolState, receivedMessage} = await runSmtpScenario('hold-after-data', 100);
+    expect(result.ok, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toBe(false);
+    expect(result.code, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toBe('DELIVERY_UNKNOWN');
   });
 });

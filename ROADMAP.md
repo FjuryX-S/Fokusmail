@@ -23,12 +23,12 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 - [x] Vorhandene Architektur-, API-, Sicherheits- und Modul-Dokumentation erfassen.
 - [x] Vorhandene Testbasis identifizieren (32 Vitest-Testdateien).
 - [x] **P0 (CI-Testbaseline)** Typprüfung und vollständige Unit-Tests/Coverage auf GitHub-hosted Runner nachweisen: Run `52390027747`, Commit `f71e62d`; 32 Testdateien, 908 Tests bestanden.
-- [ ] **P0 (Build)** `bun run build` auf dem GitHub-hosted Runner erfolgreich ausführen und Ergebnis mit Commit-SHA dokumentieren (Schritt im Workflow ab Commit `b53168b` ergänzt).
+- [x] **P0 (Build)** `bun run build` auf dem GitHub-hosted Runner erfolgreich ausführen: Run `52390991695`, Commit `b53168b`.
 - [ ] **P0** Versions-/Build-Metadaten bereinigen: `package.json` heißt aktuell `react-example` und hat Version `0.0.0`; eine eindeutige Produktversionierungsquelle festlegen.
 - [ ] **P1** Dokumentierte Funktionen gegen den tatsächlichen Code und einen manuellen Plattform-Test abgleichen.
 - [ ] **P1** Ein kleines Release-Checkprotokoll mit Build-SHA, Artefakten und Testergebnis etablieren.
 
-**Zwischenstand 28.12.2026:** Der GitHub-hosted CI-Lauf für den Arbeitsbranch ist erfolgreich: [Run 52390027747](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390027747), Commit `f71e62d`; Typprüfung und 908/908 Unit-Tests bestanden. Coverage: 91,65 % Statements, 85,65 % Branches, 91,75 % Functions, 93,27 % Lines. Der Workflow führt seit Commit `b53168b` zusätzlich `bun run build` aus; dessen Ergebnis steht noch aus. Details: [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md).
+**Zwischenstand 28.12.2026:** Die GitHub-hosted CI-/Build-Baseline für den Arbeitsbranch ist grün: [Run 52390991695](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390991695), Commit `b53168b`; Typprüfung, 908/908 Unit-Tests/Coverage und `bun run build` erfolgreich. Coverage aus dem Testlauf `52390027747`: 91,65 % Statements, 85,65 % Branches, 91,75 % Functions, 93,27 % Lines. Die vollständige Phase 0 bleibt nur für Produktversionierung und manuellen Plattformabgleich offen. Details: [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md).
 
 **Abnahmekriterien:** Ein frischer Checkout lässt sich nach dokumentierter Anleitung bauen; Version und Commit sind in jedem Release eindeutig nachvollziehbar.
 
@@ -107,7 +107,7 @@ Erst nach Stabilisierung der vorigen Phasen priorisieren:
 - [x] CI-Installationsschritt auf gepinnte Bun-Version und strikt eingefrorenes Lockfile umgestellt.
 - [x] Android-Native-Plugin und Plattform-Sicherheitskonfiguration im Quelltext lokalisiert und statisch geprüft.
 - [x] GitHub-hosted Typprüfung und Unit-Test-/Coverage-Baseline erfolgreich (Run `52390027747`; 908/908 Tests).
-- [ ] **Build-Abnahme offen:** `bun run build` wurde im Folgecommit `b53168b` zum GitHub-hosted Workflow hinzugefügt; Ergebnis abwarten.
+- [x] GitHub-hosted Produktionsbuild erfolgreich (Run `52390991695`, Commit `b53168b`).
 - [ ] Produktmetadaten und Versionierung bereinigen.
 
-Die detaillierte Abnahmeentscheidung und offenen P0/P1-Punkte stehen in [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md). Die Testbaseline ist grün; Phase 0 wird erst nach erfolgreichem Produktionsbuild vollständig technisch abgenommen. Produktmetadaten und manuelle Plattformabgleiche bleiben als separate Phase-0-Aufgaben offen.
+Die detaillierte Abnahmeentscheidung und offenen P0/P1-Punkte stehen in [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md). Die CI-/Build-Baseline ist erfolgreich abgenommen. Produktmetadaten (`react-example`, `0.0.0`) und der manuelle Plattformabgleich bleiben als Phase-0-Aufgaben offen; sie werden nicht ohne fachliche Entscheidung bzw. reale Geräte-/Plattformprüfung als erledigt markiert.

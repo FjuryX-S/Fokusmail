@@ -184,7 +184,7 @@ function isSameOrigin(req: Request): boolean {
 
 interface ImapCheckOutcome {
   ok: boolean;
-  code: 'OK' | 'AUTH_FAILED' | 'CONNECT_FAILED';
+  code: 'OK' | 'AUTH_FAILED' | 'CONNECT_FAILED' | 'DELIVERY_UNKNOWN';
   message: string;
   inboxTotal?: number;
   inboxUnseen?: number;
@@ -1903,6 +1903,10 @@ async function sendSmtpOverTls(params: {
     };
 
     const handleTlsError = (err: NodeJS.ErrnoException) => {
+      if (stage === 'data_body') {
+        finish({ok: false, code: 'DELIVERY_UNKNOWN', message: 'Zustellung unklar: Die Verbindung brach nach Übermittlung der Nachricht ab. Bitte prüfe den Empfänger, bevor du erneut sendest.'});
+        return;
+      }
       if (
         err.code === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
         err.code === 'CERT_HAS_EXPIRED' ||
@@ -2059,13 +2063,17 @@ async function sendSmtpOverTls(params: {
 
       sock.on('end', () => {
         if (!settled) {
-          finish({ok: false, code: 'CONNECT_FAILED', message: 'Der SMTP-Server hat die Verbindung unerwartet beendet.'});
+          finish(stage === 'data_body'
+            ? {ok: false, code: 'DELIVERY_UNKNOWN', message: 'Zustellung unklar: Der SMTP-Server hat nach Übermittlung der Nachricht die Verbindung beendet. Bitte prüfe den Empfänger, bevor du erneut sendest.'}
+            : {ok: false, code: 'CONNECT_FAILED', message: 'Der SMTP-Server hat die Verbindung unerwartet beendet.'});
         }
       });
     };
 
     const timer = setTimeout(() => {
-      finish({ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim E-Mail-Versand.'});
+      finish(stage === 'data_body'
+        ? {ok: false, code: 'DELIVERY_UNKNOWN', message: 'Zustellung unklar: Zeitüberschreitung nach Übermittlung der Nachricht. Bitte prüfe den Empfänger, bevor du erneut sendest.'}
+        : {ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim E-Mail-Versand.'});
     }, 45_000);
 
     if (params.port === 465) {

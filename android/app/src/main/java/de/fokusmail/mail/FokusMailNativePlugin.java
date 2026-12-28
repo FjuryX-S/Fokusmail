@@ -913,7 +913,7 @@ public class FokusMailNativePlugin extends Plugin {
 
                 String uidValidity = null;
                 for (String line : exRes.untaggedLines) {
-                    Matcher vm = Pattern.compile("\\\\[UIDVALIDITY\\\\s+(\\\\d+)\\\\]", Pattern.CASE_INSENSITIVE).matcher(line);
+                    Matcher vm = Pattern.compile("\\[UIDVALIDITY\\s+(\\d+)\\]", Pattern.CASE_INSENSITIVE).matcher(line);
                     if (vm.find()) uidValidity = vm.group(1);
                 }
                 JSArray states = new JSArray();

@@ -27,3 +27,24 @@
 ## Einordnung
 
 Dies sind statische Review-Beobachtungen, keine bestätigten Exploits. Insbesondere belegen Unit-Tests von Sanitizern nicht, dass die vollständigen TLS-/IMAP-/SMTP-Dialoge gegen reale Mailserver robust sind. Vor einer Sicherheitsfreigabe sind dynamische Integrationstests, ein Review der Android-Implementierung und eine Prüfung der HTML-Mail-Sanitization erforderlich.
+
+
+## Android-Native-Transport – ergänzende statische Prüfung
+
+Der tatsächliche Plugin-Pfad lautet `android/app/src/main/java/de/fokusmail/mail/FokusMailNativePlugin.java`. Die zunächst verwendete Pfadannahme war falsch; die native Implementierung wurde inzwischen gefunden und stichprobenartig auf Transport-/Credential-Flows geprüft.
+
+Positiv beobachtet:
+- IMAP-Login validiert Host, Port 993 und Credentials, löst DNS auf und baut eine TLS-Verbindung zur geprüften IP auf.
+- Socket-Verbindungen setzen Connect- und Read-Timeouts.
+- TLS beschränkt die aktivierten Protokolle auf TLS 1.2/1.3, setzt SNI und aktiviert Endpoint-Identification; für ältere Android-Versionen wird eine Hostname-Verifikation nach dem Handshake durchgeführt.
+- DNS-Antworten werden vollständig auf private/reservierte Ziele geprüft, bevor die erste Adresse verwendet wird.
+- Hintergrundkonten werden vor dem Ablegen in privaten Preferences mit einer Keystore-basierten Verschlüsselung verpackt; bei Verschlüsselungsfehler wird die Konfiguration abgebrochen.
+
+Noch offen:
+- Die Datei enthält eine umfangreiche eigenständige IMAP-/SMTP-Implementierung. Die Prüfung war statisch und nicht vollständig zeilenweise; Parser-Parität mit TypeScript ist nicht belegt.
+- Es fehlen dynamische Tests für Android-Versionen, TLS-Handshake-/Hostname-Fehler, IPv4/IPv6-Mischantworten, Socket-Abbrüche, Auth-Fehler und Hintergrund-Sync unter Doze/Neustart.
+- Die Android-Prüfung sollte nicht als unabhängiger Penetrationstest oder Sicherheitsfreigabe verstanden werden.
+
+## Android-Plattformhärtung (Konfigurationsbefund)
+
+`AndroidManifest.xml` deaktiviert App-Backup und Cleartext-Traffic; die eingebundene Network-Security-Config vertraut ausschließlich System-CAs. `capacitor.config.json` setzt HTTPS als Android-Scheme und deaktiviert Mixed Content/Cleartext. Das reduziert Fehlkonfigurationen, ersetzt aber keine Prüfung der tatsächlich gebauten APK und ihrer WebView-/Plugin-Angriffsfläche.

@@ -36,8 +36,8 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 
 ## Phase 1 – Datenintegrität und Mail-Kern
 
-- [ ] **P0** IMAP-Sync mit mehreren Konten und Ordnern testen: Erst-Sync, inkrementeller Sync, UIDVALIDITY-Wechsel, Lücken, MOVE/COPY-Fallback, Offline-Wiederanlauf und parallele Änderungen auf dem Server.
-- [ ] **P0** SMTP-Versand absichern: Authentifizierungsfehler, Verbindungsabbruch nach DATA, große Anhänge, BCC, Reply-/References-Header, Duplikatvermeidung und Fehlerzustände im Ausgangskorb testen.
+- [ ] **P0** IMAP-Sync mit mehreren Konten und Ordnern testen: Erst-Sync, inkrementeller Sync, UIDVALIDITY-Wechsel, Lücken, MOVE/COPY-Fallback, Offline-Wiederanlauf und parallele Änderungen auf dem Server. Transport-Testharness: [Issue #11](https://github.com/FjuryX-S/Fokusmail/issues/11).
+- [ ] **P0** SMTP-Versand absichern: Authentifizierungsfehler, Verbindungsabbruch nach DATA, große Anhänge, BCC, Reply-/References-Header, Duplikatvermeidung und Fehlerzustände im Ausgangskorb testen. Transport-Testharness: [Issue #11](https://github.com/FjuryX-S/Fokusmail/issues/11).
 - [ ] **P0** Datenverlust-Szenarien prüfen: Löschen/Expunge, Archivieren, Verschieben, Entwürfe und Wiederherstellung aus Backup.
 - [ ] **P1** Provider-Kompatibilität mit realen Testkonten (z. B. Gmail, Outlook, GMX/Web.de und einem unabhängigen IMAP-Anbieter) dokumentieren.
 - [ ] **P1** MIME-/Zeichensatz-/RFC-Fälle ergänzen: Multipart/Alternative, verschachtelte Multipart-Strukturen, RFC 2047, Quoted-Printable, Base64, Inline-Bilder und fehlerhafte Serverantworten.
@@ -88,10 +88,10 @@ Erst nach Stabilisierung der vorigen Phasen priorisieren:
 
 ## Aktuelle Reihenfolge
 
-1. **P0 – Sync-/Send-/Delete-Datenintegrität mit Fehlerfällen testen.**
-3. **P0 – Sicherheitsbehauptungen praktisch verifizieren.**
-4. **P1 – Android- und Desktop-Release-Smoke-Tests dokumentieren.**
-5. **P1 – Protokoll-Duplikation und CI-Reproduzierbarkeit verbessern.**
+1. **P0 – IMAP-/SMTP-Testharness und Datenintegrität umsetzen.** [Issue #11](https://github.com/FjuryX-S/Fokusmail/issues/11)
+2. **P0 – Sicherheitsbehauptungen praktisch verifizieren.**
+3. **P1 – Android- und Desktop-Release-Smoke-Tests dokumentieren.**
+4. **P1 – Protokoll-Duplikation und CI-Reproduzierbarkeit verbessern.**
 
 ## Arbeitsregeln
 

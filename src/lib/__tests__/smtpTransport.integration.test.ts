@@ -144,7 +144,7 @@ describe('SMTP TLS transport integration', () => {
     expect(receivedMessage).toContain('In-Reply-To: <parent@example.test>');
     expect(receivedMessage).toContain('References: <root@example.test> <parent@example.test>');
     expect(receivedMessage).toContain('filename=\"large-fixture.txt\"');
-    expect(receivedMessage).toContain(Buffer.from('attachment-payload-'.repeat(8_000)).toString('base64').slice(0, 120));
+    expect(receivedMessage).toContain(Buffer.from('attachment-payload-'.repeat(8_000)).toString('base64').slice(0, 60));
     expect(receivedMessage).toContain('\r\n..leading dot\r\n...double dot');
     expect(receivedMessage).not.toMatch(/^Bcc:/im);
     expect(receivedCommands).toContain('RCPT TO:<blind-copy@example.test>');

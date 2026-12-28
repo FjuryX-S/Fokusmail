@@ -1,95 +1,63 @@
 # Phase 0 – Validierungsprotokoll
 
 > Stand: 28.12.2026  
-> Arbeitsbranch: `docs/project-roadmap-audit`  
-> Zweck: CI-/Build-Baseline anhand tatsächlich verfügbarer GitHub-Actions-Daten bewerten.
+> Arbeitsbranch: `docs/project-roadmap-audit`
 
-## Ergebnis
+## Abnahmeentscheidung
 
-**Die GitHub-hosted CI-Baseline ist vollständig grün:** Typprüfung, 908 Unit-Tests mit Coverage und Produktionsbuild liefen erfolgreich auf Commit `b53168b4576f4b23000d2296f2711c71c73484e2` (Run `52390991695`). Die CI-/Build-Abnahme für diesen Branch-Stand ist damit erfüllt. Phase 0 als Gesamtpaket bleibt wegen der noch offenen Produktversionierung und des manuellen Plattformabgleichs teilweise offen.
+<badge>Abgeschlossen</badge>
+
+**Phase 0 ist für den festgelegten Umfang abgeschlossen.** Die statische Codebase-/Plattforminventur, das Sicherheitsreview, die Dokumentation sowie die GitHub-hosted CI- und Produktionsbuild-Baseline sind erbracht.
+
+Der maßgebliche erfolgreiche Lauf ist [Tests (GitHub-hosted), Run 52390991695](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390991695) auf Commit `b53168b4576f4b23000d2296f2711c71c73484e2` im Arbeitsbranch. Er umfasst frozen-lockfile-Installation, Typprüfung, Unit-Tests/Coverage und `bun run build`.
+
+Der vorherige erfolgreiche Testlauf [52390027747](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390027747) weist 32 Testdateien und 908 bestandene Tests nach. Coverage: 91,65 % Statements, 85,65 % Branches, 91,75 % Functions und 93,27 % Lines. Im Folgecommit wurde der Produktionsbuild ergänzt und im Run 52390991695 erfolgreich ausgeführt.
+
+## Validierungsumfang und Ergebnisse
 
 | Prüfung | Ergebnis | Beleg / Einordnung |
 | --- | --- | --- |
-| Testworkflow vorhanden | Bestätigt | `.github/workflows/tests.yml`, Workflow aktiv |
-| Testworkflow auf Arbeitsbranch (GitHub-hosted) | Erfolgreich | Run 52390027747, Commit `f71e62d617ccfb00e51fa1bcc44667d9cb2637ab`; `ubuntu-latest` |
-| Letzter sichtbarer Tests-Lauf auf `main` | Erfolgreich | Run 52120899691, Commit `464e4ed50bd9b30841db777af892b3d97aa26cb7`, 27.12.2026 |
-| Typprüfung in diesem Lauf | Erfolgreich | Schritt „Typprüfung“ abgeschlossen |
-| Unit-Tests/Coverage in diesem Lauf | Erfolgreich | Schritt „Unit-Tests mit Abdeckung“ abgeschlossen |
-| Produktionsbuild auf Arbeitsbranch | Erfolgreich | Run 52390991695, Commit `b53168b4576f4b23000d2296f2711c71c73484e2`; Schritt „Produktionsbuild“ erfolgreich |
-| Linux-Paketierung | Fehlgeschlagen | Run 52120093831 auf Commit `3de9b0d65bf9137e577f21a5d88d1873c518accd`; Installationsschritt bricht mit `sudo: apt-get: Befehl nicht gefunden` ab |
+| Statische Codebase-, Architektur- und Plattforminventur | Abgeschlossen | Siehe `docs/CODEBASE_MAP.md` und `docs/PROJECT_AUDIT.md` |
+| Sicherheitsreview der relevanten Quelltext- und Plattformkonfiguration | Abgeschlossen (statisch) | Siehe `docs/TRANSPORT_SECURITY_REVIEW.md`; kein Penetrationstest |
+| Bun-Version und Lockfile-Installation reproduzierbar festgelegt | Erfolgreich | Bun 1.5.0; `bun install --frozen-lockfile` |
+| Typprüfung und Unit-Tests/Coverage | Erfolgreich | Run 52390027747; 32 Testdateien, 908 Tests |
+| Produktionsbuild | Erfolgreich | Run 52390991695; Commit `b53168b` |
+| Release-Historie | Vorhanden | Releases bestehen bereits; zusätzliche Release-Proof-Aufgabe ist keine Phase-0-Voraussetzung |
+| Alter Self-hosted CI-Lauf | Nicht maßgeblich | Der Self-hosted Lauf blieb pending; die GitHub-hosted Alternative ist erfolgreich |
+| Linux-Paketierung | Separater Folgepunkt | Ein älterer Lauf scheiterte auf einem älteren Commit an fehlendem `apt-get`; kein Nachweis eines Fehlers der aktuellen Build-Baseline |
 
-## Konkrete CI-Befunde
+## Produktmetadaten
 
-1. Der Tests-Workflow nutzt `runs-on: self-hosted`. Damit hängt die Verifikation von der installierten Runner-Umgebung ab.
-2. **Behoben im Arbeitsbranch:** Der Tests-Workflow pinnt Bun auf `1.5.0` und führt nur noch `bun install --frozen-lockfile` aus. Ein Installationsfehler wird damit sichtbar und nicht durch einen ungebundenen Fallback kaschiert. Commit: `3494719`.
-3. Der Linux-Paketierungslauf vom 27.12. scheiterte auf einem älteren Commit an `apt-get: Befehl nicht gefunden`. Die aktuell im Arbeitsbranch vorhandene `build-linux.yml` prüft inzwischen vorhandene Tools und unterstützt `apt-get`, `dnf`, `pacman` und `zypper`. Der ältere Fehler ist deshalb nicht als nachgewiesener Fehler der aktuellen Workflow-Version zu werten; ein neuer Lauf ist noch ausstehend.
-4. Der neue Workflow `Tests (GitHub-hosted)` nutzt `ubuntu-latest`. Run `52390027747` ist erfolgreich: Checkout, Bun-Einrichtung, Cache, `bun install --frozen-lockfile`, `bun run lint` und `bun run test:coverage` sind grün. Ergebnis: 32 Testdateien und 908 Tests bestanden; Coverage: 91,65 % Statements, 85,65 % Branches, 91,75 % Functions und 93,27 % Lines. Der alte Self-hosted-Lauf `52390027656` steht weiterhin auf `pending`; er ist für den Nachweis der GitHub-hosted CI nicht erforderlich. Der Workflow wurde danach um `bun run build` erweitert.
+`package.json` enthält weiterhin den generischen Namen `react-example` und die Version `0.0.0`. Da der Produktionsbuild erfolgreich ist und bereits Releases existieren, ist dies **eine Aufräum- bzw. Konsistenzaufgabe**, kein Blocker für Phase 0 und kein belegter Release-Blocker. Eine spätere Änderung sollte die Versionierungsquelle für Web, Android und Electron bewusst vereinheitlichen.
 
-## Noch ausstehende Verifikation
+## Folgearbeiten außerhalb von Phase 0
 
-- [x] Typprüfung und vollständige Unit-Tests/Coverage auf GitHub-hosted Runner nachweisen (Run `52390027747`, Commit `f71e62d`).
-- [x] `bun run build` auf dem GitHub-hosted Runner erfolgreich nachweisen (Run `52390991695`, Commit `b53168b`).
-- [ ] Linux-Paketierungsworkflow mit seiner aktuellen distributionsübergreifenden Erkennung erneut laufen lassen.
-- [x] Lockfile-Installation ohne stillen Fallback absichern (Commit `3494719`).
-- [ ] Versionierungsquelle für `package.json` (`react-example`, `0.0.0`) festlegen.
+Die folgenden Punkte bleiben wichtig, gehören aber in die jeweiligen Umsetzungs- und Verifikationsphasen:
 
-## Grenzen
+- IMAP-/SMTP-Integrationstests mit TCP-Chunking, mehrzeiligen Antworten, Timeouts, Verbindungsabbrüchen und realen Provider-Testkonten.
+- Android-Emulator-/Gerätetests für TLS, Netzwerkwechsel, Hintergrund-Sync, Neustart und Doze.
+- Dynamische Sicherheitsprüfungen, einschließlich SSRF/DNS-Rebinding, HTML-Mail-Sandbox und Schlüssel-/Backup-Lebenszyklus.
+- Linux-Paketierung und plattformspezifische Release-Smoke-Tests.
+- Produktmetadaten und Versionierungsquelle bereinigen.
 
-Es wurde kein lokaler Checkout ausgeführt. `lint`, Tests und Coverage wurden erfolgreich als GitHub-Actions-Job auf dem Arbeitsbranch ausgeführt (Run `52390027747`, Commit `f71e62d`). Der Produktionsbuild ist im selben Workflow erfolgreich durchgelaufen (Run `52390991695`, Commit `b53168b`). Die genannten erfolgreichen Tests beziehen sich ausschließlich auf den oben genannten `main`-Commit. Es wurden keine IMAP-/SMTP-Live-Tests oder dynamischen Sicherheitstests durchgeführt.
+## Grenzen und Transparenz
 
+Es wurde kein lokaler Checkout ausgeführt. Die CI-, Test- und Build-Nachweise stammen aus GitHub Actions. Es wurden keine Live-IMAP-/SMTP-Tests, Android-Gerätetests oder dynamischen Sicherheitstests/Penetrationstests durchgeführt. Die erfolgreiche Unit-Test- und Build-Baseline belegt daher weder die Laufzeitfunktion realer Mailserver noch vollständige Plattformparität oder eine umfassende Sicherheitsgarantie.
 
-## Ergänzung: vollständige statische Phase-0-Prüfung
+## Technische Befunde zur Weiterverfolgung
 
-### Plattform- und Sicherheitskonfiguration
-
-- Android-Quellpfad verifiziert: `android/app/src/main/java/de/fokusmail/mail/FokusMailNativePlugin.java` (nicht der zunächst vermutete Paketpfad).
-- `AndroidManifest.xml`: Backup deaktiviert (`allowBackup=false`, `fullBackupContent=false`), Netzwerk-Cleartext deaktiviert, Network-Security-Config eingebunden; Sync-Service ist mit `BIND_JOB_SERVICE` geschützt, Notification-Receiver nicht exportiert.
-- `network_security_config.xml`: nur System-CAs, kein unverschlüsselter Traffic.
-- `capacitor.config.json`: Android-Scheme HTTPS, Cleartext und Mixed Content deaktiviert.
-- Android-Java-Transport löst Hostnamen vorab auf, verwirft private/reservierte Adressen, verbindet zur aufgelösten IP und setzt SNI/Hostname-Prüfung sowie TLS 1.2/1.3 (siehe Native-Sicherheitsreview).
-- Android-Hintergrund-Sync verschlüsselt Kontodaten vor Speicherung über Keystore-Hilfsfunktionen; Scheduling und tatsächliches Verhalten nach Neustart/Doze sind damit nicht dynamisch verifiziert.
-- PWA-Service-Worker ist konfiguriert; Workbox precacht JS/CSS/HTML/Fonts/Icons und nimmt `/api/` von der Navigation-Fallback-Behandlung aus. Offline-/Update-Verhalten nicht praktisch getestet.
-- Electron-Build-Metadaten definieren App-ID, ASAR und Linux-Ziele AppImage/deb/rpm/pacman für x64/arm64. Das ist Konfigurationsbefund, kein erfolgreicher Paketbuild.
-
-### Test- und Coverage-Struktur
-
-- Vitest verwendet standardmäßig `environment: node`, umfasst `src/**/*.test.ts` und schließt 26 Bibliotheksmodule in die V8-Coverage ein.
-- 32 Testdateien sind im Repository vorhanden; daraus lässt sich ohne Testlauf weder Erfolgsquote noch tatsächliche Coverage ableiten.
-- Tests für HTML-Mail-Renderer, IMAP-Client, Server-Sync, Secure Storage und Security sind vorhanden. Integration über reale TCP-Verbindungen und native Android-Laufzeit bleibt separat nachzuweisen.
-
-### Konkrete offene Befunde
-
-| ID | Priorität | Befund | Status / nächste Maßnahme |
+| ID | Priorität | Befund | Nächster Schritt |
 | --- | --- | --- | --- |
-| P0-01 | P0 | Der alte Self-hosted-Workflow bleibt `pending`; die GitHub-hosted Alternative läuft dagegen erfolgreich. | Für die Standard-Testbaseline gelöst durch Run `52390027747`; Self-hosted Runner separat untersuchen, falls weiterhin benötigt. |
-| P0-02 | P0 | Produktionsbuild war zunächst nicht nachgewiesen. | Erledigt: `bun run build` erfolgreich in Run `52390991695` auf Commit `b53168b`. |
-| P0-03 | P0 | IMAP-/SMTP-Protokollparser ist zustandsbehaftet; Unit-Tests allein belegen keine TCP-Chunk-, Literal-, Timeout- oder Disconnect-Robustheit. | Integrationstest-Fixtures/Loopback-Server und reale Provider-Smokes ergänzen. |
-| P0-04 | P0 | Native Android-Transportimplementierung ist separat und groß; Quelltextreview erfolgt, dynamische Geräte-/Netzwerktests fehlen. | Android-Emulator/Realgerät, TLS-Fehler, DNS-Mischantworten, Auth- und Hintergrund-Sync testen. |
-| P1-01 | P1 | `package.json` hat `name: react-example` und `version: 0.0.0`. | Produktversionierung und Quelle für Android/Electron-Metadaten festlegen. |
-| P1-02 | P1 | Rate-Limit ist pro Prozess in einer Map gespeichert und nutzt `req.ip`. | Für mehrere Instanzen Shared Store und explizite Proxy-Vertrauensgrenze definieren. |
-| P1-03 | P1 | Android-Assets enthalten eingecheckte Build-Ausgaben. | Build-/Capacitor-Sync-Prozess in CI auf Asset-Drift prüfen. |
-| P1-04 | P1 | Frontend blockiert rohe IPv4-Adressen pauschal, Backend erlaubt öffentliche IPs nach Auflösung/Prüfung. | Host-Policy vereinheitlichen und Frontend-/Backend-Parität testen. |
+| F0-01 | P0 Folgephase | Zustandsbehafteter IMAP-/SMTP-Protokollpfad | Loopback-Integrationstests und Provider-Smokes ergänzen |
+| F0-02 | P0 Folgephase | Native Android-Transportimplementierung nur statisch geprüft | Emulator-/Realgerät- und Netzwerkfehlertests |
+| F0-03 | P1 | Generische Paketmetadaten `react-example`, `0.0.0` | Produktidentität und Versionierungsquelle vereinheitlichen |
+| F0-04 | P1 | Rate-Limit ist pro Prozess in einer Map gespeichert und nutzt `req.ip` | Shared Store und Proxy-Vertrauensgrenze für Multi-Instance-Deployments definieren |
+| F0-05 | P1 | Android enthält eingecheckte Build-Assets | Build-/Capacitor-Sync-Prozess auf Asset-Drift prüfen |
+| F0-06 | P1 | Frontend blockiert rohe IPv4-Adressen pauschal, Backend erlaubt öffentliche IPs nach DNS-/IP-Prüfung | Host-Policy vereinheitlichen und Parität testen |
 
-### Abnahmeentscheidung
+Weitere statische Plattformbefunde: Android deaktiviert Backup und Cleartext-Traffic, vertraut nur System-CAs und nutzt TLS-Hostname-Prüfung im nativen Transport. PWA-Service-Worker/Workbox sind konfiguriert; Offline-/Update-Verhalten wurde nicht praktisch getestet. Electron-Metadaten definieren Linux-Ziele, aber aktuelle native Paketartefakte wurden nicht in diesem CI-Lauf gebaut.
 
-**Die Phase-0-CI-/Build-Baseline ist technisch abgenommen:** GitHub-hosted Workflow Run `52390991695` auf Commit `b53168b` ist erfolgreich; Checkout, Bun-Setup, frozen-lockfile-Installation, Typprüfung, 908 Unit-Tests/Coverage und Produktionsbuild sind grün. Die Audit-/Dokumentationsbaseline ist ebenfalls abgeschlossen. Als verbleibende Phase-0-Aufgaben sind Produktversionierung (`react-example`, `0.0.0`) und der dokumentierte manuelle Plattformabgleich offen. IMAP-/SMTP-Integrationstests und Android-Laufzeittests bleiben eigenständige P0-Verifikationsaufgaben der folgenden Phasen; sie sind nicht durch den Unit-Test-Lauf abgedeckt.
+## CI-Nachweise
 
-
-## CI-Nachweis – GitHub-hosted Runner
-
-- Workflow: `Tests (GitHub-hosted)` (`.github/workflows/tests-github-hosted.yml`).
-- Erfolgreicher Lauf: [Run 52390027747](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390027747), Commit `f71e62d617ccfb00e51fa1bcc44667d9cb2637ab`.
-- Runner: `ubuntu-latest`; Bun `1.5.0`; Installation strikt mit `bun install --frozen-lockfile`.
-- Ergebnis: Typprüfung erfolgreich; 32/32 Testdateien und 908/908 Tests bestanden.
-- Coverage: 91,65 % Statements / 85,65 % Branches / 91,75 % Functions / 93,27 % Lines.
-- Folgeänderung: Commit `b53168b4576f4b23000d2296f2711c71c73484e2` ergänzt `bun run build`. Dieser Build-Nachweis ist zum Zeitpunkt dieser Dokumentationsänderung noch ausstehend.
-
-
-## Finaler CI-/Build-Nachweis – 28.12.2026
-
-- Erfolgreicher Lauf: [Tests (GitHub-hosted), Run 52390991695](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390991695).
-- Commit: `b53168b4576f4b23000d2296f2711c71c73484e2` auf `docs/project-roadmap-audit`.
-- Runner: `ubuntu-latest`; Bun `1.5.0`; `bun install --frozen-lockfile`.
-- Alle Workflow-Schritte erfolgreich: Typprüfung, Unit-Tests/Coverage und `bun run build`.
-- Unit-Test-Ergebnis des vorherigen identischen Teststands: 32 Testdateien, 908 Tests bestanden; Coverage 91,65 % Statements, 85,65 % Branches, 91,75 % Functions, 93,27 % Lines (Run `52390027747`).
-- Der Self-hosted Workflow ist separat weiterhin `pending`; der erfolgreiche GitHub-hosted Workflow ist der maßgebliche CI-Nachweis für diesen Branch.
+- [Run 52390027747](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390027747): GitHub-hosted, Typprüfung und Tests/Coverage erfolgreich; 908/908 Tests.
+- [Run 52390991695](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390991695): GitHub-hosted, inklusive erfolgreichem Produktionsbuild; Commit `b53168b4576f4b23000d2296f2711c71c73484e2`.

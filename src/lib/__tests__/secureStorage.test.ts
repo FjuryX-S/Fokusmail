@@ -239,7 +239,12 @@ describe('secureStorage', () => {
 
   it('exports and imports encrypted backup envelopes (including legacy fokuspost-backup)', async () => {
     const mod = await loadFreshModule();
-    const payload = {accounts: [{email: 'test@example.de'}], rules: []};
+    const payload = {
+      accounts: [{email: 'test@example.de'}],
+      rules: [],
+      outbox: [{id: 'outbox-1', status: 'uncertain', attempts: 1}],
+      htmlBodies: [{id: 'imap-acc1-INBOX-42', html: '<p>gesicherter Inhalt</p>'}],
+    };
     const envelope = await mod.exportEncryptedBackup(payload, 'StarkesPasswort1!');
 
     expect(envelope.format).toBe('fokusmail-backup');

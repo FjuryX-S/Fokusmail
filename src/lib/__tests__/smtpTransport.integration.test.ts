@@ -125,17 +125,17 @@ async function runStartTlsRefusal() {
   let receivedCommands = '';
   const server = createNetServer((socket) => {
     socket.setEncoding('utf8');
-    socket.write('220 smtp.fokusmail.test ESMTP test\\r\\n');
+    socket.write('220 smtp.fokusmail.test ESMTP test\r\n');
     let buffer = '';
     socket.on('data', (chunk) => {
       receivedCommands += chunk;
       buffer += chunk;
       let end: number;
-      while ((end = buffer.indexOf('\\r\\n')) !== -1) {
+      while ((end = buffer.indexOf('\r\n')) !== -1) {
         const line = buffer.slice(0, end);
         buffer = buffer.slice(end + 2);
-        if (line.startsWith('EHLO ')) socket.write('250-smtp.fokusmail.test\\r\\n250 AUTH PLAIN\\r\\n');
-        else if (line === 'STARTTLS') socket.write('454 4.7.0 TLS temporarily unavailable\\r\\n');
+        if (line.startsWith('EHLO ')) socket.write('250-smtp.fokusmail.test\r\n250 AUTH PLAIN\r\n');
+        else if (line === 'STARTTLS') socket.write('454 4.7.0 TLS temporarily unavailable\r\n');
       }
     });
   });
@@ -188,7 +188,7 @@ describe('SMTP TLS transport integration', () => {
     expect(result.ok).toBe(false);
     expect(result.code).toBe('AUTH_FAILED');
     expect(receivedCommands).not.toContain('MAIL FROM:');
-    expect(receivedCommands).not.toContain('DATA\\r\\n');
+    expect(receivedCommands).not.toContain('DATA\r\n');
   });
 
   it('stops before DATA when the SMTP server rejects a recipient', async () => {
@@ -196,7 +196,7 @@ describe('SMTP TLS transport integration', () => {
     expect(result.ok).toBe(false);
     expect(result.code).toBe('CONNECT_FAILED');
     expect(receivedCommands).toContain('RCPT TO:<recipient@example.test>');
-    expect(receivedCommands).not.toContain('DATA\\r\\n');
+    expect(receivedCommands).not.toContain('DATA\r\n');
   });
 
   it('returns CONNECT_FAILED when the server disconnects before DATA is accepted', async () => {

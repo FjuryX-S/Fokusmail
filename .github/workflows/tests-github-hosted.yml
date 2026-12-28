@@ -51,3 +51,6 @@ jobs:
 
       - name: Unit-Tests mit Abdeckung
         run: bun run test:coverage
+
+      - name: Produktionsbuild
+        run: bun run build

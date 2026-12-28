@@ -240,6 +240,7 @@ interface ImapFetchOutcome {
   code: 'OK' | 'AUTH_FAILED' | 'CONNECT_FAILED';
   message: string;
   inboxTotal?: number;
+  uidValidity?: string;
   totalUids?: number;
   hasMore?: boolean;
   nextOffset?: number;
@@ -437,6 +438,7 @@ export async function fetchImapOverTls(
     let rawBuf = Buffer.alloc(0);
     let stage: 'greeting' | 'login' | 'select' | 'search' | 'fetching' | 'done' = 'greeting';
     let inboxTotal: number | undefined;
+    let uidValidity: string | undefined;
     const allUids: string[] = [];
     let totalUids = 0;
     let candidateCount = 0;
@@ -595,6 +597,7 @@ export async function fetchImapOverTls(
                 ? 'Posteingang erfolgreich abgerufen.'
                 : 'Nachrichten konnten vom IMAP-Server nicht abgerufen werden.',
               inboxTotal,
+              uidValidity,
               totalUids,
               hasMore: endOffset < candidateCount,
               nextOffset: endOffset,
@@ -683,6 +686,8 @@ export async function fetchImapOverTls(
         } else if (stage === 'select') {
           const existsMatch = /^\*\s+(\d+)\s+EXISTS\b/i.exec(line);
           if (existsMatch) inboxTotal = Number(existsMatch[1]);
+          const validityMatch = /\[UIDVALIDITY\s+(\d+)\]/i.exec(line);
+          if (validityMatch) uidValidity = validityMatch[1];
           if (/^A2\s+OK\b/i.test(line)) {
             stage = 'search';
             socket.write('A3 UID SEARCH ALL\r\n');
@@ -1011,6 +1016,7 @@ interface ImapSyncFlagsOutcome {
   code: string;
   message: string;
   complete: boolean;
+  uidValidity?: string;
   states: ImapSyncFlagItem[];
 }
 
@@ -1027,14 +1033,12 @@ async function syncImapFlagsOverTls(
   mailbox: string,
   uids: string[]
 ): Promise<ImapSyncFlagsOutcome> {
-  if (uids.length === 0) {
-    return {ok: true, code: 'OK', message: 'Keine UIDs zu prüfen.', complete: true, states: []};
-  }
   return new Promise<ImapSyncFlagsOutcome>((resolve) => {
     let settled = false;
     let buffer = '';
     let stage: 'greeting' | 'login' | 'examine' | 'fetch' = 'greeting';
     const states: ImapSyncFlagItem[] = [];
+    let uidValidity: string | undefined;
     const requested = new Set(uids);
     const seen = new Set<string>();
     const uidSet = uids.join(',');
@@ -1098,10 +1102,16 @@ async function syncImapFlagsOverTls(
             return;
           }
         } else if (stage === 'examine') {
-          if (/^A2\s+OK\b/i.test(line)) {
+          const validityMatch = /\\[UIDVALIDITY\\s+(\\d+)\\]/i.exec(line);
+          if (validityMatch) uidValidity = validityMatch[1];
+          if (/^A2\\s+OK\\b/i.test(line)) {
+            if (uids.length === 0) {
+              finish({ok: true, code: 'OK', message: 'Status abgeglichen.', complete: true, uidValidity, states: []});
+              return;
+            }
             stage = 'fetch';
-            socket.write(`A3 UID FETCH ${uidSet} (UID FLAGS)\r\n`);
-          } else if (/^A2\s+(NO|BAD)\b/i.test(line)) {
+            socket.write(`A3 UID FETCH ${uidSet} (UID FLAGS)\\r\\n`);
+          } else if (/^A2\\s+(NO|BAD)\\b/i.test(line)) {
             finish({ok: false, code: 'MAILBOX_NOT_FOUND', message: 'Ordner auf dem Server nicht gefunden.', complete: false, states: []});
             return;
           }
@@ -1119,7 +1129,7 @@ async function syncImapFlagsOverTls(
               });
             }
           } else if (/^A3\s+OK\b/i.test(line)) {
-            finish({ok: true, code: 'OK', message: 'Status abgeglichen.', complete: true, states});
+            finish({ok: true, code: 'OK', message: 'Status abgeglichen.', complete: true, uidValidity, states});
             return;
           } else if (/^A3\s+(NO|BAD)\b/i.test(line)) {
             finish({ok: false, code: 'CONNECT_FAILED', message: 'Flag-Abgleich vom Server abgelehnt.', complete: false, states: []});
@@ -2814,6 +2824,7 @@ async function createApp(options?: StartServerOptions) {
         code: 'OK',
         message: result.message,
         inboxTotal: result.inboxTotal,
+        uidValidity: result.uidValidity,
         totalUids: result.totalUids,
         hasMore: Boolean(result.hasMore),
         nextOffset: result.nextOffset ?? 0,
@@ -3151,6 +3162,7 @@ async function createApp(options?: StartServerOptions) {
         code: 'OK',
         message: result.message,
         complete: result.complete,
+        uidValidity: result.uidValidity,
         states: result.states,
       });
       return;

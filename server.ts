@@ -1104,14 +1104,14 @@ async function syncImapFlagsOverTls(
         } else if (stage === 'examine') {
           const validityMatch = /\[UIDVALIDITY\s+(\d+)\]/i.exec(line);
           if (validityMatch) uidValidity = validityMatch[1];
-          if (/^A2\\s+OK\\b/i.test(line)) {
+          if (/^A2\s+OK\b/i.test(line)) {
             if (uids.length === 0) {
               finish({ok: true, code: 'OK', message: 'Status abgeglichen.', complete: true, uidValidity, states: []});
               return;
             }
             stage = 'fetch';
             socket.write(`A3 UID FETCH ${uidSet} (UID FLAGS)\\r\\n`);
-          } else if (/^A2\\s+(NO|BAD)\\b/i.test(line)) {
+          } else if (/^A2\s+(NO|BAD)\b/i.test(line)) {
             finish({ok: false, code: 'MAILBOX_NOT_FOUND', message: 'Ordner auf dem Server nicht gefunden.', complete: false, states: []});
             return;
           }

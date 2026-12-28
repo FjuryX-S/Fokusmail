@@ -1,0 +1,136 @@
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer, type TLSSocket} from 'node:tls';
+import {afterAll, describe, expect, it} from 'vitest';
+import {sendSmtpOverTls} from '../../../server';
+
+// Generate an ephemeral self-signed test CA/certificate. No private test key is
+// committed, and the transport trusts it only through the explicit test seam.
+const fixtureDir = mkdtempSync(join(tmpdir(), 'fokusmail-smtp-tls-'));
+const certificatePath = join(fixtureDir, 'smtp-test-cert.pem');
+const privateKeyPath = join(fixtureDir, 'smtp-test-key.pem');
+execFileSync('openssl', [
+  'req', '-x509', '-newkey', 'rsa:2048', '-sha256', '-nodes',
+  '-keyout', privateKeyPath,
+  '-out', certificatePath,
+  '-days', '2',
+  '-subj', '/CN=smtp.fokusmail.test',
+  '-addext', 'subjectAltName=DNS:smtp.fokusmail.test',
+  '-addext', 'basicConstraints=critical,CA:TRUE',
+], {stdio: 'ignore'});
+const certificate = readFileSync(certificatePath);
+const privateKey = readFileSync(privateKeyPath);
+
+type Scenario = 'disconnect-before-data' | 'disconnect-after-data' | 'accept' | 'hold-after-data';
+
+async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
+  const sockets = new Set<TLSSocket>();
+  let receivedMessage = '';
+  const server = createServer({cert: certificate, key: privateKey}, (socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    socket.setEncoding('utf8');
+    socket.write('220 smtp.fokusmail.test ESMTP test\\r\\n');
+
+    let buffer = '';
+    let inData = false;
+    socket.on('data', (chunk) => {
+      buffer += chunk.toString();
+      let end: number;
+      while ((end = buffer.indexOf('\\r\\n')) !== -1) {
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        if (inData) {
+          if (line === '.') {
+            inData = false;
+            if (scenario === 'disconnect-after-data') socket.destroy();
+            else if (scenario === 'accept') socket.write('250 2.0.0 queued\\r\\n');
+          } else {
+            receivedMessage += line + '\\r\\n';
+          }
+          continue;
+        }
+
+        if (line.startsWith('EHLO ')) {
+          socket.write('250-smtp.fokusmail.test\\r\\n250 AUTH PLAIN\\r\\n');
+        } else if (line.startsWith('AUTH PLAIN ')) {
+          socket.write('235 2.7.0 authenticated\\r\\n');
+        } else if (line.startsWith('MAIL FROM:')) {
+          socket.write('250 2.1.0 sender ok\\r\\n');
+        } else if (line.startsWith('RCPT TO:')) {
+          socket.write('250 2.1.5 recipient ok\\r\\n');
+        } else if (line === 'DATA') {
+          if (scenario === 'disconnect-before-data') socket.destroy();
+          else {
+            inData = true;
+            socket.write('354 end with dot\\r\\n');
+          }
+        } else if (line === 'QUIT') {
+          socket.end('221 bye\\r\\n');
+        }
+      }
+    });
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('SMTP test server did not bind a TCP port');
+
+  try {
+    const result = await sendSmtpOverTls({
+      resolvedIp: '127.0.0.1',
+      servername: 'smtp.fokusmail.test',
+      port: 465,
+      socketPort: address.port,
+      username: 'test-user',
+      password: 'test-password',
+      fromEmail: 'sender@example.test',
+      fromName: 'FokusMail Test',
+      toEmail: 'recipient@example.test',
+      cc: '',
+      subject: 'SMTP integration test',
+      body: 'Test message',
+      tlsCa: certificate,
+      timeoutMs,
+    });
+    return {result, receivedMessage};
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+afterAll(() => {
+  rmSync(fixtureDir, {recursive: true, force: true});
+});
+
+describe('SMTP TLS transport integration', () => {
+  it('returns CONNECT_FAILED when the server disconnects before DATA is accepted', async () => {
+    const {result} = await runSmtpScenario('disconnect-before-data');
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('CONNECT_FAILED');
+  });
+
+  it('returns DELIVERY_UNKNOWN when the server disconnects after the DATA terminator', async () => {
+    const {result} = await runSmtpScenario('disconnect-after-data');
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('DELIVERY_UNKNOWN');
+  });
+
+  it('returns success only after the final SMTP 250 response', async () => {
+    const {result, receivedMessage} = await runSmtpScenario('accept');
+    expect(result).toMatchObject({ok: true, code: 'OK'});
+    expect(receivedMessage).toContain('Subject: SMTP integration test');
+  });
+
+  it('returns DELIVERY_UNKNOWN when the final response times out after DATA', async () => {
+    const {result} = await runSmtpScenario('hold-after-data', 100);
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('DELIVERY_UNKNOWN');
+  });
+});

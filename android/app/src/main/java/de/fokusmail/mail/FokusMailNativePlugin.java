@@ -1319,6 +1319,7 @@ public class FokusMailNativePlugin extends Plugin {
 
         executor.execute(() -> {
             Socket socket = null;
+            boolean dataTerminatorFlushed = false;
             try {
                 SmtpSession session = openAuthenticatedSmtp(host, port, username, password);
                 socket = session.socket;

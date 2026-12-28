@@ -23,7 +23,7 @@ const privateKey = readFileSync(privateKeyPath);
 
 afterAll(() => rmSync(fixtureDir, {recursive: true, force: true}));
 
-type Scenario = 'fetch' | 'auth-reject';
+type Scenario = 'fetch' | 'auth-reject' | 'empty' | 'disconnect' | 'timeout';
 
 async function runImapScenario(scenario: Scenario) {
   const sockets = new Set<TLSSocket>();
@@ -78,7 +78,7 @@ async function runImapScenario(scenario: Scenario) {
     const result = await fetchImapOverTls(
       '127.0.0.1', 'imap.fokusmail.test', 993,
       'user@example.test', 'fixture-password', 10, 0, 'INBOX', 16_384, undefined,
-      {tlsCa: certificate, timeoutMs: 1_000, socketPort: address.port}
+      {tlsCa: certificate, timeoutMs: scenario === 'timeout' ? 150 : 1_000, socketPort: address.port}
     );
     return {result, receivedCommands, receivedFetchCommand};
   } finally {
@@ -106,4 +106,32 @@ describe('IMAP TLS transport integration', () => {
     expect(result.code).toBe('AUTH_FAILED');
     expect(receivedCommands).not.toContain('A2 SELECT');
   });
+
+  it('returns an empty successful page without issuing FETCH when SEARCH has no UIDs', async () => {
+    const {result, receivedCommands} = await runImapScenario('empty');
+    expect(result.ok).toBe(true);
+    expect(result.code).toBe('OK');
+    expect(result.items).toEqual([]);
+    expect(result.totalUids).toBe(0);
+    expect(result.hasMore).toBe(false);
+    expect(receivedCommands).not.toContain('UID FETCH');
+  });
+
+  it('reports an unexpected disconnect during SEARCH as a connection failure', async () => {
+    const {result, receivedCommands} = await runImapScenario('disconnect');
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('CONNECT_FAILED');
+    expect(receivedCommands).toContain('A3 UID SEARCH ALL');
+    expect(receivedCommands).not.toContain('UID FETCH');
+  });
+
+  it('times out when the server does not complete SEARCH', async () => {
+    const {result, receivedCommands} = await runImapScenario('timeout');
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('CONNECT_FAILED');
+    expect(result.message).toContain('Zeitüberschreitung');
+    expect(receivedCommands).toContain('A3 UID SEARCH ALL');
+    expect(receivedCommands).not.toContain('UID FETCH');
+  });
+
 });

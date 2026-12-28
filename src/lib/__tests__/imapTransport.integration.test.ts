@@ -1,0 +1,109 @@
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer, type TLSSocket} from 'node:tls';
+import {afterAll, describe, expect, it} from 'vitest';
+import {fetchImapOverTls} from '../../../server';
+
+const fixtureDir = mkdtempSync(join(tmpdir(), 'fokusmail-imap-tls-'));
+const certificatePath = join(fixtureDir, 'imap-test-cert.pem');
+const privateKeyPath = join(fixtureDir, 'imap-test-key.pem');
+execFileSync('openssl', [
+  'req', '-x509', '-newkey', 'rsa:2048', '-sha256', '-nodes',
+  '-keyout', privateKeyPath,
+  '-out', certificatePath,
+  '-days', '2',
+  '-subj', '/CN=imap.fokusmail.test',
+  '-addext', 'subjectAltName=DNS:imap.fokusmail.test',
+  '-addext', 'basicConstraints=critical,CA:TRUE',
+], {stdio: 'ignore'});
+const certificate = readFileSync(certificatePath);
+const privateKey = readFileSync(privateKeyPath);
+
+afterAll(() => rmSync(fixtureDir, {recursive: true, force: true}));
+
+type Scenario = 'fetch' | 'auth-reject';
+
+async function runImapScenario(scenario: Scenario) {
+  const sockets = new Set<TLSSocket>();
+  let receivedCommands = '';
+  let receivedFetchCommand = '';
+  const headers = 'From: sender@example.test\r\nSubject: IMAP integration test\r\n';
+  const body = 'Hello from local IMAP TLS fixture.';
+  const server = createServer({cert: certificate, key: privateKey}, (socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    socket.setEncoding('utf8');
+    socket.write('* OK local IMAP fixture ready\r\n');
+
+    let buffer = '';
+    socket.on('data', (chunk) => {
+      buffer += chunk.toString();
+      receivedCommands += chunk.toString();
+      let end: number;
+      while ((end = buffer.indexOf('\r\n')) !== -1) {
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        if (line.startsWith('A1 LOGIN ')) {
+          socket.write(scenario === 'auth-reject' ? 'A1 NO invalid credentials\r\n' : 'A1 OK logged in\r\n');
+        } else if (line.startsWith('A2 SELECT ')) {
+          socket.write('* 1 EXISTS\r\nA2 OK selected\r\n');
+        } else if (line === 'A3 UID SEARCH ALL') {
+          socket.write('* SEARCH 42\r\nA3 OK search complete\r\n');
+        } else if (line.startsWith('F10 UID FETCH ')) {
+          receivedFetchCommand = line;
+          const headerBytes = Buffer.byteLength(headers, 'utf8');
+          const bodyBytes = Buffer.byteLength(body, 'utf8');
+          const response =
+            `* 1 FETCH (UID 42 FLAGS () BODY[HEADER.FIELDS (FROM SUBJECT)] {${headerBytes}}\r\n` +
+            headers +
+            ` BODY[TEXT]<0.16384> {${bodyBytes}}\r\n` +
+            body +
+            '\r\n)\r\nF10 OK fetch complete\r\n';
+          // Deliberately split the response to exercise fragmented TCP delivery.
+          socket.write(response.slice(0, 37));
+          setTimeout(() => socket.write(response.slice(37)), 5);
+        } else if (line.endsWith(' LOGOUT')) {
+          socket.end('* BYE logging out\r\n');
+        }
+      }
+    });
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('IMAP fixture did not bind');
+  try {
+    const result = await fetchImapOverTls(
+      '127.0.0.1', 'imap.fokusmail.test', 993,
+      'user@example.test', 'fixture-password', 10, 0, 'INBOX', 16_384, undefined,
+      {tlsCa: certificate, timeoutMs: 1_000, socketPort: address.port}
+    );
+    return {result, receivedCommands, receivedFetchCommand};
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+describe('IMAP TLS transport integration', () => {
+  it('authenticates and fetches a message from a fragmented local TLS server using BODY.PEEK', async () => {
+    const {result, receivedCommands, receivedFetchCommand} = await runImapScenario('fetch');
+    expect(result.ok).toBe(true);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].uid).toBe('42');
+    expect(result.items[0].rawHeaders).toContain('Subject: IMAP integration test');
+    expect(result.items[0].rawBody).toContain('Hello from local IMAP TLS fixture.');
+    expect(receivedFetchCommand).toContain('BODY.PEEK[HEADER.FIELDS');
+    expect(receivedFetchCommand).toContain('BODY.PEEK[TEXT]');
+    expect(receivedCommands).toContain('A3 UID SEARCH ALL');
+  });
+
+  it('returns AUTH_FAILED when the local TLS server rejects LOGIN', async () => {
+    const {result, receivedCommands} = await runImapScenario('auth-reject');
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('AUTH_FAILED');
+    expect(receivedCommands).not.toContain('A2 SELECT');
+  });
+});

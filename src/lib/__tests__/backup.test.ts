@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import type {MailMessage} from '../../types/mail';
-import type {OutboxItem} from '../outbox';
+import {getDueOutboxItems, type OutboxItem} from '../outbox';
 import {collectBackupHtmlBodies, normalizeBackupHtmlBodies, normalizeBackupOutbox} from '../backup';
 
 describe('backup payload helpers', () => {
@@ -52,6 +52,7 @@ describe('backup payload helpers', () => {
     expect(restored[0].status).toBe('uncertain');
     expect(restored[0].lastError).toMatch(/Zustellung prüfen/);
     expect(restored[1]).toEqual(queued);
+    expect(getDueOutboxItems(restored, Date.parse('2026-12-28T12:00:00.000Z'))).toEqual([queued]);
     expect(normalizeBackupOutbox(undefined)).toEqual([]);
   });
 

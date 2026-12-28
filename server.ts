@@ -807,10 +807,11 @@ async function listImapFoldersOverTls(
 
     const socket = tls.connect({
       host: resolvedIp,
-      port,
+      port: testOptions?.socketPort ?? port,
       servername,
       minVersion: 'TLSv1.2',
       rejectUnauthorized: true,
+      ...(testOptions?.tlsCa ? {ca: testOptions.tlsCa} : {}),
     });
 
     const timer = setTimeout(() => {
@@ -820,7 +821,7 @@ async function listImapFoldersOverTls(
         message: 'Zeitüberschreitung beim Abruf der Ordnerliste.',
         folders: [],
       });
-    }, 20_000);
+    }, testOptions?.timeoutMs ?? 20_000);
 
     socket.on('data', (chunk: Buffer) => {
       if (settled) return;
@@ -1011,7 +1012,7 @@ interface ImapSyncFlagItem {
   keywords: string[];
 }
 
-interface ImapSyncFlagsOutcome {
+export interface ImapSyncFlagsOutcome {
   ok: boolean;
   code: string;
   message: string;
@@ -1024,14 +1025,15 @@ interface ImapSyncFlagsOutcome {
  * Fetches only UID + FLAGS for an explicit list of cached UIDs using read-only EXAMINE.
  * Minimal bandwidth (~30 bytes per mail) and never alters server state.
  */
-async function syncImapFlagsOverTls(
+export async function syncImapFlagsOverTls(
   resolvedIp: string,
   servername: string,
   port: number,
   username: string,
   password: string,
   mailbox: string,
-  uids: string[]
+  uids: string[],
+  testOptions?: {tlsCa?: Buffer; timeoutMs?: number; socketPort?: number}
 ): Promise<ImapSyncFlagsOutcome> {
   return new Promise<ImapSyncFlagsOutcome>((resolve) => {
     let settled = false;

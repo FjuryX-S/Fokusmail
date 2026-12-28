@@ -98,3 +98,14 @@ Erst nach Stabilisierung der vorigen Phasen priorisieren:
 - Sicherheits- und Datenintegritätsänderungen benötigen Regressionstests.
 - Keine destruktiven Mail-Operationen ohne klaren Zustand, Fehlerbehandlung und Wiederanlaufpfad.
 - Statusänderungen in dieser Datei nur nach tatsächlicher Verifikation.
+
+
+### Phase-0-Abnahme – aktualisiert 28.12.2026
+
+- [x] Statische Codebase-/Plattforminventur und Sicherheitsreview dokumentiert.
+- [x] CI-Installationsschritt auf gepinnte Bun-Version und strikt eingefrorenes Lockfile umgestellt.
+- [x] Android-Native-Plugin und Plattform-Sicherheitskonfiguration im Quelltext lokalisiert und statisch geprüft.
+- [ ] **Technische Abnahme offen:** Branch-CI-Run `52388201053` ist weiterhin queued; Typprüfung, Tests, Coverage und Build für den Branch sind nicht belegt.
+- [ ] Produktmetadaten und Versionierung bereinigen.
+
+Die detaillierte Abnahmeentscheidung und offenen P0/P1-Punkte stehen in [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md). Phase 0 ist damit als Audit-/Dokumentationspaket abgeschlossen, aber nicht als grüner Build-/Test-Gate.

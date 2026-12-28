@@ -189,6 +189,8 @@ async function runStartTlsSuccess() {
         } else if (line === 'STARTTLS') {
           plainSocket.write('220 2.0.0 Ready to start TLS\\r\\n', () => {
             plainSocket.removeListener('data', onPlainData);
+            // TLS must wrap the raw byte stream, not the plaintext SMTP UTF-8 decoder.
+            plainSocket.setEncoding(null);
             const secureSocket = new TLSSocket(plainSocket, {
               isServer: true,
               secureContext: createSecureContext({key: privateKey, cert: certificate}),

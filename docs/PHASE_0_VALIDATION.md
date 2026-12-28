@@ -6,16 +6,16 @@
 
 ## Ergebnis
 
-**Phase 0 ist noch nicht abgeschlossen.** Für den aktuellen Arbeitsbranch liegt kein eigener CI-Lauf vor. Ein erfolgreicher Lauf des Tests-Workflows auf `main` ist ein positives Signal, ersetzt aber keinen Nachweis für den exakten Head dieses Branches.
+**Die CI-Testbaseline ist für den Arbeitsbranch erfolgreich nachgewiesen; die vollständige technische Phase-0-Abnahme bleibt bis zum erfolgreichen Produktionsbuild und den übrigen expliziten Abnahmepunkten offen.** Der GitHub-hosted Workflow hat Typprüfung und alle Unit-Tests für Commit `f71e62d617ccfb00e51fa1bcc44667d9cb2637ab` erfolgreich ausgeführt. Ein Build-Schritt wurde anschließend ergänzt und läuft im Workflow des Folge-Commits.
 
 | Prüfung | Ergebnis | Beleg / Einordnung |
 | --- | --- | --- |
 | Testworkflow vorhanden | Bestätigt | `.github/workflows/tests.yml`, Workflow aktiv |
-| Testworkflow auf Arbeitsbranch | Kein Lauf gefunden | GitHub Actions meldet für `docs/project-roadmap-audit` derzeit 0 Workflow-Runs |
+| Testworkflow auf Arbeitsbranch (GitHub-hosted) | Erfolgreich | Run 52390027747, Commit `f71e62d617ccfb00e51fa1bcc44667d9cb2637ab`; `ubuntu-latest` |
 | Letzter sichtbarer Tests-Lauf auf `main` | Erfolgreich | Run 52120899691, Commit `464e4ed50bd9b30841db777af892b3d97aa26cb7`, 27.12.2026 |
 | Typprüfung in diesem Lauf | Erfolgreich | Schritt „Typprüfung“ abgeschlossen |
 | Unit-Tests/Coverage in diesem Lauf | Erfolgreich | Schritt „Unit-Tests mit Abdeckung“ abgeschlossen |
-| Build auf aktuellem Arbeitsbranch | Nicht verifiziert | Kein lokaler Checkout-/Build-Lauf und kein Branch-CI-Lauf verfügbar |
+| Produktionsbuild auf Arbeitsbranch | Ausstehend | `bun run build` wurde als eigener Schritt im GitHub-hosted Workflow ergänzt; Ergebnis des Laufs auf Folgecommit abwarten |
 | Linux-Paketierung | Fehlgeschlagen | Run 52120093831 auf Commit `3de9b0d65bf9137e577f21a5d88d1873c518accd`; Installationsschritt bricht mit `sudo: apt-get: Befehl nicht gefunden` ab |
 
 ## Konkrete CI-Befunde
@@ -23,19 +23,19 @@
 1. Der Tests-Workflow nutzt `runs-on: self-hosted`. Damit hängt die Verifikation von der installierten Runner-Umgebung ab.
 2. **Behoben im Arbeitsbranch:** Der Tests-Workflow pinnt Bun auf `1.5.0` und führt nur noch `bun install --frozen-lockfile` aus. Ein Installationsfehler wird damit sichtbar und nicht durch einen ungebundenen Fallback kaschiert. Commit: `3494719`.
 3. Der Linux-Paketierungslauf vom 27.12. scheiterte auf einem älteren Commit an `apt-get: Befehl nicht gefunden`. Die aktuell im Arbeitsbranch vorhandene `build-linux.yml` prüft inzwischen vorhandene Tools und unterstützt `apt-get`, `dnf`, `pacman` und `zypper`. Der ältere Fehler ist deshalb nicht als nachgewiesener Fehler der aktuellen Workflow-Version zu werten; ein neuer Lauf ist noch ausstehend.
-4. Der Tests-Workflow ignoriert reine Markdown-/Dokumentationsänderungen über `paths-ignore`. Der Commit `3494719` änderte deshalb bewusst die Workflow-Datei selbst und löste einen Push-Lauf aus (Run `52388201053`). Dieser Lauf ist aktuell **queued**; ein Ergebnis liegt noch nicht vor.
+4. Der neue Workflow `Tests (GitHub-hosted)` nutzt `ubuntu-latest`. Run `52390027747` ist erfolgreich: Checkout, Bun-Einrichtung, Cache, `bun install --frozen-lockfile`, `bun run lint` und `bun run test:coverage` sind grün. Ergebnis: 32 Testdateien und 908 Tests bestanden; Coverage: 91,65 % Statements, 85,65 % Branches, 91,75 % Functions und 93,27 % Lines. Der alte Self-hosted-Lauf `52390027656` steht weiterhin auf `pending`; er ist für den Nachweis der GitHub-hosted CI nicht erforderlich. Der Workflow wurde danach um `bun run build` erweitert.
 
 ## Noch ausstehende Verifikation
 
-- [ ] CI für den exakten Branch-Head ausführen (Typprüfung und vollständige Tests/Coverage).
-- [ ] `bun run build` für denselben Commit ausführen.
+- [x] Typprüfung und vollständige Unit-Tests/Coverage auf GitHub-hosted Runner nachweisen (Run `52390027747`, Commit `f71e62d`).
+- [ ] `bun run build` auf dem GitHub-hosted Runner erfolgreich nachweisen (im Folgecommit `b53168b` ergänzt).
 - [ ] Linux-Paketierungsworkflow mit seiner aktuellen distributionsübergreifenden Erkennung erneut laufen lassen.
 - [x] Lockfile-Installation ohne stillen Fallback absichern (Commit `3494719`).
 - [ ] Versionierungsquelle für `package.json` (`react-example`, `0.0.0`) festlegen.
 
 ## Grenzen
 
-Es wurde kein lokaler Checkout ausgeführt. `lint`, Tests und Coverage laufen aktuell als GitHub-Actions-Job auf dem Arbeitsbranch (Run `52388201053`, Status queued); ein Ergebnis liegt noch nicht vor. Ein Produktionsbuild wurde in dieser Sitzung nicht gestartet. Die genannten erfolgreichen Tests beziehen sich ausschließlich auf den oben genannten `main`-Commit. Es wurden keine IMAP-/SMTP-Live-Tests oder dynamischen Sicherheitstests durchgeführt.
+Es wurde kein lokaler Checkout ausgeführt. `lint`, Tests und Coverage wurden erfolgreich als GitHub-Actions-Job auf dem Arbeitsbranch ausgeführt (Run `52390027747`, Commit `f71e62d`). Der Produktionsbuild ist als zusätzlicher Schritt im Workflow ergänzt; sein Ergebnis steht noch aus. Die genannten erfolgreichen Tests beziehen sich ausschließlich auf den oben genannten `main`-Commit. Es wurden keine IMAP-/SMTP-Live-Tests oder dynamischen Sicherheitstests durchgeführt.
 
 
 ## Ergänzung: vollständige statische Phase-0-Prüfung
@@ -61,8 +61,8 @@ Es wurde kein lokaler Checkout ausgeführt. `lint`, Tests und Coverage laufen ak
 
 | ID | Priorität | Befund | Status / nächste Maßnahme |
 | --- | --- | --- | --- |
-| P0-01 | P0 | Branch-CI-Run `52388201053` steht auf `queued`; Job `162045746440` wurde nicht von einem Runner übernommen. | Blockiert. Self-hosted Runner online bringen oder einen geeigneten CI-Runner bereitstellen; danach exakt diesen Branch-Head prüfen. |
-| P0-02 | P0 | Kein lokaler Checkout/Build in dieser Umgebung möglich; keine Ausführung von Lint, Tests, Coverage oder Build. | Blockiert bis Runner-/Build-Umgebung verfügbar ist. Keine Ergebnisse als bestanden markieren. |
+| P0-01 | P0 | Der alte Self-hosted-Workflow bleibt `pending`; die GitHub-hosted Alternative läuft dagegen erfolgreich. | Für die Standard-Testbaseline gelöst durch Run `52390027747`; Self-hosted Runner separat untersuchen, falls weiterhin benötigt. |
+| P0-02 | P0 | Produktionsbuild des Arbeitsbranch-Commits ist noch nicht nachgewiesen. | Build-Schritt `bun run build` im GitHub-hosted Workflow ergänzt; erfolgreicher Folge-Run steht aus. |
 | P0-03 | P0 | IMAP-/SMTP-Protokollparser ist zustandsbehaftet; Unit-Tests allein belegen keine TCP-Chunk-, Literal-, Timeout- oder Disconnect-Robustheit. | Integrationstest-Fixtures/Loopback-Server und reale Provider-Smokes ergänzen. |
 | P0-04 | P0 | Native Android-Transportimplementierung ist separat und groß; Quelltextreview erfolgt, dynamische Geräte-/Netzwerktests fehlen. | Android-Emulator/Realgerät, TLS-Fehler, DNS-Mischantworten, Auth- und Hintergrund-Sync testen. |
 | P1-01 | P1 | `package.json` hat `name: react-example` und `version: 0.0.0`. | Produktversionierung und Quelle für Android/Electron-Metadaten festlegen. |
@@ -72,4 +72,14 @@ Es wurde kein lokaler Checkout ausgeführt. `lint`, Tests und Coverage laufen ak
 
 ### Abnahmeentscheidung
 
-**Die statische Bestandsaufnahme und Dokumentation von Phase 0 ist abgeschlossen. Die technische Phase-0-Abnahme ist ausdrücklich NICHT bestanden/offen**, weil der CI-Job für den exakten Branch-Commit queued blieb und kein Build-/Testlauf nachgewiesen werden konnte. Phase 1 sollte erst mit diesem Vorbehalt starten; vor einer Release- oder Sicherheitsfreigabe sind die P0-Punkte abzuarbeiten.
+**Die statische Bestandsaufnahme sowie Typprüfung und Unit-Test-Baseline sind abgeschlossen und nachgewiesen. Die technische Phase-0-Abnahme bleibt bis zum erfolgreichen `bun run build` auf dem Folgecommit offen.** Zusätzlich bleiben IMAP-/SMTP-Integrationstests und Android-Laufzeittests eigenständige P0-Verifikationsaufgaben für die folgenden Phasen; sie dürfen nicht mit dem grünen Unit-Test-Lauf gleichgesetzt werden.
+
+
+## CI-Nachweis – GitHub-hosted Runner
+
+- Workflow: `Tests (GitHub-hosted)` (`.github/workflows/tests-github-hosted.yml`).
+- Erfolgreicher Lauf: [Run 52390027747](https://github.com/FjuryX-S/Fokusmail/actions/runs/52390027747), Commit `f71e62d617ccfb00e51fa1bcc44667d9cb2637ab`.
+- Runner: `ubuntu-latest`; Bun `1.5.0`; Installation strikt mit `bun install --frozen-lockfile`.
+- Ergebnis: Typprüfung erfolgreich; 32/32 Testdateien und 908/908 Tests bestanden.
+- Coverage: 91,65 % Statements / 85,65 % Branches / 91,75 % Functions / 93,27 % Lines.
+- Folgeänderung: Commit `b53168b4576f4b23000d2296f2711c71c73484e2` ergänzt `bun run build`. Dieser Build-Nachweis ist zum Zeitpunkt dieser Dokumentationsänderung noch ausstehend.

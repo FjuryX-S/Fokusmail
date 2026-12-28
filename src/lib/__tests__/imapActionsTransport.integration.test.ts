@@ -40,7 +40,7 @@ async function runActionScenario(capabilities: string, actions: ServerAction[]) 
         const line = buffer.slice(0, end);
         buffer = buffer.slice(end + 2);
         commands.push(line);
-        const match = /^(B\\d+) (.+)$/.exec(line);
+        const match = /^(B\d+) (.+)$/.exec(line);
         if (!match) continue;
         const [, tag, command] = match;
         if (command === 'CAPABILITY') {

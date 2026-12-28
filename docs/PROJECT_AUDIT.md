@@ -1,6 +1,6 @@
 # FokusMail – Technischer Bestandsaudit
 
-> **Audit-Typ:** statische Erstaufnahme des Repositorys, kein Penetrationstest und kein ausgeführter Build-/Testlauf  
+ > **Audit-Typ:** statische Erstaufnahme mit ergänzender erfolgreicher GitHub-hosted CI-/Build-Verifikation; kein Penetrationstest  
 > **Stand:** 28.12.2026  
 > **Ausgangsstand:** Branch `main`; ergänzende Verifikation: `docs/project-roadmap-audit`  
 > **Zweck:** Ist-Zustand, belegte Beobachtungen, Risiken und nächste Verifikationsschritte festhalten.
@@ -26,7 +26,7 @@ Inventar des untersuchten Git-Trees:
 | Vitest-Testdateien | 32 |
 | Coverage-Include-Einträge | 26 |
 
-**Nicht durchgeführt:** lokaler Checkout, Android-/Linux-Installation, Live-IMAP-/SMTP-Tests, dynamischer Security-Test oder unabhängiger Penetrationstest. Der GitHub-hosted CI-Lauf `52390027747` hat `bun install --frozen-lockfile`, Typprüfung und Coverage-Tests erfolgreich ausgeführt (32 Testdateien, 908 Tests). Der Produktionsbuild ist im Folgecommit `b53168b` ergänzt und im Run `52390991695` erfolgreich durchgelaufen. Es werden keine Laufzeit-Erfolge oder Sicherheitsgarantien behauptet.
+**Nicht durchgeführt:** lokaler Checkout, Android-/Linux-Installation, Live-IMAP-/SMTP-Tests, dynamischer Security-Test oder unabhängiger Penetrationstest. Der GitHub-hosted CI-Lauf `52390027747` hat `bun install --frozen-lockfile`, Typprüfung und Coverage-Tests erfolgreich ausgeführt (32 Testdateien, 908 Tests). Der Produktionsbuild ist im Folgecommit `b53168b` ergänzt und im Run `52390991695` erfolgreich durchgelaufen. Releases sind vorhanden (Bestätigung im Projektkontext); eine unabhängige Prüfung einzelner Release-Artefakte ist damit nicht behauptet.
 
 ## 3. Was bereits vorhanden ist
 
@@ -161,4 +161,4 @@ Zusätzliche Quelltextbefunde:
 
 ### Phase-0-Entscheidung
 
-Die statische Audit-Arbeit und die Dokumentation sowie die GitHub-hosted CI-/Build-Baseline sind abgeschlossen. Run `52390991695` auf Commit `b53168b` ist erfolgreich: frozen-lockfile-Installation, Typprüfung, 908/908 Unit-Tests/Coverage und Produktionsbuild. Die Phase-0-Restpunkte sind Produktversionierung und manueller Plattformabgleich. Es wurden weder Laufzeittests über echte IMAP-/SMTP-Verbindungen noch Android-Gerätetests oder Penetrationstests durchgeführt.
+**Phase 0 ist für den definierten Umfang abgeschlossen.** Die statische Audit-Arbeit und Dokumentation sowie die GitHub-hosted CI-/Build-Baseline sind erfolgreich. Run `52390991695` auf Commit `b53168b` ist erfolgreich; der vorherige Testlauf `52390027747` weist 908/908 Unit-Tests nach. Releases sind vorhanden. Die generischen Paketmetadaten (`react-example`, `0.0.0`) bleiben eine nicht blockierende P1-Aufräumaufgabe und verhindern die Abnahme nicht. Ein manueller Plattformabgleich im Sinne von Laufzeit-Smoke-Tests wird in den Folgephasen durchgeführt. Es wurden weder Live-IMAP-/SMTP-Tests noch Android-Gerätetests oder Penetrationstests durchgeführt; diese Nachweise sind ausdrücklich nicht Bestandteil der Phase-0-Baseline.

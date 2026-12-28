@@ -42,7 +42,7 @@ async function runFlagSync(uids: string[]) {
         if (line.startsWith('A1 LOGIN ')) {
           socket.write('A1 OK logged in\r\n');
         } else if (line.startsWith('A2 EXAMINE ')) {
-          socket.write('* OK [UIDVALIDITY 98765] stable mailbox generation\r\nA2 OK examined\r\n');
+          socket.write('A2 OK [UIDVALIDITY 98765] examined\r\n');
         } else if (line.startsWith('A3 UID FETCH ')) {
           socket.write('* 1 FETCH (UID 42 FLAGS (\\Seen \\Flagged))\r\nA3 OK flags complete\r\n');
         } else if (line.endsWith(' LOGOUT')) {

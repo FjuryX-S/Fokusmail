@@ -192,6 +192,7 @@ import {
 import {
   exportEncryptedBackup,
   importEncryptedBackup,
+  deleteEncryptedHtmlBatch,
   loadEncrypted,
   loadEncryptedHtml,
   saveEncrypted,
@@ -199,6 +200,7 @@ import {
   wipeAllSecureData,
   migrateLegacyFokuspostData,
 } from './lib/secureStorage';
+import {collectBackupHtmlBodies, normalizeBackupHtmlBodies, normalizeBackupOutbox, type BackupHtmlBody} from './lib/backup';
 import {
   AppSection,
   AppSettings,
@@ -284,6 +286,8 @@ interface BackupPayload {
   settings?: Partial<AppSettings>;
   senderProfiles?: SenderProfile[];
   suggestions?: LearningSuggestion[];
+  outbox?: OutboxItem[];
+  htmlBodies?: BackupHtmlBody[];
 }
 
 const IS_BUILT_APP = import.meta.env.PROD || Capacitor.isNativePlatform();
@@ -4114,8 +4118,9 @@ export default function App() {
   };
 
   const handleExportBackup = async (password: string) => {
+    const htmlBodies = await collectBackupHtmlBodies(messages, loadEncryptedHtml);
     const envelope = await exportEncryptedBackup(
-      {accounts, messages, rules, settings, senderProfiles, suggestions},
+      {accounts, messages, rules, settings, senderProfiles, suggestions, outbox, htmlBodies},
       password
     );
     const blob = new Blob([JSON.stringify(envelope, null, 2)], {
@@ -4146,11 +4151,27 @@ export default function App() {
       ? payload.senderProfiles
       : senderProfiles;
     const nextRules = Array.isArray(payload.rules) ? payload.rules : rules;
-    const nextMsgs = Array.isArray(payload.messages) ? payload.messages : messages;
+    const importedMessages = Array.isArray(payload.messages);
+    const nextHtmlBodies = normalizeBackupHtmlBodies(payload.htmlBodies);
+    const htmlBodyIds = new Set(nextHtmlBodies.map((entry) => entry.id));
+    const nextMsgs = (importedMessages ? payload.messages! : messages).map((message) =>
+      message.hasHtmlBody && !htmlBodyIds.has(message.id) && typeof message.bodyHtml !== 'string'
+        ? {...message, hasHtmlBody: false}
+        : message
+    );
+    const nextOutbox = normalizeBackupOutbox(payload.outbox);
     const nextSuggestions = Array.isArray(payload.suggestions) ? payload.suggestions : [];
+    const nextMessageIds = new Set(nextMsgs.map((message) => message.id));
+    if (nextHtmlBodies.some((entry) => !nextMessageIds.has(entry.id))) {
+      throw new Error('Backup enthält HTML-Inhalte ohne zugehörige Nachricht.');
+    }
+
+    if (importedMessages) await deleteEncryptedHtmlBatch(nextMsgs.map((message) => message.id));
+    await saveEncryptedHtmlBatch(nextHtmlBodies);
 
     persistServerSync(EMPTY_SYNC_STATE);
     setAccounts(nextAcc);
+    setOutbox(nextOutbox);
     setSettings(nextSettings);
     setSenderProfiles(nextSenders);
     setSuggestions(nextSuggestions);

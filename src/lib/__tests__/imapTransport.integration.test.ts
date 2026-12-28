@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createServer, type TLSSocket} from 'node:tls';
 import {afterAll, describe, expect, it} from 'vitest';
-import {fetchImapOverTls} from '../../../server';
+import {fetchImapOverTls, syncImapFlagsOverTls} from '../../../server';
 
 const fixtureDir = mkdtempSync(join(tmpdir(), 'fokusmail-imap-tls-'));
 const certificatePath = join(fixtureDir, 'imap-test-cert.pem');
@@ -100,7 +100,72 @@ async function runImapScenario(scenario: Scenario, page = {limit: 10, offset: 0}
   }
 }
 
+
+async function runFlagScenario(uids: string[]) {
+  const commands: string[] = [];
+  const sockets = new Set<TLSSocket>();
+  const server = createServer({cert: certificate, key: privateKey}, (socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    socket.setEncoding('utf8');
+    socket.write('* OK local IMAP flags fixture ready\\r\\n');
+    let buffer = '';
+    socket.on('data', (chunk) => {
+      buffer += chunk.toString();
+      let end: number;
+      while ((end = buffer.indexOf('\\r\\n')) !== -1) {
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        commands.push(line);
+        if (line.startsWith('A1 LOGIN ')) {
+          socket.write('A1 OK logged in\\r\\n');
+        } else if (line.startsWith('A2 EXAMINE ')) {
+          socket.write('* 1 EXISTS\\r\\n* OK [UIDVALIDITY 888] selected\\r\\nA2 OK selected\\r\\n');
+        } else if (line.startsWith('A3 UID FETCH ')) {
+          socket.write('* 1 FETCH (UID 42 FLAGS (\\\\Seen \\\\Flagged))\\r\\nA3 OK flags complete\\r\\n');
+        } else if (line === 'A99 LOGOUT') {
+          socket.end('* BYE logout\\r\\n');
+        }
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('IMAP flags fixture did not bind');
+  try {
+    const result = await syncImapFlagsOverTls(
+      '127.0.0.1', 'imap.fokusmail.test', 993,
+      'user@example.test', 'fixture-password', 'INBOX', uids,
+      {tlsCa: certificate, timeoutMs: 1_000, socketPort: address.port}
+    );
+    return {result, commands};
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
 describe('IMAP TLS transport integration', () => {
+
+  it('returns UIDVALIDITY and flags from a read-only EXAMINE sequence', async () => {
+    const {result, commands} = await runFlagScenario(['42']);
+    expect(result.ok).toBe(true);
+    expect(result.complete).toBe(true);
+    expect(result.uidValidity).toBe('888');
+    expect(result.states).toEqual([{uid: '42', isRead: true, isStarred: true, keywords: []}]);
+    expect(commands).toContain('A2 EXAMINE "INBOX"');
+    expect(commands).toContain('A3 UID FETCH 42 (UID FLAGS)');
+    expect(commands).not.toContain('A3 UID FETCH 42 (UID FLAGS)\\\\r\\\\n');
+  });
+
+  it('reads UIDVALIDITY even when there are no cached UIDs', async () => {
+    const {result, commands} = await runFlagScenario([]);
+    expect(result.ok).toBe(true);
+    expect(result.uidValidity).toBe('888');
+    expect(result.states).toEqual([]);
+    expect(commands.some((command) => command.startsWith('A3 UID FETCH'))).toBe(false);
+  });
+
   it('authenticates and fetches a message from a fragmented local TLS server using BODY.PEEK', async () => {
     const {result, receivedCommands, receivedFetchCommand} = await runImapScenario('fetch');
     expect(result.ok).toBe(true);

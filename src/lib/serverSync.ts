@@ -39,6 +39,46 @@ export interface SyncState {
 
 export const EMPTY_SYNC_STATE: SyncState = {baseline: {}, deleteIntents: []};
 
+export interface UidNamespaceResetOutcome {
+  messages: MailMessage[];
+  staleIds: string[];
+  rekeyed: Record<string, string>;
+  state: SyncState;
+}
+
+/**
+ * Detaches messages from an obsolete IMAP UID namespace without deleting their local copies.
+ * UID-based baselines and pending delete intents are invalid once UIDVALIDITY changes.
+ */
+export function resetMailboxUidNamespace(params: {
+  messages: MailMessage[];
+  state: SyncState;
+  accountId: string;
+  mailboxPath: string;
+  nowMs?: number;
+}): UidNamespaceResetOutcome {
+  const {messages, state, accountId, mailboxPath} = params;
+  const nowMs = params.nowMs ?? Date.now();
+  const staleMessages = messages.filter((message) => messageBelongsToMailbox(message.id, accountId, mailboxPath));
+  const staleIds = staleMessages.map((message) => message.id);
+  const staleIdSet = new Set(staleIds);
+  const rekeyed = Object.fromEntries(
+    staleIds.map((id) => [id, `local-uidreset-${accountId}-${nowMs}-${id}`])
+  );
+  const nextBaseline = {...state.baseline};
+  for (const id of staleIds) delete nextBaseline[id];
+  return {
+    messages: messages.map((message) => (rekeyed[message.id] ? {...message, id: rekeyed[message.id]} : message)),
+    staleIds,
+    rekeyed,
+    state: {
+      baseline: nextBaseline,
+      deleteIntents: state.deleteIntents.filter((id) => !staleIdSet.has(id)),
+    },
+  };
+}
+
+
 export interface MessageLocation {
   account: MailAccount;
   path: string;

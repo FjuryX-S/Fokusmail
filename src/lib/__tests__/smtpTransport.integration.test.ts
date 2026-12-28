@@ -106,7 +106,7 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
       cc: '',
       bcc: 'blind-copy@example.test',
       subject: 'SMTP integration test',
-      body: 'Test message\\n.leading dot\\n..double dot',
+      body: 'Test message\n.leading dot\n..double dot',
       tlsCa: certificate,
       timeoutMs,
     });
@@ -138,7 +138,7 @@ describe('SMTP TLS transport integration', () => {
     const {result, receivedMessage, protocolState, receivedCommands, tlsServerError} = await runSmtpScenario('accept');
     expect(result, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toMatchObject({ok: true, code: 'OK'});
     expect(receivedMessage).toContain('Subject: SMTP integration test');
-    expect(receivedMessage).toContain('\\r\\n..leading dot\\r\\n...double dot');
+    expect(receivedMessage).toContain('\r\n..leading dot\r\n...double dot');
     expect(receivedMessage).not.toMatch(/^Bcc:/im);
     expect(receivedCommands).toContain('RCPT TO:<blind-copy@example.test>');
   });

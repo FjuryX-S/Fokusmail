@@ -434,6 +434,7 @@ public class FokusMailNativePlugin extends Plugin {
 
         executor.execute(() -> {
             Socket socket = null;
+            boolean dataTerminatorFlushed = false;
             try {
                 SmtpSession session = openAuthenticatedSmtp(host, port, username, password);
                 socket = session.socket;
@@ -1363,6 +1364,9 @@ public class FokusMailNativePlugin extends Plugin {
                 session.out.write(rfc5322.getBytes(StandardCharsets.UTF_8));
                 session.out.write("\r\n.\r\n".getBytes(StandardCharsets.US_ASCII));
                 session.out.flush();
+                // Once the complete DATA terminator is flushed, a lost final reply is ambiguous:
+                // the server may already have accepted the message.
+                dataTerminatorFlushed = true;
 
                 SmtpReply endReply = readSmtpReply(session.in);
                 try {
@@ -1388,9 +1392,17 @@ public class FokusMailNativePlugin extends Plugin {
             } catch (SSLHandshakeException | SSLPeerUnverifiedException e) {
                 resolveError(call, "CONNECT_FAILED", "TLS-Zertifikat des SMTP-Servers ist ungültig oder nicht vertrauenswürdig.");
             } catch (IOException e) {
-                resolveError(call, "SEND_FAILED", "Versand fehlgeschlagen. Prüfe Internetverbindung und SMTP-Einstellungen.");
+                if (dataTerminatorFlushed) {
+                    resolveError(call, "DELIVERY_UNKNOWN", "Zustellung unklar: Die Verbindung brach nach Übermittlung der Nachricht ab. Bitte prüfe den Empfänger, bevor du erneut sendest.");
+                } else {
+                    resolveError(call, "SEND_FAILED", "Versand fehlgeschlagen. Prüfe Internetverbindung und SMTP-Einstellungen.");
+                }
             } catch (Exception e) {
-                resolveError(call, "SEND_FAILED", e.getMessage() != null ? e.getMessage() : "E-Mail konnte nicht gesendet werden.");
+                if (dataTerminatorFlushed) {
+                    resolveError(call, "DELIVERY_UNKNOWN", "Zustellung unklar: Die Verbindung brach nach Übermittlung der Nachricht ab. Bitte prüfe den Empfänger, bevor du erneut sendest.");
+                } else {
+                    resolveError(call, "SEND_FAILED", e.getMessage() != null ? e.getMessage() : "E-Mail konnte nicht gesendet werden.");
+                }
             } finally {
                 closeQuietly(socket);
             }

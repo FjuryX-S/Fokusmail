@@ -531,11 +531,10 @@ export async function fetchImapOverTls(
 
     const socket = tls.connect({
       host: resolvedIp,
-      port: testOptions?.socketPort ?? port,
+      port,
       servername,
       minVersion: 'TLSv1.2',
       rejectUnauthorized: true,
-      ...(testOptions?.tlsCa ? {ca: testOptions.tlsCa} : {}),
     });
 
     const timer = setTimeout(() => {
@@ -1073,7 +1072,7 @@ export async function syncImapFlagsOverTls(
 
     const timer = setTimeout(() => {
       finish({ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim Flag-Abgleich.', complete: false, states: []});
-    }, testOptions?.timeoutMs ?? 20_000);
+    }, 20_000);
 
     socket.on('data', (chunk: Buffer) => {
       if (settled) return;

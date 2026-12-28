@@ -49,6 +49,12 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 - [x] GitHub-hosted CI für Commit `3ccf6ee` erfolgreich: Typprüfung, 34 Testdateien / 915 Tests, Coverage (91,63 % Statements; 85,60 % Branches; 91,77 % Funktionen; 93,28 % Lines) und Produktionsbuild. [Run #23](https://github.com/FjuryX-S/Fokusmail/actions/runs/52394698867).
 - [ ] Phase 1 bleibt offen: IMAP-Disconnect/Timeout/UIDVALIDITY/Paging und MOVE-/COPY-Fallbacks sind noch nicht vollständig durch Transport-Integrationstests abgedeckt; STARTTLS und weitere SMTP-Fehler-/Empfängerfälle fehlen ebenfalls. Android-Build/-Transporttests, Live-Provider-Kompatibilität sowie die in Phase 1 genannten Datenverlust-, Backup-/Restore- und MIME-Szenarien sind nicht abgenommen.
 
+**IMAP-Transporttests – nächste Erweiterung (28.12.2026):**
+
+- [x] Drei weitere lokale TLS-Szenarien ergänzt: leere Mailbox ohne FETCH, vorzeitiger Disconnect während SEARCH und Timeout ohne SEARCH-Abschluss.
+- [ ] Für den aktuellen Teststand nach Commit `b8d1f3f` liegt noch kein neuer GitHub-Actions-Lauf vor. Die neuen Szenarien sind daher eingecheckt, aber noch nicht als grün verifiziert. Der zuvor erfolgreiche Lauf #23 deckte den älteren Stand mit 915 Tests ab.
+- [ ] UIDVALIDITY-Wechsel, Paging/Offset, mehrere FETCH-Antworten sowie MOVE-/COPY-Fallbacks auf Transportebene bleiben offen.
+
 **Abnahmekriterien:** Kritische Mail-Operationen sind idempotent oder besitzen dokumentierte Wiederherstellungslogik; Fehler führen nicht zu stillschweigendem Datenverlust.
 
 ## Phase 2 – Security und Privacy verifizieren

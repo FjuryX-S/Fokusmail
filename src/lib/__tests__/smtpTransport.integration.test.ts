@@ -23,7 +23,7 @@ execFileSync('openssl', [
 const certificate = readFileSync(certificatePath);
 const privateKey = readFileSync(privateKeyPath);
 
-type Scenario = 'disconnect-before-data' | 'disconnect-after-data' | 'accept' | 'hold-after-data';
+type Scenario = 'disconnect-before-data' | 'disconnect-after-data' | 'accept' | 'hold-after-data' | 'auth-reject' | 'recipient-reject';
 
 async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
   const sockets = new Set<TLSSocket>();
@@ -63,13 +63,13 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
           socket.write('250-smtp.fokusmail.test\r\n250 AUTH PLAIN\r\n');
         } else if (line.startsWith('AUTH PLAIN ')) {
           protocolState = 'auth';
-          socket.write('235 2.7.0 authenticated\r\n');
+          socket.write(scenario === 'auth-reject' ? '535 5.7.8 invalid credentials\r\n' : '235 2.7.0 authenticated\r\n');
         } else if (line.startsWith('MAIL FROM:')) {
           protocolState = 'mail-from';
           socket.write('250 2.1.0 sender ok\r\n');
         } else if (line.startsWith('RCPT TO:')) {
           protocolState = 'rcpt';
-          socket.write('250 2.1.5 recipient ok\r\n');
+          socket.write(scenario === 'recipient-reject' ? '550 5.1.1 recipient rejected\r\n' : '250 2.1.5 recipient ok\r\n');
         } else if (line === 'DATA') {
           if (scenario === 'disconnect-before-data') socket.destroy();
           else {
@@ -125,6 +125,22 @@ afterAll(() => {
 });
 
 describe('SMTP TLS transport integration', () => {
+  it('returns AUTH_FAILED when the SMTP server rejects credentials', async () => {
+    const {result, receivedCommands} = await runSmtpScenario('auth-reject');
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('AUTH_FAILED');
+    expect(receivedCommands).not.toContain('MAIL FROM:');
+    expect(receivedCommands).not.toContain('DATA\\r\\n');
+  });
+
+  it('stops before DATA when the SMTP server rejects a recipient', async () => {
+    const {result, receivedCommands} = await runSmtpScenario('recipient-reject');
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('CONNECT_FAILED');
+    expect(receivedCommands).toContain('RCPT TO:<recipient@example.test>');
+    expect(receivedCommands).not.toContain('DATA\\r\\n');
+  });
+
   it('returns CONNECT_FAILED when the server disconnects before DATA is accepted', async () => {
     const {result} = await runSmtpScenario('disconnect-before-data');
     expect(result.ok).toBe(false);

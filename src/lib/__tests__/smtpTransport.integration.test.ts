@@ -29,6 +29,8 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
   const sockets = new Set<TLSSocket>();
   let receivedMessage = '';
   let protocolState = 'greeting';
+  let receivedCommands = '';
+  let tlsServerError = '';
   const server = createServer({cert: certificate, key: privateKey}, (socket) => {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
@@ -38,6 +40,7 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
     let buffer = '';
     let inData = false;
     socket.on('data', (chunk) => {
+      receivedCommands += chunk.toString();
       buffer += chunk.toString();
       let end: number;
       while ((end = buffer.indexOf('\\r\\n')) !== -1) {
@@ -80,6 +83,7 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
       }
     });
   });
+  server.on('tlsClientError', (error) => { tlsServerError = error.message; });
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
@@ -105,7 +109,7 @@ async function runSmtpScenario(scenario: Scenario, timeoutMs = 1_000) {
       tlsCa: certificate,
       timeoutMs,
     });
-    return {result, receivedMessage, protocolState};
+    return {result, receivedMessage, protocolState, receivedCommands, tlsServerError};
   } finally {
     for (const socket of sockets) socket.destroy();
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -124,19 +128,19 @@ describe('SMTP TLS transport integration', () => {
   });
 
   it('returns DELIVERY_UNKNOWN when the server disconnects after the DATA terminator', async () => {
-    const {result, protocolState, receivedMessage} = await runSmtpScenario('disconnect-after-data');
-    expect(result.ok, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toBe(false);
+    const {result, protocolState, receivedMessage, receivedCommands, tlsServerError} = await runSmtpScenario('disconnect-after-data');
+    expect(result.ok, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}; commands=${receivedCommands}; tls=${tlsServerError}; commands=${receivedCommands}; tls=${tlsServerError}; commands=${receivedCommands}; tls=${tlsServerError}`).toBe(false);
     expect(result.code, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toBe('DELIVERY_UNKNOWN');
   });
 
   it('returns success only after the final SMTP 250 response', async () => {
-    const {result, receivedMessage, protocolState} = await runSmtpScenario('accept');
+    const {result, receivedMessage, protocolState, receivedCommands, tlsServerError} = await runSmtpScenario('accept');
     expect(result, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toMatchObject({ok: true, code: 'OK'});
     expect(receivedMessage).toContain('Subject: SMTP integration test');
   });
 
   it('returns DELIVERY_UNKNOWN when the final response times out after DATA', async () => {
-    const {result, protocolState, receivedMessage} = await runSmtpScenario('hold-after-data', 100);
+    const {result, protocolState, receivedMessage, receivedCommands, tlsServerError} = await runSmtpScenario('hold-after-data', 100);
     expect(result.ok, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toBe(false);
     expect(result.code, `${JSON.stringify(result)}; server=${protocolState}; data=${receivedMessage}`).toBe('DELIVERY_UNKNOWN');
   });

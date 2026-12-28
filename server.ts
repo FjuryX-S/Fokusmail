@@ -419,7 +419,7 @@ function buildRfc5322Message(params: {
  * Fetches up to `limit` newest messages from one mailbox (default INBOX) over pinned-IP TLSv1.2+
  * using non-destructive BODY.PEEK so unread status is never changed on the server.
  */
-async function fetchImapOverTls(
+export async function fetchImapOverTls(
   resolvedIp: string,
   servername: string,
   port: number,
@@ -429,7 +429,8 @@ async function fetchImapOverTls(
   offset: number,
   mailbox = 'INBOX',
   bodyBytes = 262_144,
-  excludeUids?: Set<string>
+  excludeUids?: Set<string>,
+  testOptions?: {tlsCa?: Buffer; timeoutMs?: number; socketPort?: number}
 ): Promise<ImapFetchOutcome> {
   return new Promise<ImapFetchOutcome>((resolve) => {
     let settled = false;
@@ -528,10 +529,11 @@ async function fetchImapOverTls(
 
     const socket = tls.connect({
       host: resolvedIp,
-      port,
+      port: testOptions?.socketPort ?? port,
       servername,
       minVersion: 'TLSv1.2',
       rejectUnauthorized: true,
+      ...(testOptions?.tlsCa ? {ca: testOptions.tlsCa} : {}),
     });
 
     const timer = setTimeout(() => {
@@ -549,7 +551,7 @@ async function fetchImapOverTls(
         nextOffset: endOffset,
         items,
       });
-    }, 25_000);
+    }, testOptions?.timeoutMs ?? 25_000);
 
     const processBuffer = () => {
       while (!settled) {

@@ -1,6 +1,6 @@
 # FokusMail – Technischer Bestandsaudit
 
- > **Audit-Typ:** statische Erstaufnahme mit ergänzender erfolgreicher GitHub-hosted CI-/Build-Verifikation; kein Penetrationstest  
+> **Audit-Typ:** statische Erstaufnahme mit ergänzender erfolgreicher GitHub-hosted CI-/Build-Verifikation; kein Penetrationstest  
 > **Stand:** 28.12.2026  
 > **Ausgangsstand:** Branch `main`; ergänzende Verifikation: `docs/project-roadmap-audit`  
 > **Zweck:** Ist-Zustand, belegte Beobachtungen, Risiken und nächste Verifikationsschritte festhalten.
@@ -77,7 +77,7 @@ Diese Liste bestätigt das Vorhandensein von Code, Tests oder Dokumentation – 
 **Beobachtung:** 32 Testdateien; CI führt Typprüfung und Coverage aus. Der Workflow nutzt `runs-on: self-hosted`.  
 **Risiko:** Ohne aktuellen erfolgreichen Lauf ist nicht belegt, dass der aktuelle Commit baut oder die Tests besteht. Self-hosted Runner können außerdem eine nicht dokumentierte Abhängigkeit darstellen.  
 **Empfehlung:** GitHub-hosted Baseline als Standard-Testpfad beibehalten; Self-hosted Runner-Anforderungen separat dokumentieren. Bun ist auf `1.5.0` gepinnt und `bun install --frozen-lockfile` ist verpflichtend.  
-**Verifikation:** Teilweise erfüllt: Run `52390027747`, Commit `f71e62d617ccfb00e51fa1bcc44667d9cb2637ab`, Typprüfung und 908/908 Unit-Tests erfolgreich; Coverage 91,65 % Statements, 85,65 % Branches, 91,75 % Functions, 93,27 % Lines. Produktionsbuild als zusätzlicher Schritt im Folgecommit `b53168b` ebenfalls erfolgreich (Run `52390991695`).
+**Verifikation:** Für die Phase-0-CI-Baseline erfüllt: Run `52390027747`, Commit `f71e62d617ccfb00e51fa1bcc44667d9cb2637ab`, Typprüfung und 908/908 Unit-Tests erfolgreich; Coverage 91,65 % Statements, 85,65 % Branches, 91,75 % Functions, 93,27 % Lines. Produktionsbuild als zusätzlicher Schritt im Folgecommit `b53168b` ebenfalls erfolgreich (Run `52390991695`). Live-Integrations- und Geräteabdeckung bleibt offen.
 
 ### A-03 – Mail-Sync ist ein kritischer Datenintegritätspfad
 

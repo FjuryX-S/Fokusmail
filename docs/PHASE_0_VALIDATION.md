@@ -21,18 +21,18 @@
 ## Konkrete CI-Befunde
 
 1. Der Tests-Workflow nutzt `runs-on: self-hosted`. Damit hängt die Verifikation von der installierten Runner-Umgebung ab.
-2. Der Workflow installiert Abhängigkeiten mit `bun install --frozen-lockfile || bun install`. Der Fallback kann einen Lockfile-/Reproduzierbarkeitsfehler verdecken. Für eine belastbare CI sollte die Installation strikt am Lockfile scheitern.
-3. Der Linux-Build-Workflow setzt im Packaging-Schritt `apt-get` voraus. Der dokumentierte Runner meldet jedoch, dass dieses Kommando nicht existiert. Das deutet auf eine nicht passende Paketmanager-Annahme für das Runner-Betriebssystem hin. Die Lösung sollte das Runner-OS explizit festlegen oder die Paketinstallation distributionsgerecht verzweigen.
-4. Der Tests-Workflow ignoriert reine Markdown-/Dokumentationsänderungen über `paths-ignore`. Daher löst ein reiner Dokumentationscommit keinen Push-Lauf aus. Ein expliziter `workflow_dispatch`-Trigger ist zwar im YAML vorhanden, konnte über die hier verfügbaren GitHub-Aktionen nicht ausgelöst werden.
+2. **Behoben im Arbeitsbranch:** Der Tests-Workflow pinnt Bun auf `1.5.0` und führt nur noch `bun install --frozen-lockfile` aus. Ein Installationsfehler wird damit sichtbar und nicht durch einen ungebundenen Fallback kaschiert. Commit: `3494719`.
+3. Der Linux-Paketierungslauf vom 27.12. scheiterte auf einem älteren Commit an `apt-get: Befehl nicht gefunden`. Die aktuell im Arbeitsbranch vorhandene `build-linux.yml` prüft inzwischen vorhandene Tools und unterstützt `apt-get`, `dnf`, `pacman` und `zypper`. Der ältere Fehler ist deshalb nicht als nachgewiesener Fehler der aktuellen Workflow-Version zu werten; ein neuer Lauf ist noch ausstehend.
+4. Der Tests-Workflow ignoriert reine Markdown-/Dokumentationsänderungen über `paths-ignore`. Der Commit `3494719` änderte deshalb bewusst die Workflow-Datei selbst und löste einen Push-Lauf aus (Run `52388201053`). Dieser Lauf ist aktuell **queued**; ein Ergebnis liegt noch nicht vor.
 
 ## Noch ausstehende Verifikation
 
 - [ ] CI für den exakten Branch-Head ausführen (Typprüfung und vollständige Tests/Coverage).
 - [ ] `bun run build` für denselben Commit ausführen.
-- [ ] Runner-Betriebssystem und Paketmanager für Linux-Packaging eindeutig festlegen und den Workflow erneut laufen lassen.
-- [ ] Lockfile-Installation ohne stillen Fallback absichern.
+- [ ] Linux-Paketierungsworkflow mit seiner aktuellen distributionsübergreifenden Erkennung erneut laufen lassen.
+- [x] Lockfile-Installation ohne stillen Fallback absichern (Commit `3494719`).
 - [ ] Versionierungsquelle für `package.json` (`react-example`, `0.0.0`) festlegen.
 
 ## Grenzen
 
-Es wurde kein lokaler Checkout ausgeführt. Es wurden weder `lint`, Tests, Coverage noch ein Produktionsbuild in dieser Sitzung lokal gestartet. Die genannten erfolgreichen Tests beziehen sich ausschließlich auf den oben genannten `main`-Commit. Es wurden keine IMAP-/SMTP-Live-Tests oder dynamischen Sicherheitstests durchgeführt.
+Es wurde kein lokaler Checkout ausgeführt. `lint`, Tests und Coverage laufen aktuell als GitHub-Actions-Job auf dem Arbeitsbranch (Run `52388201053`, Status queued); ein Ergebnis liegt noch nicht vor. Ein Produktionsbuild wurde in dieser Sitzung nicht gestartet. Die genannten erfolgreichen Tests beziehen sich ausschließlich auf den oben genannten `main`-Commit. Es wurden keine IMAP-/SMTP-Live-Tests oder dynamischen Sicherheitstests durchgeführt.

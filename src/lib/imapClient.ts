@@ -1241,7 +1241,7 @@ export async function fetchRealInbox(
 
     return {
       ok: false,
-      status: data.code === 'DELIVERY_UNKNOWN' ? 'delivery_unknown' : res.status === 401 || data.code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error',
+      status: res.status === 401 || data.code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error',
       message: data.message || 'Posteingang konnte nicht abgerufen werden.',
       messages: [],
     };
@@ -1483,7 +1483,7 @@ export async function sendRealMail(req: SendMailRequest): Promise<SendMailRespon
 
     return {
       ok: false,
-      status: res.status === 401 || data.code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error',
+      status: data.code === 'DELIVERY_UNKNOWN' ? 'delivery_unknown' : res.status === 401 || data.code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error',
       message: data.message || 'E-Mail konnte nicht versendet werden.',
     };
   } catch (err) {

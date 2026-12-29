@@ -370,8 +370,26 @@ export async function setAndroidKeystoreEnabled(enabled: boolean): Promise<void>
  }
 }
 
+function preservePreviouslyEnabledAndroidVault(): void {
+ // Older app versions always used v2 on Android. Preserve access for existing installs,
+ // while fresh installs (no v2 records) remain opted out by default.
+ try {
+  if(localStorage.getItem(ANDROID_VAULT_PREF)!==null)return;
+  for(let i=0;i<localStorage.length;i++){
+   const key=localStorage.key(i);if(!key?.startsWith(ENC_PREFIX))continue;
+   const raw=localStorage.getItem(key);if(!raw)continue;
+   try{if((JSON.parse(raw) as EncryptedPayload).v===2){localStorage.setItem(ANDROID_VAULT_PREF,'true');return;}}catch{/* malformed data is handled by the normal vault reader */}
+  }
+  const dbRequest=indexedDB.open(DB_NAME,DB_VERSION);
+  dbRequest.onsuccess=()=>{const db=dbRequest.result;try{const tx=db.transaction(HTML_STORE_NAME,'readonly'),req=tx.objectStore(HTML_STORE_NAME).getAll();req.onsuccess=()=>{if((req.result as EncryptedPayload[]).some(p=>p?.v===2))localStorage.setItem(ANDROID_VAULT_PREF,'true');db.close();};req.onerror=()=>db.close();}catch{db.close();}};
+  dbRequest.onerror=()=>{};
+ } catch {/* default remains disabled if preference cannot be inspected */}
+}
+
 export async function migrateAndroidVault():Promise<void>{
- if(!isAndroidNativeVault() || !isAndroidKeystoreEnabled())return;const keys:string[]=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(ENC_PREFIX))keys.push(k);}
+ if(!isAndroidNativeVault())return;
+ preservePreviouslyEnabledAndroidVault();
+ if(!isAndroidKeystoreEnabled())return;const keys:string[]=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(ENC_PREFIX))keys.push(k);}
  for(const storageKey of keys){const raw=localStorage.getItem(storageKey);if(!raw)continue;const p=JSON.parse(raw) as EncryptedPayload;if(p.v===2)continue;if(p.v!==1)throw new Error('Nicht unterstützte Vault-Version.');
   const logical=storageKey.slice(ENC_PREFIX.length),value=await decryptWeb<unknown>(p),next=await withAndroidAuth(()=>encryptWithAndroidKeystore(logical,JSON.stringify(value)));
   const check=await withAndroidAuth(()=>decryptWithAndroidKeystore(logical,next.iv,next.ct));if(check!==JSON.stringify(value))throw new Error('Vault-Migration: Integritätsprüfung fehlgeschlagen.');localStorage.setItem(storageKey,JSON.stringify(next));}

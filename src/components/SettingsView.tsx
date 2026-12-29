@@ -39,7 +39,7 @@ import {
 import {BrowserNotificationState} from '../lib/notifications';
 import {SystemPermissionsStatus} from '../lib/permissions';
 import {ALL_SMART_VIEWS, DEFAULT_VIEW_ORDER} from '../lib/sampleData';
-import {isEncryptionSupported} from '../lib/secureStorage';
+import {isEncryptionSupported, isAndroidKeystoreEnabled, setAndroidKeystoreEnabled} from '../lib/secureStorage';
 import {
   AccentPalette,
   AppSettings,
@@ -150,6 +150,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [pinConfirm, setPinConfirm] = useState('');
   const [pinStatus, setPinStatus] = useState<{tone: 'ok' | 'err'; text: string} | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
+  const [keystoreEnabled, setKeystoreEnabled] = useState(isAndroidKeystoreEnabled());
+  const [keystoreBusy, setKeystoreBusy] = useState(false);
+  const [keystoreStatus, setKeystoreStatus] = useState<{tone:'ok'|'err';text:string}|null>(null);
+  const handleKeystoreChange = async (enabled: boolean) => {
+    setKeystoreBusy(true); setKeystoreStatus(null);
+    try { await setAndroidKeystoreEnabled(enabled); setKeystoreEnabled(enabled); setKeystoreStatus({tone:'ok',text:enabled?'Android-Keystore-Verschlüsselung aktiviert.':'Zur normalen lokalen Verschlüsselung zurückgekehrt.'}); }
+    catch (error) { setKeystoreStatus({tone:'err',text:error instanceof Error?error.message:'Änderung fehlgeschlagen. Bestehende Daten wurden beibehalten.'}); }
+    finally { setKeystoreBusy(false); }
+  };
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSavePin = async () => {
@@ -1059,6 +1068,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             )}
           </div>
+
+          {/* Optional Android Keystore encryption */}
+          {systemPermissions.isNativeAndroid && (
+            <div className="pt-3 border-t border-[var(--md-outline)] space-y-2">
+              <ToggleRow
+                title="Zusätzliche Android-Keystore-Verschlüsselung"
+                description="Optional: bindet den lokalen Datenspeicher an Androids Geräteauthentifizierung. Beim Ausschalten werden die Daten geprüft in den normalen verschlüsselten Speicher zurückgeführt."
+                checked={keystoreEnabled}
+                onChange={(v) => { if (!keystoreBusy) void handleKeystoreChange(v); }}
+              />
+              {keystoreBusy && <p className="text-xs text-[var(--md-text-muted)]">Lokale Daten werden sicher umgestellt. Bitte FokusMail geöffnet lassen.</p>}
+              {keystoreStatus && <p className={`text-xs ${keystoreStatus.tone==='ok'?'text-emerald-700 dark:text-emerald-300':'text-rose-700 dark:text-rose-300'}`}>{keystoreStatus.text}</p>}
+              <p className="text-xs text-[var(--md-text-muted)]">Standardmäßig deaktiviert. Ohne diese Option bleibt die bisherige AES-256-GCM-WebCrypto-Verschlüsselung aktiv. Die normale Android-Gerätesperre ist davon unabhängig.</p>
+            </div>
+          )}
 
           {/* Platform-native App Lock */}
           <div className="pt-3 border-t border-[var(--md-outline)] space-y-3">

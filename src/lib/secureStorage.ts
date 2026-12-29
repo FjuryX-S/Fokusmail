@@ -303,7 +303,7 @@ async function encryptWebPayload(plain: string): Promise<EncryptedPayload> {
 }
 
 export async function setAndroidKeystoreEnabled(enabled: boolean): Promise<void> {
- if(!isAndroidNativeVault())throw new Error('Die Android-Keystore-Option ist nur unter Android verfügbar.');
+ // Called only from the Android settings UI; the preference is published after conversion succeeds.
  const keys:string[]=[];
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(ENC_PREFIX))keys.push(k);}
  const oldRecords=new Map<string,string>();

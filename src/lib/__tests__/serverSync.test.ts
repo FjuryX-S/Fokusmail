@@ -65,6 +65,45 @@ describe('resetMailboxUidNamespace', () => {
   });
 });
 
+  it('resets only the exact account and custom mailbox namespace', () => {
+    const targetId = messageIdFor('acc1', 'Projects/2026', '17');
+    const otherAccountId = messageIdFor('acc2', 'Projects/2026', '17');
+    const otherMailboxId = messageIdFor('acc1', 'Archive', '17');
+    const messages = [
+      msg(targetId),
+      msg(otherAccountId, {accountId: 'acc2'}),
+      msg(otherMailboxId, {folder: 'archive'}),
+    ];
+    const state: SyncState = {
+      baseline: Object.fromEntries(
+        [targetId, otherAccountId, otherMailboxId].map((id) => [
+          id,
+          {accountId: id === otherAccountId ? 'acc2' : 'acc1', path: id === otherMailboxId ? 'Archive' : 'Projects/2026', uid: '17', folder: 'inbox', isRead: false, isStarred: false},
+        ])
+      ),
+      deleteIntents: [targetId, otherAccountId, otherMailboxId],
+    };
+
+    const result = resetMailboxUidNamespace({
+      messages,
+      state,
+      accountId: 'acc1',
+      mailboxPath: 'Projects/2026',
+      nowMs: 456,
+    });
+
+    expect(result.staleIds).toEqual([targetId]);
+    expect(result.messages.map((item) => item.id)).toEqual([
+      result.rekeyed[targetId],
+      otherAccountId,
+      otherMailboxId,
+    ]);
+    expect(result.state.baseline).not.toHaveProperty(targetId);
+    expect(result.state.baseline[otherAccountId]).toEqual(state.baseline[otherAccountId]);
+    expect(result.state.baseline[otherMailboxId]).toEqual(state.baseline[otherMailboxId]);
+    expect(result.state.deleteIntents).toEqual([otherAccountId, otherMailboxId]);
+  });
+  
 describe('locateMessage', () => {
   const accs = [account()];
   it('finds inbox messages', () => {

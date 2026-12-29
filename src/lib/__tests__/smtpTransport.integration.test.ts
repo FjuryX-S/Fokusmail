@@ -174,12 +174,11 @@ async function runStartTlsSuccess() {
   let receivedMessage = '';
   const sockets = new Set<TLSSocket>();
   const server = createNetServer((plainSocket) => {
-    plainSocket.setEncoding('utf8');
     plainSocket.write('220 smtp.fokusmail.test ESMTP test\r\n');
     let plainBuffer = '';
     const onPlainData = (chunk: string) => {
-      plaintextCommands += chunk;
-      plainBuffer += chunk;
+      plaintextCommands += chunk.toString();
+      plainBuffer += chunk.toString();
       let end: number;
       while ((end = plainBuffer.indexOf('\r\n')) !== -1) {
         const line = plainBuffer.slice(0, end);
@@ -189,8 +188,7 @@ async function runStartTlsSuccess() {
         } else if (line === 'STARTTLS') {
           plainSocket.write('220 2.0.0 Ready to start TLS\r\n', () => {
             plainSocket.removeListener('data', onPlainData);
-            // TLS must wrap the raw byte stream, not the plaintext SMTP UTF-8 decoder.
-            plainSocket.setEncoding(null);
+            // TLS wraps the raw socket bytes; the plaintext listener used Buffer chunks.
             const secureSocket = new TLSSocket(plainSocket, {
               isServer: true,
               secureContext: createSecureContext({key: privateKey, cert: certificate}),

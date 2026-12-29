@@ -1,3 +1,12 @@
+## Über das Projekt und seine Entstehung
+
+FokusMail ist ein persönliches **KI-gestütztes Experiment und Testprojekt**. Ich habe die Anwendung mit umfangreicher Unterstützung durch KI entwickelt. Ich selbst kenne mich nur wenig mit Programmierung aus und bin kein professioneller Softwareentwickler. Die KI hat einen großen Teil der technischen Umsetzung, Code-Erstellung und Dokumentation unterstützt.
+
+Ich veröffentliche das Projekt bewusst offen, um zu zeigen, was mit KI-Unterstützung entstehen kann, und um dabei zu lernen. Die Veröffentlichung ist **keine Behauptung, dass jede Funktion vollständig, fehlerfrei oder professionell geprüft ist**. Auch vorhandene automatisierte Tests decken nicht alle realen Einsatzfälle ab. Insbesondere sicherheitskritische Funktionen, Mail-Synchronisation und Datenwiederherstellung müssen weiter praktisch geprüft werden.
+
+**Bitte zunächst nur mit Testkonten und entbehrlichen Daten ausprobieren.** Verwende FokusMail nicht als alleinigen Zugriff auf wichtige Postfächer und erstelle unabhängige Backups. Sicherheits- und Datenschutzangaben beschreiben den beabsichtigten Implementierungsstand und sind keine unabhängige Sicherheitszertifizierung.
+
+
 # FokusMail
 
 **FokusMail** ist eine moderne E-Mail-Anwendung im Material-You-Design. Sie läuft aus **derselben Codebasis** als:
@@ -6,14 +15,6 @@
 - **Eigenständige Android-APK** (Capacitor 7 mit nativem Java-IMAP/SMTP-Plugin, Hintergrund-Sync, Benachrichtigungs-Aktionen und biometrischer Entsperrung)
 - **Linux-Desktop-App** (Electron `.AppImage` und `.deb` mit gebündeltem Loopback-Backend, Tray-Icon und Schlüsselbund-Integration über `libsecret`)
 
-
-## Über das Projekt und seine Entstehung
-
-FokusMail ist ein persönliches **KI-gestütztes Experiment und Testprojekt**. Ich habe die Anwendung mit umfangreicher Unterstützung durch KI entwickelt. Ich selbst kenne mich nur wenig mit Programmierung aus und bin kein professioneller Softwareentwickler. Die KI hat einen großen Teil der technischen Umsetzung, Code-Erstellung und Dokumentation unterstützt.
-
-Ich veröffentliche das Projekt bewusst offen, um zu zeigen, was mit KI-Unterstützung entstehen kann, und um dabei zu lernen. Die Veröffentlichung ist **keine Behauptung, dass jede Funktion vollständig, fehlerfrei oder professionell geprüft ist**. Auch vorhandene automatisierte Tests decken nicht alle realen Einsatzfälle ab. Insbesondere sicherheitskritische Funktionen, Mail-Synchronisation und Datenwiederherstellung müssen weiter praktisch geprüft werden.
-
-**Bitte zunächst nur mit Testkonten und entbehrlichen Daten ausprobieren.** Verwende FokusMail nicht als alleinigen Zugriff auf wichtige Postfächer und erstelle unabhängige Backups. Sicherheits- und Datenschutzangaben beschreiben den beabsichtigten Implementierungsstand und sind keine unabhängige Sicherheitszertifizierung.
 
 
 ## Kernfunktionen

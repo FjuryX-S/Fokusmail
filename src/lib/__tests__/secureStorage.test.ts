@@ -263,7 +263,7 @@ describe('secureStorage', () => {
     Object.defineProperty(globalThis, 'window', {value: {}, configurable: true});
     const mod = await loadFreshModule();
     expect(mod.isEncryptionSupported()).toBe(false);
-    await mod.saveEncrypted('accounts', {pw: 'geheim'});
+    await expect(mod.saveEncrypted('accounts', {pw: 'geheim'})).rejects.toThrow(/nicht verfügbar/);
     expect(fakeLs.length).toBe(0);
     expect(await mod.loadEncrypted('accounts')).toBeNull();
     await expect(mod.exportEncryptedBackup({}, '12345678')).rejects.toThrow();

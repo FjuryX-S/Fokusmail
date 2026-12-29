@@ -179,13 +179,13 @@ describe('secureStorage', () => {
     expect(fakeLs.getItem('fokusmail_enc_settings')).not.toBeNull();
   });
 
-  it('fails closed and removes corrupted ciphertext', async () => {
+  it('preserves corrupted ciphertext after a failed decrypt', async () => {
     const mod = await loadFreshModule();
     fakeLs.setItem('fokusmail_enc_broken', JSON.stringify({v: 1, iv: 'AAAA', ct: 'BBBB'}));
 
     const loaded = await mod.loadEncrypted('broken');
     expect(loaded).toBeNull();
-    expect(fakeLs.getItem('fokusmail_enc_broken')).toBeNull();
+    expect(fakeLs.getItem('fokusmail_enc_broken')).toBe(JSON.stringify({v: 1, iv: 'AAAA', ct: 'BBBB'}));
   });
 
   it('stores, reads from IndexedDB after cache wipe, and deletes encrypted HTML bodies', async () => {
@@ -204,6 +204,24 @@ describe('secureStorage', () => {
     await mod2.deleteEncryptedHtmlBatch(['m1']);
     expect(await mod2.loadEncryptedHtml('m1')).toBeNull();
     expect(await mod2.loadEncryptedHtml('m2')).toBe('<p>Bestellung 2</p>');
+  });
+
+
+  it('reports encrypted storage write failures instead of silently succeeding', async () => {
+    const mod = await loadFreshModule();
+    vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota exceeded');
+    });
+    await expect(mod.saveEncrypted('accounts', {secret: true})).rejects.toThrow(/nicht gespeichert/);
+  });
+
+  it('atomically replaces all HTML bodies during restore', async () => {
+    const mod = await loadFreshModule();
+    await mod.saveEncryptedHtmlBatch([{id: 'old', html: '<p>alt</p>'}]);
+    await mod.replaceEncryptedHtmlBatch([{id: 'new', html: '<p>neu</p>'}]);
+    const fresh = await loadFreshModule();
+    expect(await fresh.loadEncryptedHtml('old')).toBeNull();
+    expect(await fresh.loadEncryptedHtml('new')).toBe('<p>neu</p>');
   });
 
   it('migrates legacy fokuspost_* localStorage keys and removes the old prefix', async () => {

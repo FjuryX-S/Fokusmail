@@ -109,27 +109,19 @@ async function getOrCreateDeviceKey(): Promise<CryptoKey | null> {
 export async function saveEncrypted<T>(logicalKey: string, value: T): Promise<void> {
   const storageKey = `${ENC_PREFIX}${logicalKey}`;
   const key = await getOrCreateDeviceKey();
-  if (!key) {
-    // Do not write sensitive plaintext if Web Crypto is unavailable
-    return;
-  }
-
+  if (!key) throw new Error('Der verschlüsselte Speicher ist nicht verfügbar; Daten wurden nicht gespeichert.');
   try {
     const iv = window.crypto.getRandomValues(new Uint8Array(12));
     const encoded = new TextEncoder().encode(JSON.stringify(value));
-    const cipherBuf = await window.crypto.subtle.encrypt(
-      {name: 'AES-GCM', iv},
-      key,
-      encoded
-    );
+    const cipherBuf = await window.crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, encoded);
     const payload: EncryptedPayload = {
       v: 1,
       iv: bytesToBase64(iv),
       ct: bytesToBase64(new Uint8Array(cipherBuf)),
     };
     localStorage.setItem(storageKey, JSON.stringify(payload));
-  } catch {
-    /* ignore storage quota failures */
+  } catch (error) {
+    throw new Error('Verschlüsselte Daten konnten nicht gespeichert werden.', {cause: error});
   }
 }
 
@@ -138,89 +130,111 @@ export async function loadEncrypted<T>(
   legacyPlaintextKey?: string
 ): Promise<T | null> {
   const storageKey = `${ENC_PREFIX}${logicalKey}`;
-  const key = await getOrCreateDeviceKey();
-  if (!key) return null;
-
+  let raw: string | null;
   try {
-    const raw = localStorage.getItem(storageKey);
-    if (raw) {
-      const payload = JSON.parse(raw) as EncryptedPayload;
-      if (payload?.v === 1 && payload.iv && payload.ct) {
-        const iv = base64ToBytes(payload.iv);
-        const ct = base64ToBytes(payload.ct);
-        const plainBuf = await window.crypto.subtle.decrypt(
-          {name: 'AES-GCM', iv: iv.buffer as ArrayBuffer},
-          key,
-          ct.buffer as ArrayBuffer
-        );
-        return JSON.parse(new TextDecoder().decode(plainBuf)) as T;
-      }
-    }
-
-    // One-time migration from legacy plaintext key -> encrypt and immediately delete plaintext
-    if (legacyPlaintextKey) {
-      const legacyRaw = localStorage.getItem(legacyPlaintextKey);
-      if (legacyRaw) {
-        const parsed = JSON.parse(legacyRaw) as T;
-        await saveEncrypted(logicalKey, parsed);
-        localStorage.removeItem(legacyPlaintextKey);
-        return parsed;
-      }
-    }
+    raw = localStorage.getItem(storageKey);
   } catch {
-    // Corrupted ciphertext or key mismatch: fail closed safely
-    localStorage.removeItem(storageKey);
+    return null;
   }
-  return null;
+
+  // Never delete or overwrite a ciphertext that failed to parse or decrypt.
+  if (raw !== null) {
+    const key = await getOrCreateDeviceKey();
+    if (!key) return null;
+    try {
+      const payload = JSON.parse(raw) as EncryptedPayload;
+      if (payload?.v !== 1 || typeof payload.iv !== 'string' || typeof payload.ct !== 'string') return null;
+      const iv = base64ToBytes(payload.iv);
+      const ct = base64ToBytes(payload.ct);
+      if (iv.byteLength !== 12 || ct.byteLength < 16) return null;
+      const plainBuf = await window.crypto.subtle.decrypt(
+        {name: 'AES-GCM', iv: iv.buffer as ArrayBuffer},
+        key,
+        ct.buffer as ArrayBuffer
+      );
+      return JSON.parse(new TextDecoder().decode(plainBuf)) as T;
+    } catch {
+      return null;
+    }
+  }
+
+  if (!legacyPlaintextKey) return null;
+  try {
+    const legacyRaw = localStorage.getItem(legacyPlaintextKey);
+    if (!legacyRaw) return null;
+    const parsed = JSON.parse(legacyRaw) as T;
+    // The legacy source is removed only after encrypted persistence succeeded.
+    await saveEncrypted(logicalKey, parsed);
+    localStorage.removeItem(legacyPlaintextKey);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function encryptHtmlEntries(
+  entries: Array<{id: string; html: string}>,
+  key: CryptoKey
+): Promise<Array<{id: string; record: EncryptedPayload}>> {
+  const encrypted: Array<{id: string; record: EncryptedPayload}> = [];
+  const encoder = new TextEncoder();
+  for (const entry of entries) {
+    const iv = window.crypto.getRandomValues(new Uint8Array(12));
+    const cipherBuf = await window.crypto.subtle.encrypt(
+      {name: 'AES-GCM', iv},
+      key,
+      encoder.encode(entry.html)
+    );
+    encrypted.push({
+      id: entry.id,
+      record: {v: 1, iv: bytesToBase64(iv), ct: bytesToBase64(new Uint8Array(cipherBuf))},
+    });
+  }
+  return encrypted;
+}
+
+function writeHtmlEntries(
+  encrypted: Array<{id: string; record: EncryptedPayload}>,
+  replaceAll: boolean
+): Promise<void> {
+  return openKeyDb().then((db) => new Promise<void>((resolve, reject) => {
+    let tx: IDBTransaction;
+    try {
+      tx = db.transaction(HTML_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(HTML_STORE_NAME);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error ?? new Error('IndexedDB-Schreibfehler.')); };
+      tx.onabort = () => { db.close(); reject(tx.error ?? new Error('IndexedDB-Transaktion abgebrochen.')); };
+      if (replaceAll) store.clear();
+      for (const item of encrypted) store.put(item.record, item.id);
+    } catch (error) {
+      db.close();
+      reject(error);
+    }
+  }));
 }
 
 export async function saveEncryptedHtmlBatch(
   entries: Array<{id: string; html: string}>
 ): Promise<void> {
   if (entries.length === 0) return;
-  for (const e of entries) {
-    htmlMemoryCache.set(e.id, e.html);
-  }
   const key = await getOrCreateDeviceKey();
-  if (!key) return;
-  try {
-    const enc = new TextEncoder();
-    const encrypted: Array<{id: string; record: EncryptedPayload}> = [];
-    for (const e of entries) {
-      const iv = window.crypto.getRandomValues(new Uint8Array(12));
-      const cipherBuf = await window.crypto.subtle.encrypt(
-        {name: 'AES-GCM', iv},
-        key,
-        enc.encode(e.html)
-      );
-      encrypted.push({
-        id: e.id,
-        record: {
-          v: 1,
-          iv: bytesToBase64(iv),
-          ct: bytesToBase64(new Uint8Array(cipherBuf)),
-        },
-      });
-    }
-    const db = await openKeyDb();
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction(HTML_STORE_NAME, 'readwrite');
-      const store = tx.objectStore(HTML_STORE_NAME);
-      for (const item of encrypted) {
-        store.put(item.record, item.id);
-      }
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve();
-      };
-    });
-  } catch {
-    /* ignore IndexedDB write failure */
-  }
+  if (!key) throw new Error('Der verschlüsselte HTML-Speicher ist nicht verfügbar.');
+  const encrypted = await encryptHtmlEntries(entries, key);
+  await writeHtmlEntries(encrypted, false);
+  for (const entry of entries) htmlMemoryCache.set(entry.id, entry.html);
+}
+
+/** Atomically replace all HTML records; aborted transactions preserve the previous store. */
+export async function replaceEncryptedHtmlBatch(
+  entries: Array<{id: string; html: string}>
+): Promise<void> {
+  const key = await getOrCreateDeviceKey();
+  if (!key) throw new Error('Der verschlüsselte HTML-Speicher ist nicht verfügbar.');
+  const encrypted = await encryptHtmlEntries(entries, key);
+  await writeHtmlEntries(encrypted, true);
+  htmlMemoryCache.clear();
+  for (const entry of entries) htmlMemoryCache.set(entry.id, entry.html);
 }
 
 export async function loadEncryptedHtml(msgId: string): Promise<string | null> {
@@ -267,26 +281,17 @@ export async function loadEncryptedHtml(msgId: string): Promise<string | null> {
 
 export async function deleteEncryptedHtmlBatch(msgIds: string[]): Promise<void> {
   if (msgIds.length === 0) return;
+  if (!isWebCryptoAvailable()) throw new Error('IndexedDB ist nicht verfügbar.');
+  const db = await openKeyDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(HTML_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(HTML_STORE_NAME);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error ?? new Error('IndexedDB-Löschfehler.')); };
+    tx.onabort = () => { db.close(); reject(tx.error ?? new Error('IndexedDB-Löschvorgang abgebrochen.')); };
+    for (const id of msgIds) store.delete(id);
+  });
   for (const id of msgIds) htmlMemoryCache.delete(id);
-  if (!isWebCryptoAvailable()) return;
-  try {
-    const db = await openKeyDb();
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction(HTML_STORE_NAME, 'readwrite');
-      const store = tx.objectStore(HTML_STORE_NAME);
-      for (const id of msgIds) store.delete(id);
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve();
-      };
-    });
-  } catch {
-    /* ignore */
-  }
 }
 
 const LEGACY_DB_NAME = 'fokuspost_vault';

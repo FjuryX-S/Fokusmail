@@ -193,7 +193,7 @@ import {
 import {
   exportEncryptedBackup,
   importEncryptedBackup,
-  deleteEncryptedHtmlBatch,
+  replaceEncryptedHtmlBatch,
   loadEncrypted,
   loadEncryptedHtml,
   saveEncrypted,
@@ -538,13 +538,17 @@ export default function App() {
   // Persist using AES-256-GCM encrypted storage (only after vault initialization)
   useEffect(() => {
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.accounts, accounts);
+    void saveEncrypted(STORAGE_KEYS.accounts, accounts).catch(() => {
+      showToast({title: 'Kontodaten konnten nicht sicher gespeichert werden'});
+    });
   }, [vaultReady, accounts]);
 
   useEffect(() => {
     outboxRef.current = outbox;
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.outbox, outbox);
+    void saveEncrypted(STORAGE_KEYS.outbox, outbox).catch(() => {
+      showToast({title: 'Postausgang konnte nicht sicher gespeichert werden'});
+    });
   }, [vaultReady, outbox]);
 
   // Re-lock app automatically when returning from background after configured timeout
@@ -665,7 +669,9 @@ export default function App() {
           if (Object.keys(rekeyed).length > 0 || removed.size > 0) {
             for (const [oldId, newId] of Object.entries(rekeyed)) {
               void loadEncryptedHtml(oldId).then((html) => {
-                if (html) void saveEncryptedHtmlBatch([{id: newId, html}]);
+                if (html) void saveEncryptedHtmlBatch([{id: newId, html}]).catch(() => {
+                  showToast({title: 'HTML-Nachricht konnte nicht sicher gespeichert werden'});
+                });
               });
             }
             setMessages((prev) =>
@@ -2482,7 +2488,9 @@ export default function App() {
         full.attachments
       );
       if (full.bodyHtml) {
-        void saveEncryptedHtmlBatch([{id: selectedMessage.id, html: full.bodyHtml}]);
+        void saveEncryptedHtmlBatch([{id: selectedMessage.id, html: full.bodyHtml}]).catch(() => {
+          showToast({title: 'HTML-Nachricht konnte nicht sicher gespeichert werden'});
+        });
         setSelectedHtmlBody({id: selectedMessage.id, html: full.bodyHtml});
       }
       setMessages((prev) =>
@@ -4188,8 +4196,7 @@ export default function App() {
       throw new Error('Backup enthält HTML-Inhalte ohne zugehörige Nachricht.');
     }
 
-    if (importedMessages) await deleteEncryptedHtmlBatch(nextMsgs.map((message) => message.id));
-    await saveEncryptedHtmlBatch(nextHtmlBodies);
+    if (importedMessages) await replaceEncryptedHtmlBatch(nextHtmlBodies);
 
     persistServerSync(EMPTY_SYNC_STATE);
     setAccounts(nextAcc);

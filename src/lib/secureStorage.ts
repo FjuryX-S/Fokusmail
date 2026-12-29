@@ -8,7 +8,7 @@
 import {isAndroidPlatform,isAndroidNativeVault,encryptWithAndroidKeystore,decryptWithAndroidKeystore,requestNativeDeviceUnlock,deleteAndroidVaultKey} from './imapClient';
 
 const DB_NAME = 'fokusmail_vault';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE_NAME = 'keys';
 const HTML_STORE_NAME = 'html_bodies';
 const KEY_ID = 'device_aes_gcm_256';

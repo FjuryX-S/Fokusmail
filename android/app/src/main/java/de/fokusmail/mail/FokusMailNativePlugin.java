@@ -29,6 +29,7 @@ import java.security.KeyStore;
 import java.security.GeneralSecurityException;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
+import androidx.fragment.app.FragmentActivity;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -1782,25 +1783,78 @@ public class FokusMailNativePlugin extends Plugin {
 
     @PluginMethod
     public void requestDeviceUnlock(final PluginCall call) {
-        Activity a=getActivity(); if(a==null){resolveDeviceUnlock(call,false,true);return;}
-        KeyguardManager km=(KeyguardManager)a.getSystemService(Context.KEYGUARD_SERVICE);
-        if(km==null||!km.isKeyguardSecure()){resolveDeviceUnlock(call,false,true);return;}
-        String title=call.getString("title","FokusMail entsperren"), subtitle=call.getString("subtitle","Mit Fingerabdruck oder Geräte-PIN bestätigen");
-        BiometricPrompt.AuthenticationCallback cb=new BiometricPrompt.AuthenticationCallback(){
-            @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){resolveDeviceUnlock(call,true,false);}
-            @Override public void onAuthenticationError(int code,CharSequence msg){resolveDeviceUnlock(call,false,false);}
-        };
-        try{
-            BiometricPrompt p=new BiometricPrompt(a,ContextCompat.getMainExecutor(a),cb);
-            BiometricPrompt.PromptInfo.Builder info=new BiometricPrompt.PromptInfo.Builder().setTitle(title).setSubtitle(subtitle);
-            if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.R)info.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL);
-            else if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q)info.setDeviceCredentialAllowed(true);
-            else {info.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);info.setNegativeButtonText("Abbrechen");}
-            p.authenticate(info.build());
-        }catch(Exception e){
-            if(Build.VERSION.SDK_INT<Build.VERSION_CODES.Q){Intent intent=km.createConfirmDeviceCredentialIntent(title,subtitle);if(intent!=null){startActivityForResult(call,intent,"handleDeviceUnlockResult");return;}}
-            resolveDeviceUnlock(call,false,true);
+        Activity activity = getActivity();
+        if (activity == null) {
+            resolveDeviceUnlock(call, false, true);
+            return;
         }
+
+        KeyguardManager keyguard = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
+        if (keyguard == null || !keyguard.isKeyguardSecure()) {
+            resolveDeviceUnlock(call, false, true);
+            return;
+        }
+
+        String title = call.getString("title", "FokusMail entsperren");
+        String subtitle = call.getString("subtitle", "Mit Fingerabdruck oder Geräte-PIN bestätigen");
+
+        // AndroidX BiometricPrompt requires FragmentActivity. Capacitor's host is
+        // normally an AppCompatActivity, but keep a safe credential-screen fallback
+        // for alternate hosts and older Android versions.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !(activity instanceof FragmentActivity)) {
+            requestKeyguardCredential(call, keyguard, title, subtitle);
+            return;
+        }
+
+        BiometricPrompt.AuthenticationCallback callback = new BiometricPrompt.AuthenticationCallback() {
+            @Override
+            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                resolveDeviceUnlock(call, true, false);
+            }
+
+            @Override
+            public void onAuthenticationError(int code, CharSequence message) {
+                resolveDeviceUnlock(call, false, false);
+            }
+        };
+
+        try {
+            FragmentActivity fragmentActivity = (FragmentActivity) activity;
+            BiometricPrompt prompt = new BiometricPrompt(
+                fragmentActivity,
+                ContextCompat.getMainExecutor(fragmentActivity),
+                callback
+            );
+            BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(title)
+                .setSubtitle(subtitle)
+                .setAllowedAuthenticators(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG
+                        | BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                )
+                .build();
+            prompt.authenticate(promptInfo);
+        } catch (Exception e) {
+            requestKeyguardCredential(call, keyguard, title, subtitle);
+        }
+    }
+
+    private void requestKeyguardCredential(
+        final PluginCall call,
+        final KeyguardManager keyguard,
+        final String title,
+        final String subtitle
+    ) {
+        try {
+            Intent intent = keyguard.createConfirmDeviceCredentialIntent(title, subtitle);
+            if (intent != null) {
+                startActivityForResult(call, intent, "handleDeviceUnlockResult");
+                return;
+            }
+        } catch (Exception ignored) {
+            // Report the unsupported state below; never treat a failed prompt as success.
+        }
+        resolveDeviceUnlock(call, false, true);
     }
     private void resolveDeviceUnlock(final PluginCall call,boolean unlocked,boolean unsupported){JSObject r=new JSObject();r.put("ok",unlocked);if(unsupported)r.put("unsupported",true);call.resolve(r);}
     @com.getcapacitor.annotation.ActivityCallback

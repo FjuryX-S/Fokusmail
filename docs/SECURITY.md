@@ -74,3 +74,10 @@ FokusMail verarbeitet vertrauliche E-Mail-Zugangsdaten und potenziell bösartige
 
 - Die Sicherheitsfunktionen werden unter anderem durch `security.test.ts`, `intelligence.test.ts`, `htmlMailRenderer.test.ts`, `ruleRegex.test.ts`, `secureStorage.test.ts`, `imapActions.test.ts`, `desktop.test.ts` und `auditFixes.test.ts` automatisch geprüft.
 - Regelmäßige Audit-Prüfung erfolgt über `bun audit` / CI-Workflow `.github/workflows/tests.yml`.
+
+
+### Android-Geräteauthentifizierung – aktueller Stand
+
+- Der native Aufruf `requestDeviceUnlock` zeigt die Android-Geräteauthentifizierung (Geräte-PIN/Muster/Passwort bzw. verfügbare Biometrie) an. Das Ergebnis steuert derzeit nur die UI-Sperre.
+- **Wichtig:** Diese Bestätigung ist aktuell noch nicht an die Verwendung eines Android-Keystore-Schlüssels gebunden. Der Android-Vault verwendet noch den Web-Crypto-/IndexedDB-Pfad. Deshalb darf die Geräteauthentifizierung noch nicht als hardwaregebundene Vault-Verschlüsselung bezeichnet werden.
+- Zielarchitektur und sichere Migrationsregeln sind in [docs/ANDROID_KEYSTORE_DESIGN.md](ANDROID_KEYSTORE_DESIGN.md) festgehalten. Die Umstellung wird erst aktiviert, wenn Keystore-Operationen, Migration und Recovery automatisiert sowie auf einem realen Gerät geprüft sind.

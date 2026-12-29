@@ -88,3 +88,10 @@ Formatkennung und Version werden geprüft; die Iterationszahl wird begrenzt. Das
 ## Abgrenzung
 
 Dies ist ein statischer Code- und Testreview. Es wurde kein echter Geräteverlust, kein Browserprofil-Reset, kein beschädigtes physisches IndexedDB-Profil und kein vollständiger Restore auf einem realen Android-Gerät simuliert. Die Phase bleibt deshalb offen.
+
+
+## Android Keystore – beschlossene Zielarchitektur (noch nicht aktiviert)
+
+Die vorhandene Android-Geräteauthentifizierung ist aktuell nur eine UI-Bestätigung und schützt den AES-Vault-Schlüssel nicht. Der native Rückgabevertrag wurde korrigiert, sodass Java `ok`/ `unsupported` wie vom TypeScript-Adapter erwartet liefert. Das behebt die Geräte-Entsperrung, ist aber ausdrücklich **keine Keystore-Verschlüsselung**.
+
+Die Zielarchitektur, Authentifizierungsanforderungen, Migrationsreihenfolge und Recovery-Fälle sind in [docs/ANDROID_KEYSTORE_DESIGN.md](ANDROID_KEYSTORE_DESIGN.md) spezifiziert. Bis die native Verschlüsselung samt Migration und Wiederherstellung vollständig implementiert und auf Hardware geprüft ist, bleibt der bisherige Speicherpfad aktiv; es gibt keinen destruktiven Cutover.

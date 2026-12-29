@@ -1717,36 +1717,34 @@ public class FokusMailNativePlugin extends Plugin {
     public void requestDeviceUnlock(final PluginCall call) {
         Activity activity = getActivity();
         if (activity == null) {
-            JSObject ret = new JSObject();
-            ret.put("unlocked", false);
-            call.resolve(ret);
+            resolveDeviceUnlock(call, false, true);
             return;
         }
         KeyguardManager km = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
         if (km == null || !km.isKeyguardSecure()) {
-            JSObject ret = new JSObject();
-            ret.put("unlocked", false);
-            call.resolve(ret);
+            resolveDeviceUnlock(call, false, true);
             return;
         }
-        Intent intent = km.createConfirmDeviceCredentialIntent(
-            "FokusMail entsperren",
-            "Bestätige deine Geräte-Entsperrung."
-        );
+        String title = call.getString("title", "FokusMail entsperren");
+        String subtitle = call.getString("subtitle", "Bestätige deine Geräte-Entsperrung.");
+        Intent intent = km.createConfirmDeviceCredentialIntent(title, subtitle);
         if (intent == null) {
-            JSObject ret = new JSObject();
-            ret.put("unlocked", false);
-            call.resolve(ret);
+            resolveDeviceUnlock(call, false, true);
             return;
         }
         startActivityForResult(call, intent, "handleDeviceUnlockResult");
     }
 
+    private void resolveDeviceUnlock(final PluginCall call, boolean unlocked, boolean unsupported) {
+        JSObject ret = new JSObject();
+        ret.put("ok", unlocked);
+        if (unsupported) ret.put("unsupported", true);
+        call.resolve(ret);
+    }
+
     @com.getcapacitor.annotation.ActivityCallback
     private void handleDeviceUnlockResult(final PluginCall call, final androidx.activity.result.ActivityResult result) {
-        JSObject ret = new JSObject();
-        ret.put("unlocked", result != null && result.getResultCode() == Activity.RESULT_OK);
-        call.resolve(ret);
+        resolveDeviceUnlock(call, result != null && result.getResultCode() == Activity.RESULT_OK, false);
     }
 
     private SmtpSession openAuthenticatedSmtp(String host, int port, String username, String password)

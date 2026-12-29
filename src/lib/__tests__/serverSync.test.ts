@@ -168,6 +168,23 @@ describe('planServerSync', () => {
     expect(plan.batches.map((b) => b.path).sort()).toEqual(['INBOX', 'Trash']);
   });
 
+  it('keeps identical mailbox paths isolated across multiple accounts', () => {
+    const accounts = [account({id: 'acc1'}), account({id: 'acc2'})];
+    const messages = [msg('imap-acc1-1'), msg('imap-acc2-1')];
+    const initial = registerBaselines(messages, accounts, EMPTY_SYNC_STATE);
+    const plan = planServerSync(
+      messages.map((message) => ({...message, isRead: true})),
+      accounts,
+      initial,
+      resolver
+    );
+
+    expect(plan.batches).toHaveLength(2);
+    expect(plan.batches.map((batch) => batch.accountId).sort()).toEqual(['acc1', 'acc2']);
+    expect(plan.batches.every((batch) => batch.path === 'INBOX')).toBe(true);
+    expect(plan.batches.every((batch) => batch.items[0].action.op === 'flags')).toBe(true);
+  });
+
   it('ignores entries with unknown uid but tracks state', () => {
     const s = base();
     s.baseline['imap-acc1-1'] = {...s.baseline['imap-acc1-1'], uid: null};

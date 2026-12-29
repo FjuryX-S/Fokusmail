@@ -1,6 +1,6 @@
 # Android Keystore und Geräteauthentifizierung
 
-Status: native Keystore-Verschlüsselung und Datenmigration implementiert; CI- und physische Gerätetests noch offen.
+Status: native Keystore-Verschlüsselung ist optional implementiert; Aktivierung und Rückmigration sind code-seitig vorhanden. CI- und physische Gerätetests noch offen.
 Branch: `docs/project-roadmap-audit`
 
 ## Ziel
@@ -8,6 +8,13 @@ Branch: `docs/project-roadmap-audit`
 Auf Android soll die vorhandene App-eigene PIN nicht mehr als separates Geheimnis erforderlich sein. Die Android-Gerätesperre (starke Biometrie und/oder Geräte-PIN, Muster oder Passwort) autorisiert die Verwendung eines AES-256-GCM-Schlüssels im Android Keystore. Der Schlüssel selbst darf JavaScript nie verlassen.
 
 Die vorhandene `requestDeviceUnlock`-Methode ist nur eine UI-Entsperrung. Sie ist kein kryptografischer Nachweis und wird nicht als Schutz des Vault-Schlüssels betrachtet.
+
+## Optionale Nutzung
+
+- Neue Installationen verwenden standardmäßig weiterhin WebCrypto/AES-256-GCM. Die Keystore-Variante wird in den Android-Einstellungen ausdrücklich eingeschaltet.
+- Das Aktivieren migriert vorhandene Vault- und HTML-Datensätze einzeln, prüft jede Verschlüsselung durch erneutes Entschlüsseln und veröffentlicht den Modus-Schalter erst nach erfolgreichem Schreiben.
+- Das Deaktivieren führt die Datensätze in den WebCrypto-Speicher zurück, prüft sie und schaltet erst danach um. Bei Fehlern werden die vorherigen Datensätze wiederhergestellt.
+- Bereits mit älteren FokusMail-Versionen erzeugte Android-Keystore-Datensätze bleiben automatisch im Keystore-Modus, damit ein Update sie nicht versehentlich unlesbar macht. Bei Neuinstallationen ist die Option aus.
 
 ## Sicherheitsmodell
 
@@ -48,7 +55,8 @@ Die vorhandene `requestDeviceUnlock`-Methode ist nur eine UI-Entsperrung. Sie is
 - [x] Versionierter Android-Storage-Adapter für localStorage-Datensätze und HTML-Bodies (Ciphertext v2, AAD an logischen Schlüssel gebunden).
 - [x] Wiederholbare, nicht-destruktive Migration: Datensätze werden nach erfolgreicher nativer Verschlüsselung/Prüfung ersetzt; HTML-Migration wird in einer IndexedDB-Transaktion geschrieben. Alte WebCrypto-Schlüssel bleiben vorerst als Rollback-Quelle erhalten.
 - [ ] Recovery-Tests für invalidierten/fehlenden Schlüssel und Backup-Restore.
-- [x] UI: Android nutzt Geräteauthentifizierung statt eigener App-PIN; Web/Desktop behalten die eigene App-PIN.
+- [x] UI: Android-Gerätesperre als App-Entsperrung; Web/Desktop behalten die eigene App-PIN.
+- [x] Optionale Android-Keystore-Verschlüsselung mit geprüfter Aktivierung und Rückmigration; standardmäßig aus bei Neuinstallationen.
 - [ ] CI-Build und Tests erfolgreich; danach physischer Gerätetest einschließlich Fingerabdruck und Geräte-PIN.
 
 **Noch nicht abgenommen:** CI/Instrumentierung und physische Gerätetests sind offen. Die Android-App verwendet nach erfolgreicher Migration Keystore-Ciphertext; Web/PWA/Desktop bleiben beim bisherigen plattformbezogenen Speicherpfad. Ein fehlender oder invalidierter Keystore-Schlüssel führt zu einem Fehler und wird nicht automatisch neu erzeugt.

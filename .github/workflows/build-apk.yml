@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build-apk:
     name: FokusMail Android APK
-    runs-on: self-hosted
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Code auschecken

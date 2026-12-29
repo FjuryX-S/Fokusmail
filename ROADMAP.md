@@ -48,7 +48,7 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 - [x] SMTP-TLS-Testharness: vier lokale Szenarien (Abbruch vor DATA, Abbruch nach DATA-Terminator, finale 250-Annahme, Timeout nach DATA); BCC- und Dot-Stuffing-Assertions sowie Reply-/References-Header und ein größerer MIME-Anhang.
 - [x] IMAP-TLS-Testharness: lokales TLS-Zertifikat, fragmentierte FETCH-Antwort mit Header-/Body-Literals, `BODY.PEEK`, UID-Suche sowie abgewiesenes LOGIN ohne nachfolgendes SELECT.
 - [x] GitHub-hosted CI für Commit `3ccf6ee` erfolgreich: Typprüfung, 34 Testdateien / 915 Tests, Coverage (91,63 % Statements; 85,60 % Branches; 91,77 % Funktionen; 93,28 % Lines) und Produktionsbuild. [Run #23](https://github.com/FjuryX-S/Fokusmail/actions/runs/52394698867).
-- [ ] Phase 1 bleibt offen: Die lokalen Web/Desktop-TLS-Tests decken jetzt IMAP-FETCH (Fragmentierung, Disconnect, Timeout, Paging, mehrere FETCH-Antworten, UIDVALIDITY), Flag-Sync (mit und ohne gecachte UIDs), MOVE/COPY-Fallbacks sowie SMTP-DATA-Zustände, SMTP-Authentifizierungs- und Empfängerablehnungen, BCC, Dot-Stuffing, Reply-/References-Header und größere Anhänge ab. Der Android-Debug-Build einschließlich JVM-Unit-Tests ist auf einem GitHub-hosted Runner grün (Run #16 auf Commit `443656e`). SMTP-STARTTLS wird bei Ablehnung sicher abgebrochen, ohne AUTH oder Maildaten im Klartext zu senden. Ein positiver lokaler Integrationstest für den TLS-Upgrade-Pfad ist ergänzt; seine Fixture-Zeilenumbrüche wurden korrigiert. Der CI-Nachweis für diesen jüngsten Teststand steht noch aus. Offen bleiben vollständige Mehrkonto-/Mehrordner- und Offline-Wiederanlauf-Szenarien, reale Geräte-/Native-Transport- und Live-Provider-Smokes sowie die Datenverlust-, Backup-/Restore- und MIME-Randfall-Abnahme. Der lokale Self-hosted-Runner wird ausschließlich für die finale APK-Erstellung/-Bereitstellung in Phase 6 benötigt. Der kanonische Testworkflow `.github/workflows/tests-github-hosted.yml` läuft auf `ubuntu-latest` und umfasst Typprüfung, Unit-Tests/Coverage sowie Produktionsbuild. Die inhaltlich doppelte Datei `tests.yml` wurde entfernt, damit Pushes nicht zwei identische Test-Suites starten. Der Offline-Status des lokalen APK-Runners blockiert keine Entwicklungs- oder Testphase.
+- [ ] Phase 1 bleibt offen: Die lokalen Web/Desktop-TLS-Tests decken jetzt IMAP-FETCH (Fragmentierung, Disconnect, Timeout, Paging, mehrere FETCH-Antworten, UIDVALIDITY), Flag-Sync (mit und ohne gecachte UIDs), MOVE/COPY-Fallbacks sowie SMTP-DATA-Zustände, SMTP-Authentifizierungs- und Empfängerablehnungen, BCC, Dot-Stuffing, Reply-/References-Header und größere Anhänge ab. Der Android-Debug-Build einschließlich JVM-Unit-Tests ist auf einem GitHub-hosted Runner grün (Run #16 auf Commit `443656e`). SMTP-STARTTLS wird bei Ablehnung sicher abgebrochen, ohne AUTH oder Maildaten im Klartext zu senden. Ein positiver lokaler Integrationstest für den TLS-Upgrade-Pfad ist ergänzt; seine Fixture-Zeilenumbrüche wurden korrigiert. Der CI-Nachweis für diesen jüngsten Teststand steht noch aus. Offen bleiben vollständige Mehrkonto-/Mehrordner- und Offline-Wiederanlauf-Szenarien, reale Geräte-/Native-Transport- und Live-Provider-Smokes sowie die Datenverlust-, Backup-/Restore- und MIME-Randfall-Abnahme. APK-Builds können auf GitHub-hosted Runnern erfolgen; ein lokaler Self-hosted-Runner ist dafür nicht erforderlich. Der kanonische Testworkflow `.github/workflows/tests-github-hosted.yml` läuft auf `ubuntu-latest` und umfasst Typprüfung, Unit-Tests/Coverage sowie Produktionsbuild. Die inhaltlich doppelte Datei `tests.yml` wurde entfernt, damit Pushes nicht zwei identische Test-Suites starten. Der Offline-Status des lokalen APK-Runners blockiert keine Entwicklungs- oder Testphase.
 
 **IMAP-Transporttests – nächste Erweiterung (28.12.2026):**
 
@@ -103,24 +103,24 @@ Erst nach Stabilisierung der vorigen Phasen priorisieren:
 - [ ] **P2** Performance-Budgets für Startzeit, Mailbox-Rendering und Speicherverbrauch definieren.
 - [ ] **P2** Übersetzungen, Lokalisierung, Datums-/Zeitzonenverhalten und Internationalisierung systematisch prüfen.
 
-## Phase 6 – Finaler APK-Release (bewusst ganz am Ende)
+## Phase 6 – Finaler APK-Release (Release-Freigabe bewusst ganz am Ende)
 
-Diese Phase beginnt erst, wenn Phase 1–5 abgeschlossen und abgenommen sind.
+APK-Dateien für Entwicklung, Installationstests und Smoke-Tests dürfen bereits während der vorherigen Phasen über GitHub Actions auf GitHub-hosted Runnern gebaut werden. Phase 6 betrifft die abschließende Release-Freigabe, Signierung und Veröffentlichung – nicht die technische Möglichkeit, eine APK zu bauen.
 
-- [ ] **P0 – Finaler lokaler APK-Job:** Den Self-hosted Runner nur für den abschließenden APK-Build und die Release-Bereitstellung aktivieren. Der Workflow `.github/workflows/build-apk.yml` bleibt an Release-Tags bzw. manuellen Release-Start gebunden; keine APK-Build-Abhängigkeit für laufende Entwicklungsphasen.
+- [ ] **P0 – GitHub-hosted APK-Job:** Den Workflow `.github/workflows/build-apk.yml` auf `ubuntu-24.04` ausführen. Manuelle Läufe können Test-APKs als Actions-Artefakt bereitstellen; Release-Tags bzw. ein ausdrücklich gestarteter Release-Workflow steuern die Veröffentlichung. Ein Self-hosted Runner ist nicht erforderlich.
 - [ ] **P0 – Release-Signierung:** Release-Keystore/Secrets prüfen, signierte APK bauen und Signatur/Versionierung verifizieren; Debug-APK nur für ausdrücklich gekennzeichnete Testzwecke.
 - [ ] **P0 – Installations-Smoke-Test:** Finale APK auf einem realen Android-Gerät installieren, Upgrade-Pfad, Start, Konto-/Mailbox-Zugriff und Backup-/Restore-Verhalten prüfen.
 - [ ] **P1 – Release-Artefakt:** APK, Prüfsumme, Versions-/Build-Metadaten und bekannte Einschränkungen gemeinsam dokumentieren und veröffentlichen.
 
-**Abnahmekriterien:** Der lokale Runner ist erst nach Abschluss der vorherigen Roadmap-Phasen erforderlich; eine reproduzierbar gebaute und signierte APK wurde auf einem realen Gerät erfolgreich installiert und geprüft.
+**Abnahmekriterien:** Die APK wird reproduzierbar auf einem GitHub-hosted Runner gebaut. Eine signierte Release-APK wurde mit geprüfter Signatur veröffentlicht und auf einem realen Gerät erfolgreich installiert und geprüft. Ein Self-hosted Runner ist keine Voraussetzung.
 
 ## Aktuelle Reihenfolge
 
 1. **P0 – IMAP-/SMTP-Testharness und Datenintegrität umsetzen.** [Issue #11](https://github.com/FjuryX-S/Fokusmail/issues/11); SMTP-Zustellung nach DATA eindeutig behandeln ([Issue #12](https://github.com/FjuryX-S/Fokusmail/issues/12)).
 2. **P0 – Sicherheitsbehauptungen praktisch verifizieren.**
-3. **P1 – Android- und Desktop-Release-Smoke-Tests dokumentieren** (GitHub-hosted Native-Build-Prüfungen während der Entwicklung; finaler lokaler APK-Release erst in Phase 6).
+3. **P1 – Android- und Desktop-Smoke-Tests dokumentieren** (GitHub-hosted Native-Builds und Test-APKs während der Entwicklung; finale Release-Signierung und -Freigabe in Phase 6).
 4. **P1 – Protokoll-Duplikation und CI-Reproduzierbarkeit verbessern.**
-5. **Finale APK:** Self-hosted Runner erst nach Abschluss aller vorherigen Phasen in Phase 6 einsetzen.
+5. **Finale APK:** GitHub-hosted APK-Builds auch während der Entwicklung nutzen; finale Signierung und Veröffentlichung nach Abschluss der vorherigen Phasen in Phase 6.
 
 ## Arbeitsregeln
 

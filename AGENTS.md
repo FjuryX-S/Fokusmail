@@ -20,10 +20,10 @@ Diese Regeln gelten für alle automatisierten und agentengestützten Arbeiten in
 
 ## Android- und APK-Runner
 
-- Entwicklungs-, Typprüfungs- und Testphasen müssen auf GitHub-hosted Runnern laufen können.
-- Der lokale Self-hosted Runner ist ausschließlich für den finalen APK-Build und die Release-Bereitstellung in **Phase 6 der Roadmap** vorgesehen.
-- Den lokalen Runner nicht vor Abschluss der vorherigen Roadmap-Phasen starten, voraussetzen oder als Blocker für Entwicklungs- und CI-Arbeit behandeln.
-- Keine APK-Release- oder Signierungsaktion ohne ausdrückliche Release-Absicht auslösen.
+- Entwicklungs-, Typprüfungs-, Test- und APK-Build-Phasen laufen bevorzugt auf GitHub-hosted Runnern (für Android derzeit `ubuntu-24.04`).
+- APKs für Entwicklung, Installationstests und Smoke-Tests dürfen bereits vor Roadmap-Phase 6 über GitHub Actions gebaut und als Actions-Artefakt bereitgestellt werden.
+- Ein lokaler Self-hosted Runner ist keine Voraussetzung für Android-Builds oder Releases und darf nicht als Blocker behandelt werden.
+- Release-Signierung und Veröffentlichung bleiben an eine ausdrückliche Release-Absicht gebunden; keine Release-Aktion unbeabsichtigt auslösen.
 
 ## Dokumentation und Status
 

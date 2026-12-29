@@ -175,19 +175,19 @@ async function runStartTlsSuccess() {
   const sockets = new Set<TLSSocket>();
   const server = createNetServer((plainSocket) => {
     plainSocket.setEncoding('utf8');
-    plainSocket.write('220 smtp.fokusmail.test ESMTP test\\r\\n');
+    plainSocket.write('220 smtp.fokusmail.test ESMTP test\r\n');
     let plainBuffer = '';
     const onPlainData = (chunk: string) => {
       plaintextCommands += chunk;
       plainBuffer += chunk;
       let end: number;
-      while ((end = plainBuffer.indexOf('\\r\\n')) !== -1) {
+      while ((end = plainBuffer.indexOf('\r\n')) !== -1) {
         const line = plainBuffer.slice(0, end);
         plainBuffer = plainBuffer.slice(end + 2);
         if (line.startsWith('EHLO ')) {
-          plainSocket.write('250-smtp.fokusmail.test\\r\\n250-STARTTLS\\r\\n250 AUTH PLAIN\\r\\n');
+          plainSocket.write('250-smtp.fokusmail.test\r\n250-STARTTLS\r\n250 AUTH PLAIN\r\n');
         } else if (line === 'STARTTLS') {
-          plainSocket.write('220 2.0.0 Ready to start TLS\\r\\n', () => {
+          plainSocket.write('220 2.0.0 Ready to start TLS\r\n', () => {
             plainSocket.removeListener('data', onPlainData);
             // TLS must wrap the raw byte stream, not the plaintext SMTP UTF-8 decoder.
             plainSocket.setEncoding(null);
@@ -204,29 +204,29 @@ async function runStartTlsSuccess() {
               encryptedCommands += secureChunk.toString();
               secureBuffer += secureChunk.toString();
               let secureEnd: number;
-              while ((secureEnd = secureBuffer.indexOf('\\r\\n')) !== -1) {
+              while ((secureEnd = secureBuffer.indexOf('\r\n')) !== -1) {
                 const secureLine = secureBuffer.slice(0, secureEnd);
                 secureBuffer = secureBuffer.slice(secureEnd + 2);
                 if (inData) {
                   if (secureLine === '.') {
                     inData = false;
-                    secureSocket.write('250 2.0.0 queued\\r\\n');
+                    secureSocket.write('250 2.0.0 queued\r\n');
                   } else {
-                    receivedMessage += secureLine + '\\r\\n';
+                    receivedMessage += secureLine + '\r\n';
                   }
                 } else if (secureLine.startsWith('EHLO ')) {
-                  secureSocket.write('250-smtp.fokusmail.test\\r\\n250 AUTH PLAIN\\r\\n');
+                  secureSocket.write('250-smtp.fokusmail.test\r\n250 AUTH PLAIN\r\n');
                 } else if (secureLine.startsWith('AUTH PLAIN ')) {
-                  secureSocket.write('235 2.7.0 authenticated\\r\\n');
+                  secureSocket.write('235 2.7.0 authenticated\r\n');
                 } else if (secureLine.startsWith('MAIL FROM:')) {
-                  secureSocket.write('250 2.1.0 sender ok\\r\\n');
+                  secureSocket.write('250 2.1.0 sender ok\r\n');
                 } else if (secureLine.startsWith('RCPT TO:')) {
-                  secureSocket.write('250 2.1.5 recipient ok\\r\\n');
+                  secureSocket.write('250 2.1.5 recipient ok\r\n');
                 } else if (secureLine === 'DATA') {
                   inData = true;
-                  secureSocket.write('354 end with dot\\r\\n');
+                  secureSocket.write('354 end with dot\r\n');
                 } else if (secureLine === 'QUIT') {
-                  secureSocket.end('221 bye\\r\\n');
+                  secureSocket.end('221 bye\r\n');
                 }
               }
             });

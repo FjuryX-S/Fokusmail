@@ -3,7 +3,7 @@ name: Android Native Build Check
 on:
   push:
     branches:
-      - docs/project-roadmap-audit
+      - main
     paths:
       - 'android/**'
       - 'src/**'

@@ -9,6 +9,43 @@ const HOSTNAME_REGEX = /^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z
 
 const INSECURE_PLAINTEXT_PORTS = new Set([25, 110, 143]);
 
+// IPv4 special-purpose ranges that must never be accepted as public mail-server
+// destinations. Keep this list aligned with the IANA IPv4 Special-Purpose Address Registry.
+const BLOCKED_IPV4_CIDRS: ReadonlyArray<readonly [number, number]> = [
+  [0x00000000, 8],  // 0.0.0.0/8 - this network
+  [0x0a000000, 8],  // 10.0.0.0/8 - private
+  [0x64400000, 10], // 100.64.0.0/10 - shared address space
+  [0x7f000000, 8],  // 127.0.0.0/8 - loopback
+  [0xa9fe0000, 16], // 169.254.0.0/16 - link-local
+  [0xac100000, 12], // 172.16.0.0/12 - private
+  [0xc0000000, 24], // 192.0.0.0/24 - IETF protocol assignments
+  [0xc0000200, 24], // 192.0.2.0/24 - TEST-NET-1
+  [0xc0586300, 24], // 192.88.99.0/24 - deprecated 6to4 relay
+  [0xc0a80000, 16], // 192.168.0.0/16 - private
+  [0xc6120000, 15], // 198.18.0.0/15 - benchmarking
+  [0xc6336400, 24], // 198.51.100.0/24 - TEST-NET-2
+  [0xcb007100, 24], // 203.0.113.0/24 - TEST-NET-3
+  [0xe0000000, 4],  // 224.0.0.0/4 - multicast
+  [0xf0000000, 4],  // 240.0.0.0/4 - reserved
+];
+
+/** Returns true for malformed IPv4 input or any non-public/special-purpose IPv4 range. */
+export function isBlockedIPv4Address(ip: string): boolean {
+  const parts = ip.split('.');
+  if (parts.length !== 4 || parts.some((part) => !/^(?:0|[1-9]\d{0,2})$/.test(part))) {
+    return true;
+  }
+  const octets = parts.map(Number);
+  if (octets.some((part) => part < 0 || part > 255)) return true;
+
+  const value = (((octets[0] << 24) >>> 0) + (octets[1] << 16) + (octets[2] << 8) + octets[3]) >>> 0;
+  return BLOCKED_IPV4_CIDRS.some(([network, prefix]) => {
+    const mask = (0xffffffff << (32 - prefix)) >>> 0;
+    return ((value & mask) >>> 0) === ((network & mask) >>> 0);
+  });
+}
+
+
 export function stripControlChars(input: string): string {
   // Remove CR, LF, NUL, and non-printable ASCII control characters (prevents header injection)
   return input.replace(/[\r\n\0\x01-\x1f\x7f]/g, '').trim();

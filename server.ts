@@ -20,6 +20,7 @@ import tls from 'node:tls';
 import {fileURLToPath} from 'node:url';
 import express, {type NextFunction, type Request, type Response} from 'express';
 import {parseImapListLine, type ListedFolder} from './src/lib/imapList.ts';
+import {isBlockedIPv4Address} from './src/lib/security.ts';
 import {sanitizeActions, sanitizeUidList, sanitizeSearchQuery, sanitizeOutgoingAttachments, isValidMailboxPath, parseCapabilities, buildActionCommands, parseCopyUid, looksLikeNotFound, type OutgoingAttachmentPayload, type ServerAction, type ServerActionResult} from './src/lib/imapActions.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -67,18 +68,7 @@ function isRateLimited(ip: string, scope = 'default', maxRequests = RATE_MAX_REQ
 }
 
 function isPrivateOrReservedIpv4(ip: string): boolean {
-  const parts = ip.split('.').map(Number);
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-    return true;
-  }
-  const [a, b] = parts;
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
-  if (a >= 224) return true; // Multicast & reserved
-  return false;
+  return isBlockedIPv4Address(ip);
 }
 
 function isPrivateOrReservedIp(ip: string): boolean {

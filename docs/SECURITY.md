@@ -56,10 +56,11 @@ FokusMail verarbeitet vertrauliche E-Mail-Zugangsdaten und potenziell bösartige
 ### Grenzen der lokalen Verschlüsselung und Backups
 
 - Der nicht exportierbare Web-Crypto-Schlüssel in IndexedDB erschwert das Exportieren der Rohschlüsselbytes, verhindert aber nicht die Nutzung durch JavaScript derselben Origin. Er schützt daher nicht gegen aktiven Script-Zugriff (z. B. XSS) und ist nicht als hardwaregebunden zu verstehen.
-- Die App-PIN ist eine lokale Zugriffssperre. Sie verpackt oder verschlüsselt den AES-Vault-Schlüssel nicht zusätzlich.
+- Die App-PIN ist ausschließlich eine lokale UI-Zugriffssperre. Sie verpackt oder verschlüsselt den AES-Vault-Schlüssel nicht zusätzlich und ist daher kein zweiter kryptografischer Faktor für den Vault. Die Oberfläche weist ausdrücklich auf diese Grenze hin.
+- Der nicht exportierbare IndexedDB-CryptoKey verhindert nicht, dass bereits ausgeführtes JavaScript derselben Origin den Schlüssel zum Entschlüsseln verwenden lässt. Schutz vor XSS, kompromittierten Abhängigkeiten und manipulierten Updates bleibt deshalb zwingend; die Nicht-Exportierbarkeit ist kein Schutz gegen aktiven Script-Zugriff und keine Hardwarebindung.
 - Das verschlüsselte Backup nutzt ein eigenes Passwort und einen neu abgeleiteten AES-Schlüssel; der gerätegebundene IndexedDB-Schlüssel wird nicht in die Backup-Datei übernommen.
-- Konto-Zugangsdaten werden separat gespeichert und sind nicht Bestandteil des Backup-Payloads. Nach einer Wiederherstellung kann eine erneute Anmeldung erforderlich sein.
-- **Offene P0-Befunde:** Fehler beim Lesen können gespeicherte Ciphertexte löschen; Schreibfehler werden derzeit teilweise verschluckt; der HTML-Backup-Restore kann alte Inhalte löschen, bevor neue Inhalte nachweislich dauerhaft gespeichert sind. Details und Abhilfeschritte: [docs/KEY_BACKUP_AUDIT.md](KEY_BACKUP_AUDIT.md). Diese Punkte sind vor einer Sicherheitsabnahme zu beheben.
+- Konto-Zugangsdaten werden separat gespeichert und sind nicht Bestandteil des Backup-Payloads. Die Backup-Oberfläche weist vor Export/Restore darauf hin; auf einem neuen oder zurückgesetzten Gerät ist eine erneute Anmeldung erforderlich.
+- Lokale Lese-/Schreibfehler und der HTML-Restore wurden im Arbeitsbranch nicht-destruktiv bzw. transaktional gehärtet. Die P0-Korrekturen sind bis zum erfolgreichen CI-Lauf und den beschriebenen Restore-Tests noch nicht abgenommen. Details: [docs/KEY_BACKUP_AUDIT.md](KEY_BACKUP_AUDIT.md).
 
 ## 5. Benachrichtigungen & Vorschau-Bereinigung
 

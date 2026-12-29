@@ -54,13 +54,13 @@ Der AES-Schlüssel ist als nicht exportierbarer `CryptoKey` in IndexedDB abgeleg
 
 Datei: `src/App.tsx`, Funktion `handleExportBackup`.
 
-Der Backup-Payload enthält Kontokonfigurationen, Nachrichten, Regeln, Einstellungen, Profile, Ausgangskorb und HTML-Inhalte. Die separat gespeicherten Konto-Zugangsdaten aus dem Credential-Vault werden nicht in diesen Payload aufgenommen. Nach einem Restore können Konten daher erneut eine Anmeldung bzw. Eingabe der Zugangsdaten benötigen. Das ist eine sinnvolle Sicherheitsentscheidung, muss aber vor Export und Restore eindeutig kommuniziert werden. Der lokale IndexedDB-Geräteschlüssel wird ebenfalls nicht exportiert; das Backup wird stattdessen mit einem separaten Backup-Passwort neu verschlüsselt.
+Der Backup-Payload enthält Kontokonfigurationen, Nachrichten, Regeln, Einstellungen, Profile, Ausgangskorb und HTML-Inhalte. Die separat gespeicherten Konto-Zugangsdaten aus dem Credential-Vault werden nicht in diesen Payload aufgenommen. Nach einem Restore auf einem neuen oder zurückgesetzten Gerät ist daher eine erneute Anmeldung erforderlich. Die Einstellungsansicht weist nun ausdrücklich darauf hin; das Backup-Passwort ist unabhängig von der App-PIN. Der lokale IndexedDB-Geräteschlüssel wird ebenfalls nicht exportiert; das Backup wird stattdessen mit einem separaten Backup-Passwort neu verschlüsselt.
 
 ### P1 – Backup-Formatprüfung ist teilweise tolerant
 
 Datei: `src/lib/secureStorage.ts`, Funktion `importEncryptedBackup`.
 
-Formatkennung und Version werden geprüft; die Iterationszahl wird begrenzt. Das Feld `kdf` wird derzeit jedoch nicht verbindlich geprüft und fehlende Iterationsmetadaten werden aus Kompatibilitätsgründen durch den Standardwert ersetzt. Das ist mit älteren Backups kompatibel, sollte aber durch explizite Versions-/Kompatibilitätsregeln und Tests abgesichert werden. Die Importvalidierung der fachlichen Payload ist außerdem nur für ausgewählte Bereiche (HTML und Ausgangskorb) streng typisiert.
+Formatkennung und Version werden geprüft; die Iterationszahl wird begrenzt. Das Feld `kdf` wird jetzt, sofern vorhanden, verbindlich auf `PBKDF2-SHA256` geprüft; unbekannte Verfahren werden abgelehnt. Fehlende KDF-Metadaten bleiben nur aus Rückwärtskompatibilität zulässig. Ein Regressionstest deckt beide Fälle ab. Die Importvalidierung der fachlichen Payload ist außerdem nur für ausgewählte Bereiche (HTML und Ausgangskorb) streng typisiert.
 
 ## Verifizierter Bestand
 
@@ -70,12 +70,19 @@ Formatkennung und Version werden geprüft; die Iterationszahl wird begrenzt. Das
 - Tests existieren für Roundtrip, falsches Passwort, beschädigte Metadaten, Legacy-Backup-Marker und unvollständige HTML-/Ausgangskorb-Daten.
 - Diese Tests belegen nicht die sichere Fehlerbehandlung realer IndexedDB-Ausfälle, atomaren Restore oder den Erhalt beschädigter lokaler Ciphertexte.
 
+## P1-Umsetzung im Arbeitsbranch
+
+- **App-PIN:** Die Oberfläche bezeichnet die Funktion ausdrücklich als UI-Sperre und erklärt, dass sie den Vault-Schlüssel nicht zusätzlich verschlüsselt. Eine echte PIN-basierte Schlüsselverpackung bleibt eine separate Architekturarbeit mit versioniertem Schlüssel- und Migrationsformat; sie wird nicht durch bloße UI-Änderungen behauptet.
+- **Script-Zugriff:** Sicherheitsdokumentation und UI-/Architekturgrenze halten fest, dass ein nicht exportierbarer Web-Crypto-Schlüssel aktives JavaScript derselben Origin nicht abwehrt. Die Gegenmaßnahmen bleiben XSS-Prävention, kontrollierte Abhängigkeiten, sichere Updates und CSP; ein kompromittierter App-Origin ist außerhalb der Schutzwirkung dieser lokalen Verschlüsselung.
+- **Zugangsdaten im Backup:** Die Backup-Oberfläche informiert jetzt sichtbar, dass Kontopasswörter nicht exportiert werden und auf einem neuen/zurückgesetzten Gerät erneut eingegeben werden müssen.
+- **Backup-KDF:** Import akzeptiert nur `PBKDF2-SHA256` als angegebenes Verfahren; unbekannte KDFs werden abgewiesen. Fehlende Metadaten bleiben für ältere Backup-Dateien kompatibel.
+
 ## Nächste technische Schritte
 
-1. CI für TypeScript, Unit-Tests/Coverage und Produktionsbuild auf dem aktuellen Arbeitsbranch erfolgreich abschließen.
+1. CI für TypeScript, Unit-Tests/Coverage und Produktionsbuild für den neuen Commit erfolgreich abschließen.
 2. Transaktionsabbruch/IndexedDB-Fehler zusätzlich in einem realitätsnahen IndexedDB-Test verifizieren.
 3. Schlüsselverlust, beschädigtes Browserprofil und Restore auf frischem App-Profil manuell testen.
-5. UI-Hinweise ergänzen: Zugangsdaten werden nicht mitgesichert; Backup-Passwort ist separat aufzubewahren; App-PIN ist kein Vault-Schlüssel.
+5. PIN-basierte Schlüsselverpackung als eigenständige Architekturentscheidung spezifizieren (Schlüsselversionierung, PIN-Änderung, Recovery, Migration und Plattformverhalten); erst danach implementieren.
 6. Erst danach Restore auf frischem App-Profil und auf mindestens einer realen Zielplattform manuell abnehmen.
 
 ## Abgrenzung

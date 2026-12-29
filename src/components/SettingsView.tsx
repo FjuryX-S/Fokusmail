@@ -1069,7 +1069,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   App-Sperre (PIN)
                 </div>
                 <p className="text-xs text-[var(--md-text-muted)] mt-0.5">
-                  Schützt FokusMail beim Öffnen und nach dem Wechsel in den Hintergrund. Die PIN wird niemals im Klartext gespeichert.
+                  Sperrt die Oberfläche beim Öffnen und nach dem Wechsel in den Hintergrund. Die PIN wird nicht im Klartext gespeichert.
+                </p>
+                <p className="text-xs text-[var(--md-text-muted)]">
+                  Wichtig: Die PIN verschlüsselt den lokalen Datenspeicher nicht zusätzlich und schützt nicht vor bereits ausgeführtem oder eingeschleustem JavaScript innerhalb dieser App.
                 </p>
               </div>
               {settings.appLock?.enabled && (
@@ -1156,7 +1159,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Verschlüsseltes Backup (Export / Wiederherstellen)
             </div>
             <p className="text-xs text-[var(--md-text-muted)]">
-              Sichert Kontoprofile, Regeln, Absender-Präferenzen und Nachrichten lokal mit PBKDF2-SHA256 (310.000 Durchläufe) und AES-256-GCM.
+              Sichert Kontoprofile, Regeln, Absender-Präferenzen und Nachrichten mit PBKDF2-SHA256 (310.000 Durchläufe) und AES-256-GCM.
+            </p>
+            <p className="text-xs text-[var(--md-text-muted)]">
+              Konto-Passwörter und andere gespeicherte Zugangsdaten sind nicht enthalten. Nach einer Wiederherstellung auf einem neuen oder zurückgesetzten Gerät musst du deine Mailkonten erneut anmelden. Das Backup-Passwort ist unabhängig von deiner App-PIN.
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <input

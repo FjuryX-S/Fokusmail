@@ -500,6 +500,9 @@ export async function importEncryptedBackup<T>(
   ) {
     throw new Error('Ungültige FokusMail-Backup-Datei.');
   }
+  if (parsed.kdf !== undefined && parsed.kdf !== 'PBKDF2-SHA256') {
+    throw new Error('Nicht unterstütztes Schlüsselableitungsverfahren im Backup.');
+  }
   if (
     typeof parsed.iterations === 'number' &&
     (!Number.isInteger(parsed.iterations) || parsed.iterations < 100_000 || parsed.iterations > 1_000_000)

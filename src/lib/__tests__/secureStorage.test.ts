@@ -300,6 +300,20 @@ describe('secureStorage', () => {
     ).rejects.toThrow(/Falsches Passwort/);
   });
 
+  it('rejects unsupported backup KDF metadata but accepts legacy envelopes without the KDF field', async () => {
+    const mod = await loadFreshModule();
+    const envelope = await mod.exportEncryptedBackup({ok: true}, 'StarkesPasswort1!');
+    const unsupported = {...envelope, kdf: 'scrypt' as never};
+    await expect(
+      mod.importEncryptedBackup(JSON.stringify(unsupported), 'StarkesPasswort1!')
+    ).rejects.toThrow(/Schlüsselableitungsverfahren/);
+
+    const legacy = {...envelope, kdf: undefined};
+    expect(
+      await mod.importEncryptedBackup(JSON.stringify(legacy), 'StarkesPasswort1!')
+    ).toEqual({ok: true});
+  });
+
   it('rejects short passwords, invalid backup metadata, oversized files, and bad iterations', async () => {
     const mod = await loadFreshModule();
     await expect(mod.exportEncryptedBackup({}, 'kurz')).rejects.toThrow(/mindestens 8/);

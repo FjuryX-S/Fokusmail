@@ -539,6 +539,33 @@ describe('reconcileServerFlags', () => {
     expect(out.messages[0]).toMatchObject({isRead: true, isStarred: false, category: 'relevant'});
   });
 
+  it('preserves pending local folder and custom moves when a checked UID is absent remotely', () => {
+    const acc = sortingAcc();
+    const original = [
+      msg('imap-acc1-1', {folder: 'inbox'}),
+      msg('imap-acc1-2', {folder: 'inbox'}),
+    ];
+    const state = registerBaselines(original, [acc], EMPTY_SYNC_STATE);
+    const locallyMoved = [
+      {...original[0], folder: 'archive' as const},
+      {...original[1], moveTo: {folder: 'inbox' as const, path: 'Projects/2026'}},
+    ];
+
+    const out = reconcileServerFlags({
+      messages: locallyMoved,
+      state,
+      account: acc,
+      mailboxPath: 'INBOX',
+      checkedUids: ['1', '2'],
+      serverStates: [],
+      removeMissing: true,
+    });
+
+    expect(out.removedIds).toEqual([]);
+    expect(out.messages).toEqual(locallyMoved);
+    expect(out.state).toBe(state);
+  });
+
   it('ignores messages from other mailboxes and unchecked UIDs', () => {
     const acc = sortingAcc();
     const trashId = messageIdFor('acc1', 'Trash', '1');

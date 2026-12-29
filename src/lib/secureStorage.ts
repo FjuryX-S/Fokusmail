@@ -120,7 +120,7 @@ export async function saveEncrypted<T>(logicalKey: string, value: T): Promise<vo
       ct: bytesToBase64(new Uint8Array(cipherBuf)),
     };
     localStorage.setItem(storageKey, JSON.stringify(payload));
-  } catch (error) {
+  } catch {
     throw new Error('Verschlüsselte Daten konnten nicht gespeichert werden.');
   }
 }

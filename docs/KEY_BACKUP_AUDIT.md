@@ -2,7 +2,17 @@
 
 Stand: 29.12.2026  
 Geprüfter Branch: `docs/project-roadmap-audit`  
-Geprüfter Commit: `9b202ed245c0666c7ee8acbbde40c03296ae153c`
+Geprüfter Ausgangsstand: `9b202ed245c0666c7ee8acbbde40c03296ae153c`
+
+## Umgesetzte P0-Korrekturen
+
+Die drei P0-Befunde wurden im Arbeitsbranch im Code adressiert:
+
+1. `loadEncrypted` löscht fehlerhafte Ciphertexte nicht mehr. Ein vorhandener, nicht lesbarer Datensatz führt nun zu einem expliziten Fehler, damit der App-Start abgebrochen wird und Standarddaten ihn nicht überschreiben. Die Legacy-Klartextquelle wird nur nach erfolgreichem verschlüsseltem Speichern entfernt.
+2. `saveEncrypted` meldet Verschlüsselungs- und Storage-Fehler per Promise-Rejection. Alle Fire-and-forget-Aufrufer in `App.tsx` behandeln Fehler sichtbar; der initiale HTML-Migrationsschritt bricht den Bootvorgang bei einem Schreibfehler ab.
+3. Der HTML-Backup-Restore nutzt `replaceEncryptedHtmlBatch`: Verschlüsselung erfolgt vorab, danach werden Löschen und Einfügen in einer einzelnen IndexedDB-Readwrite-Transaktion ausgeführt. Erst nach erfolgreichem Commit wird der App-Zustand übernommen.
+
+Regressionstests wurden ergänzt/angepasst: beschädigte Ciphertexte bleiben erhalten, fehlgeschlagene Schreibvorgänge werden gemeldet, Legacy-Klartext bleibt bei fehlgeschlagener Migration erhalten und HTML-Batches werden ersetzt. **Automatisierte CI-Verifikation für den aktuellen Commit steht noch aus; die P0-Korrekturen gelten deshalb noch nicht als abgenommen.**
 
 ## Ergebnis
 
@@ -14,19 +24,19 @@ Geprüfter Commit: `9b202ed245c0666c7ee8acbbde40c03296ae153c`
 
 Datei: `src/lib/secureStorage.ts`, Funktion `loadEncrypted`.
 
-Der Catch-Pfad entfernt den gespeicherten Ciphertext bei jedem Parse-, Base64- oder Entschlüsselungsfehler aus `localStorage`. Das kann einen möglicherweise noch wiederherstellbaren Datensatz endgültig beseitigen, etwa bei beschädigtem Datensatz, nicht passendem Schlüssel oder einem Formatproblem. Ein fehlgeschlagener Leseversuch sollte Daten nicht destruktiv löschen. Erforderlich sind ein nicht-destruktiver Fehlerpfad, eine sichtbare Wiederherstellungs-/Quarantänestrategie und Regressionstests, die den gespeicherten Originaldatensatz erhalten.
+Behoben im Arbeitsbranch: Der Ciphertext bleibt bei Parse-, Base64- oder Entschlüsselungsfehlern unverändert erhalten. Ein vorhandener, nicht lesbarer Datensatz führt zu einem Fehler statt zu `null`; dadurch kann der Bootvorgang nicht mit Standarddaten fortfahren und den Datensatz überschreiben. Der tatsächliche Wiederherstellungsablauf nach Schlüsselverlust bleibt manuell zu validieren.
 
 ### P0 – Schreibfehler werden als Erfolg verborgen
 
 Datei: `src/lib/secureStorage.ts`, Funktion `saveEncrypted`.
 
-Die Funktion fängt Verschlüsselungs- und Storage-Fehler ab und gibt keinen Erfolgsstatus zurück. Aufrufer können daher nicht unterscheiden, ob eine Änderung dauerhaft verschlüsselt gespeichert wurde. Besonders kritisch ist die Legacy-Migration: Sie entfernt den Klartextschlüssel nach dem Aufruf von `saveEncrypted`, obwohl ein fehlgeschlagener Schreibvorgang nicht gemeldet wird. Die Migration muss den erfolgreichen verschlüsselten Schreibvorgang verifizieren, bevor sie die Klartextquelle löscht. Kritische Speicheroperationen benötigen einen überprüfbaren Erfolg oder einen sichtbaren Fehler.
+Behoben im Arbeitsbranch: `saveEncrypted` weist bei fehlendem Schlüssel sowie bei Verschlüsselungs-/Storage-Fehlern die Promise zurück. Die Legacy-Migration löscht die Klartextquelle erst nach erfolgreichem Speichern. Fire-and-forget-Aufrufer zeigen einen Fehlerhinweis; kritische Boot-Migrationen brechen bei Fehlern ab.
 
 ### P0 – HTML-Backup-Restore ist nicht fehlersicher
 
 Dateien: `src/App.tsx` (Import-Handler) und `src/lib/secureStorage.ts` (`saveEncryptedHtmlBatch`).
 
-Beim Restore werden vorhandene HTML-Einträge zunächst gelöscht und neue Inhalte danach gespeichert. `saveEncryptedHtmlBatch` verschluckt IndexedDB-/Verschlüsselungsfehler und meldet keinen Status. Der Import kann dadurch mit aktualisiertem App-Zustand fortfahren, obwohl HTML-Inhalte nicht dauerhaft wiederhergestellt wurden. Der Ablauf muss zunächst alle Backup-Daten validieren und neue HTML-Daten erfolgreich persistieren; erst danach darf er bestehende Daten ersetzen bzw. den App-Zustand übernehmen. Fehler müssen den Restore abbrechen, ohne die vorherigen Daten zu verlieren.
+Behoben im Arbeitsbranch: Der Import validiert zunächst den Payload und verschlüsselt alle HTML-Einträge. Danach ersetzt eine einzelne IndexedDB-Readwrite-Transaktion den bisherigen HTML-Bestand atomar. Bei einem Transaktionsfehler wird der Restore abgebrochen und die vorherigen Einträge bleiben durch das IndexedDB-Transaktions-Rollback erhalten. Der App-Zustand wird erst nach erfolgreichem Transaktionsabschluss aktualisiert.
 
 ### P1 – App-Sperre ist keine Verschlüsselung des Vault-Schlüssels
 
@@ -62,10 +72,9 @@ Formatkennung und Version werden geprüft; die Iterationszahl wird begrenzt. Das
 
 ## Nächste technische Schritte
 
-1. Nicht-destruktives Verhalten bei fehlgeschlagener Entschlüsselung implementieren und testen.
-2. Speicherfunktionen müssen Erfolg/Fehler verlässlich zurückmelden; Legacy-Klartext darf erst nach bestätigtem verschlüsseltem Persistieren gelöscht werden.
-3. HTML-Backup-Restore transaktional/staging-basiert umstellen; alte Daten erst nach erfolgreichem Persistieren und Validieren ersetzen.
-4. Tests für IndexedDB-Fehler, Quota-Fehler, fehlenden Schlüssel, Schlüsselverlust, beschädigte Ciphertexte, Abbruch während Restore und erneuten Start ergänzen.
+1. CI für TypeScript, Unit-Tests/Coverage und Produktionsbuild auf dem aktuellen Arbeitsbranch erfolgreich abschließen.
+2. Transaktionsabbruch/IndexedDB-Fehler zusätzlich in einem realitätsnahen IndexedDB-Test verifizieren.
+3. Schlüsselverlust, beschädigtes Browserprofil und Restore auf frischem App-Profil manuell testen.
 5. UI-Hinweise ergänzen: Zugangsdaten werden nicht mitgesichert; Backup-Passwort ist separat aufzubewahren; App-PIN ist kein Vault-Schlüssel.
 6. Erst danach Restore auf frischem App-Profil und auf mindestens einer realen Zielplattform manuell abnehmen.
 

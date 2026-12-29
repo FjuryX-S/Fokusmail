@@ -2179,7 +2179,8 @@ export async function requestNativeDeviceUnlock(
 }
 
 
-export function isAndroidNativeVault():boolean{try{return Capacitor.isNativePlatform()&&Capacitor.getPlatform()==='android'&&window.localStorage.getItem('fokusmail_android_keystore_enabled')==='true';}catch{return false;}}
+export function isAndroidPlatform():boolean{return Capacitor.isNativePlatform()&&Capacitor.getPlatform()==='android';}
+export function isAndroidNativeVault():boolean{try{return isAndroidPlatform()&&window.localStorage.getItem('fokusmail_android_keystore_enabled')==='true';}catch{return false;}}
 export async function encryptWithAndroidKeystore(logicalKey:string,plaintext:string){
  const r=await FokusMailNative.encryptVaultRecord({logicalKey,plaintext});if(!r.ok)throw new Error(r.code||'VAULT_ENCRYPT_FAILED');
  if(r.v!==2||!r.iv||!r.ct)throw new Error('Ungültige Android-Keystore-Antwort.');return {v:2 as const,iv:r.iv,ct:r.ct};

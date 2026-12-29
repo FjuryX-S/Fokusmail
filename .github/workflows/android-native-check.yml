@@ -11,6 +11,16 @@ on:
       - 'bun.lock'
       - 'capacitor.config.*'
       - '.github/workflows/android-native-check.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'package.json'
+      - 'bun.lock'
+      - 'capacitor.config.*'
+      - '.github/workflows/android-native-check.yml'
   workflow_dispatch:
 
 permissions:

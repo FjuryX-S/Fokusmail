@@ -6,11 +6,13 @@ on:
       - '**.md'
       - 'docs/**'
       - 'THIRD_PARTY_NOTICES.md'
+      - '.github/workflows/android-native-check.yml'
   pull_request:
     paths-ignore:
       - '**.md'
       - 'docs/**'
       - 'THIRD_PARTY_NOTICES.md'
+      - '.github/workflows/android-native-check.yml'
   workflow_dispatch:
 
 permissions:

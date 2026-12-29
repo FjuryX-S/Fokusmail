@@ -29,6 +29,19 @@ const BLOCKED_IPV4_CIDRS: ReadonlyArray<readonly [number, number]> = [
   [0xf0000000, 4],  // 240.0.0.0/4 - reserved
 ];
 
+/**
+ * Rejects empty, malformed, or mixed public/private DNS answer sets.
+ * All A and AAAA answers must be public; accepting only the first answer
+ * would let an attacker hide a private address behind DNS round-robin.
+ */
+export function areAllAddressesPublic(addresses: readonly string[]): boolean {
+  return addresses.length > 0 && addresses.every((address) => {
+    if (address.includes(':')) return !isBlockedIPv6Address(address);
+    if (address.includes('.')) return !isBlockedIPv4Address(address);
+    return false;
+  });
+}
+
 /** Returns true for malformed IPv4 input or any non-public/special-purpose IPv4 range. */
 
 const BLOCKED_IPV6_CIDRS: ReadonlyArray<readonly [bigint, number]> = [

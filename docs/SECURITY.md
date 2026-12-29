@@ -4,6 +4,12 @@ FokusMail verarbeitet vertrauliche E-Mail-Zugangsdaten und potenziell bösartige
 
 ---
 
+### DNS-/SSRF-Schutz für Mailserver
+
+- Die DNS-Auflösung sammelt alle A- und AAAA-Antworten (all: true, verbatim: true). Sobald auch nur eine Antwort privat, reserviert, gemappt, ungültig oder anderweitig gesperrt ist, wird der gesamte Hostname abgelehnt. Es wird nicht einfach eine öffentliche Antwort aus einer gemischten Antwortmenge ausgewählt.
+- Die nach Prüfung ausgewählte IP-Adresse wird direkt als Socket-Ziel verwendet; der Hostname wird nicht zwischen Prüfung und Verbindungsaufbau erneut aufgelöst. Der ursprüngliche Hostname bleibt für TLS-SNI und Zertifikatsprüfung erhalten. Das verhindert einen klassischen DNS-Rebinding-Wechsel zwischen Prüfung und Connect.
+- Die Mailserver-Verbindung verwendet direkte IMAP-/SMTP-TLS-Sockets, keinen HTTP-Client mit Redirect-Following. HTTP-Redirect-Ketten werden in diesem Mailserver-Pfad daher nicht verfolgt. Falls künftig serverseitige HTTP-Abrufe ergänzt werden, müssen Redirects deaktiviert oder bei jedem Hop vollständig neu validiert werden.
+
 ## 1. Transport- & Netzwerksicherheit
 
 - **Nur verschlüsselte Mail-Ports:** `server.ts`, `src/lib/security.ts` und `FokusMailNativePlugin.java` akzeptieren ausschließlich **IMAP Port 993 (SSL/TLS)** sowie **SMTP Ports 465 (SMTPS) und 587 (STARTTLS)**. Klartext-Ports (143, 25, 110) werden abgelehnt.

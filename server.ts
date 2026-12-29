@@ -20,7 +20,7 @@ import tls from 'node:tls';
 import {fileURLToPath} from 'node:url';
 import express, {type NextFunction, type Request, type Response} from 'express';
 import {parseImapListLine, type ListedFolder} from './src/lib/imapList.ts';
-import {isBlockedIPv4Address, isBlockedIPv6Address} from './src/lib/security.ts';
+import {areAllAddressesPublic, isBlockedIPv4Address, isBlockedIPv6Address} from './src/lib/security.ts';
 import {sanitizeActions, sanitizeUidList, sanitizeSearchQuery, sanitizeOutgoingAttachments, isValidMailboxPath, parseCapabilities, buildActionCommands, parseCopyUid, looksLikeNotFound, type OutgoingAttachmentPayload, type ServerAction, type ServerActionResult} from './src/lib/imapActions.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -2452,15 +2452,17 @@ async function resolvePublicMailHost(
     if (!addresses.length) {
       return {ok: false, code: 'DNS_FAILED', message: 'Der Mailserver konnte nicht per DNS aufgelöst werden.'};
     }
-    for (const entry of addresses) {
-      if (isPrivateOrReservedIp(entry.address)) {
-        return {
-          ok: false,
-          code: 'BLOCKED_IP',
-          message: 'Der angegebene Hostname verweist auf eine nicht erlaubte interne Adresse.',
-        };
-      }
+    // Reject the complete RRset if any A/AAAA answer is non-public. Do not
+    // pick a public answer from a mixed set (DNS rebinding / round-robin bypass).
+    if (!areAllAddressesPublic(addresses.map((entry) => entry.address))) {
+      return {
+        ok: false,
+        code: 'BLOCKED_IP',
+        message: 'Der angegebene Hostname verweist auf eine nicht erlaubte interne Adresse.',
+      };
     }
+    // Pin this validated address for the TLS socket; never resolve the hostname again
+    // between validation and connect. The hostname remains TLS SNI/certificate identity.
     return {ok: true, ip: addresses[0].address};
   } catch {
     return {ok: false, code: 'DNS_FAILED', message: 'Der Mailserver konnte nicht per DNS aufgelöst werden.'};

@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {
+  areAllAddressesPublic,
   hasControlChars,
   isBlockedIPv4Address,
   isBlockedIPv6Address,
@@ -79,6 +80,25 @@ describe('validateEmailAddress', () => {
     const r = validateEmailAddress('  max@example.com\r\n');
     expect(r.valid).toBe(true);
     expect(r.value).toBe('max@example.com');
+  });
+});
+
+describe('areAllAddressesPublic', () => {
+  it('akzeptiert ausschließlich öffentliche IPv4- und IPv6-Antworten', () => {
+    expect(areAllAddressesPublic(['8.8.8.8', '2001:4860:4860::8888'])).toBe(true);
+  });
+
+  it.each([
+    ['8.8.8.8', '127.0.0.1'],
+    ['1.1.1.1', '::1'],
+    ['2001:4860:4860::8888', 'fe80::1'],
+    ['8.8.8.8', 'not-an-ip'],
+  ])('lehnt gemischte oder ungültige DNS-Antworten ab: %j', (...addresses) => {
+    expect(areAllAddressesPublic(addresses)).toBe(false);
+  });
+
+  it('lehnt leere DNS-Antworten ab', () => {
+    expect(areAllAddressesPublic([])).toBe(false);
   });
 });
 

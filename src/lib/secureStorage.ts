@@ -132,7 +132,7 @@ export async function loadEncrypted<T>(logicalKey:string,legacyPlaintextKey?:str
    const check=await withAndroidAuth(()=>decryptWithAndroidKeystore(logicalKey,migrated.iv,migrated.ct));if(check!==JSON.stringify(value))throw new Error('KEY_INVALIDATED');localStorage.setItem(storageKey,JSON.stringify(migrated));}
   return value;
  }catch(e){if(e instanceof Error&&['AUTH_CANCELLED','DEVICE_AUTH_UNAVAILABLE','KEY_MISSING','KEY_INVALIDATED'].includes(e.message))throw e;
-  throw new Error('Verschlüsselte Daten konnten nicht entschlüsselt werden. Originaldatensatz bleibt erhalten; Start abgebrochen.');}}
+  throw new Error('Verschlüsselte Daten konnten nicht entschlüsselt werden. Der Originaldatensatz wurde unverändert erhalten; der Start wurde zum Schutz vor Überschreiben abgebrochen.');}}
  if(!legacyPlaintextKey)return null;const legacy=localStorage.getItem(legacyPlaintextKey);if(!legacy)return null;const value=JSON.parse(legacy) as T;await saveEncrypted(logicalKey,value);localStorage.removeItem(legacyPlaintextKey);return value;
 }
 

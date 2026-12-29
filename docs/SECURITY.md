@@ -78,9 +78,8 @@ FokusMail verarbeitet vertrauliche E-Mail-Zugangsdaten und potenziell bösartige
 
 ### Android-Geräteauthentifizierung – aktueller Stand
 
-- Der native Aufruf `requestDeviceUnlock` zeigt die Android-Geräteauthentifizierung (Geräte-PIN/Muster/Passwort bzw. verfügbare Biometrie) an. Das Ergebnis steuert derzeit nur die UI-Sperre.
-- **Wichtig:** Diese Bestätigung ist aktuell noch nicht an die Verwendung eines Android-Keystore-Schlüssels gebunden. Der Android-Vault verwendet noch den Web-Crypto-/IndexedDB-Pfad. Deshalb darf die Geräteauthentifizierung noch nicht als hardwaregebundene Vault-Verschlüsselung bezeichnet werden.
-- Zielarchitektur und sichere Migrationsregeln sind in [docs/ANDROID_KEYSTORE_DESIGN.md](ANDROID_KEYSTORE_DESIGN.md) festgehalten. Die Umstellung wird erst aktiviert, wenn Keystore-Operationen, Migration und Recovery automatisiert sowie auf einem realen Gerät geprüft sind.
+- Der native `requestDeviceUnlock`-Prompt autorisiert die Android-Geräteauthentifizierung. Der Vault-Schlüssel selbst liegt nicht exportierbar im Android Keystore und verlangt eine kürzlich erfolgte Benutzerbestätigung.
+- Die native Vault-Verschlüsselung und Migration sind implementiert; CI-, Instrumentierungs- und Gerätetests bleiben Abnahmekriterien.
 
 
 ### Android Vault mit Android Keystore

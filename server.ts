@@ -20,7 +20,7 @@ import tls from 'node:tls';
 import {fileURLToPath} from 'node:url';
 import express, {type NextFunction, type Request, type Response} from 'express';
 import {parseImapListLine, type ListedFolder} from './src/lib/imapList.ts';
-import {isBlockedIPv4Address} from './src/lib/security.ts';
+import {isBlockedIPv4Address, isBlockedIPv6Address} from './src/lib/security.ts';
 import {sanitizeActions, sanitizeUidList, sanitizeSearchQuery, sanitizeOutgoingAttachments, isValidMailboxPath, parseCapabilities, buildActionCommands, parseCopyUid, looksLikeNotFound, type OutgoingAttachmentPayload, type ServerAction, type ServerActionResult} from './src/lib/imapActions.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -72,54 +72,9 @@ function isPrivateOrReservedIpv4(ip: string): boolean {
 }
 
 function isPrivateOrReservedIp(ip: string): boolean {
-  const ver = net.isIP(ip);
-  if (ver === 4) return isPrivateOrReservedIpv4(ip);
-  if (ver === 6) {
-    const lower = ip.toLowerCase();
-    if (lower === '::1' || lower === '::') return true;
-    // IPv4-mapped IPv6 addresses (dotted-quad ::ffff:127.0.0.1, expanded 0:0:0:0:0:ffff:..., or hex ::ffff:7f00:1)
-    const mappedPrefix = lower.startsWith('::ffff:')
-      ? lower.slice(7)
-      : lower.startsWith('0:0:0:0:0:ffff:')
-        ? lower.slice(15)
-        : null;
-    if (mappedPrefix !== null) {
-      if (net.isIP(mappedPrefix) === 4) return isPrivateOrReservedIpv4(mappedPrefix);
-      const hexPair = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mappedPrefix);
-      if (hexPair) {
-        const hi = parseInt(hexPair[1], 16);
-        const lo = parseInt(hexPair[2], 16);
-        const dotted = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
-        return isPrivateOrReservedIpv4(dotted);
-      }
-      return true;
-    }
-    // Deprecated IPv4-compatible IPv6 (::127.0.0.1)
-    const compatMatch = /^::(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-    if (compatMatch && net.isIP(compatMatch[1]) === 4) {
-      return isPrivateOrReservedIpv4(compatMatch[1]);
-    }
-    // Unique local (fc00::/7), link-local (fe80::/10), multicast (ff00::/8),
-    // NAT64 (64:ff9b::/96), 6to4 (2002::/16), documentation (2001:db8::/32), discard-only (100::/64)
-    if (
-      lower.startsWith('fc') ||
-      lower.startsWith('fd') ||
-      lower.startsWith('fe8') ||
-      lower.startsWith('fe9') ||
-      lower.startsWith('fea') ||
-      lower.startsWith('feb') ||
-      lower.startsWith('ff') ||
-      lower.startsWith('64:ff9b:') ||
-      lower.startsWith('2002:') ||
-      lower.startsWith('2001:db8:') ||
-      lower.startsWith('2001:0db8:') ||
-      lower.startsWith('100::') ||
-      lower.startsWith('0100:')
-    ) {
-      return true;
-    }
-    return false;
-  }
+  const version = net.isIP(ip);
+  if (version === 4) return isPrivateOrReservedIpv4(ip);
+  if (version === 6) return isBlockedIPv6Address(ip);
   return true;
 }
 

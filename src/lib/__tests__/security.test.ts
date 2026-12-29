@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {
   hasControlChars,
   isBlockedIPv4Address,
+  isBlockedIPv6Address,
   stripControlChars,
   validateEmailAddress,
   validateImapPassword,
@@ -99,6 +100,27 @@ describe('isBlockedIPv4Address', () => {
   it.each(['127.1', '010.0.0.1', '256.1.1.1', '1.2.3', '1.2.3.4.5', 'not-an-ip'])(
     'blockiert ungültige IPv4-Eingabe %s',
     (ip) => expect(isBlockedIPv4Address(ip)).toBe(true)
+  );
+});
+
+describe('isBlockedIPv6Address', () => {
+  it.each([
+    '::', '::1', '0:0:0:0:0:0:0:1', '::ffff:127.0.0.1',
+    '0:0:0:0:0:ffff:7f00:1', 'fc00::1', 'fd12:3456::1',
+    'fe80::1', 'ff02::1', '64:ff9b::a00:1', '2002:7f00:1::1',
+    '2001:db8::1', '100::1', '3fff::1', '2001:20::1',
+  ])('blockiert nicht öffentliche IPv6-Adresse %s', (ip) => {
+    expect(isBlockedIPv6Address(ip)).toBe(true);
+  });
+
+  it.each(['2001:4860:4860::8888', '2606:4700:4700::1111'])(
+    'erlaubt öffentliche IPv6-Adresse %s',
+    (ip) => expect(isBlockedIPv6Address(ip)).toBe(false)
+  );
+
+  it.each(['fe80:::1', '2001:db8::1%eth0', 'not-an-ip'])(
+    'blockiert ungültige oder scoped IPv6-Eingabe %s',
+    (ip) => expect(isBlockedIPv6Address(ip)).toBe(true)
   );
 });
 

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {createOutboxItem, getDueOutboxItems, isTransientSendError} from '../outbox';
+import {createOutboxItem, getDueOutboxItems, isTransientSendError, recoverInterruptedOutboxItems} from '../outbox';
 
 describe('outbox', () => {
   it('distinguishes queued vs future scheduled items', () => {
@@ -43,4 +43,15 @@ describe('outbox', () => {
     expect(isTransientSendError('auth_failed', 'Falsches Passwort')).toBe(false);
     expect(isTransientSendError('delivery_unknown', 'Zustellung unklar')).toBe(false);
   });
+  it('recovers persisted in-flight sends as uncertain after restart', () => {
+    const sending = {...createOutboxItem({accountId:'a1', fromEmail:'a@b.de', fromName:'A', to:'b@c.de', cc:'', subject:'Unterbrochen', body:'Hallo'}), status:'sending' as const};
+    const queued = createOutboxItem({accountId:'a1', fromEmail:'a@b.de', fromName:'A', to:'c@d.de', cc:'', subject:'Wartend', body:'Hallo'});
+    const recovered = recoverInterruptedOutboxItems([sending, queued]);
+
+    expect(recovered[0]).toMatchObject({status:'uncertain', lastError:'DELIVERY_UNKNOWN'});
+    expect(recovered[1]).toEqual(queued);
+    expect(getDueOutboxItems(recovered)).toEqual([queued]);
+    expect(sending.status).toBe('sending');
+  });
+
 });

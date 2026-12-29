@@ -124,6 +124,7 @@ import {
   createOutboxItem,
   getDueOutboxItems,
   isTransientSendError,
+  recoverInterruptedOutboxItems,
   type OutboxItem,
 } from './lib/outbox';
 import {AppLockOverlay} from './components/AppLockOverlay';
@@ -492,7 +493,7 @@ export default function App() {
       setRules(evaluated.rules);
       setMessages(lightMsgs);
       if (savedSuggestions) setSuggestions(savedSuggestions);
-      if (Array.isArray(savedOutbox)) setOutbox(savedOutbox);
+      if (Array.isArray(savedOutbox)) setOutbox(recoverInterruptedOutboxItems(savedOutbox));
       if (
         loadedSettings.appLock?.enabled &&
         loadedSettings.appLock.salt &&
@@ -2146,6 +2147,16 @@ export default function App() {
           )
         );
       }
+    } catch {
+      // A thrown transport error may happen after the server accepted DATA.
+      // Keep the item for manual review instead of risking an automatic duplicate.
+      setOutbox((prev) =>
+        prev.map((x) =>
+          x.id === item.id
+            ? {...x, status: 'uncertain', lastError: 'DELIVERY_UNKNOWN'}
+            : x
+        )
+      );
     } finally {
       outboxSendingIdsRef.current.delete(item.id);
     }

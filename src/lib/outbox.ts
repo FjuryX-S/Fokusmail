@@ -32,6 +32,15 @@ export interface OutboxItem {
 const MAX_AUTO_RETRIES = 3;
 
 /** Returns outbox items that are ready to send right now (queued or due scheduled messages). */
+/** Marks sends interrupted by an app restart as uncertain; they may already have reached the server. */
+export function recoverInterruptedOutboxItems(items: OutboxItem[]): OutboxItem[] {
+  return items.map((item) =>
+    item.status === 'sending'
+      ? {...item, status: 'uncertain', lastError: 'DELIVERY_UNKNOWN'}
+      : item
+  );
+}
+
 export function getDueOutboxItems(items: OutboxItem[], nowMs = Date.now()): OutboxItem[] {
   return items.filter((item) => {
     if (item.status === 'sending' || item.status === 'uncertain') return false;

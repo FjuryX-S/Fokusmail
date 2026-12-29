@@ -2,7 +2,7 @@
  * Vollbild-Sperrbildschirm mit PIN-Tastenfeld (PBKDF2-Verifikation) und optionaler
  * nativer Android-Geräte-Entsperrung (Biometrie / PIN / Muster).
  */
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Delete, Fingerprint, Lock} from 'lucide-react';
 import {verifyAppLockPin} from '../lib/appLock';
 import {requestNativeDeviceUnlock} from '../lib/imapClient';
@@ -43,13 +43,13 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({
   };
 
   const handleNativeUnlock = async () => {
-    const res = await requestNativeDeviceUnlock('FokusMail entsperren', 'Mit Gerätesperre bestätigen');
-    if (res.ok) {
-      onUnlock();
-    } else if (res.unsupported) {
-      setError('Keine Gerätesperre eingerichtet – bitte PIN eingeben.');
-    }
+    if (busy) return; setBusy(true); setError('');
+    try { const res=await requestNativeDeviceUnlock('FokusMail entsperren','Mit Fingerabdruck oder Geräte-PIN bestätigen');
+      if(res.ok)onUnlock();else setError(res.unsupported?'Keine sichere Gerätesperre eingerichtet.':'Entsperrung abgebrochen.');
+    } catch {setError('Geräteauthentifizierung fehlgeschlagen.');} finally {setBusy(false);}
   };
+  useEffect(()=>{if(isNativeAndroid)void handleNativeUnlock(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[isNativeAndroid]);
 
   const appendDigit = (digit: string) => {
     if (pin.length >= 8 || busy) return;
@@ -66,11 +66,11 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({
         <div>
           <h1 className="text-xl font-bold text-[var(--md-text)]">FokusMail ist gesperrt</h1>
           <p className="mt-1 text-xs text-[var(--md-text-muted)]">
-            Gib deine PIN ein, um auf deine Nachrichten zuzugreifen.
+            {isNativeAndroid ? 'Bestätige mit Fingerabdruck oder deiner Android-Geräte-PIN.' : 'Gib deine App-PIN ein, um auf deine Nachrichten zuzugreifen.'}
           </p>
         </div>
 
-        <form
+        {!isNativeAndroid && <form
           onSubmit={(e) => {
             e.preventDefault();
             void handleCheck(pin);
@@ -131,7 +131,7 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({
               OK
             </button>
           </div>
-        </form>
+        </form>}
 
         {isNativeAndroid && (
           <button
@@ -140,7 +140,7 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({
             className="min-h-[42px] inline-flex items-center gap-2 rounded-full bg-[var(--md-surface)] border border-[var(--md-outline-strong)] px-4 text-xs font-semibold text-[var(--md-text)] hover:bg-[var(--md-surface-subtle)] cursor-pointer"
           >
             <Fingerprint className="h-4 w-4 text-[var(--md-primary)]" />
-            <span>Mit Fingerabdruck / Gerätesperre entsperren</span>
+            <span>Mit Fingerabdruck / Geräte-PIN entsperren</span>
           </button>
         )}
       </div>

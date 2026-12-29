@@ -159,6 +159,9 @@ interface FokusMailNativeAPI {
     attachments?: Array<{name: string; mimeType: string; sizeBytes: number; contentBase64: string}>;
   }>;
   requestDeviceUnlock(options: {title?: string; subtitle?: string}): Promise<{ok: boolean; unsupported?: boolean}>;
+  encryptVaultRecord(options: {logicalKey:string;plaintext:string}): Promise<{ok:boolean;code?:string;v?:number;iv?:string;ct?:string}>;
+  decryptVaultRecord(options: {logicalKey:string;iv:string;ct:string}): Promise<{ok:boolean;code?:string;plaintext?:string}>;
+  deleteVaultKey(): Promise<void>;
   setSystemBarTheme(options: {isDark: boolean}): Promise<void>;
   getSystemPermissionsStatus(): Promise<{
     notifications: 'granted' | 'denied' | 'default';
@@ -2175,3 +2178,14 @@ export async function requestNativeDeviceUnlock(
   }
 }
 
+
+export function isAndroidNativeVault():boolean{return Capacitor.isNativePlatform()&&Capacitor.getPlatform()==='android';}
+export async function encryptWithAndroidKeystore(logicalKey:string,plaintext:string){
+ const r=await FokusMailNative.encryptVaultRecord({logicalKey,plaintext});if(!r.ok)throw new Error(r.code||'VAULT_ENCRYPT_FAILED');
+ if(r.v!==2||!r.iv||!r.ct)throw new Error('Ungültige Android-Keystore-Antwort.');return {v:2 as const,iv:r.iv,ct:r.ct};
+}
+export async function decryptWithAndroidKeystore(logicalKey:string,iv:string,ct:string):Promise<string>{
+ const r=await FokusMailNative.decryptVaultRecord({logicalKey,iv,ct});if(!r.ok)throw new Error(r.code||'VAULT_DECRYPT_FAILED');
+ if(typeof r.plaintext!=='string')throw new Error('Ungültige Android-Keystore-Antwort.');return r.plaintext;
+}
+export async function deleteAndroidVaultKey():Promise<void>{if(isAndroidNativeVault())await FokusMailNative.deleteVaultKey();}

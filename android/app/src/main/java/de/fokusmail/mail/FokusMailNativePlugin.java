@@ -15,6 +15,21 @@ import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Base64;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
+import android.security.keystore.UserNotAuthenticatedException;
+import android.security.keystore.KeyExpiredException;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.AEADBadTagException;
+import javax.crypto.spec.GCMParameterSpec;
+import java.security.KeyStore;
+import java.security.GeneralSecurityException;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -1713,39 +1728,84 @@ public class FokusMailNativePlugin extends Plugin {
         call.resolve(ret);
     }
 
+    private static final String VAULT_KEY_ALIAS = "fokusmail_vault_aes_gcm_v1";
+    private static final int VAULT_AUTH_WINDOW_SECONDS = 300;
+
+    private SecretKey getVaultKey(boolean create) throws Exception {
+        KeyStore store=KeyStore.getInstance("AndroidKeyStore"); store.load(null);
+        java.security.Key found=store.getKey(VAULT_KEY_ALIAS,null);
+        if(found instanceof SecretKey)return (SecretKey)found;
+        if(!create)throw new IllegalStateException("KEY_MISSING");
+        KeyGenerator gen=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+        KeyGenParameterSpec.Builder spec=new KeyGenParameterSpec.Builder(VAULT_KEY_ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true).setUserAuthenticationRequired(true);
+        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) spec.setUserAuthenticationParameters(VAULT_AUTH_WINDOW_SECONDS,KeyProperties.AUTH_BIOMETRIC_STRONG|KeyProperties.AUTH_DEVICE_CREDENTIAL);
+        else spec.setUserAuthenticationValidityDurationSeconds(VAULT_AUTH_WINDOW_SECONDS);
+        gen.init(spec.build()); return gen.generateKey();
+    }
+    private static byte[] vaultAad(String key){return ("FokusMail:v2:"+key).getBytes(StandardCharsets.UTF_8);}
+
+    @PluginMethod
+    public void encryptVaultRecord(final PluginCall call) {
+        final String key=call.getString("logicalKey"), plain=call.getString("plaintext");
+        if(key==null||key.isEmpty()||plain==null){call.reject("Ungültige Vault-Daten.");return;}
+        executor.execute(()->{try{
+            Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,getVaultKey(true)); c.updateAAD(vaultAad(key));
+            byte[] ct=c.doFinal(plain.getBytes(StandardCharsets.UTF_8)); JSObject r=new JSObject();
+            r.put("ok",true);r.put("v",2);r.put("iv",Base64.encodeToString(c.getIV(),Base64.NO_WRAP));r.put("ct",Base64.encodeToString(ct,Base64.NO_WRAP));call.resolve(r);
+        }catch(UserNotAuthenticatedException e){JSObject r=new JSObject();r.put("ok",false);r.put("code","AUTH_REQUIRED");call.resolve(r);
+        }catch(KeyPermanentlyInvalidatedException|KeyExpiredException e){JSObject r=new JSObject();r.put("ok",false);r.put("code","KEY_INVALIDATED");call.resolve(r);
+        }catch(Exception e){call.reject("Vault-Verschlüsselung fehlgeschlagen.","VAULT_ENCRYPT_FAILED",e);}});
+    }
+
+    @PluginMethod
+    public void decryptVaultRecord(final PluginCall call) {
+        final String key=call.getString("logicalKey"), ivText=call.getString("iv"), ctText=call.getString("ct");
+        if(key==null||key.isEmpty()||ivText==null||ctText==null){call.reject("Ungültige Vault-Daten.");return;}
+        executor.execute(()->{try{
+            byte[] iv=Base64.decode(ivText,Base64.NO_WRAP),ct=Base64.decode(ctText,Base64.NO_WRAP);
+            if(iv.length!=12||ct.length<16)throw new GeneralSecurityException("Ungültige AES-GCM-Daten.");
+            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,getVaultKey(false),new GCMParameterSpec(128,iv));c.updateAAD(vaultAad(key));
+            JSObject r=new JSObject();r.put("ok",true);r.put("plaintext",new String(c.doFinal(ct),StandardCharsets.UTF_8));call.resolve(r);
+        }catch(UserNotAuthenticatedException e){JSObject r=new JSObject();r.put("ok",false);r.put("code","AUTH_REQUIRED");call.resolve(r);
+        }catch(KeyPermanentlyInvalidatedException|KeyExpiredException e){JSObject r=new JSObject();r.put("ok",false);r.put("code","KEY_INVALIDATED");call.resolve(r);
+        }catch(IllegalStateException e){JSObject r=new JSObject();r.put("ok",false);r.put("code","KEY_MISSING");call.resolve(r);
+        }catch(AEADBadTagException e){call.reject("Vault-Datensatz beschädigt oder falscher Schlüssel.","VAULT_AUTH_FAILED",e);
+        }catch(Exception e){call.reject("Vault-Entschlüsselung fehlgeschlagen.","VAULT_DECRYPT_FAILED",e);}});
+    }
+
+    @PluginMethod
+    public void deleteVaultKey(final PluginCall call) {
+        executor.execute(()->{try{KeyStore s=KeyStore.getInstance("AndroidKeyStore");s.load(null);if(s.containsAlias(VAULT_KEY_ALIAS))s.deleteEntry(VAULT_KEY_ALIAS);call.resolve();}
+        catch(Exception e){call.reject("Android-Vault-Schlüssel konnte nicht gelöscht werden.",e);}});
+    }
+
     @PluginMethod
     public void requestDeviceUnlock(final PluginCall call) {
-        Activity activity = getActivity();
-        if (activity == null) {
-            resolveDeviceUnlock(call, false, true);
-            return;
+        Activity a=getActivity(); if(a==null){resolveDeviceUnlock(call,false,true);return;}
+        KeyguardManager km=(KeyguardManager)a.getSystemService(Context.KEYGUARD_SERVICE);
+        if(km==null||!km.isKeyguardSecure()){resolveDeviceUnlock(call,false,true);return;}
+        String title=call.getString("title","FokusMail entsperren"), subtitle=call.getString("subtitle","Mit Fingerabdruck oder Geräte-PIN bestätigen");
+        BiometricPrompt.AuthenticationCallback cb=new BiometricPrompt.AuthenticationCallback(){
+            @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){resolveDeviceUnlock(call,true,false);}
+            @Override public void onAuthenticationError(int code,CharSequence msg){resolveDeviceUnlock(call,false,false);}
+        };
+        try{
+            BiometricPrompt p=new BiometricPrompt(a,ContextCompat.getMainExecutor(a),cb);
+            BiometricPrompt.PromptInfo.Builder info=new BiometricPrompt.PromptInfo.Builder().setTitle(title).setSubtitle(subtitle);
+            if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.R)info.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+            else if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q)info.setDeviceCredentialAllowed(true);
+            else {info.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);info.setNegativeButtonText("Abbrechen");}
+            p.authenticate(info.build());
+        }catch(Exception e){
+            if(Build.VERSION.SDK_INT<Build.VERSION_CODES.Q){Intent intent=km.createConfirmDeviceCredentialIntent(title,subtitle);if(intent!=null){startActivityForResult(call,intent,"handleDeviceUnlockResult");return;}}
+            resolveDeviceUnlock(call,false,true);
         }
-        KeyguardManager km = (KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
-        if (km == null || !km.isKeyguardSecure()) {
-            resolveDeviceUnlock(call, false, true);
-            return;
-        }
-        String title = call.getString("title", "FokusMail entsperren");
-        String subtitle = call.getString("subtitle", "Bestätige deine Geräte-Entsperrung.");
-        Intent intent = km.createConfirmDeviceCredentialIntent(title, subtitle);
-        if (intent == null) {
-            resolveDeviceUnlock(call, false, true);
-            return;
-        }
-        startActivityForResult(call, intent, "handleDeviceUnlockResult");
     }
-
-    private void resolveDeviceUnlock(final PluginCall call, boolean unlocked, boolean unsupported) {
-        JSObject ret = new JSObject();
-        ret.put("ok", unlocked);
-        if (unsupported) ret.put("unsupported", true);
-        call.resolve(ret);
-    }
-
+    private void resolveDeviceUnlock(final PluginCall call,boolean unlocked,boolean unsupported){JSObject r=new JSObject();r.put("ok",unlocked);if(unsupported)r.put("unsupported",true);call.resolve(r);}
     @com.getcapacitor.annotation.ActivityCallback
-    private void handleDeviceUnlockResult(final PluginCall call, final androidx.activity.result.ActivityResult result) {
-        resolveDeviceUnlock(call, result != null && result.getResultCode() == Activity.RESULT_OK, false);
-    }
+    private void handleDeviceUnlockResult(final PluginCall call,final androidx.activity.result.ActivityResult result){resolveDeviceUnlock(call,result!=null&&result.getResultCode()==Activity.RESULT_OK,false);}
 
     private SmtpSession openAuthenticatedSmtp(String host, int port, String username, String password)
         throws Exception {

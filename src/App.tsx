@@ -200,6 +200,7 @@ import {
   saveEncryptedHtmlBatch,
   wipeAllSecureData,
   migrateLegacyFokuspostData,
+  migrateAndroidVault,
 } from './lib/secureStorage';
 import {collectBackupHtmlBodies, normalizeBackupHtmlBodies, normalizeBackupOutbox, type BackupHtmlBody} from './lib/backup';
 import {
@@ -428,7 +429,7 @@ export default function App() {
   // Decrypt vault on boot (automatically migrates & removes any old plaintext localStorage keys)
   useEffect(() => {
     let active = true;
-    void migrateLegacyFokuspostData().then(() => Promise.all([
+    void migrateLegacyFokuspostData().then(() => migrateAndroidVault()).then(() => Promise.all([
       loadEncrypted<MailAccount[]>(STORAGE_KEYS.accounts, LEGACY_KEYS.accounts),
       loadEncrypted<MailMessage[]>(STORAGE_KEYS.messages, LEGACY_KEYS.messages),
       loadEncrypted<SortingRule[]>(STORAGE_KEYS.rules, LEGACY_KEYS.rules),
@@ -559,7 +560,7 @@ export default function App() {
         return;
       }
       const lock = settings.appLock;
-      if (lock?.enabled && lock.salt && lock.pinHash) {
+      if (lock?.enabled && (systemPermissions.isNativeAndroid || (lock.salt && lock.pinHash))) {
         if (shouldRelockAfterBackground(hiddenAtRef.current, lock.autoLockMinutes ?? 1)) {
           setAppLocked(true);
         }
@@ -6206,8 +6207,7 @@ export default function App() {
 
       {appLocked &&
         settings.appLock?.enabled &&
-        settings.appLock.salt &&
-        settings.appLock.pinHash && (
+        (systemPermissions.isNativeAndroid || (settings.appLock.salt && settings.appLock.pinHash)) && (
           <AppLockOverlay
             salt={settings.appLock.salt}
             pinHash={settings.appLock.pinHash}

@@ -5,6 +5,8 @@
  * is written to localStorage.
  */
 
+import {isAndroidNativeVault,encryptWithAndroidKeystore,decryptWithAndroidKeystore,requestNativeDeviceUnlock,deleteAndroidVaultKey} from './imapClient';
+
 const DB_NAME = 'fokusmail_vault';
 const DB_VERSION = 2;
 const STORE_NAME = 'keys';
@@ -13,10 +15,17 @@ const KEY_ID = 'device_aes_gcm_256';
 const ENC_PREFIX = 'fokusmail_enc_';
 const htmlMemoryCache = new Map<string, string>();
 
-interface EncryptedPayload {
-  v: 1;
-  iv: string; // base64
-  ct: string; // base64
+interface EncryptedPayload {v:1|2;iv:string;ct:string;}
+let androidAuth:Promise<void>|null=null;
+async function withAndroidAuth<T>(fn:()=>Promise<T>):Promise<T>{
+ try{return await fn();}catch(e){if(!isAndroidNativeVault()||!(e instanceof Error)||e.message!=='AUTH_REQUIRED')throw e;
+  if(!androidAuth)androidAuth=requestNativeDeviceUnlock('FokusMail-Vault entsperren','Mit Fingerabdruck oder Geräte-PIN bestätigen').then(r=>{if(!r.ok)throw new Error(r.unsupported?'DEVICE_AUTH_UNAVAILABLE':'AUTH_CANCELLED');}).finally(()=>{androidAuth=null;});
+  await androidAuth;return fn();}
+}
+async function decryptWeb<T>(p:EncryptedPayload):Promise<T>{
+ const key=await getOrCreateDeviceKey();if(!key)throw new Error('KEY_MISSING');const iv=base64ToBytes(p.iv),ct=base64ToBytes(p.ct);
+ const plain=await window.crypto.subtle.decrypt({name:'AES-GCM',iv:iv.buffer as ArrayBuffer},key,ct.buffer as ArrayBuffer);
+ return JSON.parse(new TextDecoder().decode(plain)) as T;
 }
 
 let cachedKeyPromise: Promise<CryptoKey | null> | null = null;
@@ -106,92 +115,33 @@ async function getOrCreateDeviceKey(): Promise<CryptoKey | null> {
   return cachedKeyPromise;
 }
 
-export async function saveEncrypted<T>(logicalKey: string, value: T): Promise<void> {
-  const storageKey = `${ENC_PREFIX}${logicalKey}`;
-  const key = await getOrCreateDeviceKey();
-  if (!key) throw new Error('Der verschlüsselte Speicher ist nicht verfügbar; Daten wurden nicht gespeichert.');
-  try {
-    const iv = window.crypto.getRandomValues(new Uint8Array(12));
-    const encoded = new TextEncoder().encode(JSON.stringify(value));
-    const cipherBuf = await window.crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, encoded);
-    const payload: EncryptedPayload = {
-      v: 1,
-      iv: bytesToBase64(iv),
-      ct: bytesToBase64(new Uint8Array(cipherBuf)),
-    };
-    localStorage.setItem(storageKey, JSON.stringify(payload));
-  } catch {
-    throw new Error('Verschlüsselte Daten konnten nicht gespeichert werden.');
-  }
+export async function saveEncrypted<T>(logicalKey:string,value:T):Promise<void>{
+ const storageKey=`${ENC_PREFIX}${logicalKey}`;
+ if(isAndroidNativeVault()){const p=await withAndroidAuth(()=>encryptWithAndroidKeystore(logicalKey,JSON.stringify(value)));localStorage.setItem(storageKey,JSON.stringify(p));return;}
+ const key=await getOrCreateDeviceKey();if(!key)throw new Error('Der verschlüsselte Speicher ist nicht verfügbar; Daten wurden nicht gespeichert.');
+ try{const iv=window.crypto.getRandomValues(new Uint8Array(12));const ct=await window.crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(value)));
+ localStorage.setItem(storageKey,JSON.stringify({v:1,iv:bytesToBase64(iv),ct:bytesToBase64(new Uint8Array(ct))}));}catch{throw new Error('Verschlüsselte Daten konnten nicht gespeichert werden.');}
 }
 
-export async function loadEncrypted<T>(
-  logicalKey: string,
-  legacyPlaintextKey?: string
-): Promise<T | null> {
-  const storageKey = `${ENC_PREFIX}${logicalKey}`;
-  let raw: string | null;
-  try {
-    raw = localStorage.getItem(storageKey);
-  } catch {
-    throw new Error('Lokale verschlüsselte Daten konnten nicht gelesen werden.');
-  }
-
-  // An existing but unreadable record is a hard boot error, not "missing data":
-  // returning null would let default state overwrite the only recoverable ciphertext.
-  if (raw !== null) {
-    try {
-      const key = await getOrCreateDeviceKey();
-      if (!key) throw new Error('Der lokale Verschlüsselungsschlüssel ist nicht verfügbar.');
-      const payload = JSON.parse(raw) as EncryptedPayload;
-      if (payload?.v !== 1 || typeof payload.iv !== 'string' || typeof payload.ct !== 'string') {
-        throw new Error('Ungültiges Format des verschlüsselten Datensatzes.');
-      }
-      const iv = base64ToBytes(payload.iv);
-      const ct = base64ToBytes(payload.ct);
-      if (iv.byteLength !== 12 || ct.byteLength < 16) {
-        throw new Error('Ungültige Länge des verschlüsselten Datensatzes.');
-      }
-      const plainBuf = await window.crypto.subtle.decrypt(
-        {name: 'AES-GCM', iv: iv.buffer as ArrayBuffer},
-        key,
-        ct.buffer as ArrayBuffer
-      );
-      return JSON.parse(new TextDecoder().decode(plainBuf)) as T;
-    } catch {
-      throw new Error('Verschlüsselte Daten konnten nicht entschlüsselt werden. Der Originaldatensatz wurde unverändert erhalten; der Start wurde zum Schutz vor Überschreiben abgebrochen.');
-    }
-  }
-
-  if (!legacyPlaintextKey) return null;
-  const legacyRaw = localStorage.getItem(legacyPlaintextKey);
-  if (!legacyRaw) return null;
-  const parsed = JSON.parse(legacyRaw) as T;
-  // The legacy source is removed only after encrypted persistence succeeded.
-  await saveEncrypted(logicalKey, parsed);
-  localStorage.removeItem(legacyPlaintextKey);
-  return parsed;
+export async function loadEncrypted<T>(logicalKey:string,legacyPlaintextKey?:string):Promise<T|null>{
+ const storageKey=`${ENC_PREFIX}${logicalKey}`;let raw:string|null;
+ try{raw=localStorage.getItem(storageKey);}catch{throw new Error('Lokale verschlüsselte Daten konnten nicht gelesen werden.');}
+ if(raw!==null){try{const p=JSON.parse(raw) as EncryptedPayload;if((p.v!==1&&p.v!==2)||typeof p.iv!=='string'||typeof p.ct!=='string')throw new Error('FORMAT');
+  if(p.v===2){if(!isAndroidNativeVault())throw new Error('KEY_MISSING');return JSON.parse(await withAndroidAuth(()=>decryptWithAndroidKeystore(logicalKey,p.iv,p.ct))) as T;}
+  const value=await decryptWeb<T>(p);if(isAndroidNativeVault()){const migrated=await withAndroidAuth(()=>encryptWithAndroidKeystore(logicalKey,JSON.stringify(value)));
+   const check=await withAndroidAuth(()=>decryptWithAndroidKeystore(logicalKey,migrated.iv,migrated.ct));if(check!==JSON.stringify(value))throw new Error('KEY_INVALIDATED');localStorage.setItem(storageKey,JSON.stringify(migrated));}
+  return value;
+ }catch(e){if(e instanceof Error&&['AUTH_CANCELLED','DEVICE_AUTH_UNAVAILABLE','KEY_MISSING','KEY_INVALIDATED'].includes(e.message))throw e;
+  throw new Error('Verschlüsselte Daten konnten nicht entschlüsselt werden. Originaldatensatz bleibt erhalten; Start abgebrochen.');}}
+ if(!legacyPlaintextKey)return null;const legacy=localStorage.getItem(legacyPlaintextKey);if(!legacy)return null;const value=JSON.parse(legacy) as T;await saveEncrypted(logicalKey,value);localStorage.removeItem(legacyPlaintextKey);return value;
 }
 
-async function encryptHtmlEntries(
-  entries: Array<{id: string; html: string}>,
-  key: CryptoKey
-): Promise<Array<{id: string; record: EncryptedPayload}>> {
-  const encrypted: Array<{id: string; record: EncryptedPayload}> = [];
-  const encoder = new TextEncoder();
-  for (const entry of entries) {
-    const iv = window.crypto.getRandomValues(new Uint8Array(12));
-    const cipherBuf = await window.crypto.subtle.encrypt(
-      {name: 'AES-GCM', iv},
-      key,
-      encoder.encode(entry.html)
-    );
-    encrypted.push({
-      id: entry.id,
-      record: {v: 1, iv: bytesToBase64(iv), ct: bytesToBase64(new Uint8Array(cipherBuf))},
-    });
-  }
-  return encrypted;
+async function encryptHtmlEntries(entries:Array<{id:string;html:string}>):Promise<Array<{id:string;record:EncryptedPayload}>>{
+ const out:Array<{id:string;record:EncryptedPayload}>=[];
+ for(const entry of entries){if(isAndroidNativeVault()){out.push({id:entry.id,record:await withAndroidAuth(()=>encryptWithAndroidKeystore(`html:${entry.id}`,entry.html))});continue;}
+ const key=await getOrCreateDeviceKey();if(!key)throw new Error('Der verschlüsselte HTML-Speicher ist nicht verfügbar.');const iv=window.crypto.getRandomValues(new Uint8Array(12));
+ const ct=await window.crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(entry.html));out.push({id:entry.id,record:{v:1,iv:bytesToBase64(iv),ct:bytesToBase64(new Uint8Array(ct))}});}
+ return out;
 }
 
 function writeHtmlEntries(
@@ -219,9 +169,7 @@ export async function saveEncryptedHtmlBatch(
   entries: Array<{id: string; html: string}>
 ): Promise<void> {
   if (entries.length === 0) return;
-  const key = await getOrCreateDeviceKey();
-  if (!key) throw new Error('Der verschlüsselte HTML-Speicher ist nicht verfügbar.');
-  const encrypted = await encryptHtmlEntries(entries, key);
+  const encrypted = await encryptHtmlEntries(entries);
   await writeHtmlEntries(encrypted, false);
   for (const entry of entries) htmlMemoryCache.set(entry.id, entry.html);
 }
@@ -238,46 +186,14 @@ export async function replaceEncryptedHtmlBatch(
   for (const entry of entries) htmlMemoryCache.set(entry.id, entry.html);
 }
 
-export async function loadEncryptedHtml(msgId: string): Promise<string | null> {
-  const mem = htmlMemoryCache.get(msgId);
-  if (mem !== undefined) return mem;
-  const key = await getOrCreateDeviceKey();
-  if (!key) return null;
-  try {
-    const db = await openKeyDb();
-    const payload = await new Promise<EncryptedPayload | undefined>((resolve) => {
-      const tx = db.transaction(HTML_STORE_NAME, 'readonly');
-      const req = tx.objectStore(HTML_STORE_NAME).get(msgId);
-      req.onsuccess = () => {
-        db.close();
-        resolve(req.result as EncryptedPayload | undefined);
-      };
-      req.onerror = () => {
-        db.close();
-        resolve(undefined);
-      };
-    });
-    if (payload?.v === 1 && payload.iv && payload.ct) {
-      const iv = base64ToBytes(payload.iv);
-      const ct = base64ToBytes(payload.ct);
-      const plainBuf = await window.crypto.subtle.decrypt(
-        {name: 'AES-GCM', iv: iv.buffer as ArrayBuffer},
-        key,
-        ct.buffer as ArrayBuffer
-      );
-      const html = new TextDecoder().decode(plainBuf);
-      // Bound memory cache to last 60 opened HTML mails
-      if (htmlMemoryCache.size > 60) {
-        const firstKey = htmlMemoryCache.keys().next().value;
-        if (firstKey) htmlMemoryCache.delete(firstKey);
-      }
-      htmlMemoryCache.set(msgId, html);
-      return html;
-    }
-  } catch {
-    return null;
-  }
-  return null;
+export async function loadEncryptedHtml(msgId:string):Promise<string|null>{
+ const mem=htmlMemoryCache.get(msgId);if(mem!==undefined)return mem;const db=await openKeyDb();
+ const p=await new Promise<EncryptedPayload|undefined>((resolve,reject)=>{const tx=db.transaction(HTML_STORE_NAME,'readonly'),r=tx.objectStore(HTML_STORE_NAME).get(msgId);r.onsuccess=()=>{db.close();resolve(r.result as EncryptedPayload|undefined);};r.onerror=()=>{db.close();reject(r.error);};});
+ if(!p)return null;try{let html:string;if(p.v===2){if(!isAndroidNativeVault())throw new Error('KEY_MISSING');html=await withAndroidAuth(()=>decryptWithAndroidKeystore(`html:${msgId}`,p.iv,p.ct));}
+ else{const key=await getOrCreateDeviceKey();if(!key)throw new Error('KEY_MISSING');const iv=base64ToBytes(p.iv),ct=base64ToBytes(p.ct);const plain=await window.crypto.subtle.decrypt({name:'AES-GCM',iv:iv.buffer as ArrayBuffer},key,ct.buffer as ArrayBuffer);html=new TextDecoder().decode(plain);
+ if(isAndroidNativeVault()){const next=await withAndroidAuth(()=>encryptWithAndroidKeystore(`html:${msgId}`,html));await writeHtmlEntries([{id:msgId,record:next}],false);}}
+ htmlMemoryCache.set(msgId,html);return html;
+ }catch(e){if(e instanceof Error&&['AUTH_CANCELLED','DEVICE_AUTH_UNAVAILABLE','KEY_MISSING','KEY_INVALIDATED'].includes(e.message))throw e;throw new Error('HTML-Nachricht konnte nicht entschlüsselt werden; Original bleibt erhalten.');}
 }
 
 export async function deleteEncryptedHtmlBatch(msgIds: string[]): Promise<void> {
@@ -376,6 +292,19 @@ export async function migrateLegacyFokuspostData(): Promise<void> {
   }
 }
 
+
+export async function migrateAndroidVault():Promise<void>{
+ if(!isAndroidNativeVault())return;const keys:string[]=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(ENC_PREFIX))keys.push(k);}
+ for(const storageKey of keys){const raw=localStorage.getItem(storageKey);if(!raw)continue;const p=JSON.parse(raw) as EncryptedPayload;if(p.v===2)continue;if(p.v!==1)throw new Error('Nicht unterstützte Vault-Version.');
+  const logical=storageKey.slice(ENC_PREFIX.length),value=await decryptWeb<unknown>(p),next=await withAndroidAuth(()=>encryptWithAndroidKeystore(logical,JSON.stringify(value)));
+  const check=await withAndroidAuth(()=>decryptWithAndroidKeystore(logical,next.iv,next.ct));if(check!==JSON.stringify(value))throw new Error('Vault-Migration: Integritätsprüfung fehlgeschlagen.');localStorage.setItem(storageKey,JSON.stringify(next));}
+ const db=await openKeyDb();const snap=await new Promise<{keys:IDBValidKey[];values:EncryptedPayload[]}>((resolve,reject)=>{const tx=db.transaction(HTML_STORE_NAME,'readonly'),s=tx.objectStore(HTML_STORE_NAME),kr=s.getAllKeys(),vr=s.getAll();tx.oncomplete=()=>{db.close();resolve({keys:kr.result,values:vr.result as EncryptedPayload[]});};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error);};});
+ const converted:Array<{id:string;record:EncryptedPayload}>=[];for(let i=0;i<snap.keys.length;i++){const id=String(snap.keys[i]),p=snap.values[i];if(p?.v===2)continue;if(p?.v!==1)throw new Error('Ungültiger HTML-Vault-Datensatz.');
+  const key=await getOrCreateDeviceKey();if(!key)throw new Error('Alter Web-Crypto-Schlüssel fehlt.');const iv=base64ToBytes(p.iv),ct=base64ToBytes(p.ct),plain=await window.crypto.subtle.decrypt({name:'AES-GCM',iv:iv.buffer as ArrayBuffer},key,ct.buffer as ArrayBuffer),html=new TextDecoder().decode(plain);
+  const next=await withAndroidAuth(()=>encryptWithAndroidKeystore(`html:${id}`,html)),check=await withAndroidAuth(()=>decryptWithAndroidKeystore(`html:${id}`,next.iv,next.ct));if(check!==html)throw new Error('HTML-Migration: Integritätsprüfung fehlgeschlagen.');converted.push({id,record:next});}
+ if(converted.length)await writeHtmlEntries(converted,false);
+}
+
 export async function wipeAllSecureData(): Promise<void> {
   cachedKeyPromise = null;
   htmlMemoryCache.clear();
@@ -404,6 +333,7 @@ export async function wipeAllSecureData(): Promise<void> {
   } catch {
     /* ignore */
   }
+  await deleteAndroidVaultKey().catch(() => undefined);
 }
 
 export function isEncryptionSupported(): boolean {

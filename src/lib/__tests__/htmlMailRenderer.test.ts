@@ -33,6 +33,11 @@ describe('buildSafeMailDocument: Sicherheit', () => {
   it('setzt eine strenge Content-Security-Policy', () => {
     const {srcDoc} = render('<p>Hi</p>');
     expect(srcDoc).toContain("default-src 'none'");
+    expect(srcDoc).toContain("script-src 'none'");
+    expect(srcDoc).toContain("connect-src 'none'");
+    expect(srcDoc).toContain("frame-src 'none'");
+    expect(srcDoc).toContain("object-src 'none'");
+    expect(srcDoc).toContain("media-src 'none'");
     expect(srcDoc).toContain("img-src data:;");
     expect(srcDoc).toContain("form-action 'none'");
     expect(srcDoc).toContain('no-referrer');

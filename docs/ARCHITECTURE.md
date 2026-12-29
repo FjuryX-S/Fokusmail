@@ -86,9 +86,10 @@ Eingehende Nachrichten werden in klarer Prioritätsreihenfolge bewertet:
 E-Mails enthalten häufig komplexe Tabellen-Layouts, Tracking-Pixel oder unsicheres HTML/CSS. `buildSafeMailDocument()` erzeugt ein isoliertes Dokument für ein stark eingeschränktes `iframe`:
 
 1. **Bereinigung:** Entfernt Skripte, Event-Handler, unsichere Schemata und gefährliche Tags mittels **DOMPurify**.
-2. **Bild-Kontrolle:** Blockiert standardmäßig externe Bilder (`allowExternalImages = false`), um Tracking-Pixel zu unterbinden; optional vom Nutzer pro Mail oder generell freischaltbar.
-3. **Skalierungsmodus (`fluid` vs. `fit`):** Erkennt starre Desktop-Layouts (z. B. Versand- und Bestellmails von DHL/Amazon mit festen Tabellenbreiten) und skaliert sie über einen gemessenen Wrapper sauber auf schmale Smartphone-Breiten, ohne horizontales Abschneiden.
-4. **Dunkelmodus-Schutz:** Passt Kontrast und Hintergrund so an, dass sowohl dunkle Themes als auch explizit gestaltete HTML-Newsletter lesbar bleiben.
+2. **Iframe-Sandbox:** `ReadingPane.tsx` vergibt keine Script-, Formular-, Modal- oder Top-Navigation-Rechte. `allow-same-origin` wird nur für die appseitige Layoutmessung verwendet.
+3. **Content Security Policy:** Das Dokument startet mit `default-src 'none'`; Skripte, Netzwerkverbindungen, eingebettete Frames, Objekte und Medien sind zusätzlich explizit gesperrt. Inline-CSS bleibt für E-Mail-Layouts erlaubt. Externe Bilder sind standardmäßig gesperrt (`img-src data:`) und können nur nach ausdrücklicher Freigabe über HTTPS geladen werden.
+4. **Links und Popups:** Gefährliche Links werden entfernt; andere Links erhalten `noopener noreferrer nofollow`. Popups dürfen bewusst die Sandbox verlassen, damit angeklickte externe Webseiten normal funktionieren. Das ist eine explizite Navigationsausnahme, kein Skript-Recht für den Mail-Inhalt; Linkwarnungen und reales Browserverhalten bleiben manuelle Prüfpunkte.
+5. **Skalierung und Darstellung:** Der Renderer erkennt starre Desktop-Layouts und unterstützt `fluid`/`fit` sowie den Dunkelmodus.
 
 ---
 

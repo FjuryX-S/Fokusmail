@@ -494,7 +494,7 @@ export function buildSafeMailDocument(
   const quoteText = useLightPaper ? '#475569' : '#94a3b8';
 
   const imgPolicy = allowExternalImages ? 'data: https:' : 'data:';
-  const csp = `default-src 'none'; img-src ${imgPolicy}; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none';`;
+  const csp = `default-src 'none'; script-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; img-src ${imgPolicy}; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none';`;
 
   const modeStyles =
     scaleMode === 'fit'

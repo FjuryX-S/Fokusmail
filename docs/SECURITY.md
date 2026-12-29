@@ -25,7 +25,7 @@ FokusMail verarbeitet vertrauliche E-Mail-Zugangsdaten und potenziell bösartige
 
 ## 3. Sichere Mail-Darstellung & Phishing-Schutz
 
-- **Sandboxed HTML-Rendering (`htmlMailRenderer.ts`):** Eingehendes HTML wird durch **DOMPurify** bereinigt und in einem isolierten `iframe` dargestellt. Gefährliche Tags (`<script>`, `<style>`-Reste, ungeschlossene Kommentare) werden bereits vor der Speicherung in `imapClient.ts` neutralisiert.
+- **Sandboxed HTML-Rendering (`htmlMailRenderer.ts`, `ReadingPane.tsx`):** Eingehendes HTML wird durch **DOMPurify** bereinigt und in einem `iframe` ohne Script-, Formular-, Modal- oder Top-Navigation-Rechte dargestellt. Die iframe-CSP setzt `default-src 'none'` und verbietet explizit Skripte, Verbindungen, Frames, Objekte und Medien; Bilder sind standardmäßig nur als `data:` erlaubt und HTTPS-Bilder werden erst nach ausdrücklicher Freigabe zugelassen. `allow-same-origin` dient ausschließlich der Höhen-/Breitenmessung durch die App; `allow-popups`/`allow-popups-to-escape-sandbox` ermöglicht bewusst das Öffnen geprüfter externer Mail-Links, die mit `noopener noreferrer nofollow` abgesichert werden. Die Popup-Navigation bleibt damit eine bewusst erlaubte Interaktion und muss im manuellen Browser-Smoke-Test mit Phishing-/Linkwarnungen geprüft werden.
 - **Tracking-Schutz:** Externe Bilder werden erst nach expliziter Freigabe geladen; `getExternalImageWarning()` weist darauf hin.
 - **Lokale Phishing- & Link-Analyse (`intelligence.ts`):** Prüft jedes Linkziel lokal (ohne Datenweitergabe) auf:
   - Abweichung zwischen sichtbarem Linktext/Domain und echtem Ziel (`getRegistrableDomain`),

@@ -650,3 +650,24 @@ describe('shouldAutoSyncOnOpen', () => {
   });
 });
 
+describe('server sync recovery', () => {
+  it('replans offline local edits after the encrypted sync state is restored', () => {
+    const accs = [account()];
+    const originalMessages = [msg('imap-acc1-1', {isRead: false})];
+    const initialState = registerBaselines(originalMessages, accs, EMPTY_SYNC_STATE);
+    const editedMessages = [msg('imap-acc1-1', {isRead: true})];
+
+    // The app persists this state before attempting network write-back.
+    const pending = planServerSync(editedMessages, accs, initialState, resolver);
+    const restoredState = JSON.parse(JSON.stringify(pending.state)) as SyncState;
+    const afterRestart = planServerSync(editedMessages, accs, restoredState, resolver);
+
+    expect(afterRestart.batches).toHaveLength(1);
+    expect(afterRestart.batches[0]).toMatchObject({
+      accountId: 'acc1',
+      path: 'INBOX',
+      items: [{kind: 'flags', action: {op: 'flags', uid: '1', seen: true}}],
+    });
+    expect(afterRestart.state.baseline['imap-acc1-1'].isRead).toBe(false);
+  });
+});

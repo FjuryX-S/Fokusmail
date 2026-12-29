@@ -178,9 +178,7 @@ export async function saveEncryptedHtmlBatch(
 export async function replaceEncryptedHtmlBatch(
   entries: Array<{id: string; html: string}>
 ): Promise<void> {
-  const key = await getOrCreateDeviceKey();
-  if (!key) throw new Error('Der verschlüsselte HTML-Speicher ist nicht verfügbar.');
-  const encrypted = await encryptHtmlEntries(entries, key);
+  const encrypted = await encryptHtmlEntries(entries);
   await writeHtmlEntries(encrypted, true);
   htmlMemoryCache.clear();
   for (const entry of entries) htmlMemoryCache.set(entry.id, entry.html);

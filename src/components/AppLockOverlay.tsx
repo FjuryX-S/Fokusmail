@@ -8,8 +8,8 @@ import {verifyAppLockPin} from '../lib/appLock';
 import {requestNativeDeviceUnlock} from '../lib/imapClient';
 
 interface AppLockOverlayProps {
-  salt: string;
-  pinHash: string;
+  salt?: string;
+  pinHash?: string;
   isNativeAndroid: boolean;
   onUnlock: () => void;
 }
@@ -25,7 +25,7 @@ export const AppLockOverlay: React.FC<AppLockOverlayProps> = ({
   const [busy, setBusy] = useState(false);
 
   const handleCheck = async (candidate: string) => {
-    if (candidate.length < 4 || busy) return;
+    if (candidate.length < 4 || busy || !salt || !pinHash) return;
     setBusy(true);
     setError('');
     try {

@@ -1,6 +1,6 @@
 # Android Keystore und Geräteauthentifizierung
 
-Status: Architektur festgelegt; native Vault-Verschlüsselung und Datenmigration noch nicht aktiviert.
+Status: native Keystore-Verschlüsselung und Datenmigration implementiert; CI- und physische Gerätetests noch offen.
 Branch: `docs/project-roadmap-audit`
 
 ## Ziel
@@ -43,12 +43,12 @@ Die vorhandene `requestDeviceUnlock`-Methode ist nur eine UI-Entsperrung. Sie is
 
 ## Umsetzungs- und Abnahmeschritte
 
-- [ ] Native Keystore-Implementierung mit auth-gebundenem AES-GCM-Schlüssel und API-Level-gerechter BiometricPrompt-/Device-Credential-Strategie.
+- [x] Native AES-256-GCM-Keystore-Implementierung mit Authentifizierungsbindung (5-Minuten-Fenster) und BiometricPrompt; ab Android 11 starke Biometrie oder Geräte-Credential, ab Android 10 Geräte-Credential-Option.
 - [ ] Native Unit-/Instrumentierungstests: Schlüssel bleibt nicht exportierbar; ohne gültige Authentifizierung scheitern Encrypt/Decrypt; falscher Ciphertext wird abgewiesen.
-- [ ] Versionierter Android-Storage-Adapter für lokale Datensätze und HTML-Bodies.
-- [ ] Wiederholbare, nicht-destruktive Migration mit Integritätsprüfung und atomarem Cutover.
+- [x] Versionierter Android-Storage-Adapter für localStorage-Datensätze und HTML-Bodies (Ciphertext v2, AAD an logischen Schlüssel gebunden).
+- [x] Wiederholbare, nicht-destruktive Migration: Datensätze werden nach erfolgreicher nativer Verschlüsselung/Prüfung ersetzt; HTML-Migration wird in einer IndexedDB-Transaktion geschrieben. Alte WebCrypto-Schlüssel bleiben vorerst als Rollback-Quelle erhalten.
 - [ ] Recovery-Tests für invalidierten/fehlenden Schlüssel und Backup-Restore.
-- [ ] UI: Android bietet Geräteauthentifizierung statt eigener App-PIN; Web/Desktop behalten ihre plattformspezifischen Optionen.
+- [x] UI: Android nutzt Geräteauthentifizierung statt eigener App-PIN; Web/Desktop behalten die eigene App-PIN.
 - [ ] CI-Build und Tests erfolgreich; danach physischer Gerätetest einschließlich Fingerabdruck und Geräte-PIN.
 
-**Kein Abnahmestatus:** Bis alle Punkte abgeschlossen sind, bleibt die bisherige Verschlüsselung aktiv und die Roadmap-Aufgabe offen.
+**Noch nicht abgenommen:** CI/Instrumentierung und physische Gerätetests sind offen. Die Android-App verwendet nach erfolgreicher Migration Keystore-Ciphertext; Web/PWA/Desktop bleiben beim bisherigen plattformbezogenen Speicherpfad. Ein fehlender oder invalidierter Keystore-Schlüssel führt zu einem Fehler und wird nicht automatisch neu erzeugt.

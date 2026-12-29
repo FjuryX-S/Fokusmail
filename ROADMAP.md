@@ -165,3 +165,12 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 - [x] Release-Historie vorhanden; CI-/Build-Nachweis abgeschlossen. Produktmetadaten (`react-example`, `0.0.0`) bleiben nicht blockierende P1-Aufräumaufgabe.
 
 Die detaillierte Abnahmeentscheidung und offenen P0/P1-Punkte stehen in [docs/PHASE_0_VALIDATION.md](docs/PHASE_0_VALIDATION.md). **Phase 0 ist abgeschlossen.** Produktmetadaten (`react-example`, `0.0.0`) sind eine separate, nicht blockierende Aufräumaufgabe. Reale Geräte-, Mailserver- und plattformspezifische Laufzeittests sind Folgearbeiten in Phase 1–4.
+
+
+## Android Keystore-Vault
+
+- Native AES-256-GCM-Operationen mit nicht exportierbarem, authentifizierungsgebundenem Android-Keystore-Schlüssel implementiert.
+- Native Brücke exportiert keine Schlüsselbytes; AAD bindet jeden Ciphertext an seinen logischen Datensatzschlüssel.
+- Android-Datenmigration von WebCrypto nach Keystore ist idempotent und nicht destruktiv; Alt-Daten bleiben bis zur separaten Abnahme als Rollback-Quelle bestehen.
+- Android-App-Sperre nutzt Fingerabdruck/Geräte-PIN statt einer separaten FokusMail-PIN. Web/Desktop behalten die plattformspezifische App-PIN.
+- Offen: CI-Build/Tests, API-Level-Abdeckung, echte Geräteprüfung (Biometrie, Geräte-PIN, Schlüsselinvalidierung, Backup-Restore) und anschließend sichere Entfernung alter Android-WebCrypto-Schlüssel.

@@ -81,3 +81,13 @@ FokusMail verarbeitet vertrauliche E-Mail-Zugangsdaten und potenziell bösartige
 - Der native Aufruf `requestDeviceUnlock` zeigt die Android-Geräteauthentifizierung (Geräte-PIN/Muster/Passwort bzw. verfügbare Biometrie) an. Das Ergebnis steuert derzeit nur die UI-Sperre.
 - **Wichtig:** Diese Bestätigung ist aktuell noch nicht an die Verwendung eines Android-Keystore-Schlüssels gebunden. Der Android-Vault verwendet noch den Web-Crypto-/IndexedDB-Pfad. Deshalb darf die Geräteauthentifizierung noch nicht als hardwaregebundene Vault-Verschlüsselung bezeichnet werden.
 - Zielarchitektur und sichere Migrationsregeln sind in [docs/ANDROID_KEYSTORE_DESIGN.md](ANDROID_KEYSTORE_DESIGN.md) festgehalten. Die Umstellung wird erst aktiviert, wenn Keystore-Operationen, Migration und Recovery automatisiert sowie auf einem realen Gerät geprüft sind.
+
+
+### Android Vault mit Android Keystore
+
+- Android speichert neue Vault-Datensätze mit AES-256-GCM über einen nicht exportierbaren Android-Keystore-Schlüssel. Der Schlüssel verlangt eine kürzlich erfolgte Benutzerbestätigung; das Authentifizierungsfenster beträgt fünf Minuten.
+- Auf Android 11 und neuer erlaubt der Prompt starke Biometrie oder Geräte-Credential. Auf Android 10 wird die Credential-Option verwendet; ältere Versionen bieten die verfügbaren starken Biometrie- und Geräte-Credential-Fallbacks ihrer Plattform.
+- Datensatz-AAD bindet Ciphertext an den logischen Speicher-Schlüssel, damit Datensätze nicht unbemerkt zwischen Speicherpositionen vertauscht werden können.
+- Die Migration ersetzt jeden alten WebCrypto-Datensatz erst nach erfolgreicher nativer Verschlüsselung und Verifikation. Die alten WebCrypto-Daten/Schlüssel werden nicht im Cutover gelöscht. HTML-Datensätze werden gesammelt und in einer IndexedDB-Schreibtransaktion aktualisiert.
+- Ein fehlender oder invalidierter Android-Keystore-Schlüssel wird nicht automatisch neu erzeugt, wenn bereits Keystore-Ciphertext vorhanden ist. Wiederherstellung benötigt ein separates verschlüsseltes Backup.
+- Die Verschlüsselung hält den Rohschlüssel aus JavaScript heraus. JavaScript übergibt jedoch Klartext an den nativen Verschlüsselungsaufruf und erhält Klartext nach Entschlüsselung; XSS/kompromittiertes App-JavaScript bleibt deshalb eine relevante Bedrohung.

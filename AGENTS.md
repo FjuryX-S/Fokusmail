@@ -12,6 +12,7 @@ Diese Regeln gelten für alle automatisierten und agentengestützten Arbeiten in
 
 - Pro Commit und Workflow grundsätzlich nur **einen** CI-Lauf auslösen.
 - Keine parallelen oder redundanten Läufe desselben Workflows für denselben Commit starten.
+- Für jede Prüfsuite genau einen kanonischen Workflow pflegen; inhaltlich doppelte Workflow-Dateien entfernen statt beide dauerhaft auszuführen.
 - Einen gestarteten Lauf nicht in kurzen Abständen wiederholt pollen. Status nur bei einem konkreten Arbeitsschritt oder nach angemessener Wartezeit prüfen.
 - Wenn ein Lauf fehlschlägt: zuerst genau diesen Lauf und seine Logs analysieren, Ursache gezielt beheben und nur dann einen notwendigen neuen Lauf starten.
 - Erfolgreiche Prüfungen nicht ohne sachlichen Grund erneut ausführen.

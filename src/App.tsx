@@ -437,7 +437,7 @@ export default function App() {
       loadEncrypted<LearningSuggestion[]>(STORAGE_KEYS.suggestions),
       loadEncrypted<SyncState>(STORAGE_KEYS.serverSync),
       loadEncrypted<OutboxItem[]>(STORAGE_KEYS.outbox),
-    ]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions, savedServerSync, savedOutbox]) => {
+    ]).then(async ([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions, savedServerSync, savedOutbox]) => {
       if (!active) return;
       if (
         savedServerSync &&
@@ -484,7 +484,7 @@ export default function App() {
         return m;
       });
       if (legacyHtmlEntries.length > 0) {
-        void saveEncryptedHtmlBatch(legacyHtmlEntries);
+        await saveEncryptedHtmlBatch(legacyHtmlEntries);
       }
 
       setAccounts(loadedAcc);
@@ -582,7 +582,7 @@ export default function App() {
         const {bodyHtml: _omit, ...rest} = m;
         return {...rest, hasHtmlBody: true};
       });
-      void saveEncrypted(STORAGE_KEYS.messages, light);
+      void saveEncrypted(STORAGE_KEYS.messages, light).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
     }, 700);
     return () => {
       if (messagesSaveTimerRef.current) {
@@ -594,7 +594,7 @@ export default function App() {
   // ---- Write-back of local changes to the IMAP server (read, star, move, delete) ----
   const persistServerSync = useCallback((next: SyncState) => {
     serverSyncRef.current = next;
-    void saveEncrypted(STORAGE_KEYS.serverSync, next);
+    void saveEncrypted(STORAGE_KEYS.serverSync, next).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
   }, []);
 
   const flushServerSync = useCallback(async () => {
@@ -717,22 +717,22 @@ export default function App() {
 
   useEffect(() => {
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.rules, rules);
+    void saveEncrypted(STORAGE_KEYS.rules, rules).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
   }, [vaultReady, rules]);
 
   useEffect(() => {
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.settings, settings);
+    void saveEncrypted(STORAGE_KEYS.settings, settings).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
   }, [vaultReady, settings]);
 
   useEffect(() => {
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.senders, senderProfiles);
+    void saveEncrypted(STORAGE_KEYS.senders, senderProfiles).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
   }, [vaultReady, senderProfiles]);
 
   useEffect(() => {
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.suggestions, suggestions);
+    void saveEncrypted(STORAGE_KEYS.suggestions, suggestions).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
   }, [vaultReady, suggestions]);
 
   // Apply Dark Mode, Material You Accent, and Power Saver Mode
@@ -1402,7 +1402,7 @@ export default function App() {
       if (!prevMsg) return;
       if (prevMsg.folder === 'trash') {
         serverSyncRef.current = addDeleteIntent(serverSyncRef.current, id);
-        void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current);
+        void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
         setMessages((prev) => prev.filter((m) => m.id !== id));
         if (selectedMailId === id) setSelectedMailId(null);
         showToast({title: 'Endgültig gelöscht'});
@@ -1711,7 +1711,7 @@ export default function App() {
     if (!pendingBulkDeleteIds || pendingBulkDeleteIds.length === 0) return;
     const ids = new Set(pendingBulkDeleteIds);
     for (const id of ids) serverSyncRef.current = addDeleteIntent(serverSyncRef.current, id);
-    void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current);
+    void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
     setMessages((prev) => prev.filter((m) => !ids.has(m.id)));
     if (selectedMailId && ids.has(selectedMailId)) setSelectedMailId(null);
     clearSelection();
@@ -2718,7 +2718,7 @@ export default function App() {
       }
 
       if (newHtml.length > 0) {
-        void saveEncryptedHtmlBatch(newHtml);
+        void saveEncryptedHtmlBatch(newHtml).catch(() => { showToast({title: 'HTML-Inhalte konnten nicht sicher gespeichert werden'}); });
       }
       if (newFound.length > 0) {
         setMessages((prev) =>
@@ -3121,7 +3121,7 @@ export default function App() {
                   const message = workingMessages.find((item) => item.id === oldId);
                   if (message?.hasHtmlBody) {
                     void loadEncryptedHtml(oldId).then((html) => {
-                      if (html) void saveEncryptedHtmlBatch([{id: newId, html}]);
+                      if (html) void saveEncryptedHtmlBatch([{id: newId, html}]).catch(() => { showToast({title: 'HTML-Inhalte konnten nicht sicher gespeichert werden'}); });
                     });
                   }
                 }
@@ -3395,7 +3395,7 @@ export default function App() {
             }
 
             if (batchHtmlEntries.length > 0) {
-              void saveEncryptedHtmlBatch(batchHtmlEntries);
+              void saveEncryptedHtmlBatch(batchHtmlEntries).catch(() => { showToast({title: 'HTML-Inhalte konnten nicht sicher gespeichert werden'}); });
             }
 
             if (batchNewMsgs.length > 0 || replacedLocalIds.size > 0) {

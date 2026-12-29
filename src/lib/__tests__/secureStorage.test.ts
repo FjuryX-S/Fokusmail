@@ -74,6 +74,11 @@ function createFakeIndexedDB() {
                     map.delete(key);
                     queueMicrotask(() => tx.oncomplete?.());
                   }),
+                clear: () =>
+                  makeReq(() => {
+                    map.clear();
+                    queueMicrotask(() => tx.oncomplete?.());
+                  }),
                 getAllKeys: () => makeReq(() => Array.from(map.keys())),
                 getAll: () => makeReq(() => Array.from(map.values())),
               }),

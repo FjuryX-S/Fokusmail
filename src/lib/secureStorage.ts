@@ -121,7 +121,7 @@ export async function saveEncrypted<T>(logicalKey: string, value: T): Promise<vo
     };
     localStorage.setItem(storageKey, JSON.stringify(payload));
   } catch (error) {
-    throw new Error('Verschlüsselte Daten konnten nicht gespeichert werden.', {cause: error});
+    throw new Error('Verschlüsselte Daten konnten nicht gespeichert werden.');
   }
 }
 

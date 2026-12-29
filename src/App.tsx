@@ -383,6 +383,7 @@ export default function App() {
   const [pendingBulkDeleteIds, setPendingBulkDeleteIds] = useState<string[] | null>(null);
   const outboxRef = useRef<OutboxItem[]>([]);
   const outboxFlushRef = useRef(false);
+  const outboxSendingIdsRef = useRef<Set<string>>(new Set());
   const hiddenAtRef = useRef<number | null>(null);
 
   const simIndexRef = useRef(0);
@@ -2103,43 +2104,50 @@ export default function App() {
   };
 
   const flushOutboxItem = useCallback(async (item: OutboxItem) => {
-    setOutbox((prev) =>
-      prev.map((x) => (x.id === item.id ? {...x, status: 'sending'} : x))
-    );
-    const ok = await executeSendMail(
-      {
-        accountId: item.accountId,
-        fromEmailOverride: item.fromEmail,
-        fromNameOverride: item.fromName,
-        to: item.to,
-        cc: item.cc,
-        bcc: item.bcc,
-        subject: item.subject,
-        body: item.body,
-        bodyHtml: item.bodyHtml,
-        includeSignature: item.includeSignature,
-        inReplyTo: item.inReplyTo,
-        references: item.references,
-        draftId: item.draftId,
-        attachments: item.attachments,
-      },
-      {fromOutboxId: item.id}
-    );
-    if (ok) {
-      setOutbox((prev) => prev.filter((x) => x.id !== item.id));
-    } else {
+    // Auto-flush, manual send and repeated clicks must never send one item concurrently.
+    if (outboxSendingIdsRef.current.has(item.id)) return;
+    outboxSendingIdsRef.current.add(item.id);
+    try {
       setOutbox((prev) =>
-        prev.map((x) =>
-          x.id === item.id
-            ? {
-                ...x,
-                status: x.status === 'uncertain' ? 'uncertain' : 'failed',
-                attempts: x.status === 'uncertain' ? x.attempts : x.attempts + 1,
-                lastError: x.status === 'uncertain' ? 'DELIVERY_UNKNOWN' : 'Versand konnte noch nicht abgeschlossen werden.',
-              }
-            : x
-        )
+        prev.map((x) => (x.id === item.id ? {...x, status: 'sending'} : x))
       );
+      const ok = await executeSendMail(
+        {
+          accountId: item.accountId,
+          fromEmailOverride: item.fromEmail,
+          fromNameOverride: item.fromName,
+          to: item.to,
+          cc: item.cc,
+          bcc: item.bcc,
+          subject: item.subject,
+          body: item.body,
+          bodyHtml: item.bodyHtml,
+          includeSignature: item.includeSignature,
+          inReplyTo: item.inReplyTo,
+          references: item.references,
+          draftId: item.draftId,
+          attachments: item.attachments,
+        },
+        {fromOutboxId: item.id}
+      );
+      if (ok) {
+        setOutbox((prev) => prev.filter((x) => x.id !== item.id));
+      } else {
+        setOutbox((prev) =>
+          prev.map((x) =>
+            x.id === item.id
+              ? {
+                  ...x,
+                  status: x.status === 'uncertain' ? 'uncertain' : 'failed',
+                  attempts: x.status === 'uncertain' ? x.attempts : x.attempts + 1,
+                  lastError: x.status === 'uncertain' ? 'DELIVERY_UNKNOWN' : 'Versand konnte noch nicht abgeschlossen werden.',
+                }
+              : x
+          )
+        );
+      }
+    } finally {
+      outboxSendingIdsRef.current.delete(item.id);
     }
   }, [accountMap, accounts]);
 

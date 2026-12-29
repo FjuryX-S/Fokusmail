@@ -5,7 +5,7 @@
  * is written to localStorage.
  */
 
-import {isAndroidNativeVault,encryptWithAndroidKeystore,decryptWithAndroidKeystore,requestNativeDeviceUnlock,deleteAndroidVaultKey} from './imapClient';
+import {isAndroidPlatform,isAndroidNativeVault,encryptWithAndroidKeystore,decryptWithAndroidKeystore,requestNativeDeviceUnlock,deleteAndroidVaultKey} from './imapClient';
 
 const DB_NAME = 'fokusmail_vault';
 const DB_VERSION = 2;
@@ -387,7 +387,7 @@ function preservePreviouslyEnabledAndroidVault(): void {
 }
 
 export async function migrateAndroidVault():Promise<void>{
- if(!isAndroidNativeVault())return;
+ if(!isAndroidPlatform())return;
  preservePreviouslyEnabledAndroidVault();
  if(!isAndroidKeystoreEnabled())return;const keys:string[]=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(ENC_PREFIX))keys.push(k);}
  for(const storageKey of keys){const raw=localStorage.getItem(storageKey);if(!raw)continue;const p=JSON.parse(raw) as EncryptedPayload;if(p.v===2)continue;if(p.v!==1)throw new Error('Nicht unterstützte Vault-Version.');

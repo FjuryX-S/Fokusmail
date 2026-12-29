@@ -134,19 +134,24 @@ export async function loadEncrypted<T>(
   try {
     raw = localStorage.getItem(storageKey);
   } catch {
-    return null;
+    throw new Error('Lokale verschlüsselte Daten konnten nicht gelesen werden.');
   }
 
-  // Never delete or overwrite a ciphertext that failed to parse or decrypt.
+  // An existing but unreadable record is a hard boot error, not "missing data":
+  // returning null would let default state overwrite the only recoverable ciphertext.
   if (raw !== null) {
-    const key = await getOrCreateDeviceKey();
-    if (!key) return null;
     try {
+      const key = await getOrCreateDeviceKey();
+      if (!key) throw new Error('Der lokale Verschlüsselungsschlüssel ist nicht verfügbar.');
       const payload = JSON.parse(raw) as EncryptedPayload;
-      if (payload?.v !== 1 || typeof payload.iv !== 'string' || typeof payload.ct !== 'string') return null;
+      if (payload?.v !== 1 || typeof payload.iv !== 'string' || typeof payload.ct !== 'string') {
+        throw new Error('Ungültiges Format des verschlüsselten Datensatzes.');
+      }
       const iv = base64ToBytes(payload.iv);
       const ct = base64ToBytes(payload.ct);
-      if (iv.byteLength !== 12 || ct.byteLength < 16) return null;
+      if (iv.byteLength !== 12 || ct.byteLength < 16) {
+        throw new Error('Ungültige Länge des verschlüsselten Datensatzes.');
+      }
       const plainBuf = await window.crypto.subtle.decrypt(
         {name: 'AES-GCM', iv: iv.buffer as ArrayBuffer},
         key,
@@ -154,22 +159,18 @@ export async function loadEncrypted<T>(
       );
       return JSON.parse(new TextDecoder().decode(plainBuf)) as T;
     } catch {
-      return null;
+      throw new Error('Verschlüsselte Daten konnten nicht entschlüsselt werden. Der Originaldatensatz wurde unverändert erhalten; der Start wurde zum Schutz vor Überschreiben abgebrochen.');
     }
   }
 
   if (!legacyPlaintextKey) return null;
-  try {
-    const legacyRaw = localStorage.getItem(legacyPlaintextKey);
-    if (!legacyRaw) return null;
-    const parsed = JSON.parse(legacyRaw) as T;
-    // The legacy source is removed only after encrypted persistence succeeded.
-    await saveEncrypted(logicalKey, parsed);
-    localStorage.removeItem(legacyPlaintextKey);
-    return parsed;
-  } catch {
-    return null;
-  }
+  const legacyRaw = localStorage.getItem(legacyPlaintextKey);
+  if (!legacyRaw) return null;
+  const parsed = JSON.parse(legacyRaw) as T;
+  // The legacy source is removed only after encrypted persistence succeeded.
+  await saveEncrypted(logicalKey, parsed);
+  localStorage.removeItem(legacyPlaintextKey);
+  return parsed;
 }
 
 async function encryptHtmlEntries(

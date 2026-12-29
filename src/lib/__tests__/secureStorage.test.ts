@@ -188,9 +188,19 @@ describe('secureStorage', () => {
     const mod = await loadFreshModule();
     fakeLs.setItem('fokusmail_enc_broken', JSON.stringify({v: 1, iv: 'AAAA', ct: 'BBBB'}));
 
-    const loaded = await mod.loadEncrypted('broken');
-    expect(loaded).toBeNull();
+    await expect(mod.loadEncrypted('broken')).rejects.toThrow(/Originaldatensatz wurde unverändert erhalten/);
     expect(fakeLs.getItem('fokusmail_enc_broken')).toBe(JSON.stringify({v: 1, iv: 'AAAA', ct: 'BBBB'}));
+  });
+
+
+  it('keeps legacy plaintext when encrypted migration cannot be persisted', async () => {
+    const mod = await loadFreshModule();
+    fakeLs.setItem('legacy_key', JSON.stringify({hello: 'welt'}));
+    vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota exceeded');
+    });
+    await expect(mod.loadEncrypted('settings', 'legacy_key')).rejects.toThrow(/nicht gespeichert/);
+    expect(fakeLs.getItem('legacy_key')).toBe(JSON.stringify({hello: 'welt'}));
   });
 
   it('stores, reads from IndexedDB after cache wipe, and deletes encrypted HTML bodies', async () => {

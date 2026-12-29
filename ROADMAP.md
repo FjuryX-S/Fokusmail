@@ -107,7 +107,7 @@ Erst nach Stabilisierung der vorigen Phasen priorisieren:
 
 APK-Dateien für Entwicklung, Installationstests und Smoke-Tests dürfen bereits während der vorherigen Phasen über GitHub Actions auf GitHub-hosted Runnern gebaut werden. Phase 6 betrifft die abschließende Release-Freigabe, Signierung und Veröffentlichung – nicht die technische Möglichkeit, eine APK zu bauen.
 
-- [ ] **P0 – GitHub-hosted APK-Job:** Den Workflow `.github/workflows/build-apk.yml` auf `ubuntu-24.04` ausführen. Manuelle Läufe können Test-APKs als Actions-Artefakt bereitstellen; Release-Tags bzw. ein ausdrücklich gestarteter Release-Workflow steuern die Veröffentlichung. Ein Self-hosted Runner ist nicht erforderlich.
+- [ ] **P0 – GitHub-hosted APK-Job:** Den Workflow `.github/workflows/build-apk.yml` auf `ubuntu-24.04` ausführen. Manuelle Läufe erstellen standardmäßig nur ein Actions-Artefakt; eine GitHub-Release-Veröffentlichung erfolgt nur bei einem `v*`-Release-Tag oder wenn beim manuellen Start `publish_release` ausdrücklich aktiviert wird. Ein Self-hosted Runner ist nicht erforderlich.
 - [ ] **P0 – Release-Signierung:** Release-Keystore/Secrets prüfen, signierte APK bauen und Signatur/Versionierung verifizieren; Debug-APK nur für ausdrücklich gekennzeichnete Testzwecke.
 - [ ] **P0 – Installations-Smoke-Test:** Finale APK auf einem realen Android-Gerät installieren, Upgrade-Pfad, Start, Konto-/Mailbox-Zugriff und Backup-/Restore-Verhalten prüfen.
 - [ ] **P1 – Release-Artefakt:** APK, Prüfsumme, Versions-/Build-Metadaten und bekannte Einschränkungen gemeinsam dokumentieren und veröffentlichen.

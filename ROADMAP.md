@@ -1,8 +1,9 @@
 # FokusMail – Entwicklungs-Roadmap
 
-> Stand: 28.12.2026 · Basis: statische Repository-Sichtung von `main`
+> Stand: 29.12.2026 · Basis: Arbeitsstand des Branches `docs/project-roadmap-audit`
 >
 > Diese Roadmap ist eine Arbeitsgrundlage, kein Versprechen für feste Release-Termine. Aufgaben werden erst dann als erledigt markiert, wenn Implementierung und passende Verifikation vorliegen.
+> **Einordnung:** FokusMail ist ein KI-gestütztes persönliches Experiment. Der Projektinhaber hat nach eigener Aussage wenig Programmiererfahrung; ein großer Teil der technischen Umsetzung entstand mit KI-Unterstützung. Die Roadmap dokumentiert daher einen Arbeits- und Lernstand, keine professionelle Produktfreigabe. Tests und statische Reviews sind kein Ersatz für reale Geräte-, Mailserver- und Sicherheitstests.
 
 ## Produktziel
 

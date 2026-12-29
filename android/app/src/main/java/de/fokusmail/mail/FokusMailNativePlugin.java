@@ -1825,15 +1825,20 @@ public class FokusMailNativePlugin extends Plugin {
                 ContextCompat.getMainExecutor(fragmentActivity),
                 callback
             );
-            BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
+            BiometricPrompt.PromptInfo.Builder promptInfoBuilder = new BiometricPrompt.PromptInfo.Builder()
                 .setTitle(title)
-                .setSubtitle(subtitle)
-                .setAllowedAuthenticators(
+                .setSubtitle(subtitle);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                promptInfoBuilder.setAllowedAuthenticators(
                     BiometricManager.Authenticators.BIOMETRIC_STRONG
                         | BiometricManager.Authenticators.DEVICE_CREDENTIAL
-                )
-                .build();
-            prompt.authenticate(promptInfo);
+                );
+            } else {
+                // Android 10 supports the legacy device-credential flag, but not
+                // the combined authenticator bitmask used by Android 11+.
+                promptInfoBuilder.setDeviceCredentialAllowed(true);
+            }
+            prompt.authenticate(promptInfoBuilder.build());
         } catch (Exception e) {
             requestKeyguardCredential(call, keyguard, title, subtitle);
         }

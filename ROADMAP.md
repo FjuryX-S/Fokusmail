@@ -50,7 +50,7 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 - [ ] **P0** Bedrohungsmodell für Web/PWA, Android und Electron anhand der realen Angriffsflächen aktualisieren.
 - [ ] **P0** HTML-Mail-Sandbox praktisch prüfen: CSP, iframe-Attribute, Navigation, Formulare, externe Ressourcen, SVG/MathML, CSS-URLs und DOMPurify-Konfiguration.
 - [ ] **P0** SSRF-/DNS-Rebinding-Schutz im Backend mit IPv4, IPv6, gemischten DNS-Antworten und Redirect-/Rebinding-Szenarien testen.
-- [ ] **P0** Schlüssel- und Backup-Lebenszyklus prüfen: Erstinitialisierung, Schlüsselverlust, App-Datenlöschung, Migration, Restore und falsches Passwort.
+- [ ] **P0** Schlüssel- und Backup-Lebenszyklus schließen: nicht-destruktive Fehlerpfade, verlässliche Schreibbestätigung, sicherer HTML-Restore, Schlüsselverlust, Migration und Wiederherstellung. Statischer Audit: [docs/KEY_BACKUP_AUDIT.md](docs/KEY_BACKUP_AUDIT.md).
 - [ ] **P0** Authentifizierung, Session-/Token-Speicherung, Berechtigungen, Deep Links, externe Navigation und plattformspezifische Sicherheitsgrenzen überprüfen.
 - [ ] **P1** Abhängigkeiten und Lizenzlage automatisiert prüfen; Ergebnisse und Ausnahmen versioniert dokumentieren.
 - [ ] **P1** Datenschutz-UX prüfen: externe Bilder, Linkwarnungen, Benachrichtigungsvorschauen, Telemetrie/Netzwerkzugriffe und Datenlöschung.

@@ -1,10 +1,21 @@
+## Über das Projekt und seine Entstehung
+
+FokusMail ist ein persönliches **KI-gestütztes Experiment und Testprojekt**. Ich habe die Anwendung mit umfangreicher Unterstützung durch KI entwickelt. Ich selbst kenne mich nur wenig mit Programmierung aus und bin kein professioneller Softwareentwickler. Die KI hat einen großen Teil der technischen Umsetzung, Code-Erstellung und Dokumentation unterstützt.
+
+Ich veröffentliche das Projekt bewusst offen, um zu zeigen, was mit KI-Unterstützung entstehen kann, und um dabei zu lernen. Die Veröffentlichung ist **keine Behauptung, dass jede Funktion vollständig, fehlerfrei oder professionell geprüft ist**. Auch vorhandene automatisierte Tests decken nicht alle realen Einsatzfälle ab. Insbesondere sicherheitskritische Funktionen, Mail-Synchronisation und Datenwiederherstellung müssen weiter praktisch geprüft werden.
+
+**Bitte zunächst nur mit Testkonten und entbehrlichen Daten ausprobieren.** Verwende FokusMail nicht als alleinigen Zugriff auf wichtige Postfächer und erstelle unabhängige Backups. Sicherheits- und Datenschutzangaben beschreiben den beabsichtigten Implementierungsstand und sind keine unabhängige Sicherheitszertifizierung.
+
+
 # FokusMail
 
-**FokusMail** ist eine moderne, datenschutzfreundliche E-Mail-Anwendung im Material-You-Design. Sie läuft aus **derselben Codebasis** als:
+**FokusMail** ist eine moderne E-Mail-Anwendung im Material-You-Design. Sie läuft aus **derselben Codebasis** als:
 
 - **Web-App & PWA** (mit lokalem Express-Backend `server.ts` für echte IMAP-/SMTP-Verbindungen über TLS)
 - **Eigenständige Android-APK** (Capacitor 7 mit nativem Java-IMAP/SMTP-Plugin, Hintergrund-Sync, Benachrichtigungs-Aktionen und biometrischer Entsperrung)
 - **Linux-Desktop-App** (Electron `.AppImage` und `.deb` mit gebündeltem Loopback-Backend, Tray-Icon und Schlüsselbund-Integration über `libsecret`)
+
+
 
 ## Kernfunktionen
 
@@ -93,6 +104,7 @@ Die App ist anschließend unter `http://localhost:3000` erreichbar. Beim Start b
 - **[API-Referenz (`docs/API.md`)](docs/API.md)** – Alle HTTP-Routen von `server.ts`, sämtliche `FokusMailNativePlugin`-Methoden und die Electron-IPC-Schnittstelle.
 - **[Sicherheitsdokumentation (`docs/SECURITY.md`)](docs/SECURITY.md)** – Bedrohungsmodell, Kryptografie, Validierungen und Plattform-Härtung.
 - **[Modulverzeichnis (`docs/MODULES.md`)](docs/MODULES.md)** – Kurzbeschreibung jeder einzelnen Quell- und Testdatei.
+- **[Projektentstehung & KI-Unterstützung (`docs/PROJECT_ORIGIN.md`)](docs/PROJECT_ORIGIN.md)** – Transparenz zur Entstehung, zum experimentellen Charakter und zu den Grenzen der Verifikation.
 - **[Drittanbieter-Lizenzen & Hinweise (`THIRD_PARTY_NOTICES.md`)](THIRD_PARTY_NOTICES.md)** – Übersicht der eingebundenen Schriften (lokal gebündelt, SIL OFL 1.1, ohne Google-Fonts-CDN), Paketlizenzen und Markenhinweise.
 - **[Android-Build (`README_ANDROID.md`)](README_ANDROID.md)** & **[Linux-Build (`README_LINUX.md`)](README_LINUX.md)** – Packaging- und Installationshinweise.
 
@@ -117,7 +129,8 @@ Eine Vorlage befindet sich in `.env.example`.
 
 - **Tests lokal ausführen:** `npm run lint && npm test`
 - **Coverage:** `npm run test:coverage` (prüft gezielt die in `vitest.config.ts` hinterlegten Kernmodule in `src/lib/`).
-- **Automatisierung (kontingentsparend):** `tests.yml` prüft Typen und Tests bei Code-Änderungen (reine Doku-Änderungen an `*.md` / `docs/**` werden übersprungen). Die Release-Builds für **Android-APK** (`build-apk.yml`) und **alle Linux-Installer** (`build-linux.yml` als einzelner gebündelter Job für `AppImage`, `.deb`, `.rpm`, `.pacman` in `x64` und `arm64` inkl. `SHA256SUMS.txt`) laufen nur bei einem Versions-Tag (`v*`) oder manuell über **Actions → Run workflow** – mit Bun-, Gradle- und Electron-Cache.
+- **Automatisierung:** `.github/workflows/tests-github-hosted.yml` ist der kanonische Workflow für Typprüfung, Unit-Tests/Coverage und Produktionsbuild. `.github/workflows/android-native-check.yml` prüft separat den Android-Native-Build. Die Release-Builds für **Android-APK** (`build-apk.yml`) und **Linux-Installer** (`build-linux.yml`) laufen nur bei einem Versions-Tag (`v*`) oder manuell über **Actions → Run workflow**.
+- GitHub Actions kann abhängig von Repository-Sichtbarkeit, Runner-Typ und Kontoeinstellungen unterschiedlichen Nutzungs- und Minutenregeln unterliegen. Die Umstellung auf ein öffentliches Repository ist kein Ersatz dafür, die aktuellen Kontingent- und Abrechnungsbedingungen im GitHub-Konto zu prüfen.
 
 ## Lizenz, Datenschutz & Rechtliches
 

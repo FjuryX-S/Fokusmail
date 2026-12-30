@@ -1,29 +1,33 @@
-name: Tests
+name: Tests (GitHub-hosted)
 
 on:
   push:
+    branches: [main]
     paths-ignore:
       - '**.md'
       - 'docs/**'
       - 'THIRD_PARTY_NOTICES.md'
+      - '.github/workflows/android-native-check.yml'
   pull_request:
     paths-ignore:
       - '**.md'
       - 'docs/**'
       - 'THIRD_PARTY_NOTICES.md'
+      - '.github/workflows/android-native-check.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-github-hosted-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   tests:
-    name: Typprüfung und Unit-Tests
-    runs-on: self-hosted
+    name: Typprüfung und Unit-Tests (GitHub Runner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Code auschecken
@@ -32,7 +36,7 @@ jobs:
       - name: Bun einrichten
         uses: oven-sh/setup-bun@v2.2.0
         with:
-          bun-version: latest
+          bun-version: 1.5.0
 
       - name: Bun-Cache laden
         uses: actions/cache@v6
@@ -43,10 +47,13 @@ jobs:
             tests-bun-${{ runner.os }}-
 
       - name: Abhängigkeiten installieren
-        run: bun install --frozen-lockfile || bun install
+        run: bun install --frozen-lockfile
 
       - name: Typprüfung
         run: bun run lint
 
       - name: Unit-Tests mit Abdeckung
         run: bun run test:coverage
+
+      - name: Produktionsbuild
+        run: bun run build

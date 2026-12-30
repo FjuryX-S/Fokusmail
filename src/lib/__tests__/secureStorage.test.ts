@@ -74,6 +74,11 @@ function createFakeIndexedDB() {
                     map.delete(key);
                     queueMicrotask(() => tx.oncomplete?.());
                   }),
+                clear: () =>
+                  makeReq(() => {
+                    map.clear();
+                    queueMicrotask(() => tx.oncomplete?.());
+                  }),
                 getAllKeys: () => makeReq(() => Array.from(map.keys())),
                 getAll: () => makeReq(() => Array.from(map.values())),
               }),
@@ -179,13 +184,23 @@ describe('secureStorage', () => {
     expect(fakeLs.getItem('fokusmail_enc_settings')).not.toBeNull();
   });
 
-  it('fails closed and removes corrupted ciphertext', async () => {
+  it('preserves corrupted ciphertext after a failed decrypt', async () => {
     const mod = await loadFreshModule();
     fakeLs.setItem('fokusmail_enc_broken', JSON.stringify({v: 1, iv: 'AAAA', ct: 'BBBB'}));
 
-    const loaded = await mod.loadEncrypted('broken');
-    expect(loaded).toBeNull();
-    expect(fakeLs.getItem('fokusmail_enc_broken')).toBeNull();
+    await expect(mod.loadEncrypted('broken')).rejects.toThrow(/Originaldatensatz wurde unverändert erhalten/);
+    expect(fakeLs.getItem('fokusmail_enc_broken')).toBe(JSON.stringify({v: 1, iv: 'AAAA', ct: 'BBBB'}));
+  });
+
+
+  it('keeps legacy plaintext when encrypted migration cannot be persisted', async () => {
+    const mod = await loadFreshModule();
+    fakeLs.setItem('legacy_key', JSON.stringify({hello: 'welt'}));
+    vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota exceeded');
+    });
+    await expect(mod.loadEncrypted('settings', 'legacy_key')).rejects.toThrow(/nicht gespeichert/);
+    expect(fakeLs.getItem('legacy_key')).toBe(JSON.stringify({hello: 'welt'}));
   });
 
   it('stores, reads from IndexedDB after cache wipe, and deletes encrypted HTML bodies', async () => {
@@ -204,6 +219,24 @@ describe('secureStorage', () => {
     await mod2.deleteEncryptedHtmlBatch(['m1']);
     expect(await mod2.loadEncryptedHtml('m1')).toBeNull();
     expect(await mod2.loadEncryptedHtml('m2')).toBe('<p>Bestellung 2</p>');
+  });
+
+
+  it('reports encrypted storage write failures instead of silently succeeding', async () => {
+    const mod = await loadFreshModule();
+    vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota exceeded');
+    });
+    await expect(mod.saveEncrypted('accounts', {secret: true})).rejects.toThrow(/nicht gespeichert/);
+  });
+
+  it('atomically replaces all HTML bodies during restore', async () => {
+    const mod = await loadFreshModule();
+    await mod.saveEncryptedHtmlBatch([{id: 'old', html: '<p>alt</p>'}]);
+    await mod.replaceEncryptedHtmlBatch([{id: 'new', html: '<p>neu</p>'}]);
+    const fresh = await loadFreshModule();
+    expect(await fresh.loadEncryptedHtml('old')).toBeNull();
+    expect(await fresh.loadEncryptedHtml('new')).toBe('<p>neu</p>');
   });
 
   it('migrates legacy fokuspost_* localStorage keys and removes the old prefix', async () => {
@@ -230,7 +263,7 @@ describe('secureStorage', () => {
     Object.defineProperty(globalThis, 'window', {value: {}, configurable: true});
     const mod = await loadFreshModule();
     expect(mod.isEncryptionSupported()).toBe(false);
-    await mod.saveEncrypted('accounts', {pw: 'geheim'});
+    await expect(mod.saveEncrypted('accounts', {pw: 'geheim'})).rejects.toThrow(/nicht verfügbar/);
     expect(fakeLs.length).toBe(0);
     expect(await mod.loadEncrypted('accounts')).toBeNull();
     await expect(mod.exportEncryptedBackup({}, '12345678')).rejects.toThrow();
@@ -239,7 +272,12 @@ describe('secureStorage', () => {
 
   it('exports and imports encrypted backup envelopes (including legacy fokuspost-backup)', async () => {
     const mod = await loadFreshModule();
-    const payload = {accounts: [{email: 'test@example.de'}], rules: []};
+    const payload = {
+      accounts: [{email: 'test@example.de'}],
+      rules: [],
+      outbox: [{id: 'outbox-1', status: 'uncertain', attempts: 1}],
+      htmlBodies: [{id: 'imap-acc1-INBOX-42', html: '<p>gesicherter Inhalt</p>'}],
+    };
     const envelope = await mod.exportEncryptedBackup(payload, 'StarkesPasswort1!');
 
     expect(envelope.format).toBe('fokusmail-backup');
@@ -260,6 +298,20 @@ describe('secureStorage', () => {
     await expect(
       mod.importEncryptedBackup(JSON.stringify(envelope), 'FalschesPasswort!')
     ).rejects.toThrow(/Falsches Passwort/);
+  });
+
+  it('rejects unsupported backup KDF metadata but accepts legacy envelopes without the KDF field', async () => {
+    const mod = await loadFreshModule();
+    const envelope = await mod.exportEncryptedBackup({ok: true}, 'StarkesPasswort1!');
+    const unsupported = {...envelope, kdf: 'scrypt' as never};
+    await expect(
+      mod.importEncryptedBackup(JSON.stringify(unsupported), 'StarkesPasswort1!')
+    ).rejects.toThrow(/Schlüsselableitungsverfahren/);
+
+    const legacy = {...envelope, kdf: undefined};
+    expect(
+      await mod.importEncryptedBackup(JSON.stringify(legacy), 'StarkesPasswort1!')
+    ).toEqual({ok: true});
   });
 
   it('rejects short passwords, invalid backup metadata, oversized files, and bad iterations', async () => {

@@ -4,6 +4,12 @@ on:
   push:
     tags: [ 'v*' ]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Release auf GitHub veröffentlichen (sonst nur Actions-Artefakt)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -15,7 +21,7 @@ concurrency:
 jobs:
   build-apk:
     name: FokusMail Android APK
-    runs-on: self-hosted
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Code auschecken
@@ -29,7 +35,7 @@ jobs:
       - name: Bun einrichten
         uses: oven-sh/setup-bun@v2.2.0
         with:
-          bun-version: latest
+          bun-version: 1.5.0
 
       - name: Java 21 einrichten (inkl. Gradle-Cache)
         uses: actions/setup-java@v6
@@ -50,16 +56,10 @@ jobs:
         shell: bash
         run: |
           echo "Node: $(node -v) | npm: $(npm -v) | Bun: $(bun -v)"
-          if [ -f bun.lock ] || [ -f bun.lockb ]; then
-            bun install --frozen-lockfile || bun install || npm install --no-audit --no-fund --legacy-peer-deps
-          elif [ -f package-lock.json ]; then
-            npm ci || npm install --no-audit --no-fund --legacy-peer-deps
-          else
-            npm install --no-audit --no-fund --legacy-peer-deps
-          fi
+          bun install --frozen-lockfile
 
       - name: Web-Bundle bauen & in Android synchronisieren
-        run: npm run build && npx cap sync android
+        run: bun run build && npx cap sync android
 
       - name: Android SDK prüfen
         shell: bash
@@ -166,7 +166,7 @@ jobs:
           retention-days: 30
 
       - name: APK als Release veröffentlichen
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

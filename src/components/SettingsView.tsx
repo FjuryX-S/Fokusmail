@@ -39,7 +39,7 @@ import {
 import {BrowserNotificationState} from '../lib/notifications';
 import {SystemPermissionsStatus} from '../lib/permissions';
 import {ALL_SMART_VIEWS, DEFAULT_VIEW_ORDER} from '../lib/sampleData';
-import {isEncryptionSupported} from '../lib/secureStorage';
+import {isEncryptionSupported, isAndroidKeystoreEnabled, setAndroidKeystoreEnabled} from '../lib/secureStorage';
 import {
   AccentPalette,
   AppSettings,
@@ -150,6 +150,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [pinConfirm, setPinConfirm] = useState('');
   const [pinStatus, setPinStatus] = useState<{tone: 'ok' | 'err'; text: string} | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
+  const [keystoreEnabled, setKeystoreEnabled] = useState(isAndroidKeystoreEnabled());
+  const [keystoreBusy, setKeystoreBusy] = useState(false);
+  const [keystoreStatus, setKeystoreStatus] = useState<{tone:'ok'|'err';text:string}|null>(null);
+  const handleKeystoreChange = async (enabled: boolean) => {
+    setKeystoreBusy(true); setKeystoreStatus(null);
+    try { await setAndroidKeystoreEnabled(enabled); setKeystoreEnabled(enabled); setKeystoreStatus({tone:'ok',text:enabled?'Android-Keystore-Verschlüsselung aktiviert.':'Zur normalen lokalen Verschlüsselung zurückgekehrt.'}); }
+    catch (error) { setKeystoreStatus({tone:'err',text:error instanceof Error?error.message:'Änderung fehlgeschlagen. Bestehende Daten wurden beibehalten.'}); }
+    finally { setKeystoreBusy(false); }
+  };
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSavePin = async () => {
@@ -1060,94 +1069,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </div>
 
-          {/* PIN App Lock */}
+          {/* Optional Android Keystore encryption */}
+          {systemPermissions.isNativeAndroid && (
+            <div className="pt-3 border-t border-[var(--md-outline)] space-y-2">
+              <ToggleRow
+                title="Zusätzliche Android-Keystore-Verschlüsselung"
+                description="Optional: bindet den lokalen Datenspeicher an Androids Geräteauthentifizierung. Beim Ausschalten werden die Daten geprüft in den normalen verschlüsselten Speicher zurückgeführt."
+                checked={keystoreEnabled}
+                onChange={(v) => { if (!keystoreBusy) void handleKeystoreChange(v); }}
+              />
+              {keystoreBusy && <p className="text-xs text-[var(--md-text-muted)]">Lokale Daten werden sicher umgestellt. Bitte FokusMail geöffnet lassen.</p>}
+              {keystoreStatus && <p className={`text-xs ${keystoreStatus.tone==='ok'?'text-emerald-700 dark:text-emerald-300':'text-rose-700 dark:text-rose-300'}`}>{keystoreStatus.text}</p>}
+              <p className="text-xs text-[var(--md-text-muted)]">Standardmäßig deaktiviert. Ohne diese Option bleibt die bisherige AES-256-GCM-WebCrypto-Verschlüsselung aktiv. Die normale Android-Gerätesperre ist davon unabhängig.</p>
+            </div>
+          )}
+
+          {/* Platform-native App Lock */}
           <div className="pt-3 border-t border-[var(--md-outline)] space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--md-text)]">
-                  <Lock className="h-4 w-4 text-[var(--md-primary)]" />
-                  App-Sperre (PIN)
-                </div>
-                <p className="text-xs text-[var(--md-text-muted)] mt-0.5">
-                  Schützt FokusMail beim Öffnen und nach dem Wechsel in den Hintergrund. Die PIN wird niemals im Klartext gespeichert.
-                </p>
-              </div>
-              {settings.appLock?.enabled && (
-                <button
-                  type="button"
-                  onClick={handleDisablePin}
-                  className="min-h-[34px] px-3 rounded-full border border-[var(--md-outline-strong)] text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer whitespace-nowrap"
-                >
-                  Deaktivieren
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={8}
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
-                placeholder={settings.appLock?.enabled ? 'Neue PIN (4–8 Ziffern)' : 'PIN (4–8 Ziffern)'}
-                autoComplete="new-password"
-                className="min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none"
-              />
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={8}
-                value={pinConfirm}
-                onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, ''))}
-                placeholder="PIN bestätigen"
-                autoComplete="new-password"
-                className="min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none"
-              />
-              <button
-                type="button"
-                disabled={pinBusy || !pinInput}
-                onClick={() => void handleSavePin()}
-                className="min-h-[40px] rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer"
-              >
-                {settings.appLock?.enabled ? 'PIN ändern' : 'PIN aktivieren'}
-              </button>
-            </div>
-
-            {settings.appLock?.enabled && (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-text-secondary)]">
-                <span>Automatisch sperren nach Hintergrundwechsel</span>
-                <select
-                  value={settings.appLock?.autoLockMinutes ?? 1}
-                  onChange={(e) =>
-                    onUpdate({
-                      appLock: {
-                        ...settings.appLock!,
-                        autoLockMinutes: Number(e.target.value),
-                      },
-                    })
-                  }
-                  className="min-h-[36px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs font-medium text-[var(--md-text)] focus:outline-none"
-                >
-                  <option value={0} className="bg-[var(--md-surface)]">Sofort</option>
-                  <option value={1} className="bg-[var(--md-surface)]">Nach 1 Minute</option>
-                  <option value={5} className="bg-[var(--md-surface)]">Nach 5 Minuten</option>
-                  <option value={15} className="bg-[var(--md-surface)]">Nach 15 Minuten</option>
-                </select>
-              </div>
-            )}
-
-            {pinStatus && (
-              <div
-                className={`text-xs font-medium ${
-                  pinStatus.tone === 'ok'
-                    ? 'text-emerald-700 dark:text-emerald-300'
-                    : 'text-rose-700 dark:text-rose-300'
-                }`}
-              >
-                {pinStatus.text}
-              </div>
-            )}
+            <div className="flex items-start justify-between gap-3"><div>
+              <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--md-text)]"><Lock className="h-4 w-4 text-[var(--md-primary)]" />{systemPermissions.isNativeAndroid?'Android-Gerätesperre':'App-Sperre (PIN)'}</div>
+              <p className="text-xs text-[var(--md-text-muted)] mt-0.5">{systemPermissions.isNativeAndroid?'Nutzt Fingerabdruck oder die bereits eingerichtete Android-Geräte-PIN. Keine separate FokusMail-PIN nötig.':'Sperrt die Oberfläche beim Öffnen und nach dem Wechsel in den Hintergrund. Die PIN wird nicht im Klartext gespeichert.'}</p>
+              {!systemPermissions.isNativeAndroid&&<p className="text-xs text-[var(--md-text-muted)]">Wichtig: Die PIN verschlüsselt den lokalen Datenspeicher nicht zusätzlich und schützt nicht vor bereits ausgeführtem oder eingeschleustem JavaScript innerhalb dieser App.</p>}
+            </div>{settings.appLock?.enabled&&<button type="button" onClick={handleDisablePin} className="min-h-[34px] px-3 rounded-full border border-[var(--md-outline-strong)] text-xs font-medium text-rose-700 dark:text-rose-300 cursor-pointer whitespace-nowrap">Deaktivieren</button>}</div>
+            {systemPermissions.isNativeAndroid?<button type="button" onClick={()=>onUpdate({appLock:{enabled:true,autoLockMinutes:settings.appLock?.autoLockMinutes??1}})} disabled={Boolean(settings.appLock?.enabled)} className="min-h-[40px] rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] px-4 text-xs font-semibold disabled:opacity-50 cursor-pointer">{settings.appLock?.enabled?'Android-Gerätesperre aktiviert':'Android-Gerätesperre aktivieren'}</button>:<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input type="password" inputMode="numeric" maxLength={8} value={pinInput} onChange={e=>setPinInput(e.target.value.replace(/\D/g,''))} placeholder={settings.appLock?.enabled?'Neue PIN (4–8 Ziffern)':'PIN (4–8 Ziffern)'} autoComplete="new-password" className="min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none"/>
+              <input type="password" inputMode="numeric" maxLength={8} value={pinConfirm} onChange={e=>setPinConfirm(e.target.value.replace(/\D/g,''))} placeholder="PIN bestätigen" autoComplete="new-password" className="min-h-[40px] rounded-2xl bg-[var(--md-surface-subtle)] px-3.5 text-sm text-[var(--md-text)] focus:outline-none"/>
+              <button type="button" disabled={pinBusy||!pinInput} onClick={()=>void handleSavePin()} className="min-h-[40px] rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] text-xs font-semibold disabled:opacity-50 cursor-pointer">{settings.appLock?.enabled?'PIN ändern':'PIN aktivieren'}</button>
+            </div>}
+            {settings.appLock?.enabled&&<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-text-secondary)]"><span>Automatisch sperren nach Hintergrundwechsel</span><select value={settings.appLock?.autoLockMinutes??1} onChange={e=>onUpdate({appLock:{...settings.appLock!,autoLockMinutes:Number(e.target.value)}})} className="min-h-[36px] rounded-xl bg-[var(--md-surface-subtle)] px-3 text-xs font-medium text-[var(--md-text)] focus:outline-none"><option value={0}>Sofort</option><option value={1}>Nach 1 Minute</option><option value={5}>Nach 5 Minuten</option><option value={15}>Nach 15 Minuten</option></select></div>}
+            {pinStatus&&!systemPermissions.isNativeAndroid&&<div className={`text-xs font-medium ${pinStatus.tone==='ok'?'text-emerald-700 dark:text-emerald-300':'text-rose-700 dark:text-rose-300'}`}>{pinStatus.text}</div>}
           </div>
 
           {/* Encrypted Export / Restore */}
@@ -1156,7 +1106,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Verschlüsseltes Backup (Export / Wiederherstellen)
             </div>
             <p className="text-xs text-[var(--md-text-muted)]">
-              Sichert Kontoprofile, Regeln, Absender-Präferenzen und Nachrichten lokal mit PBKDF2-SHA256 (310.000 Durchläufe) und AES-256-GCM.
+              Sichert Kontoprofile, Regeln, Absender-Präferenzen und Nachrichten mit PBKDF2-SHA256 (310.000 Durchläufe) und AES-256-GCM.
+            </p>
+            <p className="text-xs text-[var(--md-text-muted)]">
+              Konto-Passwörter und andere gespeicherte Zugangsdaten sind nicht enthalten. Nach einer Wiederherstellung auf einem neuen oder zurückgesetzten Gerät musst du deine Mailkonten erneut anmelden. Das Backup-Passwort ist unabhängig von deiner App-PIN.
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <input

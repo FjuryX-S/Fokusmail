@@ -94,6 +94,19 @@ describe('buildActionCommands', () => {
     ]);
   });
 
+  it('falls back to COPY and marks the source deleted without UIDPLUS, but never expunges', () => {
+    expect(buildActionCommands({op: 'move', uid: '17', dest: 'Archive'}, {move: false, uidplus: false})).toEqual([
+      'UID COPY 17 "Archive"',
+      'UID STORE 17 +FLAGS.SILENT (\\Deleted)',
+    ]);
+  });
+
+  it('prefers MOVE even when UIDPLUS is absent', () => {
+    expect(buildActionCommands({op: 'move', uid: '18', dest: 'Archive'}, {move: true, uidplus: false})).toEqual([
+      'UID MOVE 18 "Archive"',
+    ]);
+  });
+
   it('never sends a global EXPUNGE without UIDPLUS', () => {
     const cmds = [
       ...buildActionCommands({op: 'move', uid: '7', dest: 'T'}, none),

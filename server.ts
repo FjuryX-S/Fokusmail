@@ -20,6 +20,7 @@ import tls from 'node:tls';
 import {fileURLToPath} from 'node:url';
 import express, {type NextFunction, type Request, type Response} from 'express';
 import {parseImapListLine, type ListedFolder} from './src/lib/imapList.ts';
+import {areAllAddressesPublic, isBlockedIPv4Address, isBlockedIPv6Address} from './src/lib/security.ts';
 import {sanitizeActions, sanitizeUidList, sanitizeSearchQuery, sanitizeOutgoingAttachments, isValidMailboxPath, parseCapabilities, buildActionCommands, parseCopyUid, looksLikeNotFound, type OutgoingAttachmentPayload, type ServerAction, type ServerActionResult} from './src/lib/imapActions.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -67,69 +68,13 @@ function isRateLimited(ip: string, scope = 'default', maxRequests = RATE_MAX_REQ
 }
 
 function isPrivateOrReservedIpv4(ip: string): boolean {
-  const parts = ip.split('.').map(Number);
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-    return true;
-  }
-  const [a, b] = parts;
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
-  if (a >= 224) return true; // Multicast & reserved
-  return false;
+  return isBlockedIPv4Address(ip);
 }
 
 function isPrivateOrReservedIp(ip: string): boolean {
-  const ver = net.isIP(ip);
-  if (ver === 4) return isPrivateOrReservedIpv4(ip);
-  if (ver === 6) {
-    const lower = ip.toLowerCase();
-    if (lower === '::1' || lower === '::') return true;
-    // IPv4-mapped IPv6 addresses (dotted-quad ::ffff:127.0.0.1, expanded 0:0:0:0:0:ffff:..., or hex ::ffff:7f00:1)
-    const mappedPrefix = lower.startsWith('::ffff:')
-      ? lower.slice(7)
-      : lower.startsWith('0:0:0:0:0:ffff:')
-        ? lower.slice(15)
-        : null;
-    if (mappedPrefix !== null) {
-      if (net.isIP(mappedPrefix) === 4) return isPrivateOrReservedIpv4(mappedPrefix);
-      const hexPair = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mappedPrefix);
-      if (hexPair) {
-        const hi = parseInt(hexPair[1], 16);
-        const lo = parseInt(hexPair[2], 16);
-        const dotted = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
-        return isPrivateOrReservedIpv4(dotted);
-      }
-      return true;
-    }
-    // Deprecated IPv4-compatible IPv6 (::127.0.0.1)
-    const compatMatch = /^::(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-    if (compatMatch && net.isIP(compatMatch[1]) === 4) {
-      return isPrivateOrReservedIpv4(compatMatch[1]);
-    }
-    // Unique local (fc00::/7), link-local (fe80::/10), multicast (ff00::/8),
-    // NAT64 (64:ff9b::/96), 6to4 (2002::/16), documentation (2001:db8::/32), discard-only (100::/64)
-    if (
-      lower.startsWith('fc') ||
-      lower.startsWith('fd') ||
-      lower.startsWith('fe8') ||
-      lower.startsWith('fe9') ||
-      lower.startsWith('fea') ||
-      lower.startsWith('feb') ||
-      lower.startsWith('ff') ||
-      lower.startsWith('64:ff9b:') ||
-      lower.startsWith('2002:') ||
-      lower.startsWith('2001:db8:') ||
-      lower.startsWith('2001:0db8:') ||
-      lower.startsWith('100::') ||
-      lower.startsWith('0100:')
-    ) {
-      return true;
-    }
-    return false;
-  }
+  const version = net.isIP(ip);
+  if (version === 4) return isPrivateOrReservedIpv4(ip);
+  if (version === 6) return isBlockedIPv6Address(ip);
   return true;
 }
 
@@ -184,7 +129,7 @@ function isSameOrigin(req: Request): boolean {
 
 interface ImapCheckOutcome {
   ok: boolean;
-  code: 'OK' | 'AUTH_FAILED' | 'CONNECT_FAILED';
+  code: 'OK' | 'AUTH_FAILED' | 'CONNECT_FAILED' | 'DELIVERY_UNKNOWN';
   message: string;
   inboxTotal?: number;
   inboxUnseen?: number;
@@ -240,6 +185,7 @@ interface ImapFetchOutcome {
   code: 'OK' | 'AUTH_FAILED' | 'CONNECT_FAILED';
   message: string;
   inboxTotal?: number;
+  uidValidity?: string;
   totalUids?: number;
   hasMore?: boolean;
   nextOffset?: number;
@@ -419,7 +365,7 @@ function buildRfc5322Message(params: {
  * Fetches up to `limit` newest messages from one mailbox (default INBOX) over pinned-IP TLSv1.2+
  * using non-destructive BODY.PEEK so unread status is never changed on the server.
  */
-async function fetchImapOverTls(
+export async function fetchImapOverTls(
   resolvedIp: string,
   servername: string,
   port: number,
@@ -429,13 +375,15 @@ async function fetchImapOverTls(
   offset: number,
   mailbox = 'INBOX',
   bodyBytes = 262_144,
-  excludeUids?: Set<string>
+  excludeUids?: Set<string>,
+  testOptions?: {tlsCa?: Buffer; timeoutMs?: number; socketPort?: number}
 ): Promise<ImapFetchOutcome> {
   return new Promise<ImapFetchOutcome>((resolve) => {
     let settled = false;
     let rawBuf = Buffer.alloc(0);
     let stage: 'greeting' | 'login' | 'select' | 'search' | 'fetching' | 'done' = 'greeting';
     let inboxTotal: number | undefined;
+    let uidValidity: string | undefined;
     const allUids: string[] = [];
     let totalUids = 0;
     let candidateCount = 0;
@@ -528,10 +476,11 @@ async function fetchImapOverTls(
 
     const socket = tls.connect({
       host: resolvedIp,
-      port,
+      port: testOptions?.socketPort ?? port,
       servername,
       minVersion: 'TLSv1.2',
       rejectUnauthorized: true,
+      ...(testOptions?.tlsCa ? {ca: testOptions.tlsCa} : {}),
     });
 
     const timer = setTimeout(() => {
@@ -549,7 +498,7 @@ async function fetchImapOverTls(
         nextOffset: endOffset,
         items,
       });
-    }, 25_000);
+    }, testOptions?.timeoutMs ?? 25_000);
 
     const processBuffer = () => {
       while (!settled) {
@@ -593,6 +542,7 @@ async function fetchImapOverTls(
                 ? 'Posteingang erfolgreich abgerufen.'
                 : 'Nachrichten konnten vom IMAP-Server nicht abgerufen werden.',
               inboxTotal,
+              uidValidity,
               totalUids,
               hasMore: endOffset < candidateCount,
               nextOffset: endOffset,
@@ -681,6 +631,8 @@ async function fetchImapOverTls(
         } else if (stage === 'select') {
           const existsMatch = /^\*\s+(\d+)\s+EXISTS\b/i.exec(line);
           if (existsMatch) inboxTotal = Number(existsMatch[1]);
+          const validityMatch = /\[UIDVALIDITY\s+(\d+)\]/i.exec(line);
+          if (validityMatch) uidValidity = validityMatch[1];
           if (/^A2\s+OK\b/i.test(line)) {
             stage = 'search';
             socket.write('A3 UID SEARCH ALL\r\n');
@@ -1004,11 +956,12 @@ interface ImapSyncFlagItem {
   keywords: string[];
 }
 
-interface ImapSyncFlagsOutcome {
+export interface ImapSyncFlagsOutcome {
   ok: boolean;
   code: string;
   message: string;
   complete: boolean;
+  uidValidity?: string;
   states: ImapSyncFlagItem[];
 }
 
@@ -1016,23 +969,22 @@ interface ImapSyncFlagsOutcome {
  * Fetches only UID + FLAGS for an explicit list of cached UIDs using read-only EXAMINE.
  * Minimal bandwidth (~30 bytes per mail) and never alters server state.
  */
-async function syncImapFlagsOverTls(
+export async function syncImapFlagsOverTls(
   resolvedIp: string,
   servername: string,
   port: number,
   username: string,
   password: string,
   mailbox: string,
-  uids: string[]
+  uids: string[],
+  testOptions?: {tlsCa?: Buffer; timeoutMs?: number; socketPort?: number}
 ): Promise<ImapSyncFlagsOutcome> {
-  if (uids.length === 0) {
-    return {ok: true, code: 'OK', message: 'Keine UIDs zu prüfen.', complete: true, states: []};
-  }
   return new Promise<ImapSyncFlagsOutcome>((resolve) => {
     let settled = false;
     let buffer = '';
     let stage: 'greeting' | 'login' | 'examine' | 'fetch' = 'greeting';
     const states: ImapSyncFlagItem[] = [];
+    let uidValidity: string | undefined;
     const requested = new Set(uids);
     const seen = new Set<string>();
     const uidSet = uids.join(',');
@@ -1057,15 +1009,16 @@ async function syncImapFlagsOverTls(
 
     const socket = tls.connect({
       host: resolvedIp,
-      port,
+      port: testOptions?.socketPort ?? port,
       servername,
       minVersion: 'TLSv1.2',
       rejectUnauthorized: true,
+      ...(testOptions?.tlsCa ? {ca: testOptions.tlsCa} : {}),
     });
 
     const timer = setTimeout(() => {
       finish({ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim Flag-Abgleich.', complete: false, states: []});
-    }, 20_000);
+    }, testOptions?.timeoutMs ?? 20_000);
 
     socket.on('data', (chunk: Buffer) => {
       if (settled) return;
@@ -1096,7 +1049,13 @@ async function syncImapFlagsOverTls(
             return;
           }
         } else if (stage === 'examine') {
+          const validityMatch = /\[UIDVALIDITY\s+(\d+)\]/i.exec(line);
+          if (validityMatch) uidValidity = validityMatch[1];
           if (/^A2\s+OK\b/i.test(line)) {
+            if (uids.length === 0) {
+              finish({ok: true, code: 'OK', message: 'Status abgeglichen.', complete: true, uidValidity, states: []});
+              return;
+            }
             stage = 'fetch';
             socket.write(`A3 UID FETCH ${uidSet} (UID FLAGS)\r\n`);
           } else if (/^A2\s+(NO|BAD)\b/i.test(line)) {
@@ -1117,7 +1076,7 @@ async function syncImapFlagsOverTls(
               });
             }
           } else if (/^A3\s+OK\b/i.test(line)) {
-            finish({ok: true, code: 'OK', message: 'Status abgeglichen.', complete: true, states});
+            finish({ok: true, code: 'OK', message: 'Status abgeglichen.', complete: true, uidValidity, states});
             return;
           } else if (/^A3\s+(NO|BAD)\b/i.test(line)) {
             finish({ok: false, code: 'CONNECT_FAILED', message: 'Flag-Abgleich vom Server abgelehnt.', complete: false, states: []});
@@ -1137,7 +1096,7 @@ async function syncImapFlagsOverTls(
   });
 }
 
-interface ImapActionsOutcome {
+export interface ImapActionsOutcome {
   ok: boolean;
   code: string;
   message: string;
@@ -1591,14 +1550,15 @@ async function searchImapOverTls(
  * Applies flag changes / moves / deletes to one mailbox. One TLS connection,
  * commands are sent strictly one after another (tag -> tagged answer).
  */
-async function applyImapActionsOverTls(
+export async function applyImapActionsOverTls(
   resolvedIp: string,
   servername: string,
   port: number,
   username: string,
   password: string,
   mailbox: string,
-  actions: ServerAction[]
+  actions: ServerAction[],
+  testOptions?: {tlsCa?: Buffer; timeoutMs?: number; socketPort?: number}
 ): Promise<ImapActionsOutcome> {
   return new Promise<ImapActionsOutcome>((resolve) => {
     let settled = false;
@@ -1607,7 +1567,14 @@ async function applyImapActionsOverTls(
     let pending: {tag: string; lines: string[]; done: (ok: boolean, lines: string[]) => void} | null = null;
     const results: ServerActionResult[] = [];
 
-    const socket = tls.connect({host: resolvedIp, port, servername, minVersion: 'TLSv1.2', rejectUnauthorized: true});
+    const socket = tls.connect({
+      host: resolvedIp,
+      port: testOptions?.socketPort ?? port,
+      servername,
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+      ...(testOptions?.tlsCa ? {ca: testOptions.tlsCa} : {}),
+    });
 
     const finish = (outcome: ImapActionsOutcome) => {
       if (settled) return;
@@ -1629,7 +1596,10 @@ async function applyImapActionsOverTls(
 
     const fail = (code: string, message: string) => finish({ok: false, code, message, results});
 
-    const timer = setTimeout(() => fail('CONNECT_FAILED', 'Zeitüberschreitung beim Ändern auf dem Server.'), 60_000);
+    const timer = setTimeout(
+      () => fail('CONNECT_FAILED', 'Zeitüberschreitung beim Ändern auf dem Server.'),
+      testOptions?.timeoutMs ?? 60_000
+    );
 
     const send = (command: string): Promise<{ok: boolean; lines: string[]}> =>
       new Promise((res) => {
@@ -1835,7 +1805,7 @@ async function appendImapMessageOverTls(params: {
   });
 }
 
-async function sendSmtpOverTls(params: {
+export async function sendSmtpOverTls(params: {
   resolvedIp: string;
   servername: string;
   port: number;
@@ -1854,11 +1824,16 @@ async function sendSmtpOverTls(params: {
   body: string;
   bodyHtml?: string;
   attachments?: OutgoingAttachmentPayload[];
+  /** Test-only trust anchor and deadline for deterministic local TLS integration tests. */
+  tlsCa?: Buffer;
+  timeoutMs?: number;
+  socketPort?: number;
 }): Promise<ImapCheckOutcome> {
   return new Promise<ImapCheckOutcome>((resolve) => {
     let settled = false;
     let buffer = '';
     let tlsUpgraded = params.port === 465;
+    let dataTerminatorFlushed = false;
     let stage:
       | 'greeting'
       | 'ehlo_plain'
@@ -1903,6 +1878,10 @@ async function sendSmtpOverTls(params: {
     };
 
     const handleTlsError = (err: NodeJS.ErrnoException) => {
+      if (stage === 'data_body' && dataTerminatorFlushed) {
+        finish({ok: false, code: 'DELIVERY_UNKNOWN', message: 'Zustellung unklar: Die Verbindung brach nach Übermittlung der Nachricht ab. Bitte prüfe den Empfänger, bevor du erneut sendest.'});
+        return;
+      }
       if (
         err.code === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
         err.code === 'CERT_HAS_EXPIRED' ||
@@ -1972,6 +1951,7 @@ async function sendSmtpOverTls(params: {
               servername: params.servername,
               minVersion: 'TLSv1.2',
               rejectUnauthorized: true,
+              ...(params.tlsCa ? {ca: params.tlsCa} : {}),
             });
             activeSocket = tlsSock;
             tlsUpgraded = true;
@@ -2045,7 +2025,9 @@ async function sendSmtpOverTls(params: {
               bodyHtml: params.bodyHtml,
               attachments: params.attachments,
             });
-            sock.write(`${message}\r\n.\r\n`);
+            sock.write(`${message}\r\n.\r\n`, () => {
+              dataTerminatorFlushed = true;
+            });
           } else if (stage === 'data_body') {
             if (code === 250) {
               finish({ok: true, code: 'OK', message: 'E-Mail verschlüsselt über SMTP versendet.'});
@@ -2059,25 +2041,30 @@ async function sendSmtpOverTls(params: {
 
       sock.on('end', () => {
         if (!settled) {
-          finish({ok: false, code: 'CONNECT_FAILED', message: 'Der SMTP-Server hat die Verbindung unerwartet beendet.'});
+          finish(stage === 'data_body' && dataTerminatorFlushed
+            ? {ok: false, code: 'DELIVERY_UNKNOWN', message: 'Zustellung unklar: Der SMTP-Server hat nach Übermittlung der Nachricht die Verbindung beendet. Bitte prüfe den Empfänger, bevor du erneut sendest.'}
+            : {ok: false, code: 'CONNECT_FAILED', message: 'Der SMTP-Server hat die Verbindung unerwartet beendet.'});
         }
       });
     };
 
     const timer = setTimeout(() => {
-      finish({ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim E-Mail-Versand.'});
-    }, 45_000);
+      finish(stage === 'data_body' && dataTerminatorFlushed
+        ? {ok: false, code: 'DELIVERY_UNKNOWN', message: 'Zustellung unklar: Zeitüberschreitung nach Übermittlung der Nachricht. Bitte prüfe den Empfänger, bevor du erneut sendest.'}
+        : {ok: false, code: 'CONNECT_FAILED', message: 'Zeitüberschreitung beim E-Mail-Versand.'});
+    }, params.timeoutMs ?? 45_000);
 
     if (params.port === 465) {
       activeSocket = tls.connect({
         host: params.resolvedIp,
-        port: params.port,
+        port: params.socketPort ?? params.port,
         servername: params.servername,
         minVersion: 'TLSv1.2',
         rejectUnauthorized: true,
+        ...(params.tlsCa ? {ca: params.tlsCa} : {}),
       });
     } else {
-      activeSocket = net.connect({host: params.resolvedIp, port: params.port});
+      activeSocket = net.connect({host: params.resolvedIp, port: params.socketPort ?? params.port});
     }
 
     activeSocket.on('error', handleTlsError);
@@ -2465,15 +2452,17 @@ async function resolvePublicMailHost(
     if (!addresses.length) {
       return {ok: false, code: 'DNS_FAILED', message: 'Der Mailserver konnte nicht per DNS aufgelöst werden.'};
     }
-    for (const entry of addresses) {
-      if (isPrivateOrReservedIp(entry.address)) {
-        return {
-          ok: false,
-          code: 'BLOCKED_IP',
-          message: 'Der angegebene Hostname verweist auf eine nicht erlaubte interne Adresse.',
-        };
-      }
+    // Reject the complete RRset if any A/AAAA answer is non-public. Do not
+    // pick a public answer from a mixed set (DNS rebinding / round-robin bypass).
+    if (!areAllAddressesPublic(addresses.map((entry) => entry.address))) {
+      return {
+        ok: false,
+        code: 'BLOCKED_IP',
+        message: 'Der angegebene Hostname verweist auf eine nicht erlaubte interne Adresse.',
+      };
     }
+    // Pin this validated address for the TLS socket; never resolve the hostname again
+    // between validation and connect. The hostname remains TLS SNI/certificate identity.
     return {ok: true, ip: addresses[0].address};
   } catch {
     return {ok: false, code: 'DNS_FAILED', message: 'Der Mailserver konnte nicht per DNS aufgelöst werden.'};
@@ -2785,6 +2774,7 @@ async function createApp(options?: StartServerOptions) {
         code: 'OK',
         message: result.message,
         inboxTotal: result.inboxTotal,
+        uidValidity: result.uidValidity,
         totalUids: result.totalUids,
         hasMore: Boolean(result.hasMore),
         nextOffset: result.nextOffset ?? 0,
@@ -3122,6 +3112,7 @@ async function createApp(options?: StartServerOptions) {
         code: 'OK',
         message: result.message,
         complete: result.complete,
+        uidValidity: result.uidValidity,
         states: result.states,
       });
       return;

@@ -4,11 +4,17 @@ FokusMail verarbeitet vertrauliche E-Mail-Zugangsdaten und potenziell bösartige
 
 ---
 
+### DNS-/SSRF-Schutz für Mailserver
+
+- Die DNS-Auflösung sammelt alle A- und AAAA-Antworten (all: true, verbatim: true). Sobald auch nur eine Antwort privat, reserviert, gemappt, ungültig oder anderweitig gesperrt ist, wird der gesamte Hostname abgelehnt. Es wird nicht einfach eine öffentliche Antwort aus einer gemischten Antwortmenge ausgewählt.
+- Die nach Prüfung ausgewählte IP-Adresse wird direkt als Socket-Ziel verwendet; der Hostname wird nicht zwischen Prüfung und Verbindungsaufbau erneut aufgelöst. Der ursprüngliche Hostname bleibt für TLS-SNI und Zertifikatsprüfung erhalten. Das verhindert einen klassischen DNS-Rebinding-Wechsel zwischen Prüfung und Connect.
+- Die Mailserver-Verbindung verwendet direkte IMAP-/SMTP-TLS-Sockets, keinen HTTP-Client mit Redirect-Following. HTTP-Redirect-Ketten werden in diesem Mailserver-Pfad daher nicht verfolgt. Falls künftig serverseitige HTTP-Abrufe ergänzt werden, müssen Redirects deaktiviert oder bei jedem Hop vollständig neu validiert werden.
+
 ## 1. Transport- & Netzwerksicherheit
 
 - **Nur verschlüsselte Mail-Ports:** `server.ts`, `src/lib/security.ts` und `FokusMailNativePlugin.java` akzeptieren ausschließlich **IMAP Port 993 (SSL/TLS)** sowie **SMTP Ports 465 (SMTPS) und 587 (STARTTLS)**. Klartext-Ports (143, 25, 110) werden abgelehnt.
 - **TLS 1.2+ und Zertifikatsprüfung:** Keine abgeschwächte TLS-Prüfung (`rejectUnauthorized: true`).
-- **SSRF-Schutz (`server.ts`):** Hostnamen werden per Regex validiert und vor Verbindungsaufbau per DNS aufgelöst. Alle privaten, reservierten und Loopback-Adressen (IPv4 inkl. CGNAT/Multicast/Link-Local sowie IPv6 inkl. IPv4-mapped `::ffff:*`, `fc00::/7`, `fe80::/10`, `64:ff9b::/96`, `2002::/16`, `2001:db8::/32`) werden blockiert.
+- **SSRF-Schutz (`server.ts`):** Hostnamen werden per Regex validiert und vor Verbindungsaufbau per DNS vollständig aufgelöst; sobald eine Antwort auf eine blockierte Adresse zeigt, wird die Verbindung abgelehnt. IPv4-Prüfung umfasst private, Loopback-, Link-Local-, Shared-, Multicast-, reservierte, Benchmark- und TEST-NET-Bereiche (u. a. `192.0.2.0/24`, `198.18.0.0/15`, `198.51.100.0/24`, `203.0.113.0/24`). IPv6-Prüfung normalisiert komprimierte und ausgeschriebene Schreibweisen vor dem CIDR-Abgleich und blockiert Loopback, IPv4-kompatible/-gemappte Adressen, ULA, Link-Local, Multicast, NAT64, 6to4 sowie reservierte und Dokumentationsbereiche. Die IPv4-Netzliste ist durch Grenzwerttests abgedeckt.
 - **Same-Origin & Desktop-Token:** Im Desktop-Modus lauscht `server.mjs` ausschließlich auf `127.0.0.1` und verlangt pro Start ein zufälliges 256-Bit-Token (`X-FokusMail-Desktop-Token`), das Chromium via `onBeforeSendHeaders` streng nur an lokale `/api/*`-Pfade anhängt.
 - **Rate-Limiting:** Schützt Login-/Protokoll-Endpunkte vor Missbrauch (mit speicherbegrenzter Bucket-Map).
 
@@ -25,7 +31,7 @@ FokusMail verarbeitet vertrauliche E-Mail-Zugangsdaten und potenziell bösartige
 
 ## 3. Sichere Mail-Darstellung & Phishing-Schutz
 
-- **Sandboxed HTML-Rendering (`htmlMailRenderer.ts`):** Eingehendes HTML wird durch **DOMPurify** bereinigt und in einem isolierten `iframe` dargestellt. Gefährliche Tags (`<script>`, `<style>`-Reste, ungeschlossene Kommentare) werden bereits vor der Speicherung in `imapClient.ts` neutralisiert.
+- **Sandboxed HTML-Rendering (`htmlMailRenderer.ts`, `ReadingPane.tsx`):** Eingehendes HTML wird durch **DOMPurify** bereinigt und in einem `iframe` ohne Script-, Formular-, Modal- oder Top-Navigation-Rechte dargestellt. Die iframe-CSP setzt `default-src 'none'` und verbietet explizit Skripte, Verbindungen, Frames, Objekte und Medien; Bilder sind standardmäßig nur als `data:` erlaubt und HTTPS-Bilder werden erst nach ausdrücklicher Freigabe zugelassen. `allow-same-origin` dient ausschließlich der Höhen-/Breitenmessung durch die App; `allow-popups`/`allow-popups-to-escape-sandbox` ermöglicht bewusst das Öffnen geprüfter externer Mail-Links, die mit `noopener noreferrer nofollow` abgesichert werden. Die Popup-Navigation bleibt damit eine bewusst erlaubte Interaktion und muss im manuellen Browser-Smoke-Test mit Phishing-/Linkwarnungen geprüft werden.
 - **Tracking-Schutz:** Externe Bilder werden erst nach expliziter Freigabe geladen; `getExternalImageWarning()` weist darauf hin.
 - **Lokale Phishing- & Link-Analyse (`intelligence.ts`):** Prüft jedes Linkziel lokal (ohne Datenweitergabe) auf:
   - Abweichung zwischen sichtbarem Linktext/Domain und echtem Ziel (`getRegistrableDomain`),
@@ -47,6 +53,15 @@ FokusMail verarbeitet vertrauliche E-Mail-Zugangsdaten und potenziell bösartige
 
 ---
 
+### Grenzen der lokalen Verschlüsselung und Backups
+
+- Der nicht exportierbare Web-Crypto-Schlüssel in IndexedDB erschwert das Exportieren der Rohschlüsselbytes, verhindert aber nicht die Nutzung durch JavaScript derselben Origin. Er schützt daher nicht gegen aktiven Script-Zugriff (z. B. XSS) und ist nicht als hardwaregebunden zu verstehen.
+- Die App-PIN ist ausschließlich eine lokale UI-Zugriffssperre. Sie verpackt oder verschlüsselt den AES-Vault-Schlüssel nicht zusätzlich und ist daher kein zweiter kryptografischer Faktor für den Vault. Die Oberfläche weist ausdrücklich auf diese Grenze hin.
+- Der nicht exportierbare IndexedDB-CryptoKey verhindert nicht, dass bereits ausgeführtes JavaScript derselben Origin den Schlüssel zum Entschlüsseln verwenden lässt. Schutz vor XSS, kompromittierten Abhängigkeiten und manipulierten Updates bleibt deshalb zwingend; die Nicht-Exportierbarkeit ist kein Schutz gegen aktiven Script-Zugriff und keine Hardwarebindung.
+- Das verschlüsselte Backup nutzt ein eigenes Passwort und einen neu abgeleiteten AES-Schlüssel; der gerätegebundene IndexedDB-Schlüssel wird nicht in die Backup-Datei übernommen.
+- Konto-Zugangsdaten werden separat gespeichert und sind nicht Bestandteil des Backup-Payloads. Die Backup-Oberfläche weist vor Export/Restore darauf hin; auf einem neuen oder zurückgesetzten Gerät ist eine erneute Anmeldung erforderlich.
+- Lokale Lese-/Schreibfehler und der HTML-Restore wurden im Arbeitsbranch nicht-destruktiv bzw. transaktional gehärtet. Die P0-Korrekturen sind bis zum erfolgreichen CI-Lauf und den beschriebenen Restore-Tests noch nicht abgenommen. Details: [docs/KEY_BACKUP_AUDIT.md](KEY_BACKUP_AUDIT.md).
+
 ## 5. Benachrichtigungen & Vorschau-Bereinigung
 
 - **Ruhezeiten & Bereichsfilter (`notifications.ts`):** Nutzer können Benachrichtigungen auf *Relevant*, *Priorität*, *Alle* oder *Aus* begrenzen und Ruhezeiten festlegen.
@@ -59,3 +74,19 @@ FokusMail verarbeitet vertrauliche E-Mail-Zugangsdaten und potenziell bösartige
 
 - Die Sicherheitsfunktionen werden unter anderem durch `security.test.ts`, `intelligence.test.ts`, `htmlMailRenderer.test.ts`, `ruleRegex.test.ts`, `secureStorage.test.ts`, `imapActions.test.ts`, `desktop.test.ts` und `auditFixes.test.ts` automatisch geprüft.
 - Regelmäßige Audit-Prüfung erfolgt über `bun audit` / CI-Workflow `.github/workflows/tests.yml`.
+
+
+### Android-Geräteauthentifizierung – aktueller Stand
+
+- Der native `requestDeviceUnlock`-Prompt autorisiert die Android-Geräteauthentifizierung. Der Vault-Schlüssel selbst liegt nicht exportierbar im Android Keystore und verlangt eine kürzlich erfolgte Benutzerbestätigung.
+- Die native Vault-Verschlüsselung und Migration sind implementiert; CI-, Instrumentierungs- und Gerätetests bleiben Abnahmekriterien.
+
+
+### Android Vault mit Android Keystore
+
+- Android speichert neue Vault-Datensätze mit AES-256-GCM über einen nicht exportierbaren Android-Keystore-Schlüssel. Der Schlüssel verlangt eine kürzlich erfolgte Benutzerbestätigung; das Authentifizierungsfenster beträgt fünf Minuten.
+- Auf Android 11 und neuer erlaubt der Prompt starke Biometrie oder Geräte-Credential. Auf Android 10 wird die Credential-Option verwendet; ältere Versionen bieten die verfügbaren starken Biometrie- und Geräte-Credential-Fallbacks ihrer Plattform.
+- Datensatz-AAD bindet Ciphertext an den logischen Speicher-Schlüssel, damit Datensätze nicht unbemerkt zwischen Speicherpositionen vertauscht werden können.
+- Die Migration ersetzt jeden alten WebCrypto-Datensatz erst nach erfolgreicher nativer Verschlüsselung und Verifikation. Die alten WebCrypto-Daten/Schlüssel werden nicht im Cutover gelöscht. HTML-Datensätze werden gesammelt und in einer IndexedDB-Schreibtransaktion aktualisiert.
+- Ein fehlender oder invalidierter Android-Keystore-Schlüssel wird nicht automatisch neu erzeugt, wenn bereits Keystore-Ciphertext vorhanden ist. Wiederherstellung benötigt ein separates verschlüsseltes Backup.
+- Die Verschlüsselung hält den Rohschlüssel aus JavaScript heraus. JavaScript übergibt jedoch Klartext an den nativen Verschlüsselungsaufruf und erhält Klartext nach Entschlüsselung; XSS/kompromittiertes App-JavaScript bleibt deshalb eine relevante Bedrohung.

@@ -11,7 +11,9 @@ import {
   planServerSync,
   reconcileServerFlags,
   registerBaselines,
+  resetMailboxUidNamespace,
   shouldAutoSyncOnOpen,
+  type SyncState,
 } from '../serverSync';
 
 const mailboxes: SyncMailbox[] = [
@@ -30,6 +32,78 @@ const msg = (id: string, over: Partial<MailMessage> = {}): MailMessage =>
 
 const resolver = (acc: MailAccount, folder: MailFolder) => destinationPath(folder, acc.mailboxes);
 
+describe('resetMailboxUidNamespace', () => {
+  it('detaches messages from the changed mailbox and clears only their UID-bound sync state', () => {
+    const inboxId = messageIdFor('acc1', 'INBOX', '42');
+    const archiveId = messageIdFor('acc1', 'Archive', '7');
+    const messages = [
+      msg(inboxId, {hasHtmlBody: true}),
+      msg(archiveId, {folder: 'archive'}),
+      msg('local-draft-1', {folder: 'drafts'}),
+    ];
+    const state: SyncState = {
+      baseline: {
+        [inboxId]: {accountId: 'acc1', path: 'INBOX', uid: '42', folder: 'inbox', isRead: false, isStarred: false},
+        [archiveId]: {accountId: 'acc1', path: 'Archive', uid: '7', folder: 'archive', isRead: false, isStarred: false},
+      },
+      deleteIntents: [inboxId, archiveId],
+    };
+
+    const result = resetMailboxUidNamespace({messages, state, accountId: 'acc1', mailboxPath: 'INBOX', nowMs: 123});
+
+    expect(result.staleIds).toEqual([inboxId]);
+    expect(result.rekeyed[inboxId]).toBe(`local-uidreset-acc1-123-${inboxId}`);
+    expect(result.messages[0].id).toBe(result.rekeyed[inboxId]);
+    expect(result.messages[0].hasHtmlBody).toBe(true);
+    expect(result.messages[1]).toEqual(messages[1]);
+    expect(result.messages[2]).toEqual(messages[2]);
+    expect(result.state.baseline).not.toHaveProperty(inboxId);
+    expect(result.state.baseline[archiveId]).toEqual(state.baseline[archiveId]);
+    expect(result.state.deleteIntents).toEqual([archiveId]);
+    expect(state.baseline).toHaveProperty(inboxId);
+    expect(state.deleteIntents).toContain(inboxId);
+  });
+});
+
+  it('resets only the exact account and custom mailbox namespace', () => {
+    const targetId = messageIdFor('acc1', 'Projects/2026', '17');
+    const otherAccountId = messageIdFor('acc2', 'Projects/2026', '17');
+    const otherMailboxId = messageIdFor('acc1', 'Archive', '17');
+    const messages = [
+      msg(targetId),
+      msg(otherAccountId, {accountId: 'acc2'}),
+      msg(otherMailboxId, {folder: 'archive'}),
+    ];
+    const state: SyncState = {
+      baseline: Object.fromEntries(
+        [targetId, otherAccountId, otherMailboxId].map((id) => [
+          id,
+          {accountId: id === otherAccountId ? 'acc2' : 'acc1', path: id === otherMailboxId ? 'Archive' : 'Projects/2026', uid: '17', folder: 'inbox', isRead: false, isStarred: false},
+        ])
+      ),
+      deleteIntents: [targetId, otherAccountId, otherMailboxId],
+    };
+
+    const result = resetMailboxUidNamespace({
+      messages,
+      state,
+      accountId: 'acc1',
+      mailboxPath: 'Projects/2026',
+      nowMs: 456,
+    });
+
+    expect(result.staleIds).toEqual([targetId]);
+    expect(result.messages.map((item) => item.id)).toEqual([
+      result.rekeyed[targetId],
+      otherAccountId,
+      otherMailboxId,
+    ]);
+    expect(result.state.baseline).not.toHaveProperty(targetId);
+    expect(result.state.baseline[otherAccountId]).toEqual(state.baseline[otherAccountId]);
+    expect(result.state.baseline[otherMailboxId]).toEqual(state.baseline[otherMailboxId]);
+    expect(result.state.deleteIntents).toEqual([otherAccountId, otherMailboxId]);
+  });
+  
 describe('locateMessage', () => {
   const accs = [account()];
   it('finds inbox messages', () => {
@@ -131,6 +205,23 @@ describe('planServerSync', () => {
       resolver
     );
     expect(plan.batches.map((b) => b.path).sort()).toEqual(['INBOX', 'Trash']);
+  });
+
+  it('keeps identical mailbox paths isolated across multiple accounts', () => {
+    const accounts = [account({id: 'acc1'}), account({id: 'acc2'})];
+    const messages = [msg('imap-acc1-1'), msg('imap-acc2-1')];
+    const initial = registerBaselines(messages, accounts, EMPTY_SYNC_STATE);
+    const plan = planServerSync(
+      messages.map((message) => ({...message, isRead: true})),
+      accounts,
+      initial,
+      resolver
+    );
+
+    expect(plan.batches).toHaveLength(2);
+    expect(plan.batches.map((batch) => batch.accountId).sort()).toEqual(['acc1', 'acc2']);
+    expect(plan.batches.every((batch) => batch.path === 'INBOX')).toBe(true);
+    expect(plan.batches.every((batch) => batch.items[0].action.op === 'flags')).toBe(true);
   });
 
   it('ignores entries with unknown uid but tracks state', () => {
@@ -487,6 +578,33 @@ describe('reconcileServerFlags', () => {
     expect(out.messages[0]).toMatchObject({isRead: true, isStarred: false, category: 'relevant'});
   });
 
+  it('preserves pending local folder and custom moves when a checked UID is absent remotely', () => {
+    const acc = sortingAcc();
+    const original = [
+      msg('imap-acc1-1', {folder: 'inbox'}),
+      msg('imap-acc1-2', {folder: 'inbox'}),
+    ];
+    const state = registerBaselines(original, [acc], EMPTY_SYNC_STATE);
+    const locallyMoved = [
+      {...original[0], folder: 'archive' as const},
+      {...original[1], moveTo: {folder: 'inbox' as const, path: 'Projects/2026'}},
+    ];
+
+    const out = reconcileServerFlags({
+      messages: locallyMoved,
+      state,
+      account: acc,
+      mailboxPath: 'INBOX',
+      checkedUids: ['1', '2'],
+      serverStates: [],
+      removeMissing: true,
+    });
+
+    expect(out.removedIds).toEqual([]);
+    expect(out.messages).toEqual(locallyMoved);
+    expect(out.state).toBe(state);
+  });
+
   it('ignores messages from other mailboxes and unchecked UIDs', () => {
     const acc = sortingAcc();
     const trashId = messageIdFor('acc1', 'Trash', '1');
@@ -598,3 +716,24 @@ describe('shouldAutoSyncOnOpen', () => {
   });
 });
 
+describe('server sync recovery', () => {
+  it('replans offline local edits after the encrypted sync state is restored', () => {
+    const accs = [account()];
+    const originalMessages = [msg('imap-acc1-1', {isRead: false})];
+    const initialState = registerBaselines(originalMessages, accs, EMPTY_SYNC_STATE);
+    const editedMessages = [msg('imap-acc1-1', {isRead: true})];
+
+    // The app persists this state before attempting network write-back.
+    const pending = planServerSync(editedMessages, accs, initialState, resolver);
+    const restoredState = JSON.parse(JSON.stringify(pending.state)) as SyncState;
+    const afterRestart = planServerSync(editedMessages, accs, restoredState, resolver);
+
+    expect(afterRestart.batches).toHaveLength(1);
+    expect(afterRestart.batches[0]).toMatchObject({
+      accountId: 'acc1',
+      path: 'INBOX',
+      items: [{kind: 'flags', action: {op: 'flags', uid: '1', seen: true}}],
+    });
+    expect(afterRestart.state.baseline['imap-acc1-1'].isRead).toBe(false);
+  });
+});

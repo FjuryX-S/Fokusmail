@@ -136,6 +136,8 @@ export interface MailboxSyncMeta {
   lastSyncedAt: string;
   /** Highest IMAP UID observed in this mailbox (prevents notifications for older emails). */
   highestUid?: number;
+  /** IMAP UID namespace generation; UIDs are invalid when this value changes. */
+  uidValidity?: string;
 }
 
 /** Out-of-office / vacation auto-reply configuration per account. */

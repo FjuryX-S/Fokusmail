@@ -1,6 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {
+  areAllAddressesPublic,
   hasControlChars,
+  isBlockedIPv4Address,
+  isBlockedIPv6Address,
   stripControlChars,
   validateEmailAddress,
   validateImapPassword,
@@ -78,6 +81,67 @@ describe('validateEmailAddress', () => {
     expect(r.valid).toBe(true);
     expect(r.value).toBe('max@example.com');
   });
+});
+
+describe('areAllAddressesPublic', () => {
+  it('akzeptiert ausschließlich öffentliche IPv4- und IPv6-Antworten', () => {
+    expect(areAllAddressesPublic(['8.8.8.8', '2001:4860:4860::8888'])).toBe(true);
+  });
+
+  it.each([
+    ['8.8.8.8', '127.0.0.1'],
+    ['1.1.1.1', '::1'],
+    ['2001:4860:4860::8888', 'fe80::1'],
+    ['8.8.8.8', 'not-an-ip'],
+  ])('lehnt gemischte oder ungültige DNS-Antworten ab: %j', (...addresses) => {
+    expect(areAllAddressesPublic(addresses)).toBe(false);
+  });
+
+  it('lehnt leere DNS-Antworten ab', () => {
+    expect(areAllAddressesPublic([])).toBe(false);
+  });
+});
+
+describe('isBlockedIPv4Address', () => {
+  it.each([
+    '0.0.0.1', '10.1.2.3', '100.64.0.1', '127.0.0.1', '169.254.10.20',
+    '172.16.0.1', '172.31.255.254', '192.0.0.8', '192.0.2.1', '192.88.99.1',
+    '192.168.1.1', '198.18.0.1', '198.19.255.254', '198.51.100.10',
+    '203.0.113.10', '224.0.0.1', '240.0.0.1', '255.255.255.255',
+  ])('blockiert nicht öffentliche IPv4-Adresse %s', (ip) => {
+    expect(isBlockedIPv4Address(ip)).toBe(true);
+  });
+
+  it.each(['8.8.8.8', '1.1.1.1', '142.250.72.14'])(
+    'erlaubt öffentliche IPv4-Adresse %s',
+    (ip) => expect(isBlockedIPv4Address(ip)).toBe(false)
+  );
+
+  it.each(['127.1', '010.0.0.1', '256.1.1.1', '1.2.3', '1.2.3.4.5', 'not-an-ip'])(
+    'blockiert ungültige IPv4-Eingabe %s',
+    (ip) => expect(isBlockedIPv4Address(ip)).toBe(true)
+  );
+});
+
+describe('isBlockedIPv6Address', () => {
+  it.each([
+    '::', '::1', '0:0:0:0:0:0:0:1', '::ffff:127.0.0.1',
+    '0:0:0:0:0:ffff:7f00:1', 'fc00::1', 'fd12:3456::1',
+    'fe80::1', 'ff02::1', '64:ff9b::a00:1', '2002:7f00:1::1',
+    '2001:db8::1', '100::1', '3fff::1', '2001:20::1',
+  ])('blockiert nicht öffentliche IPv6-Adresse %s', (ip) => {
+    expect(isBlockedIPv6Address(ip)).toBe(true);
+  });
+
+  it.each(['2001:4860:4860::8888', '2606:4700:4700::1111'])(
+    'erlaubt öffentliche IPv6-Adresse %s',
+    (ip) => expect(isBlockedIPv6Address(ip)).toBe(false)
+  );
+
+  it.each(['fe80:::1', '2001:db8::1%eth0', 'not-an-ip'])(
+    'blockiert ungültige oder scoped IPv6-Eingabe %s',
+    (ip) => expect(isBlockedIPv6Address(ip)).toBe(true)
+  );
 });
 
 describe('validateMailHost', () => {

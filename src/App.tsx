@@ -88,6 +88,7 @@ import {
   locateMessage,
   planServerSync,
   reconcileServerFlags,
+  resetMailboxUidNamespace,
   registerBaselines,
   shouldAutoSyncOnOpen,
   type SyncState,
@@ -123,6 +124,7 @@ import {
   createOutboxItem,
   getDueOutboxItems,
   isTransientSendError,
+  recoverInterruptedOutboxItems,
   type OutboxItem,
 } from './lib/outbox';
 import {AppLockOverlay} from './components/AppLockOverlay';
@@ -191,13 +193,16 @@ import {
 import {
   exportEncryptedBackup,
   importEncryptedBackup,
+  replaceEncryptedHtmlBatch,
   loadEncrypted,
   loadEncryptedHtml,
   saveEncrypted,
   saveEncryptedHtmlBatch,
   wipeAllSecureData,
   migrateLegacyFokuspostData,
+  migrateAndroidVault,
 } from './lib/secureStorage';
+import {collectBackupHtmlBodies, normalizeBackupHtmlBodies, normalizeBackupOutbox, type BackupHtmlBody} from './lib/backup';
 import {
   AppSection,
   AppSettings,
@@ -283,6 +288,8 @@ interface BackupPayload {
   settings?: Partial<AppSettings>;
   senderProfiles?: SenderProfile[];
   suggestions?: LearningSuggestion[];
+  outbox?: OutboxItem[];
+  htmlBodies?: BackupHtmlBody[];
 }
 
 const IS_BUILT_APP = import.meta.env.PROD || Capacitor.isNativePlatform();
@@ -378,6 +385,7 @@ export default function App() {
   const [pendingBulkDeleteIds, setPendingBulkDeleteIds] = useState<string[] | null>(null);
   const outboxRef = useRef<OutboxItem[]>([]);
   const outboxFlushRef = useRef(false);
+  const outboxSendingIdsRef = useRef<Set<string>>(new Set());
   const hiddenAtRef = useRef<number | null>(null);
 
   const simIndexRef = useRef(0);
@@ -421,7 +429,7 @@ export default function App() {
   // Decrypt vault on boot (automatically migrates & removes any old plaintext localStorage keys)
   useEffect(() => {
     let active = true;
-    void migrateLegacyFokuspostData().then(() => Promise.all([
+    void migrateLegacyFokuspostData().then(() => migrateAndroidVault()).then(() => Promise.all([
       loadEncrypted<MailAccount[]>(STORAGE_KEYS.accounts, LEGACY_KEYS.accounts),
       loadEncrypted<MailMessage[]>(STORAGE_KEYS.messages, LEGACY_KEYS.messages),
       loadEncrypted<SortingRule[]>(STORAGE_KEYS.rules, LEGACY_KEYS.rules),
@@ -430,7 +438,7 @@ export default function App() {
       loadEncrypted<LearningSuggestion[]>(STORAGE_KEYS.suggestions),
       loadEncrypted<SyncState>(STORAGE_KEYS.serverSync),
       loadEncrypted<OutboxItem[]>(STORAGE_KEYS.outbox),
-    ]).then(([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions, savedServerSync, savedOutbox]) => {
+    ]).then(async ([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions, savedServerSync, savedOutbox]) => {
       if (!active) return;
       if (
         savedServerSync &&
@@ -477,7 +485,7 @@ export default function App() {
         return m;
       });
       if (legacyHtmlEntries.length > 0) {
-        void saveEncryptedHtmlBatch(legacyHtmlEntries);
+        await saveEncryptedHtmlBatch(legacyHtmlEntries);
       }
 
       setAccounts(loadedAcc);
@@ -486,7 +494,7 @@ export default function App() {
       setRules(evaluated.rules);
       setMessages(lightMsgs);
       if (savedSuggestions) setSuggestions(savedSuggestions);
-      if (Array.isArray(savedOutbox)) setOutbox(savedOutbox);
+      if (Array.isArray(savedOutbox)) setOutbox(recoverInterruptedOutboxItems(savedOutbox));
       if (
         loadedSettings.appLock?.enabled &&
         loadedSettings.appLock.salt &&
@@ -531,13 +539,17 @@ export default function App() {
   // Persist using AES-256-GCM encrypted storage (only after vault initialization)
   useEffect(() => {
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.accounts, accounts);
+    void saveEncrypted(STORAGE_KEYS.accounts, accounts).catch(() => {
+      showToast({title: 'Kontodaten konnten nicht sicher gespeichert werden'});
+    });
   }, [vaultReady, accounts]);
 
   useEffect(() => {
     outboxRef.current = outbox;
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.outbox, outbox);
+    void saveEncrypted(STORAGE_KEYS.outbox, outbox).catch(() => {
+      showToast({title: 'Postausgang konnte nicht sicher gespeichert werden'});
+    });
   }, [vaultReady, outbox]);
 
   // Re-lock app automatically when returning from background after configured timeout
@@ -548,7 +560,7 @@ export default function App() {
         return;
       }
       const lock = settings.appLock;
-      if (lock?.enabled && lock.salt && lock.pinHash) {
+      if (lock?.enabled && (systemPermissions.isNativeAndroid || (lock.salt && lock.pinHash))) {
         if (shouldRelockAfterBackground(hiddenAtRef.current, lock.autoLockMinutes ?? 1)) {
           setAppLocked(true);
         }
@@ -571,7 +583,7 @@ export default function App() {
         const {bodyHtml: _omit, ...rest} = m;
         return {...rest, hasHtmlBody: true};
       });
-      void saveEncrypted(STORAGE_KEYS.messages, light);
+      void saveEncrypted(STORAGE_KEYS.messages, light).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
     }, 700);
     return () => {
       if (messagesSaveTimerRef.current) {
@@ -583,7 +595,7 @@ export default function App() {
   // ---- Write-back of local changes to the IMAP server (read, star, move, delete) ----
   const persistServerSync = useCallback((next: SyncState) => {
     serverSyncRef.current = next;
-    void saveEncrypted(STORAGE_KEYS.serverSync, next);
+    void saveEncrypted(STORAGE_KEYS.serverSync, next).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
   }, []);
 
   const flushServerSync = useCallback(async () => {
@@ -658,7 +670,9 @@ export default function App() {
           if (Object.keys(rekeyed).length > 0 || removed.size > 0) {
             for (const [oldId, newId] of Object.entries(rekeyed)) {
               void loadEncryptedHtml(oldId).then((html) => {
-                if (html) void saveEncryptedHtmlBatch([{id: newId, html}]);
+                if (html) void saveEncryptedHtmlBatch([{id: newId, html}]).catch(() => {
+                  showToast({title: 'HTML-Nachricht konnte nicht sicher gespeichert werden'});
+                });
               });
             }
             setMessages((prev) =>
@@ -704,22 +718,22 @@ export default function App() {
 
   useEffect(() => {
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.rules, rules);
+    void saveEncrypted(STORAGE_KEYS.rules, rules).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
   }, [vaultReady, rules]);
 
   useEffect(() => {
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.settings, settings);
+    void saveEncrypted(STORAGE_KEYS.settings, settings).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
   }, [vaultReady, settings]);
 
   useEffect(() => {
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.senders, senderProfiles);
+    void saveEncrypted(STORAGE_KEYS.senders, senderProfiles).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
   }, [vaultReady, senderProfiles]);
 
   useEffect(() => {
     if (!vaultReady) return;
-    void saveEncrypted(STORAGE_KEYS.suggestions, suggestions);
+    void saveEncrypted(STORAGE_KEYS.suggestions, suggestions).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
   }, [vaultReady, suggestions]);
 
   // Apply Dark Mode, Material You Accent, and Power Saver Mode
@@ -1389,7 +1403,7 @@ export default function App() {
       if (!prevMsg) return;
       if (prevMsg.folder === 'trash') {
         serverSyncRef.current = addDeleteIntent(serverSyncRef.current, id);
-        void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current);
+        void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
         setMessages((prev) => prev.filter((m) => m.id !== id));
         if (selectedMailId === id) setSelectedMailId(null);
         showToast({title: 'Endgültig gelöscht'});
@@ -1698,7 +1712,7 @@ export default function App() {
     if (!pendingBulkDeleteIds || pendingBulkDeleteIds.length === 0) return;
     const ids = new Set(pendingBulkDeleteIds);
     for (const id of ids) serverSyncRef.current = addDeleteIntent(serverSyncRef.current, id);
-    void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current);
+    void saveEncrypted(STORAGE_KEYS.serverSync, serverSyncRef.current).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
     setMessages((prev) => prev.filter((m) => !ids.has(m.id)));
     if (selectedMailId && ids.has(selectedMailId)) setSelectedMailId(null);
     clearSelection();
@@ -1934,6 +1948,38 @@ export default function App() {
         })),
       });
       if (!sendRes.ok) {
+        if (sendRes.status === 'delivery_unknown') {
+          const item = createOutboxItem({
+            accountId: acc.id,
+            fromEmail,
+            fromName,
+            to: draft.to,
+            cc: draft.cc || '',
+            bcc: draft.bcc,
+            subject: draft.subject,
+            body: draft.body,
+            bodyHtml: draft.bodyHtml,
+            includeSignature: draft.includeSignature,
+            inReplyTo: draft.inReplyTo,
+            references: draft.references,
+            draftId: draft.draftId,
+            attachments: draft.attachments,
+          });
+          if (options?.fromOutboxId) {
+            setOutbox((prev) => prev.map((x) => x.id === options.fromOutboxId
+              ? {...x, status: 'uncertain', lastError: 'DELIVERY_UNKNOWN'} : x));
+          } else {
+            setOutbox((prev) => [{...item, status: 'uncertain', lastError: 'DELIVERY_UNKNOWN'}, ...prev]);
+          }
+          if (!options?.fromOutboxId) {
+            showToast({
+              title: 'Zustellung unklar',
+              description: 'Der Server könnte die Nachricht angenommen haben. Bitte prüfe den Empfänger, bevor du erneut sendest.',
+              tone: 'warning',
+            });
+          }
+          return false;
+        }
         if (!options?.fromOutboxId && isTransientSendError(sendRes.status, sendRes.message)) {
           const item = createOutboxItem(
             {
@@ -2066,43 +2112,60 @@ export default function App() {
   };
 
   const flushOutboxItem = useCallback(async (item: OutboxItem) => {
-    setOutbox((prev) =>
-      prev.map((x) => (x.id === item.id ? {...x, status: 'sending'} : x))
-    );
-    const ok = await executeSendMail(
-      {
-        accountId: item.accountId,
-        fromEmailOverride: item.fromEmail,
-        fromNameOverride: item.fromName,
-        to: item.to,
-        cc: item.cc,
-        bcc: item.bcc,
-        subject: item.subject,
-        body: item.body,
-        bodyHtml: item.bodyHtml,
-        includeSignature: item.includeSignature,
-        inReplyTo: item.inReplyTo,
-        references: item.references,
-        draftId: item.draftId,
-        attachments: item.attachments,
-      },
-      {fromOutboxId: item.id}
-    );
-    if (ok) {
-      setOutbox((prev) => prev.filter((x) => x.id !== item.id));
-    } else {
+    // Auto-flush, manual send and repeated clicks must never send one item concurrently.
+    if (outboxSendingIdsRef.current.has(item.id)) return;
+    outboxSendingIdsRef.current.add(item.id);
+    try {
+      setOutbox((prev) =>
+        prev.map((x) => (x.id === item.id ? {...x, status: 'sending'} : x))
+      );
+      const ok = await executeSendMail(
+        {
+          accountId: item.accountId,
+          fromEmailOverride: item.fromEmail,
+          fromNameOverride: item.fromName,
+          to: item.to,
+          cc: item.cc,
+          bcc: item.bcc,
+          subject: item.subject,
+          body: item.body,
+          bodyHtml: item.bodyHtml,
+          includeSignature: item.includeSignature,
+          inReplyTo: item.inReplyTo,
+          references: item.references,
+          draftId: item.draftId,
+          attachments: item.attachments,
+        },
+        {fromOutboxId: item.id}
+      );
+      if (ok) {
+        setOutbox((prev) => prev.filter((x) => x.id !== item.id));
+      } else {
+        setOutbox((prev) =>
+          prev.map((x) =>
+            x.id === item.id
+              ? {
+                  ...x,
+                  status: x.status === 'uncertain' ? 'uncertain' : 'failed',
+                  attempts: x.status === 'uncertain' ? x.attempts : x.attempts + 1,
+                  lastError: x.status === 'uncertain' ? 'DELIVERY_UNKNOWN' : 'Versand konnte noch nicht abgeschlossen werden.',
+                }
+              : x
+          )
+        );
+      }
+    } catch {
+      // A thrown transport error may happen after the server accepted DATA.
+      // Keep the item for manual review instead of risking an automatic duplicate.
       setOutbox((prev) =>
         prev.map((x) =>
           x.id === item.id
-            ? {
-                ...x,
-                status: 'failed',
-                attempts: x.attempts + 1,
-                lastError: 'Versand konnte noch nicht abgeschlossen werden.',
-              }
+            ? {...x, status: 'uncertain', lastError: 'DELIVERY_UNKNOWN'}
             : x
         )
       );
+    } finally {
+      outboxSendingIdsRef.current.delete(item.id);
     }
   }, [accountMap, accounts]);
 
@@ -2426,7 +2489,9 @@ export default function App() {
         full.attachments
       );
       if (full.bodyHtml) {
-        void saveEncryptedHtmlBatch([{id: selectedMessage.id, html: full.bodyHtml}]);
+        void saveEncryptedHtmlBatch([{id: selectedMessage.id, html: full.bodyHtml}]).catch(() => {
+          showToast({title: 'HTML-Nachricht konnte nicht sicher gespeichert werden'});
+        });
         setSelectedHtmlBody({id: selectedMessage.id, html: full.bodyHtml});
       }
       setMessages((prev) =>
@@ -2654,7 +2719,7 @@ export default function App() {
       }
 
       if (newHtml.length > 0) {
-        void saveEncryptedHtmlBatch(newHtml);
+        void saveEncryptedHtmlBatch(newHtml).catch(() => { showToast({title: 'HTML-Inhalte konnten nicht sicher gespeichert werden'}); });
       }
       if (newFound.length > 0) {
         setMessages((prev) =>
@@ -3023,6 +3088,8 @@ export default function App() {
           const isInitialEmpty = localMailboxCount === 0;
           const hasMailboxBaseline = !isInitialEmpty || prevMeta?.highestUid !== undefined;
           let seenHighestUid = baselineHighestUid;
+          let mailboxUidValidity = prevMeta?.uidValidity;
+          let uidNamespaceChanged = false;
 
           if (options?.loadMore && prevMeta && !prevMeta.hasMoreOnServer) {
             continue;
@@ -3030,7 +3097,7 @@ export default function App() {
 
           // Two-way sync: reconcile read/star/keyword flags & removed UIDs for already loaded mails
           // (read-only EXAMINE + UID FETCH FLAGS, zero bodies transferred, pending local edits protected).
-          if (!options?.loadMore && cachedUids.length > 0 && !authFailed) {
+          if (!options?.loadMore && !authFailed) {
             const flagRes = await syncMailboxFlags({
               imapHost: acc.imapHost,
               imapPort: acc.imapPort,
@@ -3040,6 +3107,32 @@ export default function App() {
               uids: cachedUids,
             });
             if (flagRes.ok && flagRes.complete) {
+              mailboxUidValidity = flagRes.uidValidity ?? mailboxUidValidity;
+              if (prevMeta?.uidValidity && flagRes.uidValidity && prevMeta.uidValidity !== flagRes.uidValidity) {
+                uidNamespaceChanged = true;
+                seenHighestUid = undefined;
+                localMailboxCount = 0;
+                const reset = resetMailboxUidNamespace({
+                  messages: workingMessages,
+                  state: serverSyncRef.current,
+                  accountId: acc.id,
+                  mailboxPath: mailbox.path,
+                });
+                for (const [oldId, newId] of Object.entries(reset.rekeyed)) {
+                  const message = workingMessages.find((item) => item.id === oldId);
+                  if (message?.hasHtmlBody) {
+                    void loadEncryptedHtml(oldId).then((html) => {
+                      if (html) void saveEncryptedHtmlBatch([{id: newId, html}]).catch(() => { showToast({title: 'HTML-Inhalte konnten nicht sicher gespeichert werden'}); });
+                    });
+                  }
+                }
+                workingMessages = reset.messages;
+                for (const id of reset.staleIds) existingIds.delete(id);
+                const staleIdSet = new Set(reset.staleIds);
+                setSelectedMailId((cur) => (cur && staleIdSet.has(cur) ? null : cur));
+                persistServerSync(reset.state);
+                setMessages(workingMessages);
+              } else if (cachedUids.length > 0) {
               const rec = reconcileServerFlags({
                 messages: workingMessages,
                 state: serverSyncRef.current,
@@ -3062,6 +3155,7 @@ export default function App() {
                 totalFlagUpdated += rec.updatedCount;
                 totalFlagRemoved += rec.removedCount;
               }
+              }
             } else if (!flagRes.ok && flagRes.status === 'auth_failed') {
               authFailed = true;
               firstError = firstError || `${acc.displayName}: ${flagRes.message}`;
@@ -3074,7 +3168,7 @@ export default function App() {
 
           // When excluding already-cached UIDs on refresh, always start at offset 0 of the
           // missing/new UIDs so zero already-downloaded email bodies are transferred over mobile data.
-          const useExcludeUids = !options?.loadMore && !options?.forceFull && cachedUids.length > 0;
+          const useExcludeUids = !uidNamespaceChanged && !options?.loadMore && !options?.forceFull && cachedUids.length > 0;
           const startOffset = options?.loadMore
             ? Math.max(prevMeta?.nextOffset ?? 0, localMailboxCount)
             : 0;
@@ -3117,6 +3211,7 @@ export default function App() {
               syncedCount += 1;
             }
 
+            mailboxUidValidity = res.uidValidity ?? mailboxUidValidity;
             const serverTotal = res.totalUids ?? res.inboxTotal;
             if (typeof serverTotal === 'number' && Number.isFinite(serverTotal)) {
               mailboxTotal = serverTotal;
@@ -3301,7 +3396,7 @@ export default function App() {
             }
 
             if (batchHtmlEntries.length > 0) {
-              void saveEncryptedHtmlBatch(batchHtmlEntries);
+              void saveEncryptedHtmlBatch(batchHtmlEntries).catch(() => { showToast({title: 'HTML-Inhalte konnten nicht sicher gespeichert werden'}); });
             }
 
             if (batchNewMsgs.length > 0 || replacedLocalIds.size > 0) {
@@ -3397,6 +3492,7 @@ export default function App() {
                           nextOffset: metaNextOffset,
                           lastSyncedAt: new Date().toISOString(),
                           highestUid: seenHighestUid,
+                          uidValidity: mailboxUidValidity,
                         },
                       },
                     }
@@ -4050,8 +4146,9 @@ export default function App() {
   };
 
   const handleExportBackup = async (password: string) => {
+    const htmlBodies = await collectBackupHtmlBodies(messages, loadEncryptedHtml);
     const envelope = await exportEncryptedBackup(
-      {accounts, messages, rules, settings, senderProfiles, suggestions},
+      {accounts, messages, rules, settings, senderProfiles, suggestions, outbox, htmlBodies},
       password
     );
     const blob = new Blob([JSON.stringify(envelope, null, 2)], {
@@ -4082,11 +4179,29 @@ export default function App() {
       ? payload.senderProfiles
       : senderProfiles;
     const nextRules = Array.isArray(payload.rules) ? payload.rules : rules;
-    const nextMsgs = Array.isArray(payload.messages) ? payload.messages : messages;
+    const importedMessages = Array.isArray(payload.messages);
+    const nextHtmlBodies = normalizeBackupHtmlBodies(payload.htmlBodies);
+    const htmlBodyIds = new Set(nextHtmlBodies.map((entry) => entry.id));
+    const nextMsgs = (importedMessages ? payload.messages! : messages).map((message) =>
+      message.hasHtmlBody && !htmlBodyIds.has(message.id) && typeof message.bodyHtml !== 'string'
+        ? {...message, hasHtmlBody: false}
+        : message
+    );
+    const nextOutbox = normalizeBackupOutbox(payload.outbox);
+    if (nextOutbox.some((item) => !nextAcc.some((account) => account.id === item.accountId))) {
+      throw new Error('Backup enthält Postausgangsnachrichten für ein nicht vorhandenes Konto.');
+    }
     const nextSuggestions = Array.isArray(payload.suggestions) ? payload.suggestions : [];
+    const nextMessageIds = new Set(nextMsgs.map((message) => message.id));
+    if (nextHtmlBodies.some((entry) => !nextMessageIds.has(entry.id))) {
+      throw new Error('Backup enthält HTML-Inhalte ohne zugehörige Nachricht.');
+    }
+
+    if (importedMessages) await replaceEncryptedHtmlBatch(nextHtmlBodies);
 
     persistServerSync(EMPTY_SYNC_STATE);
     setAccounts(nextAcc);
+    setOutbox(nextOutbox);
     setSettings(nextSettings);
     setSenderProfiles(nextSenders);
     setSuggestions(nextSuggestions);
@@ -5472,7 +5587,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        const due = outbox.filter((i) => i.status !== 'sending');
+                        const due = outbox.filter((i) => i.status !== 'sending' && i.status !== 'uncertain');
                         for (const item of due) {
                           void flushOutboxItem(item);
                         }
@@ -5502,7 +5617,11 @@ export default function App() {
                                 })}`
                               : item.status === 'sending'
                                 ? 'Wird gesendet…'
-                                : 'Wartet auf Verbindung'}
+                                : item.status === 'uncertain'
+                                  ? 'Zustellung unklar – nicht automatisch erneut'
+                                  : item.status === 'failed'
+                                    ? 'Versand fehlgeschlagen'
+                                    : 'Wartet auf Verbindung'}
                           </div>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
@@ -6088,8 +6207,7 @@ export default function App() {
 
       {appLocked &&
         settings.appLock?.enabled &&
-        settings.appLock.salt &&
-        settings.appLock.pinHash && (
+        (systemPermissions.isNativeAndroid || (settings.appLock.salt && settings.appLock.pinHash)) && (
           <AppLockOverlay
             salt={settings.appLock.salt}
             pinHash={settings.appLock.pinHash}

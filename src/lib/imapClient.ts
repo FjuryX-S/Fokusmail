@@ -39,6 +39,7 @@ interface FokusMailNativeResult {
   code: string;
   message: string;
   folders?: FokusMailNativeFolder[];
+  uidValidity?: string;
   inboxTotal?: number;
   inboxUnseen?: number;
   totalUids?: number;
@@ -158,6 +159,9 @@ interface FokusMailNativeAPI {
     attachments?: Array<{name: string; mimeType: string; sizeBytes: number; contentBase64: string}>;
   }>;
   requestDeviceUnlock(options: {title?: string; subtitle?: string}): Promise<{ok: boolean; unsupported?: boolean}>;
+  encryptVaultRecord(options: {logicalKey:string;plaintext:string}): Promise<{ok:boolean;code?:string;v?:number;iv?:string;ct?:string}>;
+  decryptVaultRecord(options: {logicalKey:string;iv:string;ct:string}): Promise<{ok:boolean;code?:string;plaintext?:string}>;
+  deleteVaultKey(): Promise<void>;
   setSystemBarTheme(options: {isDark: boolean}): Promise<void>;
   getSystemPermissionsStatus(): Promise<{
     notifications: 'granted' | 'denied' | 'default';
@@ -283,6 +287,7 @@ export interface FetchInboxResponse {
   status: 'ok' | 'auth_failed' | 'server_error' | 'offline_no_server';
   message: string;
   inboxTotal?: number;
+  uidValidity?: string;
   totalUids?: number;
   hasMore?: boolean;
   nextOffset?: number;
@@ -317,12 +322,17 @@ export interface SendMailRequest {
 
 export interface SendMailResponse {
   ok: boolean;
-  status: 'sent' | 'auth_failed' | 'server_error' | 'offline_no_server';
+  status: 'sent' | 'auth_failed' | 'server_error' | 'offline_no_server' | 'delivery_unknown';
   message: string;
 }
 
 function mapNativeStatus(code?: string): 'auth_failed' | 'server_error' {
   return code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error';
+}
+
+function mapNativeSendStatus(code?: string): 'auth_failed' | 'server_error' | 'delivery_unknown' {
+  if (code === 'DELIVERY_UNKNOWN') return 'delivery_unknown';
+  return mapNativeStatus(code);
 }
 
 function decodeBase64Bytes(b64: string, charset: string): string {
@@ -1152,6 +1162,7 @@ export async function fetchRealInbox(
           status: 'ok',
           message: res.message || 'Posteingang abgerufen.',
           inboxTotal: typeof res.inboxTotal === 'number' ? res.inboxTotal : undefined,
+          uidValidity: typeof res.uidValidity === 'string' ? res.uidValidity : undefined,
           totalUids: typeof res.totalUids === 'number' ? res.totalUids : undefined,
           hasMore: Boolean(res.hasMore),
           nextOffset: typeof res.nextOffset === 'number' ? res.nextOffset : undefined,
@@ -1219,6 +1230,7 @@ export async function fetchRealInbox(
       code?: string;
       message?: string;
       inboxTotal?: number;
+       uidValidity?: string;
       totalUids?: number;
       hasMore?: boolean;
       nextOffset?: number;
@@ -1232,6 +1244,7 @@ export async function fetchRealInbox(
         status: 'ok',
         message: data.message || 'Posteingang abgerufen.',
         inboxTotal: typeof data.inboxTotal === 'number' ? data.inboxTotal : undefined,
+         uidValidity: typeof data.uidValidity === 'string' ? data.uidValidity : undefined,
         totalUids: typeof data.totalUids === 'number' ? data.totalUids : undefined,
         hasMore: Boolean(data.hasMore),
         nextOffset: typeof data.nextOffset === 'number' ? data.nextOffset : undefined,
@@ -1431,7 +1444,7 @@ export async function sendRealMail(req: SendMailRequest): Promise<SendMailRespon
       }
       return {
         ok: false,
-        status: mapNativeStatus(res.code),
+        status: mapNativeSendStatus(res.code),
         message: res.message || 'E-Mail konnte nicht versendet werden.',
       };
     } catch {
@@ -1483,7 +1496,7 @@ export async function sendRealMail(req: SendMailRequest): Promise<SendMailRespon
 
     return {
       ok: false,
-      status: res.status === 401 || data.code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error',
+      status: data.code === 'DELIVERY_UNKNOWN' ? 'delivery_unknown' : res.status === 401 || data.code === 'AUTH_FAILED' ? 'auth_failed' : 'server_error',
       message: data.message || 'E-Mail konnte nicht versendet werden.',
     };
   } catch (err) {
@@ -1639,6 +1652,7 @@ export interface SyncMailboxFlagsResponse {
   status: 'ok' | 'auth_failed' | 'server_error' | 'offline_no_server';
   complete: boolean;
   message: string;
+  uidValidity?: string;
   states: SyncMailboxFlagsItem[];
 }
 
@@ -1688,6 +1702,7 @@ export async function syncMailboxFlags(
           status: 'ok',
           complete: Boolean(res.complete),
           message: res.message || '',
+           uidValidity: typeof res.uidValidity === 'string' ? res.uidValidity : undefined,
           states: normalizeFlagStates(res.states),
         };
       }
@@ -1729,6 +1744,7 @@ export async function syncMailboxFlags(
       code?: string;
       message?: string;
       complete?: boolean;
+       uidValidity?: string;
       states?: unknown;
     };
     if (res.ok && data.ok) {
@@ -1737,6 +1753,7 @@ export async function syncMailboxFlags(
         status: 'ok',
         complete: Boolean(data.complete),
         message: data.message || '',
+         uidValidity: typeof data.uidValidity === 'string' ? data.uidValidity : undefined,
         states: normalizeFlagStates(data.states),
       };
     }
@@ -2161,3 +2178,15 @@ export async function requestNativeDeviceUnlock(
   }
 }
 
+
+export function isAndroidPlatform():boolean{return Capacitor.isNativePlatform()&&Capacitor.getPlatform()==='android';}
+export function isAndroidNativeVault():boolean{try{return isAndroidPlatform()&&window.localStorage.getItem('fokusmail_android_keystore_enabled')==='true';}catch{return false;}}
+export async function encryptWithAndroidKeystore(logicalKey:string,plaintext:string){
+ const r=await FokusMailNative.encryptVaultRecord({logicalKey,plaintext});if(!r.ok)throw new Error(r.code||'VAULT_ENCRYPT_FAILED');
+ if(r.v!==2||!r.iv||!r.ct)throw new Error('Ungültige Android-Keystore-Antwort.');return {v:2 as const,iv:r.iv,ct:r.ct};
+}
+export async function decryptWithAndroidKeystore(logicalKey:string,iv:string,ct:string):Promise<string>{
+ const r=await FokusMailNative.decryptVaultRecord({logicalKey,iv,ct});if(!r.ok)throw new Error(r.code||'VAULT_DECRYPT_FAILED');
+ if(typeof r.plaintext!=='string')throw new Error('Ungültige Android-Keystore-Antwort.');return r.plaintext;
+}
+export async function deleteAndroidVaultKey():Promise<void>{if(isAndroidNativeVault())await FokusMailNative.deleteVaultKey();}

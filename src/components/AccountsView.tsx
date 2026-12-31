@@ -648,6 +648,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     </button>
                   </div>
 
+                  <button type="button" onClick={() => setDetailTab('sorting')}
+                    className="w-full text-left rounded-2xl bg-[var(--md-surface-subtle)] p-4 border border-[var(--md-outline)]">
+                    <span className="block text-sm font-medium text-[var(--md-text)]">Sonstiges auf dem Server sortieren</span>
+                    <span className="block mt-1 text-xs text-[var(--md-text-muted)]">
+                      {selectedAccount.serverSorting?.moveOtherToFolder ? 'Aktiv · Einstellungen öffnen' : 'Nicht aktiv · Jetzt einrichten'}
+                    </span>
+                  </button>
+
                   <div className="pt-2 border-t border-[var(--md-outline)] flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <div className="text-sm font-medium text-[var(--md-text)]">
@@ -854,7 +862,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   <AccountServerSortingSettings
                     account={selectedAccount}
                     onUpdateAccount={(patch) => onUpdateAccount(selectedAccount.id, patch)}
-                    onSaveMailboxes={(mailboxes) => onSaveMailboxes(selectedAccount.id, mailboxes)}
                   />
                 </div>
               )}

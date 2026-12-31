@@ -11,11 +11,27 @@ import {
   detectCategoryFromKeywords,
   getEffectiveServerSorting,
   matchesOtherFolder,
+  needsServerSortingPrompt,
   normalizeOtherFolderPath,
   parseImapFlags,
   resolveCategoryServerDestination,
   sanitizeKeywordList,
 } from '../serverSorting';
+
+describe('server sorting onboarding', () => {
+  const account = {enabled: true, hasStoredCredentials: true, authStatus: 'verified' as const};
+  it('asks new and existing connected accounts before changing the server', () => {
+    expect(needsServerSortingPrompt(account)).toBe(true);
+    expect(needsServerSortingPrompt({...account, serverSorting: DEFAULT_SERVER_SORTING})).toBe(true);
+    expect(DEFAULT_SERVER_SORTING.moveOtherToFolder).toBe(false);
+  });
+  it('does not ask again after either answer or for already enabled accounts', () => {
+    expect(needsServerSortingPrompt({...account, serverSortingPromptAnswered: true})).toBe(false);
+    expect(needsServerSortingPrompt({...account, serverSorting: {...DEFAULT_SERVER_SORTING, moveOtherToFolder: true}})).toBe(false);
+    expect(needsServerSortingPrompt({...account, enabled: false})).toBe(false);
+    expect(needsServerSortingPrompt({...account, hasStoredCredentials: false})).toBe(false);
+  });
+});
 
 describe('sanitizeKeywordList', () => {
   it('keeps safe RFC 3501 atom keywords and deduplicates case-insensitively', () => {

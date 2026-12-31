@@ -106,6 +106,7 @@ import {
   detectCategoryFromKeywords,
   getEffectiveServerSorting,
   matchesOtherFolder,
+  needsServerSortingPrompt,
 } from './lib/serverSorting';
 import {newFolderPath, serverFolderFor} from './lib/serverFolders';
 import {simplifyStoredViews, viewsWithContent} from './lib/filterViews';
@@ -133,6 +134,7 @@ import {KeyboardShortcutsModal} from './components/KeyboardShortcutsModal';
 import {MoveToFolderModal} from './components/MoveToFolderModal';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {PermissionsModal} from './components/PermissionsModal';
+import {ServerSortingPrompt} from './components/ServerSortingPrompt';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {ReadingPane} from './components/ReadingPane';
 import {RulesView} from './components/RulesView';
@@ -382,6 +384,11 @@ export default function App() {
   });
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
   const [appLocked, setAppLocked] = useState(false);
+  const serverSortingPromptAccount = vaultReady && permissionsChecked && !permissionsModalOpen &&
+    !appLocked && !composeOpen &&
+    (systemPermissions.notifications !== 'default' || hasDismissedPermissionPrompt())
+      ? accounts.find(needsServerSortingPrompt)
+      : undefined;
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [moveDialogIds, setMoveDialogIds] = useState<string[] | null>(null);
   const [pendingBulkDeleteIds, setPendingBulkDeleteIds] = useState<string[] | null>(null);
@@ -6171,6 +6178,17 @@ export default function App() {
         onOpenBatterySettings={() => void openSystemBatterySettings()}
         onRefreshStatus={() => void refreshSystemPermissions()}
       />
+
+      {serverSortingPromptAccount && (
+        <ServerSortingPrompt key={serverSortingPromptAccount.id}
+          account={serverSortingPromptAccount}
+          onSave={async (id, patch) => {
+            const next = accountsRef.current.map(a => a.id === id ? {...a, ...patch} : a);
+            await saveEncrypted(STORAGE_KEYS.accounts, next);
+            setAccounts(prev => prev.map(a => a.id === id ? {...a, ...patch} : a));
+          }}
+        />
+      )}
 
       <OfflineIndicator />
 

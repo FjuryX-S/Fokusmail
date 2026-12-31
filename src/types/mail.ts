@@ -208,6 +208,8 @@ export interface MailAccount {
   mailboxSyncMeta?: Record<string, MailboxSyncMeta>;
   /** Server-side persistence settings for Relevant / Other sorting. */
   serverSorting?: ServerSortingSettings;
+  /** Whether the user has answered the initial physical server-folder question. */
+  serverSortingPromptAnswered?: boolean;
 }
 
 export interface Attachment {

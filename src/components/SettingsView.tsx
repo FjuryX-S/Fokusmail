@@ -760,7 +760,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
             <ToggleRow
               title="Nachrichtenvorschau anzeigen"
-              description="Zeigt Absender und Betreff auf dem Sperrbildschirm."
+              description="Zeigt Absender und Betreff in einzelnen Benachrichtigungen. Android entscheidet, was auf dem gesperrten Bildschirm sichtbar ist."
               checked={settings.notificationPreview}
               onChange={(v) => onUpdate({notificationPreview: v})}
             />

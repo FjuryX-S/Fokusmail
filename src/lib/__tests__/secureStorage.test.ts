@@ -191,7 +191,7 @@ describe('secureStorage', () => {
     fakeIdb.versions.set('fokusmail_vault', 4);
     const mod = await loadFreshModule();
     await mod.saveEncrypted('accounts', [{id: 'acc-1'}]);
-    expect(fakeIdb.versions.get('fokusmail_vault')).toBe(5);
+    expect(fakeIdb.versions.get('fokusmail_vault')).toBe(6);
     expect(fakeIdb.databases.get('fokusmail_vault')?.has('html_bodies')).toBe(true);
     const reloaded = await loadFreshModule();
     expect(await reloaded.loadEncrypted('accounts')).toEqual([{id: 'acc-1'}]);
@@ -252,6 +252,38 @@ describe('secureStorage', () => {
 
     const loaded = await mod.loadEncrypted<typeof secret>('accounts');
     expect(loaded).toEqual(secret);
+  });
+
+  it('stores growing mail data outside localStorage and preserves the latest encrypted snapshot', async () => {
+    const mod = await loadFreshModule();
+    const localSet = vi.spyOn(fakeLs, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    });
+    try {
+      await Promise.all([
+        mod.saveEncrypted('messages_v2', [{body: 'old'}]),
+        mod.saveEncrypted('messages_v2', [{body: 'new confidential mail'}]),
+        mod.saveEncrypted('server_sync_v1', {baseline: {a: 1}}),
+      ]);
+      const records = fakeIdb.databases.get('fokusmail_vault')?.get('encrypted_data');
+      expect(records?.get('fokusmail_enc_messages_v2')).not.toContain('new confidential mail');
+      expect(fakeLs.getItem('fokusmail_enc_messages_v2')).toBeNull();
+      const fresh = await loadFreshModule();
+      expect(await fresh.loadEncrypted('messages_v2')).toEqual([{body: 'new confidential mail'}]);
+      expect(await fresh.loadEncrypted('server_sync_v1')).toEqual({baseline: {a: 1}});
+    } finally { localSet.mockRestore(); }
+  });
+
+  it('migrates an existing encrypted mail cache without discarding the old key', async () => {
+    const mod = await loadFreshModule();
+    await mod.saveEncrypted('legacy_cache', [{body: 'existing mail'}]);
+    const raw = fakeLs.getItem('fokusmail_enc_legacy_cache')!;
+    fakeLs.setItem('fokusmail_enc_messages_v2', raw);
+    const fresh = await loadFreshModule();
+    expect(await fresh.loadEncrypted('messages_v2')).toEqual([{body: 'existing mail'}]);
+    expect(fakeLs.getItem('fokusmail_enc_messages_v2')).toBeNull();
+    expect(fakeIdb.databases.get('fokusmail_vault')?.get('encrypted_data')?.get('fokusmail_enc_messages_v2')).toBe(raw);
+    expect(await fresh.loadEncrypted('messages_v2')).toEqual([{body: 'existing mail'}]);
   });
 
   it('migrates a legacy plaintext key into encrypted storage and deletes plaintext', async () => {

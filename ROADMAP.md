@@ -54,6 +54,8 @@ Ziel: Ein belastbarer Ausgangspunkt, damit spätere Änderungen messbar und repr
 - [ ] **P0** Authentifizierung, Session-/Token-Speicherung, Berechtigungen, Deep Links, externe Navigation und plattformspezifische Sicherheitsgrenzen überprüfen.
 - [ ] **P1** Abhängigkeiten und Lizenzlage automatisiert prüfen; Ergebnisse und Ausnahmen versioniert dokumentieren.
 - [ ] **P1** Datenschutz-UX prüfen: externe Bilder, Linkwarnungen, Benachrichtigungsvorschauen, Telemetrie/Netzwerkzugriffe und Datenlöschung.
+  - Einzelne Android-Mailbenachrichtigungen mit Nachrichten-ID und Navigation implementiert; Kalt-/Warmstart sowie Vorschau-Einstellungen noch auf einem Gerät prüfen.
+  - Verschlüsselte wachsende Mail-, Sync- und Outbox-Daten in IndexedDB verlagert; Migration und Quota-Regressionstests ergänzt. CI und Geräteprüfung offen.
 - [ ] **P1** Sicherheitsrelevante Fehler- und Logging-Pfade prüfen: keine Zugangsdaten, Tokens oder vertraulichen Mailinhalte in Logs oder Fehlermeldungen.
 
 ### Bereits vorhandener Fortschritt / Verifikation

@@ -120,7 +120,7 @@ public class FokusMailSyncJobService extends JobService {
             long prevHighest = prefs.getLong(uidKey, -1L);
             List<NewMail> found = new ArrayList<>();
             long highestUnseen = checkHighestUnseenUid(host, port, username, password, prevHighest, showPreview, found);
-            if (highestUnseen <= 0) continue;
+            if (highestUnseen < 0) continue;
 
             prefs.edit().putLong(uidKey, Math.max(prevHighest, highestUnseen)).apply();
             for (NewMail mail : found) {
@@ -174,7 +174,7 @@ public class FokusMailSyncJobService extends JobService {
             }
             Collections.sort(fresh);
             int n = 0;
-            for (long uid : fresh.subList(Math.max(0, fresh.size() - MAX_DETAILS), fresh.size())) {
+            for (long uid : fresh.subList(0, Math.min(MAX_DETAILS, fresh.size()))) {
                 NewMail mail = new NewMail();
                 mail.uid = uid;
                 if (showPreview) {
@@ -191,7 +191,8 @@ public class FokusMailSyncJobService extends JobService {
             } catch (Exception ignored) {
                 // ignore logout error
             }
-            return maxUid;
+            // Do not discard older unreported UIDs when more than one batch arrives.
+            return fresh.size() > MAX_DETAILS ? fresh.get(MAX_DETAILS - 1) : maxUid;
         } catch (Exception ignored) {
             return -1L;
         } finally {

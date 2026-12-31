@@ -4,6 +4,7 @@ import {webcrypto} from 'node:crypto';
 // Lightweight in-memory IndexedDB & localStorage fake backed by real Web Crypto (AES-256-GCM / PBKDF2)
 function createFakeIndexedDB() {
   const databases = new Map<string, Map<string, Map<IDBValidKey, unknown>>>();
+  const versions = new Map<string, number>();
 
   function makeReq<T>(run: () => T) {
     const req: {
@@ -35,7 +36,8 @@ function createFakeIndexedDB() {
 
   return {
     databases,
-    open(name: string) {
+    versions,
+    open(name: string, version = versions.get(name) ?? 1) {
       const req: {
         result?: unknown;
         error?: unknown;
@@ -45,7 +47,12 @@ function createFakeIndexedDB() {
       } = {onupgradeneeded: null, onsuccess: null, onerror: null};
 
       queueMicrotask(() => {
-        const isNew = !databases.has(name);
+        const previousVersion = versions.get(name) ?? 0;
+        if (version < previousVersion) {
+          req.error = new DOMException('Version too low', 'VersionError');
+          req.onerror?.();
+          return;
+        }
         const storeMap = ensureDb(name);
         const dbObj = {
           objectStoreNames: {
@@ -56,7 +63,7 @@ function createFakeIndexedDB() {
           },
           close: () => undefined,
           transaction: (storeName: string) => {
-            if (!storeMap.has(storeName)) storeMap.set(storeName, new Map());
+            if (!storeMap.has(storeName)) throw new DOMException('Object store not found', 'NotFoundError');
             const map = storeMap.get(storeName)!;
             const tx: {oncomplete: (() => void) | null; onerror: (() => void) | null; objectStore: () => unknown} = {
               oncomplete: null,
@@ -80,14 +87,20 @@ function createFakeIndexedDB() {
                     queueMicrotask(() => tx.oncomplete?.());
                   }),
                 getAllKeys: () => makeReq(() => Array.from(map.keys())),
-                getAll: () => makeReq(() => Array.from(map.values())),
+                getAll: () => makeReq(() => {
+                  queueMicrotask(() => tx.oncomplete?.());
+                  return Array.from(map.values());
+                }),
               }),
             };
             return tx;
           },
         };
         req.result = dbObj;
-        if (isNew) req.onupgradeneeded?.();
+        if (version > previousVersion) {
+          versions.set(name, version);
+          req.onupgradeneeded?.();
+        }
         req.onsuccess?.();
       });
       return req;
@@ -100,6 +113,7 @@ function createFakeIndexedDB() {
       } = {onsuccess: null, onerror: null, onblocked: null};
       queueMicrotask(() => {
         databases.delete(name);
+        versions.delete(name);
         req.onsuccess?.();
       });
       return req;
@@ -155,6 +169,72 @@ describe('secureStorage', () => {
   it('reports encryption supported when Web Crypto and IndexedDB exist', async () => {
     const mod = await loadFreshModule();
     expect(mod.isEncryptionSupported()).toBe(true);
+  });
+
+  it('initializes the Android vault before the first account credential is saved', async () => {
+    const mod = await loadFreshModule();
+    const client = await import('../imapClient');
+    const android = vi.spyOn(client, 'isAndroidPlatform').mockReturnValue(true);
+    try {
+      await mod.migrateAndroidVault();
+      expect(fakeIdb.databases.get('fokusmail_vault')?.has('keys')).toBe(true);
+      expect(fakeIdb.databases.get('fokusmail_vault')?.has('html_bodies')).toBe(true);
+      expect(fakeLs.getItem('fokusmail_android_keystore_enabled')).toBeNull();
+      expect(await client.saveAccountCredentials('acc-1', 'user@example.de', 'app-password')).toBe(true);
+      expect(await client.loadAccountCredentials('acc-1')).toMatchObject({username: 'user@example.de', password: 'app-password'});
+      expect(Array.from(fakeLs.store.values()).join(' ')).not.toContain('app-password');
+    } finally { android.mockRestore(); }
+  });
+
+  it('repairs an empty v4 database without deleting existing stores', async () => {
+    fakeIdb.databases.set('fokusmail_vault', new Map());
+    fakeIdb.versions.set('fokusmail_vault', 4);
+    const mod = await loadFreshModule();
+    await mod.saveEncrypted('accounts', [{id: 'acc-1'}]);
+    expect(fakeIdb.versions.get('fokusmail_vault')).toBe(5);
+    expect(fakeIdb.databases.get('fokusmail_vault')?.has('html_bodies')).toBe(true);
+    const reloaded = await loadFreshModule();
+    expect(await reloaded.loadEncrypted('accounts')).toEqual([{id: 'acc-1'}]);
+  });
+
+  it('preserves the existing encryption key and ciphertext when repairing a v4 database', async () => {
+    const old = await loadFreshModule();
+    await old.saveEncrypted('accounts', [{id: 'existing'}]);
+    const db = fakeIdb.databases.get('fokusmail_vault')!;
+    const originalKey = db.get('keys')?.get('device_aes_gcm_256');
+    const ciphertext = fakeLs.getItem('fokusmail_enc_accounts');
+    db.delete('html_bodies');
+    fakeIdb.versions.set('fokusmail_vault', 4);
+    const repaired = await loadFreshModule();
+    expect(await repaired.loadEncrypted('accounts')).toEqual([{id: 'existing'}]);
+    expect(db.get('keys')?.get('device_aes_gcm_256')).toBe(originalKey);
+    expect(fakeLs.getItem('fokusmail_enc_accounts')).toBe(ciphertext);
+    expect(db.has('html_bodies')).toBe(true);
+  });
+
+  it('waits for legacy Android HTML records before deciding the vault preference', async () => {
+    fakeIdb.databases.set('fokusmail_vault', new Map([
+      ['html_bodies', new Map([['legacy', {v: 2, iv: 'iv', ct: 'ct'}]])],
+    ]));
+    fakeIdb.versions.set('fokusmail_vault', 4);
+    const mod = await loadFreshModule();
+    const client = await import('../imapClient');
+    const android = vi.spyOn(client, 'isAndroidPlatform').mockReturnValue(true);
+    try {
+      await mod.migrateAndroidVault();
+      expect(mod.isAndroidKeystoreEnabled()).toBe(true);
+      expect(fakeIdb.databases.get('fokusmail_vault')?.get('html_bodies')?.get('legacy')).toEqual({v: 2, iv: 'iv', ct: 'ct'});
+    } finally { android.mockRestore(); }
+  });
+
+  it('retries a transient database open failure instead of caching a missing key', async () => {
+    const mod = await loadFreshModule();
+    const open = vi.spyOn(fakeIdb, 'open').mockImplementationOnce(() => { throw new Error('temporarily unavailable'); });
+    try {
+      await expect(mod.saveEncrypted('accounts', [])).rejects.toThrow(/nicht verfügbar/);
+      await mod.saveEncrypted('accounts', [{id: 'retry'}]);
+      expect(await mod.loadEncrypted('accounts')).toEqual([{id: 'retry'}]);
+    } finally { open.mockRestore(); }
   });
 
   it('encrypts values with AES-256-GCM and never stores plaintext in localStorage', async () => {

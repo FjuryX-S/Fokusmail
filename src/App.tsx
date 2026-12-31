@@ -4051,6 +4051,7 @@ export default function App() {
     let hasCreds = false;
     if (credentials) {
       hasCreds = await saveAccountCredentials(id, credentials.username, credentials.password);
+      if (!hasCreds) throw new Error('Zugangsdaten konnten nicht sicher gespeichert werden.');
     }
     const acc: MailAccount = {
       ...input,
@@ -4058,6 +4059,13 @@ export default function App() {
       hasStoredCredentials: hasCreds,
       lastSyncedAt: new Date().toISOString(),
     };
+    // Do not announce success or close the form before the account is durable.
+    try {
+      await saveEncrypted(STORAGE_KEYS.accounts, [...accountsRef.current, acc]);
+    } catch (error) {
+      if (hasCreds) await deleteAccountCredentials(id).catch(() => undefined);
+      throw error;
+    }
     setAccounts((prev) => [...prev, acc]);
     showToast({
       title:

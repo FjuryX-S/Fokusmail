@@ -250,7 +250,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   ) => {
     const provider = getProviderById(providerId);
     const safeName = stripControlChars(displayName);
-    await onAddAccount(
+    setVerifying(true);
+    try {
+      await onAddAccount(
       {
         displayName: safeName || `${provider.shortName} (${valid.email.split('@')[0]})`,
         email: valid.email,
@@ -275,13 +277,19 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         ? {username: valid.username, password}
         : undefined
     );
-    setPassword('');
-    setShowAdd(false);
-    resetAddForm();
+      setPassword('');
+      setShowAdd(false);
+      resetAddForm();
+    } catch {
+      setError('Das Konto konnte nicht sicher gespeichert werden. Bitte versuche es erneut oder starte FokusMail neu.');
+    } finally {
+      setVerifying(false);
+    }
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (verifying) return;
     setError('');
     setSmtpWarning('');
     setOfflineFallbackReady(false);
@@ -353,6 +361,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   };
 
   const handleSaveOfflineAccount = async () => {
+    if (verifying) return;
     const valid = validateAddFieldsWithPassword();
     if (!valid.ok) {
       setError(valid.error);

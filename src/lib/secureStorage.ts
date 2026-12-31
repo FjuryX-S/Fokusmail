@@ -8,7 +8,8 @@
 import {isAndroidPlatform,isAndroidNativeVault,encryptWithAndroidKeystore,decryptWithAndroidKeystore,requestNativeDeviceUnlock,deleteAndroidVaultKey} from './imapClient';
 
 const DB_NAME = 'fokusmail_vault';
-const DB_VERSION = 4;
+// v5 repairs databases accidentally created without stores by the v4 Android startup path.
+const DB_VERSION = 5;
 const STORE_NAME = 'keys';
 const HTML_STORE_NAME = 'html_bodies';
 const KEY_ID = 'device_aes_gcm_256';
@@ -61,9 +62,14 @@ function base64ToBytes(b64: string): Uint8Array {
   return bytes;
 }
 
-function openKeyDb(): Promise<IDBDatabase> {
+function openVaultDb(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    const req = indexedDB.open(name, DB_VERSION);
+    let blocked = false;
+    req.onblocked = () => {
+      blocked = true;
+      reject(new Error('Der lokale Speicher ist durch eine andere App-Instanz blockiert. Bitte starte FokusMail neu.'));
+    };
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
@@ -73,28 +79,40 @@ function openKeyDb(): Promise<IDBDatabase> {
         db.createObjectStore(HTML_STORE_NAME);
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      if (blocked || !db.objectStoreNames.contains(STORE_NAME) || !db.objectStoreNames.contains(HTML_STORE_NAME)) {
+        db.close();
+        reject(new Error('Die lokale Datenbankstruktur ist unvollständig.'));
+        return;
+      }
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
+}
+
+function openKeyDb(): Promise<IDBDatabase> {
+  return openVaultDb(DB_NAME);
 }
 
 async function getOrCreateDeviceKey(): Promise<CryptoKey | null> {
   if (!isWebCryptoAvailable()) return null;
   if (!cachedKeyPromise) {
     cachedKeyPromise = (async () => {
+      let db: IDBDatabase | undefined;
       try {
-        const db = await openKeyDb();
+        db = await openKeyDb();
+        const keyDb = db;
         const existing = await new Promise<CryptoKey | undefined>((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, 'readonly');
+          const tx = keyDb.transaction(STORE_NAME, 'readonly');
           const req = tx.objectStore(STORE_NAME).get(KEY_ID);
           req.onsuccess = () => resolve(req.result as CryptoKey | undefined);
           req.onerror = () => reject(req.error);
         });
 
-        if (existing) {
-          db.close();
-          return existing;
-        }
+        if (existing) return existing;
 
         // Non-extractable 256-bit AES-GCM key: cannot be exported as raw bytes
         const freshKey = await window.crypto.subtle.generateKey(
@@ -104,19 +122,24 @@ async function getOrCreateDeviceKey(): Promise<CryptoKey | null> {
         );
 
         await new Promise<void>((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, 'readwrite');
-          const req = tx.objectStore(STORE_NAME).put(freshKey, KEY_ID);
-          req.onsuccess = () => resolve();
-          req.onerror = () => reject(req.error);
+          const tx = keyDb.transaction(STORE_NAME, 'readwrite');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error ?? new Error('Schlüsselspeicherung abgebrochen.'));
+          tx.objectStore(STORE_NAME).put(freshKey, KEY_ID);
         });
-        db.close();
         return freshKey;
       } catch {
         return null;
+      } finally {
+        db?.close();
       }
     })();
   }
-  return cachedKeyPromise;
+  const pending = cachedKeyPromise;
+  const key = await pending;
+  if (!key && cachedKeyPromise === pending) cachedKeyPromise = null;
+  return key;
 }
 
 export async function saveEncrypted<T>(logicalKey:string,value:T):Promise<void>{
@@ -240,16 +263,7 @@ export async function migrateLegacyFokuspostData(): Promise<void> {
     if (legacyKeys.length === 0) return;
 
     if (isWebCryptoAvailable()) {
-      const oldDb = await new Promise<IDBDatabase>((resolve, reject) => {
-        const req = indexedDB.open(LEGACY_DB_NAME, DB_VERSION);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
-          if (!db.objectStoreNames.contains(HTML_STORE_NAME)) db.createObjectStore(HTML_STORE_NAME);
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
+      const oldDb = await openVaultDb(LEGACY_DB_NAME);
       const newDb = await openKeyDb();
       try {
         const oldKey = await idbRequest(
@@ -370,25 +384,38 @@ export async function setAndroidKeystoreEnabled(enabled: boolean): Promise<void>
  }
 }
 
-function preservePreviouslyEnabledAndroidVault(): void {
- // Older app versions always used v2 on Android. Preserve access for existing installs,
- // while fresh installs (no v2 records) remain opted out by default.
- try {
-  if(localStorage.getItem(ANDROID_VAULT_PREF)!==null)return;
-  for(let i=0;i<localStorage.length;i++){
-   const key=localStorage.key(i);if(!key?.startsWith(ENC_PREFIX))continue;
-   const raw=localStorage.getItem(key);if(!raw)continue;
-   try{if((JSON.parse(raw) as EncryptedPayload).v===2){localStorage.setItem(ANDROID_VAULT_PREF,'true');return;}}catch{/* malformed data is handled by the normal vault reader */}
+async function preservePreviouslyEnabledAndroidVault(): Promise<void> {
+  // Always initialize the schema through the same upgrade-aware opener.
+  // Never create a database with a bare indexedDB.open() on Android.
+  const db = await openKeyDb();
+  try {
+    if (localStorage.getItem(ANDROID_VAULT_PREF) !== null) return;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(ENC_PREFIX)) continue;
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      let payload: EncryptedPayload;
+      try { payload = JSON.parse(raw) as EncryptedPayload; } catch { continue; }
+      if (payload?.v === 2) {
+        localStorage.setItem(ANDROID_VAULT_PREF, 'true');
+        return;
+      }
+    }
+    const records = await idbRequest(
+      db.transaction(HTML_STORE_NAME, 'readonly').objectStore(HTML_STORE_NAME).getAll()
+    ) as EncryptedPayload[];
+    if (records.some(p => p?.v === 2)) {
+      localStorage.setItem(ANDROID_VAULT_PREF, 'true');
+    }
+  } finally {
+    db.close();
   }
-  const dbRequest=indexedDB.open(DB_NAME,DB_VERSION);
-  dbRequest.onsuccess=()=>{const db=dbRequest.result;try{const tx=db.transaction(HTML_STORE_NAME,'readonly'),req=tx.objectStore(HTML_STORE_NAME).getAll();req.onsuccess=()=>{if((req.result as EncryptedPayload[]).some(p=>p?.v===2))localStorage.setItem(ANDROID_VAULT_PREF,'true');db.close();};req.onerror=()=>db.close();}catch{db.close();}};
-  dbRequest.onerror=()=>{};
- } catch {/* default remains disabled if preference cannot be inspected */}
 }
 
 export async function migrateAndroidVault():Promise<void>{
  if(!isAndroidPlatform())return;
- preservePreviouslyEnabledAndroidVault();
+ await preservePreviouslyEnabledAndroidVault();
  if(!isAndroidKeystoreEnabled())return;const keys:string[]=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(ENC_PREFIX))keys.push(k);}
  for(const storageKey of keys){const raw=localStorage.getItem(storageKey);if(!raw)continue;const p=JSON.parse(raw) as EncryptedPayload;if(p.v===2)continue;if(p.v!==1)throw new Error('Nicht unterstützte Vault-Version.');
   const logical=storageKey.slice(ENC_PREFIX.length),value=await decryptWeb<unknown>(p),next=await withAndroidAuth(()=>encryptWithAndroidKeystore(logical,JSON.stringify(value)));

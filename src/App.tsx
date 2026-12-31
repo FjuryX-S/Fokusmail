@@ -8,6 +8,7 @@
  */
 import React, {useCallback, useEffect, useMemo, useRef, useState, useTransition} from 'react';
 import {Capacitor} from '@capacitor/core';
+import {LocalNotifications} from '@capacitor/local-notifications';
 import {StatusBar, Style} from '@capacitor/status-bar';
 import {
   Archive,
@@ -159,7 +160,8 @@ import {
 import {
   BrowserNotificationState,
   dispatchPushNotification,
-  formatIncomingNotification,
+  dispatchIncomingMailNotification,
+  notificationMessageId,
   getNotificationPermission,
   IncomingNotificationCandidate,
   parseMailboxUid,
@@ -1266,40 +1268,69 @@ export default function App() {
     []
   );
 
-  // Open the mail whose notification was tapped (syncs the inbox first if it is not stored yet)
+  // Both native background and Capacitor foreground notifications carry an exact mail ID.
   const [notificationTargetId, setNotificationTargetId] = useState<string | null>(null);
+  const notificationSyncAttemptRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!vaultReady) return;
+    if (!vaultReady || !Capacitor.isNativePlatform()) return;
+    let cancelled = false;
+    const selectTarget = (id: string) => {
+      if (cancelled) return;
+      notificationSyncAttemptRef.current = null;
+      setNotificationTargetId(id);
+    };
     const check = async () => {
-      if (document.visibilityState !== 'visible') return;
       const target = await consumeNotificationTarget();
-      if (!target) return;
-      setNotificationTargetId(messageIdFor(target.accountId, 'INBOX', target.uid));
+      if (target) selectTarget(messageIdFor(target.accountId, 'INBOX', target.uid));
+    };
+    const listener = LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+      const id = notificationMessageId(event.notification.extra);
+      if (id) selectTarget(id);
+    });
+    void listener.catch(() => undefined);
+    void check();
+    window.addEventListener('focus', check);
+    window.addEventListener('fokusmail-notification-target', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', check);
+      window.removeEventListener('fokusmail-notification-target', check);
+      document.removeEventListener('visibilitychange', check);
+      void listener.then((handle) => handle.remove()).catch(() => undefined);
+    };
+  }, [vaultReady]);
+
+  useEffect(() => {
+    if (!notificationTargetId || appLocked) return;
+    const msg = messages.find((m) => m.id === notificationTargetId);
+    if (!msg) {
+      // If another sync is running, wait for its completion before starting our own.
+      if (isSyncing || syncInFlightRef.current ||
+          notificationSyncAttemptRef.current === notificationTargetId) return;
+      notificationSyncAttemptRef.current = notificationTargetId;
       void syncAccountsRef.current?.(accountsRef.current, {
         folderOnly: 'inbox',
         label: 'Posteingang',
         silent: true,
       });
-    };
-    void check();
-    window.addEventListener('focus', check);
-    document.addEventListener('visibilitychange', check);
-    return () => {
-      window.removeEventListener('focus', check);
-      document.removeEventListener('visibilitychange', check);
-    };
-  }, [vaultReady]);
-
-  useEffect(() => {
-    if (!notificationTargetId) return;
-    const msg = messages.find((m) => m.id === notificationTargetId);
-    if (!msg) return;
+      return;
+    }
     setNotificationTargetId(null);
+    setNavSection('mail');
+    setSection('mail');
+    setMobileDrawerOpen(false);
     setActiveMailbox(null);
     setActiveAccountId(msg.accountId);
+    setNavFolder(msg.folder);
     setActiveFolder(msg.folder);
+    setNavView(msg.category);
+    setActiveView(msg.category);
+    setQuickFilter('all');
+    setSearchQuery('');
+    setSearchFilters(EMPTY_SEARCH_FILTERS);
     handleSelectMail(msg);
-  }, [notificationTargetId, messages, handleSelectMail]);
+  }, [notificationTargetId, messages, handleSelectMail, appLocked, isSyncing]);
 
   const handleToggleCheck = useCallback((id: string) => {
     setSelectedIds((prev) => {
@@ -2854,10 +2885,7 @@ export default function App() {
 
       const catLabel = SMART_CATEGORY_LABELS[newMsg.smartCategory || newMsg.category];
       if (shouldNotifyForCategory(newMsg.category, settings, newMsg.smartCategory)) {
-        const previewBody = settings.notificationPreview
-          ? `${newMsg.fromName}: ${newMsg.subject}`
-          : 'Neue wichtige Nachricht im Posteingang.';
-        await dispatchPushNotification(`Neue Mail (${catLabel})`, previewBody);
+        await dispatchIncomingMailNotification(newMsg, settings.notificationPreview);
       }
 
       showToast({
@@ -3526,13 +3554,10 @@ export default function App() {
         );
         if (newlyArrived.length > 0) {
           for (const m of newlyArrived) {
-            notifiedIdsRef.current.add(m.id);
+            if (await dispatchIncomingMailNotification(m, settings.notificationPreview)) {
+              notifiedIdsRef.current.add(m.id);
+            }
           }
-          const {title, body} = formatIncomingNotification(
-            newlyArrived,
-            settings.notificationPreview
-          );
-          await dispatchPushNotification(title, body);
         }
 
         // Loop-safe out-of-office / vacation auto-replies (only for genuinely newly arrived inbox mails)

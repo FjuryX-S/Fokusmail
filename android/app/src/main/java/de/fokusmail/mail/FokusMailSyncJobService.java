@@ -62,8 +62,6 @@ public class FokusMailSyncJobService extends JobService {
     private static final String KEY_LAST_UID_PREFIX = "last_uid_";
     private static final String KEYSTORE_ALIAS = "fokusmail_bg_sync_key_v1";
     private static final String CHANNEL_ID = "fokusmail_incoming";
-    private static final String GROUP_KEY_MAIL = "de.fokusmail.mail.GROUP_INCOMING";
-    private static final int SUMMARY_NOTIFICATION_ID = 4200;
     private static final Pattern UID_DIGITS = Pattern.compile("\\b(\\d+)\\b");
 
     @Override
@@ -127,9 +125,6 @@ public class FokusMailSyncJobService extends JobService {
             prefs.edit().putLong(uidKey, Math.max(prevHighest, highestUnseen)).apply();
             for (NewMail mail : found) {
                 postNotification(id, displayName, mail, showPreview);
-            }
-            if (found.size() >= 2) {
-                postGroupSummary(id, displayName, found, showPreview);
             }
         }
     }
@@ -259,21 +254,21 @@ public class FokusMailSyncJobService extends JobService {
         int notificationId = (accountId + ":" + mail.uid).hashCode();
         Intent open = new Intent(this, MainActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .setData(android.net.Uri.parse("fokusmail://notification/" + android.net.Uri.encode(accountId) + "/" + mail.uid))
             .putExtra(EXTRA_ACCOUNT, accountId)
             .putExtra(EXTRA_UID, String.valueOf(mail.uid));
         PendingIntent pi = PendingIntent.getActivity(this, notificationId, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         boolean detailed = showPreview && !(mail.from.isEmpty() && mail.subject.isEmpty());
-        String title = detailed ? mail.from : "Neue E-Mail in FokusMail";
-        String text = detailed ? mail.subject : "Neue Nachricht in „" + accountName + "“.";
+        String title = detailed && !mail.from.isEmpty() ? mail.from : "Neue E-Mail in FokusMail";
+        String text = detailed ? (mail.subject.isEmpty() ? "(Kein Betreff)" : mail.subject) : "Neue Nachricht in „" + accountName + "“.";
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_email)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(pi)
             .setAutoCancel(true)
-            .setGroup(GROUP_KEY_MAIL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .addAction(
@@ -330,43 +325,7 @@ public class FokusMailSyncJobService extends JobService {
         );
     }
 
-    private void postGroupSummary(String accountId, String accountName, List<NewMail> mails, boolean showPreview) {
-        if (Build.VERSION.SDK_INT >= 33) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-                return;
-            }
-        }
-        Intent open = new Intent(this, MainActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent pi = PendingIntent.getActivity(
-            this,
-            SUMMARY_NOTIFICATION_ID,
-            open,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        NotificationCompat.InboxStyle style = new NotificationCompat.InboxStyle()
-            .setBigContentTitle(mails.size() + " neue Nachrichten")
-            .setSummaryText(accountName);
-        for (NewMail m : mails) {
-            if (showPreview && !(m.from.isEmpty() && m.subject.isEmpty())) {
-                style.addLine((m.from.isEmpty() ? "Unbekannt" : m.from) + ": " + m.subject);
-            } else {
-                style.addLine("Neue Nachricht in „" + accountName + "“");
-            }
-        }
-        NotificationCompat.Builder summary = new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_email)
-            .setContentTitle(mails.size() + " neue E-Mails in FokusMail")
-            .setContentText(accountName)
-            .setContentIntent(pi)
-            .setStyle(style)
-            .setGroup(GROUP_KEY_MAIL)
-            .setGroupSummary(true)
-            .setAutoCancel(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE);
-        NotificationManagerCompat.from(this).notify(SUMMARY_NOTIFICATION_ID + Math.abs(accountId.hashCode() % 100), summary.build());
-    }
+
 
     private static final Pattern HOSTNAME_PATTERN =
         Pattern.compile("^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$");

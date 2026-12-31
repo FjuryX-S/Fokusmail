@@ -12,7 +12,7 @@ export type BrowserNotificationState = 'granted' | 'denied' | 'default' | 'unsup
 
 const ANDROID_CHANNEL_ID = 'fokusmail_mail';
 let channelInitialized = false;
-let nativeNotificationSeq = 1;
+let nativeNotificationSeq = Math.floor(Date.now() % 1_000_000_000);
 
 function mapNativePermission(display: string): BrowserNotificationState {
   if (display === 'granted') return 'granted';
@@ -185,6 +185,27 @@ export function selectIncomingForNotification(
   return result;
 }
 
+/** Send each incoming message as its own notification, carrying its exact local identity. */
+export async function dispatchIncomingMailNotification(
+  message: MailMessage,
+  showPreview: boolean
+): Promise<boolean> {
+  const title = showPreview
+    ? message.fromName || message.fromEmail || 'Neue E-Mail'
+    : 'FokusMail · Neue E-Mail';
+  const body = showPreview
+    ? message.subject || '(Kein Betreff)'
+    : 'Eine neue Nachricht ist eingegangen.';
+  return dispatchPushNotification(title, body, `fokusmail-mail-${message.id}`, message.id);
+}
+
+/** Extract only an explicit message identity from a notification action. */
+export function notificationMessageId(extra: unknown): string | null {
+  if (!extra || typeof extra !== 'object' || !('messageId' in extra)) return null;
+  const id = extra.messageId;
+  return typeof id === 'string' && id.trim().length > 0 ? id : null;
+}
+
 /**
  * Builds a concise push notification title and body for one or more newly arrived emails.
  */
@@ -214,7 +235,8 @@ export function formatIncomingNotification(
 export async function dispatchPushNotification(
   title: string,
   body: string,
-  tag = 'fokusmail-mail'
+  tag = 'fokusmail-mail',
+  messageId?: string
 ): Promise<boolean> {
   // Native Android standalone APK path
   if (Capacitor.isNativePlatform()) {
@@ -230,7 +252,7 @@ export async function dispatchPushNotification(
             body,
             channelId: ANDROID_CHANNEL_ID,
             smallIcon: 'ic_stat_fokusmail',
-            extra: {tag},
+            extra: {tag, ...(messageId ? {messageId} : {})},
           },
         ],
       });

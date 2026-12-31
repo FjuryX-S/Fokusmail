@@ -23,6 +23,8 @@ vi.mock('@capacitor/local-notifications', () => ({
 
 import {
   dispatchPushNotification,
+  dispatchIncomingMailNotification,
+  notificationMessageId,
   formatIncomingNotification,
   getNotificationPermission,
   getNotificationPermissionAsync,
@@ -253,6 +255,25 @@ describe('native and web notification bridge', () => {
     h.checkPermissions.mockResolvedValueOnce({display: 'denied'});
     expect(await dispatchPushNotification('Titel', 'Inhalt')).toBe(false);
     expect(h.schedule).toHaveBeenCalledTimes(1);
+  });
+
+  it('schedules a distinct, actionable native notification for each message', async () => {
+    h.isNativePlatform.mockReturnValue(true);
+    const first = makeMsg({id: 'imap-acc1-101', fromName: 'Anna', subject: 'Termin'});
+    const second = makeMsg({id: 'imap-acc2-101', accountId: 'acc2', fromName: 'Ben', subject: 'Frage'});
+    expect(await dispatchIncomingMailNotification(first, true)).toBe(true);
+    expect(await dispatchIncomingMailNotification(second, false)).toBe(true);
+    expect(h.schedule).toHaveBeenNthCalledWith(1, {notifications: [
+      expect.objectContaining({title: 'Anna', body: 'Termin', extra: {tag: 'fokusmail-mail-imap-acc1-101', messageId: first.id}}),
+    ]});
+    expect(h.schedule).toHaveBeenNthCalledWith(2, {notifications: [
+      expect.objectContaining({title: 'FokusMail · Neue E-Mail', body: 'Eine neue Nachricht ist eingegangen.', extra: {tag: 'fokusmail-mail-imap-acc2-101', messageId: second.id}}),
+    ]});
+    const calls = h.schedule.mock.calls as unknown as Array<[{notifications: Array<{id: number}>}]>;
+    expect(calls[0][0].notifications[0].id).not.toBe(calls[1][0].notifications[0].id);
+    expect(notificationMessageId({messageId: first.id})).toBe(first.id);
+    expect(notificationMessageId({tag: 'test'})).toBeNull();
+    expect(notificationMessageId({messageId: 123})).toBeNull();
   });
 
   it('handles web Notification API and ServiceWorker display path', async () => {

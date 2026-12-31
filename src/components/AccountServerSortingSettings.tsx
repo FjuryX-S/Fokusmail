@@ -4,8 +4,7 @@
  */
 import React, {useState} from 'react';
 import {AlertCircle, CheckCircle2, ChevronDown, FolderPlus, Loader2, Tag} from 'lucide-react';
-import {createMailbox, listMailboxes, loadAccountCredentials} from '../lib/imapClient';
-import {buildMailboxSettings} from '../lib/mailboxes';
+import {enableServerSorting} from '../lib/serverSortingSetup';
 import {
   DEFAULT_OTHER_FOLDER_PATH,
   getEffectiveServerSorting,
@@ -15,13 +14,11 @@ import type {
   MailAccount,
   ServerSortingKeywordMode,
   ServerSortingSettings,
-  SyncMailbox,
 } from '../types/mail';
 
 interface AccountServerSortingSettingsProps {
   account: MailAccount;
   onUpdateAccount: (patch: Partial<MailAccount>) => void;
-  onSaveMailboxes: (mailboxes: SyncMailbox[]) => void;
 }
 
 const KEYWORD_MODE_OPTIONS: Array<{
@@ -49,9 +46,8 @@ const KEYWORD_MODE_OPTIONS: Array<{
 export const AccountServerSortingSettings: React.FC<AccountServerSortingSettingsProps> = ({
   account,
   onUpdateAccount,
-  onSaveMailboxes,
 }) => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
@@ -78,65 +74,15 @@ export const AccountServerSortingSettings: React.FC<AccountServerSortingSettings
 
     setBusy(true);
     try {
-      const creds = await loadAccountCredentials(account.id);
-      if (!creds) {
-        setError('Keine Zugangsdaten gespeichert. Bitte melde dich zuerst über „Anmelden“ an.');
+      const result = await enableServerSorting(account, targetPath);
+      if (!result.ok) {
+        setError(result.message);
         return;
       }
-      const createRes = await createMailbox({
-        imapHost: account.imapHost,
-        imapPort: account.imapPort,
-        username: creds.username,
-        password: creds.password,
-        mailbox: targetPath,
-      });
-      if (!createRes.ok) {
-        setError(createRes.message);
-        return;
-      }
-
-      // Refresh mailbox list so the newly created folder is tracked and mapped to inbox/other
-      const listRes = await listMailboxes({
-        imapHost: account.imapHost,
-        imapPort: account.imapPort,
-        username: creds.username,
-        password: creds.password,
-      });
-      const baseBoxes = listRes.ok
-        ? buildMailboxSettings(listRes.mailboxes, account.mailboxes, {autoEnableSubfolders: true})
-        : [...(account.mailboxes ?? [])];
-
-      const exists = baseBoxes.some((b) => b.path.toLowerCase() === targetPath.toLowerCase());
-      const nextBoxes: SyncMailbox[] = exists
-        ? baseBoxes.map((b) =>
-            b.path.toLowerCase() === targetPath.toLowerCase()
-              ? {...b, enabled: true, target: 'inbox'}
-              : b
-          )
-        : [
-            ...baseBoxes,
-            {
-              path: targetPath,
-              name: targetPath,
-              role: 'other',
-              target: 'inbox',
-              enabled: true,
-            },
-          ];
-
-      onUpdateAccount({
-        serverSorting: {
-          ...sorting,
-          moveOtherToFolder: true,
-          otherFolderPath: targetPath,
-        },
-      });
-      onSaveMailboxes(nextBoxes);
-      setStatusMsg(
-        createRes.alreadyExists
-          ? `Ordner „${targetPath}“ war bereits vorhanden, wurde abonniert und aktiviert.`
-          : `Ordner „${targetPath}“ wurde auf dem Server angelegt, abonniert und aktiviert.`
-      );
+      onUpdateAccount(result.patch);
+      setStatusMsg('Server-Ordner ist aktiv.');
+    } catch {
+      setError('Der Server-Ordner konnte nicht sicher eingerichtet werden.');
     } finally {
       setBusy(false);
     }
@@ -228,12 +174,18 @@ export const AccountServerSortingSettings: React.FC<AccountServerSortingSettings
                 role="switch"
                 aria-checked={sorting.moveOtherToFolder}
                 aria-label="Sonstiges in Server-Ordner verschieben"
-                onClick={() =>
-                  updateSorting({
-                    moveOtherToFolder: !sorting.moveOtherToFolder,
-                    otherFolderPath: normalizeOtherFolderPath(folderInput),
-                  })
-                }
+                disabled={busy}
+                onClick={() => {
+                  if (!sorting.moveOtherToFolder) {
+                    void handleCreateAndEnableFolder();
+                  } else {
+                    onUpdateAccount({
+                      serverSorting: {...sorting, moveOtherToFolder: false},
+                      serverSortingPromptAnswered: true,
+                    });
+                    setStatusMsg('');
+                  }
+                }}
                 className={`relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${
                   sorting.moveOtherToFolder
                     ? 'bg-[var(--md-primary)]'
@@ -258,7 +210,8 @@ export const AccountServerSortingSettings: React.FC<AccountServerSortingSettings
                   onBlur={() => {
                     const clean = normalizeOtherFolderPath(folderInput);
                     setFolderInput(clean);
-                    if (clean !== sorting.otherFolderPath) {
+                    // A changed target is applied only after successful IMAP provisioning.
+                    if (!sorting.moveOtherToFolder && clean !== sorting.otherFolderPath) {
                       updateSorting({otherFolderPath: clean});
                     }
                   }}

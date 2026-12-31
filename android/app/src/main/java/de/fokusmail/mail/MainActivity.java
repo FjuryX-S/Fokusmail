@@ -96,6 +96,14 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         rememberNotificationTarget(intent);
         super.onNewIntent(intent);
+        // A notification can be tapped while the Activity is already visible.
+        // Keep the native target queued for cold starts; wake the running WebView for warm starts.
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().evaluateJavascript(
+                "window.dispatchEvent(new Event('fokusmail-notification-target'))",
+                null
+            );
+        }
     }
 
     @Override

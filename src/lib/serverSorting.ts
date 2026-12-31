@@ -92,6 +92,12 @@ export function parseImapFlags(line: string): {
   return {isRead, isStarred, keywords};
 }
 
+/** Ask once per connected account; never silently opt existing mail into physical moves. */
+export function needsServerSortingPrompt(account: Pick<MailAccount, 'enabled' | 'hasStoredCredentials' | 'authStatus' | 'serverSorting' | 'serverSortingPromptAnswered'>): boolean {
+  return account.enabled && Boolean(account.hasStoredCredentials) && account.authStatus === 'verified' &&
+    !account.serverSortingPromptAnswered && !account.serverSorting?.moveOtherToFolder;
+}
+
 /** Returns normalized server-sorting settings for an account. */
 export function getEffectiveServerSorting(
   settings: ServerSortingSettings | undefined

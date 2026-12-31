@@ -9,9 +9,11 @@ import {isAndroidPlatform,isAndroidNativeVault,encryptWithAndroidKeystore,decryp
 
 const DB_NAME = 'fokusmail_vault';
 // v5 repairs databases accidentally created without stores by the v4 Android startup path.
-const DB_VERSION = 5;
+// v6 adds a dedicated ciphertext store for growing mail and sync data.
+const DB_VERSION = 6;
 const STORE_NAME = 'keys';
 const HTML_STORE_NAME = 'html_bodies';
+const DATA_STORE_NAME = 'encrypted_data';
 const KEY_ID = 'device_aes_gcm_256';
 const ENC_PREFIX = 'fokusmail_enc_';
 const ANDROID_VAULT_PREF = 'fokusmail_android_keystore_enabled';
@@ -78,10 +80,13 @@ function openVaultDb(name: string): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(HTML_STORE_NAME)) {
         db.createObjectStore(HTML_STORE_NAME);
       }
+      if (!db.objectStoreNames.contains(DATA_STORE_NAME)) {
+        db.createObjectStore(DATA_STORE_NAME);
+      }
     };
     req.onsuccess = () => {
       const db = req.result;
-      if (blocked || !db.objectStoreNames.contains(STORE_NAME) || !db.objectStoreNames.contains(HTML_STORE_NAME)) {
+      if (blocked || !db.objectStoreNames.contains(STORE_NAME) || !db.objectStoreNames.contains(HTML_STORE_NAME) || !db.objectStoreNames.contains(DATA_STORE_NAME)) {
         db.close();
         reject(new Error('Die lokale Datenbankstruktur ist unvollständig.'));
         return;
@@ -142,21 +147,87 @@ async function getOrCreateDeviceKey(): Promise<CryptoKey | null> {
   return key;
 }
 
-export async function saveEncrypted<T>(logicalKey:string,value:T):Promise<void>{
+// The full message cache, sync baselines and outbox can grow beyond WebView's
+// localStorage quota. Keep their encrypted envelopes in IndexedDB; small
+// settings and credentials retain their existing storage format.
+const LARGE_RECORD_KEYS = new Set([
+  'messages_v2', 'server_sync_v1', 'outbox_v1', 'senders_v2', 'suggestions_v2',
+]);
+function isLargeRecord(storageKey: string): boolean {
+  return LARGE_RECORD_KEYS.has(storageKey.slice(ENC_PREFIX.length));
+}
+async function readCiphertext(storageKey: string): Promise<string | null> {
+  if (isLargeRecord(storageKey)) {
+    const db = await openKeyDb();
+    try {
+      const value = await idbRequest(db.transaction(DATA_STORE_NAME, 'readonly').objectStore(DATA_STORE_NAME).get(storageKey));
+      if (typeof value === 'string') return value;
+    } finally { db.close(); }
+  }
+  return localStorage.getItem(storageKey);
+}
+async function writeCiphertext(storageKey: string, value: string): Promise<void> {
+  if (!isLargeRecord(storageKey)) {
+    localStorage.setItem(storageKey, value);
+    return;
+  }
+  const db = await openKeyDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(DATA_STORE_NAME, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB-Schreibfehler.'));
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB-Schreibvorgang abgebrochen.'));
+      tx.objectStore(DATA_STORE_NAME).put(value, storageKey);
+    });
+  } finally { db.close(); }
+  // Remove legacy ciphertext only after the new copy is committed.
+  try { localStorage.removeItem(storageKey); } catch { /* IndexedDB is authoritative */ }
+}
+async function encryptedStorageKeys(): Promise<string[]> {
+  const keys = new Set<string>();
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k?.startsWith(ENC_PREFIX)) keys.add(k);
+  }
+  const db = await openKeyDb();
+  try {
+    const stored = await idbRequest(db.transaction(DATA_STORE_NAME, 'readonly').objectStore(DATA_STORE_NAME).getAllKeys());
+    for (const k of stored) {
+      if (typeof k === 'string' && k.startsWith(ENC_PREFIX)) keys.add(k);
+    }
+  } finally { db.close(); }
+  return [...keys];
+}
+// Serialize saves to the same logical key so a slower older encryption cannot
+// overwrite a newer snapshot after asynchronous crypto/IndexedDB operations.
+const pendingWrites = new Map<string, Promise<void>>();
+export function saveEncrypted<T>(logicalKey: string, value: T): Promise<void> {
+  const previous = pendingWrites.get(logicalKey) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(() => saveEncryptedRecord(logicalKey, value));
+  pendingWrites.set(logicalKey, next);
+  void next.finally(() => {
+    if (pendingWrites.get(logicalKey) === next) pendingWrites.delete(logicalKey);
+  }).catch(() => undefined);
+  return next;
+}
+
+async function saveEncryptedRecord<T>(logicalKey:string,value:T):Promise<void>{
  const storageKey=`${ENC_PREFIX}${logicalKey}`;
- if(isAndroidNativeVault()){const p=await withAndroidAuth(()=>encryptWithAndroidKeystore(logicalKey,JSON.stringify(value)));localStorage.setItem(storageKey,JSON.stringify(p));return;}
+ if(isAndroidNativeVault()){const p=await withAndroidAuth(()=>encryptWithAndroidKeystore(logicalKey,JSON.stringify(value)));await writeCiphertext(storageKey,JSON.stringify(p));return;}
  const key=await getOrCreateDeviceKey();if(!key)throw new Error('Der verschlüsselte Speicher ist nicht verfügbar; Daten wurden nicht gespeichert.');
  try{const iv=window.crypto.getRandomValues(new Uint8Array(12));const ct=await window.crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(value)));
- localStorage.setItem(storageKey,JSON.stringify({v:1,iv:bytesToBase64(iv),ct:bytesToBase64(new Uint8Array(ct))}));}catch{throw new Error('Verschlüsselte Daten konnten nicht gespeichert werden.');}
+ await writeCiphertext(storageKey,JSON.stringify({v:1,iv:bytesToBase64(iv),ct:bytesToBase64(new Uint8Array(ct))}));}catch{throw new Error('Verschlüsselte Daten konnten nicht gespeichert werden.');}
 }
 
 export async function loadEncrypted<T>(logicalKey:string,legacyPlaintextKey?:string):Promise<T|null>{
  const storageKey=`${ENC_PREFIX}${logicalKey}`;let raw:string|null;
- try{raw=localStorage.getItem(storageKey);}catch{throw new Error('Lokale verschlüsselte Daten konnten nicht gelesen werden.');}
+ try{raw=await readCiphertext(storageKey);}catch{throw new Error('Lokale verschlüsselte Daten konnten nicht gelesen werden.');}
  if(raw!==null){try{const p=JSON.parse(raw) as EncryptedPayload;if((p.v!==1&&p.v!==2)||typeof p.iv!=='string'||typeof p.ct!=='string')throw new Error('FORMAT');
   if(p.v===2){if(!isAndroidNativeVault())throw new Error('KEY_MISSING');return JSON.parse(await withAndroidAuth(()=>decryptWithAndroidKeystore(logicalKey,p.iv,p.ct))) as T;}
   const value=await decryptWeb<T>(p);if(isAndroidNativeVault()){const migrated=await withAndroidAuth(()=>encryptWithAndroidKeystore(logicalKey,JSON.stringify(value)));
-   const check=await withAndroidAuth(()=>decryptWithAndroidKeystore(logicalKey,migrated.iv,migrated.ct));if(check!==JSON.stringify(value))throw new Error('KEY_INVALIDATED');localStorage.setItem(storageKey,JSON.stringify(migrated));}
+   const check=await withAndroidAuth(()=>decryptWithAndroidKeystore(logicalKey,migrated.iv,migrated.ct));if(check!==JSON.stringify(value))throw new Error('KEY_INVALIDATED');await writeCiphertext(storageKey,JSON.stringify(migrated));}
+  if(isLargeRecord(storageKey)&&localStorage.getItem(storageKey)!==null&&!isAndroidNativeVault()) await writeCiphertext(storageKey,raw);
   return value;
  }catch(e){if(e instanceof Error&&['AUTH_CANCELLED','DEVICE_AUTH_UNAVAILABLE','KEY_MISSING','KEY_INVALIDATED'].includes(e.message))throw e;
   throw new Error('Verschlüsselte Daten konnten nicht entschlüsselt werden. Der Originaldatensatz wurde unverändert erhalten; der Start wurde zum Schutz vor Überschreiben abgebrochen.');}}
@@ -318,10 +389,9 @@ async function encryptWebPayload(plain: string): Promise<EncryptedPayload> {
 
 export async function setAndroidKeystoreEnabled(enabled: boolean): Promise<void> {
  // Called only from the Android settings UI; the preference is published after conversion succeeds.
- const keys:string[]=[];
- for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(ENC_PREFIX))keys.push(k);}
+ const keys=await encryptedStorageKeys();
  const oldRecords=new Map<string,string>();
- for(const k of keys){const raw=localStorage.getItem(k);if(raw!==null)oldRecords.set(k,raw);}
+ for(const k of keys){const raw=await readCiphertext(k);if(raw!==null)oldRecords.set(k,raw);}
  const db=await openKeyDb();
  const htmlSnapshot=await new Promise<{keys:IDBValidKey[];values:EncryptedPayload[]}>((resolve,reject)=>{
   const tx=db.transaction(HTML_STORE_NAME,'readonly'),s=tx.objectStore(HTML_STORE_NAME),kr=s.getAllKeys(),vr=s.getAll();
@@ -369,7 +439,7 @@ export async function setAndroidKeystoreEnabled(enabled: boolean): Promise<void>
     converted.push({id,record:next});
    } else if(p && p.v!==1 && p.v!==2) throw new Error('Ungültiger HTML-Vault-Datensatz.');
   }
-  for(const item of changed)localStorage.setItem(item.storageKey,JSON.stringify(item.record));
+  for(const item of changed)await writeCiphertext(item.storageKey,JSON.stringify(item.record));
   await writeHtmlEntries(converted,false);
   // Publish the mode only after every converted record has been verified and written.
   localStorage.setItem(ANDROID_VAULT_PREF,enabled?'true':'false');
@@ -378,7 +448,7 @@ export async function setAndroidKeystoreEnabled(enabled: boolean): Promise<void>
    try { await deleteAndroidVaultKey(); } catch { /* orphaned non-exportable key is harmless */ }
   }
  } catch(error) {
-  for(const [key,value] of oldRecords){try{localStorage.setItem(key,value);}catch{/* preserve original error */}}
+  for(const [key,value] of oldRecords){try{await writeCiphertext(key,value);}catch{/* preserve original error */}}
   try { await writeHtmlEntries(htmlSnapshot.keys.map((id,i)=>({id:String(id),record:htmlSnapshot.values[i]})),true); } catch {/* original error wins */}
   throw error;
  }
@@ -390,10 +460,8 @@ async function preservePreviouslyEnabledAndroidVault(): Promise<void> {
   const db = await openKeyDb();
   try {
     if (localStorage.getItem(ANDROID_VAULT_PREF) !== null) return;
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key?.startsWith(ENC_PREFIX)) continue;
-      const raw = localStorage.getItem(key);
+    for (const key of await encryptedStorageKeys()) {
+      const raw = await readCiphertext(key);
       if (!raw) continue;
       let payload: EncryptedPayload;
       try { payload = JSON.parse(raw) as EncryptedPayload; } catch { continue; }
@@ -416,10 +484,10 @@ async function preservePreviouslyEnabledAndroidVault(): Promise<void> {
 export async function migrateAndroidVault():Promise<void>{
  if(!isAndroidPlatform())return;
  await preservePreviouslyEnabledAndroidVault();
- if(!isAndroidKeystoreEnabled())return;const keys:string[]=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(ENC_PREFIX))keys.push(k);}
- for(const storageKey of keys){const raw=localStorage.getItem(storageKey);if(!raw)continue;const p=JSON.parse(raw) as EncryptedPayload;if(p.v===2)continue;if(p.v!==1)throw new Error('Nicht unterstützte Vault-Version.');
+ if(!isAndroidKeystoreEnabled())return;const keys=await encryptedStorageKeys();
+ for(const storageKey of keys){const raw=await readCiphertext(storageKey);if(!raw)continue;const p=JSON.parse(raw) as EncryptedPayload;if(p.v===2)continue;if(p.v!==1)throw new Error('Nicht unterstützte Vault-Version.');
   const logical=storageKey.slice(ENC_PREFIX.length),value=await decryptWeb<unknown>(p),next=await withAndroidAuth(()=>encryptWithAndroidKeystore(logical,JSON.stringify(value)));
-  const check=await withAndroidAuth(()=>decryptWithAndroidKeystore(logical,next.iv,next.ct));if(check!==JSON.stringify(value))throw new Error('Vault-Migration: Integritätsprüfung fehlgeschlagen.');localStorage.setItem(storageKey,JSON.stringify(next));}
+  const check=await withAndroidAuth(()=>decryptWithAndroidKeystore(logical,next.iv,next.ct));if(check!==JSON.stringify(value))throw new Error('Vault-Migration: Integritätsprüfung fehlgeschlagen.');await writeCiphertext(storageKey,JSON.stringify(next));}
  const db=await openKeyDb();const snap=await new Promise<{keys:IDBValidKey[];values:EncryptedPayload[]}>((resolve,reject)=>{const tx=db.transaction(HTML_STORE_NAME,'readonly'),s=tx.objectStore(HTML_STORE_NAME),kr=s.getAllKeys(),vr=s.getAll();tx.oncomplete=()=>{db.close();resolve({keys:kr.result,values:vr.result as EncryptedPayload[]});};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error);};});
  const converted:Array<{id:string;record:EncryptedPayload}>=[];for(let i=0;i<snap.keys.length;i++){const id=String(snap.keys[i]),p=snap.values[i];if(p?.v===2)continue;if(p?.v!==1)throw new Error('Ungültiger HTML-Vault-Datensatz.');
   const key=await getOrCreateDeviceKey();if(!key)throw new Error('Alter Web-Crypto-Schlüssel fehlt.');const iv=base64ToBytes(p.iv),ct=base64ToBytes(p.ct),plain=await window.crypto.subtle.decrypt({name:'AES-GCM',iv:iv.buffer as ArrayBuffer},key,ct.buffer as ArrayBuffer),html=new TextDecoder().decode(plain);

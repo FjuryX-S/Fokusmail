@@ -60,7 +60,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   swipeRight: 'move_category',
   swipeLeft: 'archive',
   notificationScope: 'relevant',
-  notificationPreview: false,
+  notificationPreview: true,
   quietHoursEnabled: true,
   quietHoursStart: '22:00',
   quietHoursEnd: '07:00',

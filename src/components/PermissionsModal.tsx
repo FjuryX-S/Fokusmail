@@ -18,6 +18,8 @@ interface PermissionsModalProps {
   status: SystemPermissionsStatus;
   onClose: () => void;
   onRequestNotifications: () => void;
+  notificationPreview: boolean;
+  onNotificationPreviewChange: (enabled: boolean) => void;
   onOpenNotificationSettings: () => void;
   onOpenBatterySettings: () => void;
   onRefreshStatus: () => void;
@@ -28,6 +30,8 @@ export const PermissionsModal: React.FC<PermissionsModalProps> = ({
   status,
   onClose,
   onRequestNotifications,
+  notificationPreview,
+  onNotificationPreviewChange,
   onOpenNotificationSettings,
   onOpenBatterySettings,
   onRefreshStatus,
@@ -129,6 +133,15 @@ export const PermissionsModal: React.FC<PermissionsModalProps> = ({
                   </button>
                 )}
               </div>
+            )}
+            {!notifUnsupported && (
+              <label className="flex items-start gap-2.5 pl-6 text-xs text-[var(--md-text)] cursor-pointer">
+                <input type="checkbox" className="mt-0.5 accent-[var(--md-primary)]" checked={notificationPreview}
+                  onChange={(event) => onNotificationPreviewChange(event.target.checked)} />
+                <span>Absender und Betreff jeder neuen E-Mail anzeigen.<br />
+                  <span className="text-[var(--md-text-muted)]">Ohne diese Option erscheinen nur allgemeine Hinweise. Android verwaltet die Sichtbarkeit auf dem Sperrbildschirm.</span>
+                </span>
+              </label>
             )}
             {notifUnsupported && (
               <div className="pl-6 text-xs text-[var(--md-text-muted)]">

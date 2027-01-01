@@ -13,7 +13,7 @@ import {
   requestNotificationPermission,
 } from './notifications';
 
-const DISMISS_KEY = 'fokusmail_perm_prompt_dismissed_v1';
+const DISMISS_KEY = 'fokusmail_perm_prompt_dismissed_v2';
 
 export interface SystemPermissionsStatus {
   isNativeAndroid: boolean;

@@ -618,6 +618,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
+          <ToggleRow
+            title="Einzelne E-Mails mit Absender und Betreff anzeigen"
+            description="Ausgeschaltet erscheinen nur allgemeine Hinweise. Android entscheidet über die Sichtbarkeit auf dem Sperrbildschirm."
+            checked={settings.notificationPreview}
+            onChange={(v) => onUpdate({notificationPreview: v})}
+          />
+
           {/* Live system permissions checklist */}
           <div className="rounded-2xl bg-[var(--md-surface-subtle)] p-4 border border-[var(--md-outline)] space-y-2.5 text-xs">
             <div className="flex items-center justify-between gap-2">
@@ -758,12 +765,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </select>
               </div>
             )}
-            <ToggleRow
-              title="Nachrichtenvorschau anzeigen"
-              description="Zeigt Absender und Betreff in einzelnen Benachrichtigungen. Android entscheidet, was auf dem gesperrten Bildschirm sichtbar ist."
-              checked={settings.notificationPreview}
-              onChange={(v) => onUpdate({notificationPreview: v})}
-            />
+
             <ToggleRow
               title="Ruhezeit aktivieren"
               description="Unterdrückt Benachrichtigungen automatisch während der Nachtruhe."

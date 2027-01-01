@@ -806,16 +806,17 @@ export default function App() {
     };
   }, [refreshSystemPermissions]);
 
-  // Prompt once calmly after startup when notification permission has not been asked yet
+  // Prompt once for permission or the previously disabled notification preview
   useEffect(() => {
     if (!vaultReady || !permissionsChecked) return;
-    if (systemPermissions.notifications === 'default' && !hasDismissedPermissionPrompt()) {
+    if (!hasDismissedPermissionPrompt() && (systemPermissions.notifications === 'default' ||
+        (systemPermissions.isNativeAndroid && systemPermissions.notifications === 'granted' && !settings.notificationPreview))) {
       const timer = window.setTimeout(() => {
         setPermissionsModalOpen(true);
       }, 650);
       return () => window.clearTimeout(timer);
     }
-  }, [vaultReady, permissionsChecked, systemPermissions.notifications]);
+  }, [vaultReady, permissionsChecked, systemPermissions.notifications, systemPermissions.isNativeAndroid, settings.notificationPreview]);
 
   const showToast = useCallback((notice: Omit<ToastNotice, 'id'>) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -2786,10 +2787,6 @@ export default function App() {
     setNotificationPermission(nextStatus.notifications);
     if (nextStatus.notifications === 'granted') {
       dismissPermissionPrompt();
-      await dispatchPushNotification(
-        'FokusMail Benachrichtigungen aktiv',
-        'Du erhältst ab sofort Hinweise für wichtige E-Mails.'
-      );
       showToast({title: 'Push-Benachrichtigungen aktiviert'});
     } else if (nextStatus.notifications === 'denied') {
       dismissPermissionPrompt();
@@ -6169,6 +6166,8 @@ export default function App() {
       <PermissionsModal
         open={permissionsModalOpen}
         status={systemPermissions}
+        notificationPreview={settings.notificationPreview}
+        onNotificationPreviewChange={(enabled) => updateSettings({notificationPreview: enabled})}
         onClose={() => {
           dismissPermissionPrompt();
           setPermissionsModalOpen(false);

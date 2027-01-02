@@ -355,6 +355,8 @@ export interface SortingRule {
   targetCategory: MailCategory;
   createdAt: string;
   hitCount: number;
+  /** Former local invoice destination was retired; choose a real server folder if desired. */
+  legacyInvoiceFolder?: boolean;
   /** Extended rule-engine fields */
   name?: string;
   enabled?: boolean;

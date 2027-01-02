@@ -463,6 +463,12 @@ export default function App() {
         serverSyncRef.current = savedServerSync;
       }
       const migrated = migrateLegacyInvoiceFolders(savedAcc ?? DEFAULT_ACCOUNTS, savedMsg ?? DEFAULT_MESSAGES, savedRules ?? DEFAULT_RULES, serverSyncRef.current);
+      // Commit the corrected sync baseline before the migrated message cache can be saved.
+      // Otherwise an interrupted startup could interpret a display-only migration as an IMAP move.
+      if ((savedMsg ?? DEFAULT_MESSAGES).some((m) => m.folder === 'invoices' || m.moveTo?.folder === 'invoices')) {
+        await saveEncrypted(STORAGE_KEYS.serverSync, migrated.state);
+        if (!active) return;
+      }
       serverSyncRef.current = migrated.state;
       const loadedAcc = migrated.accounts;
       const loadedSettings: AppSettings = savedSettings

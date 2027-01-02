@@ -278,6 +278,29 @@ export function getSyncMailboxes(mailboxes: SyncMailbox[] | undefined): SyncMail
   return active.length > 0 ? active : [defaultInboxMailbox()];
 }
 
+/**
+ * A manual folder refresh is not a full synchronization. Standard folders
+ * use their actual server role, never every custom folder mapped to "archive".
+ * An explicitly opened server folder is matched by its exact path.
+ */
+export function selectRefreshMailboxes(
+  mailboxes: SyncMailbox[],
+  folder: MailFolder | undefined,
+  path?: string,
+  otherPath?: string
+): SyncMailbox[] {
+  if (path !== undefined) return mailboxes.filter(box => box.path === path);
+  if (!folder) return [];
+  const role: Partial<Record<MailFolder, MailboxRole>> = {
+    inbox: 'inbox', starred: 'inbox', sent: 'sent', drafts: 'drafts',
+    archive: 'archive', spam: 'junk', trash: 'trash',
+  };
+  return mailboxes.filter(box => {
+    if (folder === 'inbox' && otherPath && box.path.toLowerCase() === otherPath.toLowerCase()) return true;
+    return box.role === role[folder] && box.target === folder;
+  });
+}
+
 export interface PullRefreshTarget {
   /** Specific account id to refresh, or undefined for all enabled accounts. */
   accountId?: string;

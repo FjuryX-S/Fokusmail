@@ -8,11 +8,13 @@ describe('simplifyStoredViews', () => {
   it('removes the retired views once', () => {
     expect(simplifyStoredViews(all, undefined)).toEqual({
       visibleViews: ['relevant', 'other', 'attachments'],
-      viewsRevision: 1,
+      viewsRevision: 2,
     });
   });
-  it('keeps what the user switched on again later', () => {
-    expect(simplifyStoredViews(all, 1).visibleViews).toEqual(all);
+  it('keeps other user-selected views, but never restores the obsolete invoice view', () => {
+    for (const revision of [1, 2]) {
+      expect(simplifyStoredViews(all, revision).visibleViews).toEqual(all.filter((v) => v !== 'orders'));
+    }
   });
 });
 

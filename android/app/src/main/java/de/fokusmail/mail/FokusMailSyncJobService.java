@@ -56,6 +56,10 @@ public class FokusMailSyncJobService extends JobService {
     public static final String KEY_ACCOUNTS_ENC = "accounts_enc_v1";
     public static final String KEY_ENABLED = "enabled";
     public static final String KEY_SHOW_PREVIEW = "show_preview";
+    public static final String KEY_NOTIFICATION_SCOPE = "notification_scope";
+    public static final String KEY_QUIET_ENABLED = "quiet_enabled";
+    public static final String KEY_QUIET_START = "quiet_start";
+    public static final String KEY_QUIET_END = "quiet_end";
     public static final String EXTRA_ACCOUNT = "fm_account";
     public static final String EXTRA_UID = "fm_uid";
     private static final int MAX_DETAILS = 5;
@@ -100,6 +104,9 @@ public class FokusMailSyncJobService extends JobService {
             return;
         }
 
+        String scope = prefs.getString(KEY_NOTIFICATION_SCOPE, "off");
+        if (!"all".equals(scope) && !"relevant".equals(scope)) return;
+        if (isQuietNow(prefs)) return;
         boolean showPreview = prefs.getBoolean(KEY_SHOW_PREVIEW, false);
         for (int i = 0; i < accounts.length(); i++) {
             JSONObject acc = accounts.optJSONObject(i);
@@ -116,17 +123,45 @@ public class FokusMailSyncJobService extends JobService {
                 continue;
             }
 
-            String uidKey = KEY_LAST_UID_PREFIX + id;
+            String search = notificationSearch(scope, acc.optString("keywordMode", "off"));
+            if (search == null) continue;
+            String uidKey = KEY_LAST_UID_PREFIX + id + ":" + scope + ":" + acc.optString("keywordMode", "off");
             long prevHighest = prefs.getLong(uidKey, -1L);
             List<NewMail> found = new ArrayList<>();
-            long highestUnseen = checkHighestUnseenUid(host, port, username, password, prevHighest, showPreview, found);
+            long highestUnseen = checkHighestUnseenUid(host, port, username, password, prevHighest, showPreview, search, found);
             if (highestUnseen < 0) continue;
 
             prefs.edit().putLong(uidKey, Math.max(prevHighest, highestUnseen)).apply();
             for (NewMail mail : found) {
+                if (!scope.equals(prefs.getString(KEY_NOTIFICATION_SCOPE, "off")) || !prefs.getBoolean(KEY_ENABLED, false) || isQuietNow(prefs)) break;
                 postNotification(id, displayName, mail, showPreview);
             }
         }
+    }
+
+    // Only the foreground classifier can decide relevance for unlabelled mail.
+    // The background service must not guess or silently fall back to all messages.
+    static String notificationSearch(String scope, String keywordMode) {
+        if ("all".equals(scope)) return "UNSEEN";
+        if (!"relevant".equals(scope)) return null;
+        if ("fokusmail".equals(keywordMode)) return "UNSEEN KEYWORD $fokusmail_relevant";
+        if ("thunderbird".equals(keywordMode)) return "UNSEEN OR KEYWORD $fokusmail_relevant (UNKEYWORD $fokusmail_other KEYWORD $label1)";
+        return null;
+    }
+
+    private static int minuteOfDay(String value) {
+        if (value == null || !value.matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]")) return -1;
+        return Integer.parseInt(value.substring(0, 2)) * 60 + Integer.parseInt(value.substring(3));
+    }
+
+    private static boolean isQuietNow(SharedPreferences prefs) {
+        if (!prefs.getBoolean(KEY_QUIET_ENABLED, false)) return false;
+        int start = minuteOfDay(prefs.getString(KEY_QUIET_START, "22:00"));
+        int end = minuteOfDay(prefs.getString(KEY_QUIET_END, "07:00"));
+        if (start < 0 || end < 0) return false;
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        int minute = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
+        return start <= end ? minute >= start && minute < end : minute >= start || minute < end;
     }
 
     private static final class NewMail {
@@ -137,7 +172,7 @@ public class FokusMailSyncJobService extends JobService {
     }
 
     private long checkHighestUnseenUid(String host, int port, String username, String password,
-                                       long prevHighest, boolean showPreview, List<NewMail> found) {
+                                       long prevHighest, boolean showPreview, String search, List<NewMail> found) {
         SSLSocket socket = null;
         try {
             socket = openVerifiedTlsSocket(host, port);
@@ -153,7 +188,7 @@ public class FokusMailSyncJobService extends JobService {
             if (!waitOk(in, "J2", null)) return -1L;
 
             List<String> lines = new ArrayList<>();
-            writeCmd(out, "J3 UID SEARCH UNSEEN");
+            writeCmd(out, "J3 UID SEARCH " + search);
             if (!waitOk(in, "J3", lines)) return -1L;
 
             long maxUid = 0L;

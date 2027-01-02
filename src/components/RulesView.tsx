@@ -52,6 +52,7 @@ interface RulesViewProps {
   onToggleFocusedInbox: (val: boolean) => void;
   onAddRule: (rule: Omit<SortingRule, 'id' | 'createdAt' | 'hitCount'>) => void;
   onToggleRule: (id: string) => void;
+  onSetRuleFolder: (id: string, path: string) => void;
   onDeleteRule: (id: string) => void;
   onApplyAllRules: () => void;
   onAcceptSuggestion: (id: string) => void;
@@ -178,6 +179,7 @@ export const RulesView: React.FC<RulesViewProps> = ({
   onToggleFocusedInbox,
   onAddRule,
   onToggleRule,
+  onSetRuleFolder,
   onDeleteRule,
   onApplyAllRules,
   onAcceptSuggestion,
@@ -191,7 +193,7 @@ export const RulesView: React.FC<RulesViewProps> = ({
   const [conditions, setConditions] = useState<RuleCondition[]>([
     {id: 'nc-1', field: 'domain', operator: 'equals', value: ''},
   ]);
-  const [targetSmart, setTargetSmart] = useState<SmartCategory>('orders');
+  const [targetSmart, setTargetSmart] = useState<SmartCategory>('relevant');
   const [targetFolder, setTargetFolder] = useState<'' | MailFolder>('');
   const [serverFolder, setServerFolder] = useState('');
   const ownFolders = useMemo(() => ownFolderOptions(accounts), [accounts]);
@@ -361,6 +363,7 @@ export const RulesView: React.FC<RulesViewProps> = ({
 
     setRuleName('');
     setConditions([{id: `nc-${Date.now()}`, field: 'domain', operator: 'equals', value: ''}]);
+    setTargetSmart('relevant');
     setTargetFolder('');
     setServerFolder('');
     setMarkRead(false);
@@ -856,7 +859,7 @@ export const RulesView: React.FC<RulesViewProps> = ({
                   onChange={(e) => setTargetSmart(e.target.value as SmartCategory)}
                   className="min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none"
                 >
-                  {(Object.keys(SMART_CATEGORY_LABELS) as SmartCategory[]).map((k) => (
+                  {(Object.keys(SMART_CATEGORY_LABELS) as SmartCategory[]).filter((k) => k !== 'orders').map((k) => (
                     <option key={k} value={k} className="bg-[var(--md-surface)]">
                       Kategorie: {SMART_CATEGORY_LABELS[k]}
                     </option>
@@ -874,7 +877,6 @@ export const RulesView: React.FC<RulesViewProps> = ({
                   className="min-h-[42px] rounded-2xl bg-[var(--md-surface-subtle)] px-3 text-xs text-[var(--md-text)] focus:outline-none"
                 >
                   <option value="" className="bg-[var(--md-surface)]">Ordner beibehalten</option>
-                  <option value="invoices" className="bg-[var(--md-surface)]">Ordner: Rechnungen</option>
                   <option value="archive" className="bg-[var(--md-surface)]">Archivieren</option>
                   <option value="spam" className="bg-[var(--md-surface)]">In Spam</option>
                   {ownFolders.length > 0 && (
@@ -973,6 +975,18 @@ export const RulesView: React.FC<RulesViewProps> = ({
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">{rule.hitCount} Treffer</span>
                     </div>
+                    {rule.actions?.serverFolder && <p className="mt-1 text-xs text-[var(--md-text-muted)]">Serverordner: {ownFolders.find((f) => f.path === rule.actions?.serverFolder)?.name ?? rule.actions.serverFolder}</p>}
+                    {rule.legacyInvoiceFolder && (
+                      <div className="mt-2 space-y-1">
+                        <p className="text-xs text-[var(--md-text-muted)]">Der alte lokale Rechnungsordner wurde entfernt. Die Regel sortiert weiter nach ihrer Kategorie. Bei Bedarf einen echten Serverordner zuordnen.</p>
+                        {ownFolders.length > 0 && (
+                          <select aria-label="Serverordner für bisherige Rechnungsregel" value="" onChange={(e) => {if (e.target.value) onSetRuleFolder(rule.id, e.target.value);}} className="max-w-full rounded-lg bg-[var(--md-surface-subtle)] px-2 py-1 text-xs">
+                            <option value="">Serverordner auswählen …</option>
+                            {ownFolders.map((f) => <option key={f.path} value={f.path}>{f.name}</option>)}
+                          </select>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button

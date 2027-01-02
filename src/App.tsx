@@ -58,6 +58,7 @@ import {
   messageIdFor,
   orderMailboxesForSync,
   resolvePullRefreshTarget,
+  selectRefreshMailboxes,
   shouldStopMailboxSync,
 } from './lib/mailboxes';
 import {
@@ -415,6 +416,8 @@ export default function App() {
       targetAccounts: MailAccount[],
       options?: {
         forceFull?: boolean;
+        refreshOnly?: boolean;
+        includeOtherFolder?: boolean;
         folderOnly?: MailFolder;
         mailboxPath?: string;
         loadMore?: boolean;
@@ -1215,7 +1218,7 @@ export default function App() {
   // Reset progressive list window when switching folder/view/account/search
   useEffect(() => {
     setVisibleLimit(50);
-  }, [activeFolder, activeView, activeAccountId, quickFilter, searchQuery, hasActiveFilters]);
+  }, [activeFolder, activeMailbox, activeView, activeAccountId, quickFilter, searchQuery, hasActiveFilters]);
 
   // Grouped by day (progressively windowed for 60 FPS Android WebView scrolling)
   const {orderedThreadMessages, threadMetaById} = useMemo(() => {
@@ -3080,6 +3083,8 @@ export default function App() {
     targetAccounts: MailAccount[],
     options?: {
       forceFull?: boolean;
+      refreshOnly?: boolean;
+      includeOtherFolder?: boolean;
       folderOnly?: MailFolder;
       mailboxPath?: string;
       loadMore?: boolean;
@@ -3147,11 +3152,18 @@ export default function App() {
           getSyncMailboxes(acc.mailboxes),
           activeFolder
         );
-        const mailboxesToSync = options?.mailboxPath
-          ? orderedMailboxes.filter((m) => m.path === options.mailboxPath)
-          : options?.folderOnly
-            ? orderedMailboxes.filter((m) => m.target === options.folderOnly)
-            : orderedMailboxes;
+        const sorting = getEffectiveServerSorting(acc.serverSorting);
+        const mailboxesToSync = options?.refreshOnly
+          ? selectRefreshMailboxes(
+              options.mailboxPath ? (acc.mailboxes ?? orderedMailboxes) : orderedMailboxes,
+              options.folderOnly, options.mailboxPath,
+              options.includeOtherFolder && sorting.moveOtherToFolder ? sorting.otherFolderPath : undefined
+            )
+          : options?.mailboxPath
+            ? orderedMailboxes.filter((m) => m.path === options.mailboxPath)
+            : options?.folderOnly
+              ? orderedMailboxes.filter((m) => m.target === options.folderOnly)
+              : orderedMailboxes;
         matchedMailboxes += mailboxesToSync.length;
         let accountSynced = false;
         let authFailed = false;
@@ -3270,7 +3282,7 @@ export default function App() {
 
           // When excluding already-cached UIDs on refresh, always start at offset 0 of the
           // missing/new UIDs so zero already-downloaded email bodies are transferred over mobile data.
-          const useDelta = Capacitor.isNativePlatform() && Boolean(options?.silent) && !options?.loadMore && !options?.forceFull && !uidNamespaceChanged && !isInitialEmpty && cachedHighestUid !== undefined && Boolean(verifiedUidValidity && verifiedUidValidity === prevMeta?.uidValidity);
+          const useDelta = Capacitor.isNativePlatform() && Boolean(options?.silent || options?.refreshOnly) && !options?.loadMore && !options?.forceFull && !uidNamespaceChanged && !isInitialEmpty && cachedHighestUid !== undefined && Boolean(verifiedUidValidity && verifiedUidValidity === prevMeta?.uidValidity);
           if (useDelta) seenHighestUid = cachedHighestUid;
           const useExcludeUids = !useDelta && !uidNamespaceChanged && !options?.loadMore && !options?.forceFull && cachedUids.length > 0;
           const startOffset = options?.loadMore
@@ -3899,12 +3911,8 @@ export default function App() {
     const target = resolvePullRefreshTarget({
       activeAccountId,
       activeFolder,
-      activeMailbox: activeMailboxInfo
-        ? {
-            accountId: activeMailboxInfo.account.id,
-            path: activeMailboxInfo.mailbox.path,
-            name: activeMailboxInfo.mailbox.name,
-          }
+      activeMailbox: activeMailbox
+        ? {...activeMailbox, name: activeMailboxInfo?.mailbox.name}
         : null,
       folderLabel,
     });
@@ -3914,6 +3922,8 @@ export default function App() {
     await syncAccounts(targets, {
       mailboxPath: target.mailboxPath,
       folderOnly: target.mailboxPath ? undefined : target.folderOnly,
+      refreshOnly: true,
+      includeOtherFolder: activeView === 'other' || activeView === 'all',
       label: target.label,
     });
   };
@@ -4157,7 +4167,7 @@ export default function App() {
   const handleMailListScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     if (
-      visibleMessages.length > visibleLimit &&
+      threadDisplayCount > visibleLimit &&
       el.scrollHeight - el.scrollTop - el.clientHeight < 320
     ) {
       setVisibleLimit((prev) => prev + 50);

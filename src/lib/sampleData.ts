@@ -24,7 +24,6 @@ export const ALL_SMART_VIEWS: Array<{id: SmartViewId; label: string}> = [
   {id: 'unread', label: 'Ungelesen'},
   {id: 'newsletter', label: 'Newsletter'},
   {id: 'notifications', label: 'Benachrichtigungen'},
-  {id: 'orders', label: 'Bestellungen & Rechnungen'},
   {id: 'events', label: 'Termine'},
   {id: 'needs_reply', label: 'Noch zu beantworten'},
   {id: 'attachments', label: 'Mit Anhängen'},
@@ -70,7 +69,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   followUpDays: 3,
   visibleViews: DEFAULT_VISIBLE_VIEWS,
   viewOrder: DEFAULT_VIEW_ORDER,
-  viewsRevision: 1,
+  viewsRevision: 2,
 };
 
 export const INITIAL_ACCOUNTS: MailAccount[] = [

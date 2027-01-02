@@ -100,6 +100,8 @@ interface FokusMailNativeAPI {
     mailbox?: string;
     bodyBytes?: number;
     excludeUids?: string[];
+    afterUid?: number;
+    expectedUidValidity?: string;
   }): Promise<FokusMailNativeResult>;
   sendMail(options: {
     host: string;
@@ -1131,6 +1133,8 @@ export async function fetchRealInbox(
     mailbox?: string;
     bodyBytes?: number;
     excludeUids?: string[];
+    afterUid?: number;
+    expectedUidValidity?: string;
   }
 ): Promise<FetchInboxResponse> {
   if (Capacitor.isNativePlatform()) {
@@ -1145,6 +1149,8 @@ export async function fetchRealInbox(
         mailbox: string;
         bodyBytes?: number;
         excludeUids?: string[];
+        afterUid?: number;
+        expectedUidValidity?: string;
       } = {
         host: req.imapHost,
         port: req.imapPort,
@@ -1159,6 +1165,10 @@ export async function fetchRealInbox(
       }
       if (req.excludeUids && req.excludeUids.length > 0) {
         nativePayload.excludeUids = req.excludeUids;
+      }
+      if (req.afterUid !== undefined && req.expectedUidValidity) {
+        nativePayload.afterUid = req.afterUid;
+        nativePayload.expectedUidValidity = req.expectedUidValidity;
       }
       const res = await FokusMailNative.fetchInbox(nativePayload);
       if (res.ok) {

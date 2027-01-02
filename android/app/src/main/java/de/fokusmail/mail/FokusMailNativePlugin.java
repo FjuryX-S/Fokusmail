@@ -1709,7 +1709,10 @@ public class FokusMailNativePlugin extends Plugin {
                     .setPeriodic(minutes * 60_000L)
                     .setPersisted(true)
                     .build();
-                JobInfo pending = scheduler.getPendingJob(FokusMailSyncJobService.JOB_ID);
+                JobInfo pending = null;
+                for (JobInfo job : scheduler.getAllPendingJobs()) {
+                    if (job.getId() == FokusMailSyncJobService.JOB_ID) { pending = job; break; }
+                }
                 if (pending == null || pending.getIntervalMillis() != info.getIntervalMillis()) scheduler.schedule(info);
             }
 

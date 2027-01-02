@@ -151,7 +151,7 @@ async function getOrCreateDeviceKey(): Promise<CryptoKey | null> {
 // localStorage quota. Keep their encrypted envelopes in IndexedDB; small
 // settings and credentials retain their existing storage format.
 const LARGE_RECORD_KEYS = new Set([
-  'messages_v2', 'server_sync_v1', 'outbox_v1', 'senders_v2', 'suggestions_v2',
+  'messages_v2', 'server_sync_v1', 'outbox_v1', 'senders_v2', 'suggestions_v2', 'active_compose_v1',
 ]);
 function isLargeRecord(storageKey: string): boolean {
   return LARGE_RECORD_KEYS.has(storageKey.slice(ENC_PREFIX.length));

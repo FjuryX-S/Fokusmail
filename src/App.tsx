@@ -3793,8 +3793,9 @@ export default function App() {
           port: number;
           username: string;
           password: string;
+          keywordMode: 'fokusmail' | 'thunderbird' | 'off';
         }> = [];
-        if (enabled) {
+        if (enabled && settings.notificationScope !== 'off' && settings.notificationScope !== 'priority_only') {
           for (const acc of accounts) {
             if (!acc.enabled) continue;
             const creds = await loadAccountCredentials(acc.id);
@@ -3806,6 +3807,7 @@ export default function App() {
               port: acc.imapPort,
               username: creds.username,
               password: creds.password,
+              keywordMode: getEffectiveServerSorting(acc.serverSorting).keywordMode,
             });
           }
         }
@@ -3814,12 +3816,20 @@ export default function App() {
           enabled: enabled && credsList.length > 0,
           intervalMinutes,
           showPreview: settings.notificationPreview,
+          notificationScope: settings.notificationScope,
+          quietHoursEnabled: settings.quietHoursEnabled,
+          quietHoursStart: settings.quietHoursStart,
+          quietHoursEnd: settings.quietHoursEnd,
           accounts: credsList,
         });
       })();
-      return () => {
-        cancelled = true;
-      };
+      // Continue running the classified foreground interval on Android too.
+      if (!enabled) return () => { cancelled = true; };
+      const timer = window.setInterval(() => {
+        if (document.visibilityState !== 'visible' || syncInFlightRef.current || !navigator.onLine) return;
+        void syncAccountsRef.current?.(accountsRef.current, {folderOnly: 'inbox', label: 'Posteingang', silent: true});
+      }, intervalMinutes * 60_000);
+      return () => { cancelled = true; window.clearInterval(timer); };
     }
 
     if (!enabled) return;
@@ -3844,7 +3854,7 @@ export default function App() {
       });
     }, intervalMinutes * 60_000);
     return () => window.clearInterval(timer);
-  }, [vaultReady, settings.backgroundSyncEnabled, settings.backgroundSyncMinutes, settings.notificationPreview, accounts]);
+  }, [vaultReady, settings.backgroundSyncEnabled, settings.backgroundSyncMinutes, settings.notificationPreview, settings.notificationScope, settings.quietHoursEnabled, settings.quietHoursStart, settings.quietHoursEnd, accounts]);
 
   const handleSyncAll = async () => {
     await syncAccounts(accounts);

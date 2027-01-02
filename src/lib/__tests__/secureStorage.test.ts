@@ -1,5 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {webcrypto} from 'node:crypto';
+import type {MailMessage} from '../../types/mail';
+import {mailCacheBucket} from '../mailCachePartitions';
 
 // Lightweight in-memory IndexedDB & localStorage fake backed by real Web Crypto (AES-256-GCM / PBKDF2)
 function createFakeIndexedDB() {
@@ -284,6 +286,46 @@ describe('secureStorage', () => {
     expect(fakeLs.getItem('fokusmail_enc_messages_v2')).toBeNull();
     expect(fakeIdb.databases.get('fokusmail_vault')?.get('encrypted_data')?.get('fokusmail_enc_messages_v2')).toBe(raw);
     expect(await fresh.loadEncrypted('messages_v2')).toEqual([{body: 'existing mail'}]);
+  });
+
+  it('migrates the old cache, rewrites only changed buckets, and survives reload', async () => {
+    const mod = await loadFreshModule();
+    const make = (id: string): MailMessage => ({
+      id, accountId: 'acc', folder: 'inbox', category: 'relevant', smartCategory: 'relevant',
+      fromName: 'Test', fromEmail: 'test@example.org', toEmail: 'me@example.org',
+      subject: id, preview: 'Vertraulich', body: 'Vertraulich', receivedAt: '2027-01-02T00:00:00Z',
+      categoryScore: 90, categoryReason: 'Test', categorySource: 'smart', isRead: false,
+      isStarred: false, attachments: [],
+    });
+    const first = make('a');
+    let nextId = 'b';
+    while (mailCacheBucket(nextId) === mailCacheBucket(first.id)) nextId += 'b';
+    const second = make(nextId);
+    await mod.saveEncrypted('messages_v2', [first, second]);
+    const old = await mod.loadEncryptedMessages();
+    expect(old).toEqual([first, second]);
+    await mod.saveEncryptedMessages(old!);
+    const store = fakeIdb.databases.get('fokusmail_vault')!.get('encrypted_data')!;
+    const firstKey = 'fokusmail_enc_messages_chunk_v1:' + mailCacheBucket(first.id);
+    const secondKey = 'fokusmail_enc_messages_chunk_v1:' + mailCacheBucket(second.id);
+    const manifestKey = 'fokusmail_enc_messages_manifest_v1';
+    const secondCipher = store.get(secondKey);
+    const firstCipher = store.get(firstKey);
+    const manifestCipher = store.get(manifestKey);
+    expect(store.has('fokusmail_enc_messages_v2')).toBe(false);
+    expect(JSON.stringify([...store.values()])).not.toContain('Vertraulich');
+    await mod.saveEncryptedMessages([{...old![0], isRead: true}, old![1]]);
+    expect(store.get(firstKey)).not.toBe(firstCipher);
+    expect(store.get(secondKey)).toBe(secondCipher);
+    expect(store.get(manifestKey)).toBe(manifestCipher);
+    const fresh = await loadFreshModule();
+    const restored = await fresh.loadEncryptedMessages();
+    expect(restored).toEqual([{...first, isRead: true}, second]);
+    await fresh.saveEncryptedMessages([restored![1]]);
+    expect(store.has(firstKey)).toBe(false);
+    expect(await (await loadFreshModule()).loadEncryptedMessages()).toEqual([second]);
+    store.delete(secondKey);
+    await expect((await loadFreshModule()).loadEncryptedMessages()).rejects.toThrow(/fehlt/);
   });
 
   it('migrates a legacy plaintext key into encrypted storage and deletes plaintext', async () => {

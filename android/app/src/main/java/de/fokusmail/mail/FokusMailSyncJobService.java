@@ -111,7 +111,6 @@ public class FokusMailSyncJobService extends JobService {
         String scope = prefs.getString(KEY_NOTIFICATION_SCOPE, "off");
         if (!"all".equals(scope) && !"relevant".equals(scope) && !"priority_only".equals(scope)) return;
         if (isQuietNow(prefs)) return;
-        boolean showPreview = prefs.getBoolean(KEY_SHOW_PREVIEW, false);
         for (int i = 0; i < accounts.length(); i++) {
             JSONObject acc = accounts.optJSONObject(i);
             if (acc == null) continue;
@@ -135,15 +134,23 @@ public class FokusMailSyncJobService extends JobService {
             long highestUnseen = checkHighestUnseenUid(host, port, username, password, prevHighest, search, found);
             if (highestUnseen < 0) continue;
 
-            prefs.edit().putLong(uidKey, Math.max(prevHighest, highestUnseen)).apply();
+            if (!isCurrentConfig(prefs, enc, scope)) continue;
+            boolean completed = true;
             for (NewMail mail : found) {
-                if (!scope.equals(prefs.getString(KEY_NOTIFICATION_SCOPE, "off")) || !prefs.getBoolean(KEY_ENABLED, false) || isQuietNow(prefs)) break;
-                if (!enc.equals(prefs.getString(KEY_ACCOUNTS_ENC, ""))) break;
+                if (!isCurrentConfig(prefs, enc, scope)) { completed = false; break; }
                 if (BackgroundMailClassifier.shouldNotify(mail.input, policy, acc.optString("keywordMode", "off"), scope)) {
-                    postNotification(id, displayName, mail, showPreview);
+                    postNotification(id, displayName, mail, prefs.getBoolean(KEY_SHOW_PREVIEW, false));
                 }
+                prefs.edit().putLong(uidKey, Math.max(prevHighest, mail.uid)).apply();
             }
+            if (completed) prefs.edit().putLong(uidKey, Math.max(prevHighest, highestUnseen)).apply();
         }
+    }
+
+    private static boolean isCurrentConfig(SharedPreferences prefs, String enc, String scope) {
+        return scope.equals(prefs.getString(KEY_NOTIFICATION_SCOPE, "off"))
+            && prefs.getBoolean(KEY_ENABLED, false) && !isQuietNow(prefs)
+            && enc.equals(prefs.getString(KEY_ACCOUNTS_ENC, ""));
     }
 
     // Search all unread candidates; classification is mandatory before posting.
@@ -188,7 +195,14 @@ public class FokusMailSyncJobService extends JobService {
             if (!waitOk(in, "J1", null)) return -1L;
 
             writeCmd(out, "J2 EXAMINE \"INBOX\"");
-            if (!waitOk(in, "J2", null)) return -1L;
+            List<String> examine = new ArrayList<>();
+            if (!waitOk(in, "J2", examine)) return -1L;
+            long uidNext = -1;
+            Pattern nextPattern = Pattern.compile("(?i)\\[UIDNEXT (\\d+)\\]");
+            for (String line : examine) {
+                Matcher next = nextPattern.matcher(line);
+                if (next.find()) uidNext = Long.parseLong(next.group(1));
+            }
 
             List<String> lines = new ArrayList<>();
             writeCmd(out, "J3 UID SEARCH " + search);
@@ -226,7 +240,7 @@ public class FokusMailSyncJobService extends JobService {
                 // ignore logout error
             }
             // Do not discard older unreported UIDs when more than one batch arrives.
-            return fresh.size() > MAX_DETAILS ? fresh.get(MAX_DETAILS - 1) : maxUid;
+            return fresh.size() > MAX_DETAILS ? fresh.get(MAX_DETAILS - 1) : Math.max(maxUid, uidNext - 1);
         } catch (Exception ignored) {
             return -1L;
         } finally {
@@ -243,7 +257,7 @@ public class FokusMailSyncJobService extends JobService {
             + " (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT LIST-UNSUBSCRIBE CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.65536>)");
         String headers = "";
         String body = "";
-        boolean receivedBody = false, ok = false;
+        boolean receivedBody = false, receivedFlags = false, ok = false;
         Pattern flags = Pattern.compile("(?i)\\bFLAGS\\s*\\(([^)]*)\\)");
         Pattern literal = Pattern.compile("\\{(\\d+)\\}$");
         for (int count = 0; count < 200; count++) {
@@ -251,7 +265,7 @@ public class FokusMailSyncJobService extends JobService {
             if (line == null) break;
             if (line.startsWith(tag + " ")) { ok = line.toUpperCase(Locale.ROOT).startsWith(tag + " OK"); break; }
             Matcher flagMatch = flags.matcher(line);
-            if (flagMatch.find()) mail.input.flags = flagMatch.group(1);
+            if (flagMatch.find()) { mail.input.flags = flagMatch.group(1); receivedFlags = true; }
             Matcher m = literal.matcher(line);
             if (!m.find()) continue;
             int length = Integer.parseInt(m.group(1));
@@ -267,7 +281,7 @@ public class FokusMailSyncJobService extends JobService {
             if (line.toUpperCase(Locale.ROOT).contains("BODY[HEADER")) headers = value;
             else if (line.toUpperCase(Locale.ROOT).contains("BODY[TEXT]")) { body = value; receivedBody = true; }
         }
-        if (!ok || headers.isEmpty() || !receivedBody) throw new Exception("Incomplete mail FETCH");
+        if (!ok || headers.isEmpty() || !receivedBody || !receivedFlags) throw new Exception("Incomplete mail FETCH");
         String rawFrom = MailPreview.words(MailPreview.header(headers, "From"));
         String strippedFrom = rawFrom.replaceAll("\\s*<[^>]*>\\s*$", "").replace("\"", "").trim();
         mail.from = strippedFrom.isEmpty() ? rawFrom.replaceAll("[<>\"']", "").trim() : strippedFrom;

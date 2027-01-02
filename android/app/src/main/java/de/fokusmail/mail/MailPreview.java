@@ -109,6 +109,10 @@ final class MailPreview {
         bytes.reset();
     }
 
+    static String classificationText(String headers, String body) {
+        return part(headers == null ? "" : headers, body == null ? "" : body, 0);
+    }
+
     static String snippet(String headers, String body) {
         String raw = part(headers == null ? "" : headers, body == null ? "" : body, 0);
         String cleaned = cleanPreviewText(raw);

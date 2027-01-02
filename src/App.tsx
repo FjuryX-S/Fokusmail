@@ -3817,7 +3817,13 @@ export default function App() {
           intervalMinutes,
           showPreview: settings.notificationPreview,
           notificationScope: settings.notificationScope,
-          classificationPolicy: JSON.stringify({sensitivity: settings.sortingSensitivity, rules, senderProfiles}),
+          classificationPolicy: JSON.stringify({
+            sensitivity: settings.sortingSensitivity,
+            rules: rules.map(({enabled, matchType, pattern, targetCategory, matchMode, conditions, actions}) =>
+              ({enabled, matchType, pattern, targetCategory, matchMode, conditions, actions})),
+            senderProfiles: senderProfiles.map(({email, disposition, isVip, repliedCount, deletedUnreadCount, archivedCount}) =>
+              ({email, disposition, isVip, repliedCount, deletedUnreadCount, archivedCount})),
+          }),
           quietHoursEnabled: settings.quietHoursEnabled,
           quietHoursStart: settings.quietHoursStart,
           quietHoursEnd: settings.quietHoursEnd,

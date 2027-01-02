@@ -1684,7 +1684,10 @@ public class FokusMailNativePlugin extends Plugin {
             JSONObject config = new JSONObject();
             config.put("accounts", arr);
             config.put("policy", policy);
-            String enc = FokusMailSyncJobService.encryptWithKeystore(config.toString());
+            String previous = prefs.getString(FokusMailSyncJobService.KEY_ACCOUNTS_ENC, "");
+            String serialized = config.toString();
+            String enc = serialized.equals(FokusMailSyncJobService.decryptWithKeystore(previous))
+                ? previous : FokusMailSyncJobService.encryptWithKeystore(serialized);
             if (enc == null) {
                 resolveError(call, "KEYSTORE_ERROR", "Verschlüsselung der Hintergrunddaten fehlgeschlagen.");
                 return;
@@ -1706,7 +1709,8 @@ public class FokusMailNativePlugin extends Plugin {
                     .setPeriodic(minutes * 60_000L)
                     .setPersisted(true)
                     .build();
-                scheduler.schedule(info);
+                JobInfo pending = scheduler.getPendingJob(FokusMailSyncJobService.JOB_ID);
+                if (pending == null || pending.getIntervalMillis() != info.getIntervalMillis()) scheduler.schedule(info);
             }
 
             JSObject ret = new JSObject();

@@ -235,6 +235,7 @@ const STORAGE_KEYS = {
   suggestions: 'suggestions_v2',
   serverSync: 'server_sync_v1',
   outbox: 'outbox_v1',
+  activeCompose: 'active_compose_v1',
 };
 
 const LEGACY_KEYS = {
@@ -375,13 +376,17 @@ export default function App() {
   const [permissionsModalOpen, setPermissionsModalOpen] = useState(false);
 
   const [composeOpen, setComposeOpen] = useState(false);
-  const [composeDraft, setComposeDraft] = useState<ComposeDraft>({
-    accountId: accounts[0]?.id || 'acc-gmail',
-    to: '',
-    cc: '',
-    subject: '',
-    body: '',
+  const [composeSession, setComposeSession] = useState({
+    revision: 0,
+    draft: {accountId: accounts[0]?.id || 'acc-gmail', to: '', cc: '', subject: '', body: ''} as ComposeDraft,
   });
+  const composeDraft = composeSession.draft;
+  const setComposeDraft = useCallback((draft: ComposeDraft) => {
+    setComposeSession((prev) => ({revision: prev.revision + 1, draft}));
+  }, []);
+  const composeSnapshotRef = useRef<ComposeDraft | null>(null);
+  const composeSaveTimerRef = useRef<number | null>(null);
+  const composeWasOpenRef = useRef(false);
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
   const [appLocked, setAppLocked] = useState(false);
   const serverSortingPromptAccount = vaultReady && permissionsChecked && !permissionsModalOpen &&
@@ -447,7 +452,8 @@ export default function App() {
       loadEncrypted<LearningSuggestion[]>(STORAGE_KEYS.suggestions),
       loadEncrypted<SyncState>(STORAGE_KEYS.serverSync),
       loadEncrypted<OutboxItem[]>(STORAGE_KEYS.outbox),
-    ]).then(async ([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions, savedServerSync, savedOutbox]) => {
+      loadEncrypted<ComposeDraft>(STORAGE_KEYS.activeCompose),
+    ]).then(async ([savedAcc, savedMsg, savedRules, savedSettings, savedSenders, savedSuggestions, savedServerSync, savedOutbox, savedCompose]) => {
       if (!active) return;
       if (
         savedServerSync &&
@@ -510,6 +516,10 @@ export default function App() {
         loadedSettings.appLock.pinHash
       ) {
         setAppLocked(true);
+      }
+      if (savedCompose && loadedAcc.some((account) => account.id === savedCompose.accountId)) {
+        setComposeDraft(savedCompose);
+        setComposeOpen(true);
       }
       setVaultReady(true);
     })).catch(() => {
@@ -823,6 +833,44 @@ export default function App() {
     setToast({...notice, id: String(Date.now())});
     toastTimerRef.current = window.setTimeout(() => setToast(null), 4600);
   }, []);
+
+  // Keep the open editor separate from the mail cache and persist it encrypted.
+  const flushComposeSnapshot = useCallback(() => {
+    if (composeSaveTimerRef.current !== null) {
+      window.clearTimeout(composeSaveTimerRef.current);
+      composeSaveTimerRef.current = null;
+    }
+    void saveEncrypted(STORAGE_KEYS.activeCompose, composeSnapshotRef.current).catch(() => {
+      showToast({title: 'Aktueller Entwurf konnte nicht sicher gespeichert werden', tone: 'warning'});
+    });
+  }, [showToast]);
+
+  const handleComposeChange = useCallback((draft: ComposeDraft) => {
+    composeSnapshotRef.current = draft;
+    if (composeSaveTimerRef.current !== null) window.clearTimeout(composeSaveTimerRef.current);
+    composeSaveTimerRef.current = window.setTimeout(flushComposeSnapshot, 350);
+  }, [flushComposeSnapshot]);
+
+  useEffect(() => {
+    if (!vaultReady) return;
+    if (composeOpen) {
+      composeWasOpenRef.current = true;
+      const onHidden = () => {
+        if (document.visibilityState === 'hidden') flushComposeSnapshot();
+      };
+      document.addEventListener('visibilitychange', onHidden);
+      window.addEventListener('pagehide', flushComposeSnapshot);
+      return () => {
+        document.removeEventListener('visibilitychange', onHidden);
+        window.removeEventListener('pagehide', flushComposeSnapshot);
+      };
+    }
+    if (composeWasOpenRef.current) {
+      composeWasOpenRef.current = false;
+      composeSnapshotRef.current = null;
+      flushComposeSnapshot();
+    }
+  }, [vaultReady, composeOpen, flushComposeSnapshot]);
 
   // Automatically resurface due snoozed messages
   useEffect(() => {
@@ -6015,6 +6063,11 @@ export default function App() {
             onImportBackup={handleImportBackup}
             hideDemoActions={IS_BUILT_APP}
             onSecureWipe={() => {
+              if (composeSaveTimerRef.current !== null) window.clearTimeout(composeSaveTimerRef.current);
+              composeSaveTimerRef.current = null;
+              composeSnapshotRef.current = null;
+              composeWasOpenRef.current = false;
+              setComposeOpen(false);
               void wipeAllSecureData().then(() => {
                 const evaluated = applyRulesToMessages(
                   DEFAULT_MESSAGES,
@@ -6119,7 +6172,9 @@ export default function App() {
 
       {/* Compose Sheet / Modal */}
       <ComposeModal
-        open={composeOpen}
+        key={composeSession.revision}
+        open={composeOpen && vaultReady}
+        onDraftChange={handleComposeChange}
         accounts={accounts}
         templates={settings.templates}
         contacts={contacts}

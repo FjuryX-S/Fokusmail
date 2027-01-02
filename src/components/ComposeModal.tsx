@@ -2,7 +2,7 @@
  * Editor-Dialog zum Verfassen, Antworten und Weiterleiten von E-Mails inkl. HTML-Formatierung,
  * Vorlagen, Alias-Auswahl, Anhängen, Auto-Entwurf, fehlender-Anhang-Warnung und Sende-Verzögerung.
  */
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
   AlertTriangle,
   Bold,
@@ -58,6 +58,8 @@ export interface ComposeDraft {
   draftId?: string;
   attachments?: OutgoingAttachmentItem[];
   scheduledFor?: string;
+  showCc?: boolean;
+  showBcc?: boolean;
 }
 
 interface ComposeModalProps {
@@ -69,6 +71,7 @@ interface ComposeModalProps {
   onClose: () => void;
   onSend: (draft: ComposeDraft) => void;
   onSaveDraft: (draft: ComposeDraft) => void;
+  onDraftChange: (draft: ComposeDraft) => void;
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -84,8 +87,11 @@ function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
-export const ComposeModal: React.FC<ComposeModalProps> = ({
-  open,
+// Opening a new session mounts a fresh editor. Account refreshes do not reset it.
+export const ComposeModal: React.FC<ComposeModalProps> = (props) =>
+  props.open ? <ComposeEditor {...props} /> : null;
+
+const ComposeEditor: React.FC<ComposeModalProps> = ({
   accounts,
   templates,
   contacts = [],
@@ -93,17 +99,19 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
   onClose,
   onSend,
   onSaveDraft,
+  onDraftChange,
 }) => {
-  const [accountId, setAccountId] = useState(initialDraft.accountId);
+  const [accountId, setAccountId] = useState(initialDraft.accountId || accounts[0]?.id || '');
   const [aliasId, setAliasId] = useState(initialDraft.aliasId || '');
   const [to, setTo] = useState(initialDraft.to);
   const [cc, setCc] = useState(initialDraft.cc);
   const [bcc, setBcc] = useState(initialDraft.bcc || '');
-  const [showCc, setShowCc] = useState(!!initialDraft.cc);
-  const [showBcc, setShowBcc] = useState(!!initialDraft.bcc);
+  const [showCc, setShowCc] = useState(initialDraft.showCc ?? !!initialDraft.cc);
+  const [showBcc, setShowBcc] = useState(initialDraft.showBcc ?? !!initialDraft.bcc);
   const [subject, setSubject] = useState(initialDraft.subject);
   const [body, setBody] = useState(initialDraft.body);
   const [richMode, setRichMode] = useState(Boolean(initialDraft.bodyHtml));
+  const [richHtml, setRichHtml] = useState(initialDraft.bodyHtml || '');
   const [showQuoted, setShowQuoted] = useState(false);
   const [showScheduleMenu, setShowScheduleMenu] = useState(false);
   const [customScheduleDate, setCustomScheduleDate] = useState('');
@@ -155,48 +163,12 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
     return opts;
   }, [accounts]);
 
-  useEffect(() => {
-    if (open) {
-      setAccountId(initialDraft.accountId || accounts[0]?.id || '');
-      setAliasId(initialDraft.aliasId || '');
-      setTo(initialDraft.to);
-      setCc(initialDraft.cc);
-      setBcc(initialDraft.bcc || '');
-      setShowCc(!!initialDraft.cc);
-      setShowBcc(!!initialDraft.bcc);
-      setSubject(initialDraft.subject);
-      setBody(initialDraft.body);
-      setRichMode(Boolean(initialDraft.bodyHtml));
-      setShowQuoted(false);
-      setShowScheduleMenu(false);
-      setCustomScheduleDate('');
-      setShowLinkInput(false);
-      setLinkUrlInput('');
-      setIncludeSignature(initialDraft.includeSignature !== false);
-      setAttachments(initialDraft.attachments || []);
-      setShowTemplates(false);
-      setAttachmentWarning(null);
-      setError('');
-      if (richEditorRef.current && initialDraft.bodyHtml) {
-        richEditorRef.current.innerHTML = sanitizeOutgoingHtml(initialDraft.bodyHtml);
-      }
-    }
-  }, [open, initialDraft, accounts]);
-
-  useEffect(() => {
-    if (open && richMode && richEditorRef.current) {
-      const escaped = body
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/\n/g, '<br>');
-      if (!richEditorRef.current.innerHTML.trim()) {
-        richEditorRef.current.innerHTML = escaped;
-      }
-    }
-  }, [open, richMode]);
-
-  if (!open) return null;
+  // Hydrate the contentEditable only on mount or entering rich mode.
+  useLayoutEffect(() => {
+    if (!richMode || !richEditorRef.current) return;
+    richEditorRef.current.innerHTML = richHtml ? sanitizeOutgoingHtml(richHtml) : body
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+  }, [richMode]);
 
   const activeAccount = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const activeAlias = (activeAccount?.aliases || []).find((a) => a.id === aliasId);
@@ -206,6 +178,20 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
     : `${activeAccount?.id || accountId}::primary`;
   const availableTemplates =
     templates && templates.length > 0 ? templates : DEFAULT_MAIL_TEMPLATES;
+
+  // Store the editable state without validating incomplete addresses or merging quotes.
+  useLayoutEffect(() => {
+    const html = richMode && richEditorRef.current
+      ? sanitizeOutgoingHtml(richEditorRef.current.innerHTML) : undefined;
+    onDraftChange({
+      ...initialDraft, accountId, aliasId: aliasId || undefined,
+      fromEmailOverride: activeAlias?.email, fromNameOverride: activeAlias?.displayName,
+      to, cc, bcc, subject, body: html !== undefined ? htmlToPlainText(html) : body,
+      bodyHtml: richMode ? (html || '<br>') : undefined,
+      includeSignature, attachments, showCc, showBcc,
+    });
+  }, [initialDraft, accountId, aliasId, to, cc, bcc, subject, body, richMode, richHtml,
+    includeSignature, attachments, showCc, showBcc, onDraftChange]);
 
   const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -392,6 +378,7 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
         ? `${richEditorRef.current.innerHTML}<br><br>${escaped}`
         : escaped;
       setBody(htmlToPlainText(richEditorRef.current.innerHTML));
+      setRichHtml(richEditorRef.current.innerHTML);
     } else {
       setBody((prev) => {
         const trimmed = prev.trimEnd();
@@ -408,6 +395,7 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
     el.focus();
     document.execCommand(cmd, false, value);
     setBody(htmlToPlainText(el.innerHTML));
+    setRichHtml(el.innerHTML);
   };
 
   const handleInsertLink = () => {
@@ -426,6 +414,7 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
       if (richEditorRef.current) {
         setBody(htmlToPlainText(richEditorRef.current.innerHTML));
       }
+      setRichHtml('');
       setRichMode(false);
     } else {
       setRichMode(true);
@@ -804,6 +793,7 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
               onInput={() => {
                 if (richEditorRef.current) {
                   setBody(htmlToPlainText(richEditorRef.current.innerHTML));
+                  setRichHtml(richEditorRef.current.innerHTML);
                 }
                 if (attachmentWarning) setAttachmentWarning(null);
               }}

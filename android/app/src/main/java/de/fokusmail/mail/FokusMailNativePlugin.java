@@ -1052,6 +1052,12 @@ public class FokusMailNativePlugin extends Plugin {
         final int limit = Math.max(1, Math.min(MAX_FETCH_LIMIT, rawLimit));
         final int rawOffset = call.getInt("offset", 0);
         final int offset = Math.max(0, Math.min(50_000, rawOffset));
+        final String expectedUidValidity = call.getString("expectedUidValidity", "");
+        final Double rawAfterUid = call.getDouble("afterUid");
+        final long afterUid = rawAfterUid == null ? -1 : rawAfterUid.longValue();
+        final boolean delta = rawAfterUid != null && rawAfterUid == (double) afterUid
+            && afterUid >= 0 && afterUid <= 4294967295L
+            && expectedUidValidity != null && expectedUidValidity.matches("[0-9]{1,10}");
         final int rawBodyBytes = call.getInt("bodyBytes", BODY_PEEK_BYTES);
         final int effectiveBodyBytes = Math.max(16_384, Math.min(BODY_PEEK_BYTES, rawBodyBytes));
         final JSArray rawExclude = call.getArray("excludeUids", null);
@@ -1134,22 +1140,34 @@ public class FokusMailNativePlugin extends Plugin {
                     }
                 }
 
-                sendCommand(out, "A3 UID SEARCH ALL");
+                if (delta && !expectedUidValidity.equals(uidValidity)) {
+                    resolveError(call, "UIDVALIDITY_CHANGED", "Ordner wurde auf dem Server geändert; erneuter Abgleich erforderlich.");
+                    return;
+                }
+                // A fixed numeric upper bound avoids IMAP's reversed n:* range when no new UID exists.
+                String search = delta ? "A3 UID SEARCH UID " + Math.min(afterUid + 1L, 4294967295L) + ":4294967295" : "A3 UID SEARCH ALL";
+                sendCommand(out, search);
                 ImapCommandResult searchRes = readImapUntilTag(in, "A3");
+                if (!searchRes.ok) {
+                    resolveError(call, "CONNECT_FAILED", "Nachrichtenliste konnte nicht abgerufen werden.");
+                    return;
+                }
                 List<String> allUids = new ArrayList<>();
                 for (String line : searchRes.untaggedLines) {
                     if (line.toUpperCase(Locale.ROOT).startsWith("* SEARCH")) {
                         String rest = line.length() > 8 ? line.substring(8) : "";
                         Matcher m = UID_DIGITS_PATTERN.matcher(rest);
                         while (m.find()) {
-                            allUids.add(m.group(1));
+                            String uid = m.group(1);
+                            if (!delta || Long.parseLong(uid) > afterUid) allUids.add(uid);
                         }
                     }
                 }
 
                 // Newest UIDs first, filter out already-cached UIDs before downloading bodies
-                Collections.reverse(allUids);
-                int totalUids = allUids.size();
+                // Delta pages are oldest-first so a bounded refresh never skips a newer backlog.
+                allUids.sort((a, b) -> delta ? Long.compare(Long.parseLong(a), Long.parseLong(b)) : Long.compare(Long.parseLong(b), Long.parseLong(a)));
+                int totalUids = delta ? inboxTotal : allUids.size();
                 List<String> candidateUids = allUids;
                 if (!excludeUids.isEmpty()) {
                     candidateUids = new ArrayList<>();
@@ -1184,7 +1202,7 @@ public class FokusMailNativePlugin extends Plugin {
                     );
                     ImapFetchResult batchRes = readImapFetchBatchWithStatus(in, tag, 262_144);
                     items = batchRes.items;
-                    batchOk = batchRes.ok || items.length() > 0;
+                    batchOk = delta ? batchRes.ok && items.length() == pageUids.size() : batchRes.ok || items.length() > 0;
                 }
 
                 try {
@@ -1204,7 +1222,7 @@ public class FokusMailNativePlugin extends Plugin {
                 ret.put("code", "OK");
                 ret.put("message", isInbox ? "Posteingang erfolgreich abgerufen." : "Ordner erfolgreich abgerufen.");
                 ret.put("items", items);
-                ret.put("totalUids", totalUids);
+                if (totalUids >= 0) ret.put("totalUids", totalUids);
                 if (uidValidity != null) ret.put("uidValidity", uidValidity);
                 ret.put("hasMore", hasMore);
                 ret.put("nextOffset", end);

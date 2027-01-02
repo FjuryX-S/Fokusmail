@@ -141,6 +141,10 @@ interface FokusMailNativeAPI {
     enabled: boolean;
     intervalMinutes: number;
     showPreview?: boolean;
+    notificationScope?: 'all' | 'relevant' | 'priority_only' | 'off';
+    quietHoursEnabled?: boolean;
+    quietHoursStart?: string;
+    quietHoursEnd?: string;
     accounts: Array<{
       id: string;
       displayName: string;
@@ -148,6 +152,7 @@ interface FokusMailNativeAPI {
       port: number;
       username: string;
       password: string;
+      keywordMode?: 'fokusmail' | 'thunderbird' | 'off';
     }>;
   }): Promise<FokusMailNativeResult>;
   consumeNotificationTarget(): Promise<{accountId?: string; uid?: string}>;
@@ -2063,6 +2068,10 @@ export async function configureBackgroundSync(options: {
   enabled: boolean;
   intervalMinutes: number;
   showPreview?: boolean;
+    notificationScope?: 'all' | 'relevant' | 'priority_only' | 'off';
+    quietHoursEnabled?: boolean;
+    quietHoursStart?: string;
+    quietHoursEnd?: string;
   accounts: Array<{
     id: string;
     displayName: string;
@@ -2070,6 +2079,7 @@ export async function configureBackgroundSync(options: {
     port: number;
     username: string;
     password: string;
+      keywordMode?: 'fokusmail' | 'thunderbird' | 'off';
   }>;
 }): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return false;

@@ -735,7 +735,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               title="Automatischer Abruf im Hintergrund"
               description={
                 systemPermissions.isNativeAndroid
-                  ? 'Prüft den Posteingang per Android-JobScheduler regelmäßig auf neue ungelesene Mails und benachrichtigt direkt.'
+                  ? 'Prüft den Posteingang im Hintergrund. Bei Relevant werden nur serverseitig entsprechend markierte Mails gemeldet; neue unmarkierte Mails und Priorität werden beim nächsten Abruf in der App eingeordnet.'
                   : 'Prüft aktive Konten regelmäßig automatisch, solange die App geöffnet ist.'
               }
               checked={Boolean(settings.backgroundSyncEnabled)}

@@ -253,7 +253,7 @@ export function buildMailboxSettings(
       path: box.path,
       name,
       role,
-      target: old?.target ?? defaultTargetForRole(role),
+      target: old?.target && old.target !== 'invoices' ? old.target : defaultTargetForRole(role),
       enabled: old ? old.enabled : ENABLED_BY_DEFAULT.includes(role) || autoEnableCustom,
       ...(delim ? {delimiter: delim} : {}),
     });

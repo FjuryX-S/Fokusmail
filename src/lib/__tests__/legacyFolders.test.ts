@@ -36,6 +36,8 @@ describe('retiring the local invoice folder', () => {
     const messages = [inboxId, customId, 'local-1'].map(id => ({
       id, accountId: account.id, folder: 'invoices', category: 'relevant',
       isRead: false, isStarred: false, subject: 'Rechnung', body: 'Inhalt', attachments: [],
+      fromName: 'Shop', fromEmail: 'shop@example.org', toEmail: 'me@example.org', preview: 'Inhalt',
+      receivedAt: '2027-01-02T00:00:00Z', categoryScore: 90, categoryReason: 'Test', categorySource: 'rule',
     }) as MailMessage);
     const state: SyncState = {
       baseline: {

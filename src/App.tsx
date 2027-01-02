@@ -3185,6 +3185,7 @@ export default function App() {
           let seenHighestUid = baselineHighestUid;
           let mailboxUidValidity = prevMeta?.uidValidity;
           let uidNamespaceChanged = false;
+          let verifiedUidValidity: string | undefined;
 
           if (options?.loadMore && prevMeta && !prevMeta.hasMoreOnServer) {
             continue;
@@ -3202,6 +3203,7 @@ export default function App() {
               uids: cachedUids,
             });
             if (flagRes.ok && flagRes.complete) {
+              verifiedUidValidity = flagRes.uidValidity;
               mailboxUidValidity = flagRes.uidValidity ?? mailboxUidValidity;
               if (prevMeta?.uidValidity && flagRes.uidValidity && prevMeta.uidValidity !== flagRes.uidValidity) {
                 uidNamespaceChanged = true;
@@ -3263,7 +3265,8 @@ export default function App() {
 
           // When excluding already-cached UIDs on refresh, always start at offset 0 of the
           // missing/new UIDs so zero already-downloaded email bodies are transferred over mobile data.
-          const useExcludeUids = !uidNamespaceChanged && !options?.loadMore && !options?.forceFull && cachedUids.length > 0;
+          const useDelta = Capacitor.isNativePlatform() && Boolean(options?.silent) && !options?.loadMore && !options?.forceFull && !uidNamespaceChanged && !isInitialEmpty && baselineHighestUid !== undefined && Boolean(verifiedUidValidity && verifiedUidValidity === prevMeta?.uidValidity);
+          const useExcludeUids = !useDelta && !uidNamespaceChanged && !options?.loadMore && !options?.forceFull && cachedUids.length > 0;
           const startOffset = options?.loadMore
             ? Math.max(prevMeta?.nextOffset ?? 0, localMailboxCount)
             : 0;
@@ -3283,10 +3286,12 @@ export default function App() {
               username,
               password,
               limit: batchLimit,
-              offset: useExcludeUids ? 0 : offset,
+              offset: useExcludeUids || useDelta ? 0 : offset,
               mailbox: mailbox.path,
               bodyBytes: budget.bodyBytes,
               excludeUids: useExcludeUids ? cachedUids : undefined,
+              afterUid: useDelta ? seenHighestUid : undefined,
+              expectedUidValidity: useDelta ? verifiedUidValidity : undefined,
             });
 
             if (!res.ok) {
@@ -3542,7 +3547,9 @@ export default function App() {
               }
             }
 
-            const shouldStop = options?.loadMore
+            const shouldStop = useDelta
+              ? res.messages.length === 0 || !res.hasMore || fetchedUpTo >= stopAfterOffset
+              : options?.loadMore
               ? res.messages.length === 0 || !res.hasMore || fetchedUpTo >= stopAfterOffset
               : shouldStopMailboxSync({
                   forceFull: Boolean(options?.forceFull),
@@ -3563,15 +3570,15 @@ export default function App() {
               if (cachedUids.length > 500) cachedUids.length = 500;
             }
 
-            if (shouldStop) break;
-            if (!useExcludeUids && (res.nextOffset === undefined || res.nextOffset <= offset)) break;
-            offset = useExcludeUids ? fetchedUpTo : (res.nextOffset ?? fetchedUpTo);
+            if (shouldStop || (useDelta && seenHighestUid === undefined)) break;
+            if (!useExcludeUids && !useDelta && (res.nextOffset === undefined || res.nextOffset <= offset)) break;
+            offset = useExcludeUids || useDelta ? fetchedUpTo : (res.nextOffset ?? fetchedUpTo);
           }
 
           if (mailboxTotal !== undefined) {
             const hasMoreOnServer =
               mailboxTotal > localMailboxCount &&
-              (lastServerHasMore || maxFetchedOffset < mailboxTotal);
+              (useDelta || lastServerHasMore || maxFetchedOffset < mailboxTotal);
             const metaNextOffset = Math.min(mailboxTotal, Math.max(maxFetchedOffset, localMailboxCount));
             setAccounts((prev) =>
               prev.map((a) =>

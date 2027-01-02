@@ -20,6 +20,7 @@ import {
   messageIdPrefix,
   orderMailboxesForSync,
   resolvePullRefreshTarget,
+  selectRefreshMailboxes,
   shouldStopMailboxSync,
   sortMailboxesHierarchically,
   type ListedMailbox,
@@ -669,5 +670,30 @@ describe('resolvePullRefreshTarget', () => {
       folderOnly: 'inbox',
       label: 'Posteingang',
     });
+  });
+});
+
+
+describe('selectRefreshMailboxes', () => {
+  const folders: SyncMailbox[] = [
+    {path:'INBOX',name:'Posteingang',role:'inbox',target:'inbox',enabled:true},
+    {path:'Sent',name:'Gesendet',role:'sent',target:'sent',enabled:true},
+    {path:'Archive',name:'Archiv',role:'archive',target:'archive',enabled:true},
+    {path:'Archive/2026',name:'2026',role:'other',target:'archive',enabled:true},
+    {path:'Rechnungen',name:'Rechnungen',role:'other',target:'archive',enabled:true},
+    {path:'Other',name:'Sonstiges',role:'other',target:'inbox',enabled:true},
+  ];
+  const paths = (list: SyncMailbox[]) => list.map(box => box.path);
+  it('refreshes only the explicitly opened server folder', () => {
+    expect(paths(selectRefreshMailboxes(folders, 'archive', 'Rechnungen'))).toEqual(['Rechnungen']);
+    expect(paths(selectRefreshMailboxes(folders, 'archive', 'unknown'))).toEqual([]);
+  });
+  it('does not refresh all custom folders mapped to the archive', () => {
+    expect(paths(selectRefreshMailboxes(folders, 'archive'))).toEqual(['Archive']);
+    expect(paths(selectRefreshMailboxes(folders, 'sent'))).toEqual(['Sent']);
+  });
+  it('includes the physical Other folder only for an explicitly selected combined inbox scope', () => {
+    expect(paths(selectRefreshMailboxes(folders, 'inbox'))).toEqual(['INBOX']);
+    expect(paths(selectRefreshMailboxes(folders, 'inbox', undefined, 'Other'))).toEqual(['INBOX','Other']);
   });
 });

@@ -1618,12 +1618,13 @@ public class FokusMailNativePlugin extends Plugin {
         final boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
         final int minutes = Math.max(15, Math.min(180, call.getInt("intervalMinutes", 30)));
         final JSArray accounts = call.getArray("accounts", new JSArray());
+        final String scope = call.getString("notificationScope", "off");
 
         try {
             SharedPreferences prefs = ctx.getSharedPreferences(FokusMailSyncJobService.PREFS_NAME, Context.MODE_PRIVATE);
             JobScheduler scheduler = (JobScheduler) ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
 
-            if (!enabled || accounts == null || accounts.length() == 0) {
+            if (!enabled || (!"all".equals(scope) && !"relevant".equals(scope)) || accounts == null || accounts.length() == 0) {
                 prefs.edit()
                     .putBoolean(FokusMailSyncJobService.KEY_ENABLED, false)
                     .remove(FokusMailSyncJobService.KEY_ACCOUNTS_ENC)
@@ -1657,6 +1658,8 @@ public class FokusMailNativePlugin extends Plugin {
                 clean.put("port", 993);
                 clean.put("username", accUser);
                 clean.put("password", accPass);
+                String keywordMode = o.optString("keywordMode", "off");
+                clean.put("keywordMode", "fokusmail".equals(keywordMode) || "thunderbird".equals(keywordMode) ? keywordMode : "off");
                 arr.put(clean);
             }
             if (arr.length() == 0) {
@@ -1677,6 +1680,10 @@ public class FokusMailNativePlugin extends Plugin {
                 .putBoolean(FokusMailSyncJobService.KEY_ENABLED, true)
                 .putString(FokusMailSyncJobService.KEY_ACCOUNTS_ENC, enc)
                 .putBoolean(FokusMailSyncJobService.KEY_SHOW_PREVIEW, Boolean.TRUE.equals(call.getBoolean("showPreview", false)))
+                .putString(FokusMailSyncJobService.KEY_NOTIFICATION_SCOPE, scope)
+                .putBoolean(FokusMailSyncJobService.KEY_QUIET_ENABLED, Boolean.TRUE.equals(call.getBoolean("quietHoursEnabled", false)))
+                .putString(FokusMailSyncJobService.KEY_QUIET_START, call.getString("quietHoursStart", "22:00"))
+                .putString(FokusMailSyncJobService.KEY_QUIET_END, call.getString("quietHoursEnd", "07:00"))
                 .apply();
 
             if (scheduler != null) {

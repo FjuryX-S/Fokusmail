@@ -71,7 +71,8 @@ public class FokusMailNotificationActionReceiver extends BroadcastReceiver {
 
         JSONObject targetAcc = null;
         try {
-            JSONArray arr = new JSONArray(json);
+            // Support notifications posted before the background configuration migration.
+            JSONArray arr = json.trim().startsWith("[") ? new JSONArray(json) : new JSONObject(json).getJSONArray("accounts");
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject item = arr.optJSONObject(i);
                 if (item != null && accountId.equals(item.optString("id", ""))) {

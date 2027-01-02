@@ -5,6 +5,8 @@
  * is written to localStorage.
  */
 
+import type {MailMessage} from '../types/mail';
+import {BoundedHtmlCache, partitionMailCache, restoreMailCache, sameBucket, type MailCacheManifest} from './mailCachePartitions';
 import {isAndroidPlatform,isAndroidNativeVault,encryptWithAndroidKeystore,decryptWithAndroidKeystore,requestNativeDeviceUnlock,deleteAndroidVaultKey} from './imapClient';
 
 const DB_NAME = 'fokusmail_vault';
@@ -20,7 +22,7 @@ const ANDROID_VAULT_PREF = 'fokusmail_android_keystore_enabled';
 export function isAndroidKeystoreEnabled(): boolean {
   try { return typeof localStorage !== 'undefined' && localStorage.getItem(ANDROID_VAULT_PREF) === 'true'; } catch { return false; }
 }
-const htmlMemoryCache = new Map<string, string>();
+const htmlMemoryCache = new BoundedHtmlCache();
 
 interface EncryptedPayload {v:1|2;iv:string;ct:string;}
 let androidAuth:Promise<void>|null=null;
@@ -154,7 +156,8 @@ const LARGE_RECORD_KEYS = new Set([
   'messages_v2', 'server_sync_v1', 'outbox_v1', 'senders_v2', 'suggestions_v2', 'active_compose_v1',
 ]);
 function isLargeRecord(storageKey: string): boolean {
-  return LARGE_RECORD_KEYS.has(storageKey.slice(ENC_PREFIX.length));
+  const logical = storageKey.slice(ENC_PREFIX.length);
+  return LARGE_RECORD_KEYS.has(logical) || logical === 'messages_manifest_v1' || /^messages_chunk_v1:\d+$/.test(logical);
 }
 async function readCiphertext(storageKey: string): Promise<string | null> {
   if (isLargeRecord(storageKey)) {
@@ -203,8 +206,11 @@ async function encryptedStorageKeys(): Promise<string[]> {
 // overwrite a newer snapshot after asynchronous crypto/IndexedDB operations.
 const pendingWrites = new Map<string, Promise<void>>();
 export function saveEncrypted<T>(logicalKey: string, value: T): Promise<void> {
+  return queueEncryptedWrite(logicalKey, () => saveEncryptedRecord(logicalKey, value));
+}
+function queueEncryptedWrite(logicalKey: string, save: () => Promise<void>): Promise<void> {
   const previous = pendingWrites.get(logicalKey) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(() => saveEncryptedRecord(logicalKey, value));
+  const next = previous.catch(() => undefined).then(save);
   pendingWrites.set(logicalKey, next);
   void next.finally(() => {
     if (pendingWrites.get(logicalKey) === next) pendingWrites.delete(logicalKey);
@@ -232,6 +238,90 @@ export async function loadEncrypted<T>(logicalKey:string,legacyPlaintextKey?:str
  }catch(e){if(e instanceof Error&&['AUTH_CANCELLED','DEVICE_AUTH_UNAVAILABLE','KEY_MISSING','KEY_INVALIDATED'].includes(e.message))throw e;
   throw new Error('Verschlüsselte Daten konnten nicht entschlüsselt werden. Der Originaldatensatz wurde unverändert erhalten; der Start wurde zum Schutz vor Überschreiben abgebrochen.');}}
  if(!legacyPlaintextKey)return null;const legacy=localStorage.getItem(legacyPlaintextKey);if(!legacy)return null;const value=JSON.parse(legacy) as T;await saveEncrypted(logicalKey,value);localStorage.removeItem(legacyPlaintextKey);return value;
+}
+
+const MAIL_MANIFEST = 'messages_manifest_v1';
+const MAIL_LEGACY = 'messages_v2';
+const chunkKey = (bucket: number) => 'messages_chunk_v1:' + bucket;
+let mailPartitionState: {manifest: MailCacheManifest; buckets: Map<number, MailMessage[]>} | null = null;
+
+/** Read the new encrypted snapshot; the old monolithic record is a migration source only. */
+export async function loadEncryptedMessages(legacyPlaintextKey?: string): Promise<MailMessage[] | null> {
+  const manifest = await loadEncrypted<MailCacheManifest>(MAIL_MANIFEST);
+  if (!manifest) {
+    mailPartitionState = null;
+    return loadEncrypted<MailMessage[]>(MAIL_LEGACY, legacyPlaintextKey);
+  }
+  if (manifest.version !== 1 || !Array.isArray(manifest.ids) || !Array.isArray(manifest.buckets) ||
+      manifest.buckets.length > 128 || manifest.buckets.some(b => !Number.isInteger(b) || b < 0 || b >= 128)) {
+    throw new Error('Ungültiges Nachrichtenverzeichnis.');
+  }
+  const buckets = new Map<number, MailMessage[]>();
+  // Bound decryption/bridge concurrency to avoid peak memory during startup.
+  for (let offset = 0; offset < manifest.buckets.length; offset += 8) {
+    const group = manifest.buckets.slice(offset, offset + 8);
+    const entries = await Promise.all(group.map(async b => [b, await loadEncrypted<MailMessage[]>(chunkKey(b))] as const));
+    for (const [b, items] of entries) {
+      if (!Array.isArray(items)) throw new Error('Verschlüsselter Nachrichtenblock fehlt.');
+      buckets.set(b, items);
+    }
+  }
+  const messages = restoreMailCache(manifest, buckets);
+  mailPartitionState = {manifest, buckets};
+  return messages;
+}
+
+async function encryptedRecord(logicalKey: string, value: unknown): Promise<string> {
+  const plain = JSON.stringify(value);
+  const payload = isAndroidNativeVault()
+    ? await withAndroidAuth(() => encryptWithAndroidKeystore(logicalKey, plain))
+    : await encryptWebPayload(plain);
+  return JSON.stringify(payload);
+}
+
+/**
+ * Atomically publish changed encrypted partitions and their ordered-ID manifest.
+ * No plaintext is written. On failure IndexedDB retains the previous snapshot,
+ * including the legacy record on the first migration.
+ */
+export function saveEncryptedMessages(messages: MailMessage[]): Promise<void> {
+  return queueEncryptedWrite(MAIL_MANIFEST, async () => {
+    const previous = mailPartitionState;
+    const buckets = partitionMailCache(messages);
+    const manifest: MailCacheManifest = {version: 1, ids: messages.map(m => m.id), buckets: [...buckets.keys()].sort((a,b) => a-b)};
+    const writes: Array<[string, string]> = [];
+    const deletes: string[] = [];
+    for (const [bucket, items] of buckets) {
+      if (!sameBucket(previous?.buckets.get(bucket), items)) {
+        writes.push([chunkKey(bucket), await encryptedRecord(chunkKey(bucket), items)]);
+      }
+    }
+    for (const bucket of previous?.buckets.keys() ?? []) {
+      if (!buckets.has(bucket)) deletes.push(chunkKey(bucket));
+    }
+    if (!previous || !sameBucket(previous.manifest.ids, manifest.ids) || !sameBucket(previous.manifest.buckets, manifest.buckets)) {
+      writes.push([MAIL_MANIFEST, await encryptedRecord(MAIL_MANIFEST, manifest)]);
+    }
+    if (!previous) deletes.push(MAIL_LEGACY);
+    if (writes.length || deletes.length) {
+      const db = await openKeyDb();
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(DATA_STORE_NAME, 'readwrite');
+          const store = tx.objectStore(DATA_STORE_NAME);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error ?? new Error('Nachrichtenspeicherung fehlgeschlagen.'));
+          tx.onabort = () => reject(tx.error ?? new Error('Nachrichtenspeicherung abgebrochen.'));
+          for (const [key, encrypted] of writes) store.put(encrypted, ENC_PREFIX + key);
+          for (const key of deletes) store.delete(ENC_PREFIX + key);
+        });
+      } finally {db.close();}
+    }
+    if (!previous) {
+      try {localStorage.removeItem(ENC_PREFIX + MAIL_LEGACY);} catch { /* manifest is authoritative */ }
+    }
+    mailPartitionState = {manifest, buckets};
+  });
 }
 
 async function encryptHtmlEntries(entries:Array<{id:string;html:string}>):Promise<Array<{id:string;record:EncryptedPayload}>>{
@@ -496,7 +586,9 @@ export async function migrateAndroidVault():Promise<void>{
 }
 
 export async function wipeAllSecureData(): Promise<void> {
+  await Promise.allSettled([...pendingWrites.values()]);
   cachedKeyPromise = null;
+  mailPartitionState = null;
   htmlMemoryCache.clear();
   try {
     const keysToRemove: string[] = [];

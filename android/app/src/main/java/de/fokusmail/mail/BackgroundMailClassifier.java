@@ -160,7 +160,7 @@ final class BackgroundMailClassifier {
 
     static boolean shouldNotify(Input m, JSONObject policy, String mode, String scope) {
         if (!"all".equals(scope) && !"relevant".equals(scope) && !"priority_only".equals(scope)) return false;
-        if (policy == null || m.email.isEmpty()) return false;
+        if (policy == null || m.email.isEmpty() || (" " + lower(m.flags).trim() + " ").contains(" \\seen ")) return false;
         String server = serverCategory(m.flags, mode);
         if ("other".equals(server) && !"all".equals(scope)) return false;
         String smart = classify(m, policy);

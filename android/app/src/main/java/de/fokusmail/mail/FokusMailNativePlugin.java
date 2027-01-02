@@ -1624,7 +1624,7 @@ public class FokusMailNativePlugin extends Plugin {
             SharedPreferences prefs = ctx.getSharedPreferences(FokusMailSyncJobService.PREFS_NAME, Context.MODE_PRIVATE);
             JobScheduler scheduler = (JobScheduler) ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
 
-            if (!enabled || (!"all".equals(scope) && !"relevant".equals(scope)) || accounts == null || accounts.length() == 0) {
+            if (!enabled || (!"all".equals(scope) && !"relevant".equals(scope) && !"priority_only".equals(scope)) || accounts == null || accounts.length() == 0) {
                 prefs.edit()
                     .putBoolean(FokusMailSyncJobService.KEY_ENABLED, false)
                     .remove(FokusMailSyncJobService.KEY_ACCOUNTS_ENC)
@@ -1671,7 +1671,20 @@ public class FokusMailNativePlugin extends Plugin {
                 resolveError(call, "INVALID_ACCOUNTS", "Keine gültigen Kontodaten für den Hintergrund-Abruf.");
                 return;
             }
-            String enc = FokusMailSyncJobService.encryptWithKeystore(arr.toString());
+            String rawPolicy = call.getString("classificationPolicy", "");
+            if (rawPolicy == null || rawPolicy.length() > 2_000_000) {
+                resolveError(call, "INVALID_POLICY", "Filterregeln sind zu groß.");
+                return;
+            }
+            JSONObject policy = new JSONObject(rawPolicy);
+            if (policy.optJSONArray("rules") == null || policy.optJSONArray("senderProfiles") == null) {
+                resolveError(call, "INVALID_POLICY", "Filterregeln fehlen.");
+                return;
+            }
+            JSONObject config = new JSONObject();
+            config.put("accounts", arr);
+            config.put("policy", policy);
+            String enc = FokusMailSyncJobService.encryptWithKeystore(config.toString());
             if (enc == null) {
                 resolveError(call, "KEYSTORE_ERROR", "Verschlüsselung der Hintergrunddaten fehlgeschlagen.");
                 return;

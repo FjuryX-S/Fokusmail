@@ -142,6 +142,7 @@ interface FokusMailNativeAPI {
     intervalMinutes: number;
     showPreview?: boolean;
     notificationScope?: 'all' | 'relevant' | 'priority_only' | 'off';
+    classificationPolicy?: string;
     quietHoursEnabled?: boolean;
     quietHoursStart?: string;
     quietHoursEnd?: string;
@@ -2069,6 +2070,7 @@ export async function configureBackgroundSync(options: {
   intervalMinutes: number;
   showPreview?: boolean;
     notificationScope?: 'all' | 'relevant' | 'priority_only' | 'off';
+    classificationPolicy?: string;
     quietHoursEnabled?: boolean;
     quietHoursStart?: string;
     quietHoursEnd?: string;

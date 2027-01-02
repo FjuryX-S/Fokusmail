@@ -262,14 +262,15 @@ export function classifyMessage(
   },
   rules: SortingRule[],
   sensitivity: SortingSensitivity = 'balanced',
-  senderProfiles: SenderProfile[] = []
+  senderProfiles: SenderProfile[] = [],
+  indexedSenders?: ReadonlyMap<string, SenderProfile>
 ): ClassificationResult {
   const senderLower = input.fromEmail.toLowerCase().trim();
   const haystack = `${input.subject}\n${input.body}`;
   const attachments = input.attachments || [];
   const attachmentsCount = input.attachmentsCount ?? attachments.length;
 
-  const senderProfile = senderProfiles.find((p) => p.email.toLowerCase() === senderLower);
+  const senderProfile = indexedSenders ? indexedSenders.get(senderLower) : senderProfiles.find((p) => p.email.toLowerCase() === senderLower);
   const isVip = Boolean(senderProfile?.isVip || senderProfile?.disposition === 'vip');
 
   // 1. User-defined explicit rules ALWAYS take top priority (single-pass, loop-safe)
@@ -534,6 +535,17 @@ export function applyRulesToMessages(
   options?: {applyFolderActions?: boolean; accounts?: MailAccount[]}
 ): {messages: MailMessage[]; rules: SortingRule[]} {
   const hitMap = new Map<string, number>();
+  const indexedSenders = new Map<string, SenderProfile>();
+  for (const profile of senderProfiles) {
+    const key = profile.email.toLowerCase();
+    if (!indexedSenders.has(key)) indexedSenders.set(key, profile);
+  }
+  const indexedAccounts = new Map((options?.accounts ?? []).map(a => [a.id, a]));
+  const sameStrings = (a: string[] | undefined, b: string[] | undefined) => a === b || (a !== undefined && b !== undefined && a.length === b.length && a.every((v, i) => v === b[i]));
+  const preserve = (old: MailMessage, next: MailMessage) => {
+    const keys = Object.keys(next) as Array<keyof MailMessage>;
+    return keys.every(k => k === 'scoreFactors' || k === 'labels' ? sameStrings(old[k], next[k]) : k === 'moveTo' ? old.moveTo?.path === next.moveTo?.path && old.moveTo?.folder === next.moveTo?.folder : old[k] === next[k]) ? old : next;
+  };
 
   const nextMessages = messages.map((msg) => {
     if (msg.folder === 'sent' || msg.folder === 'drafts') return msg;
@@ -553,7 +565,8 @@ export function applyRulesToMessages(
       },
       rules,
       sensitivity,
-      senderProfiles
+      senderProfiles,
+      indexedSenders
     );
 
     if (res.matchedRuleId) {
@@ -562,12 +575,12 @@ export function applyRulesToMessages(
 
     // Respect single-message manual overrides unless an explicit rule matches
     if (msg.categorySource === 'manual' && res.source !== 'rule') {
-      return {
+      return preserve(msg, {
         ...msg,
         importance: res.importance,
         urgency: res.urgency,
         needsReply: msg.hasReplied ? false : res.needsReply,
-      };
+      });
     }
 
     let nextFolder: MailFolder = msg.folder;
@@ -580,7 +593,7 @@ export function applyRulesToMessages(
       const own =
         msg.folder === 'inbox'
           ? serverFolderFor(
-              options.accounts?.find((a) => a.id === msg.accountId),
+              indexedAccounts.get(msg.accountId),
               res.appliedActions.serverFolder
             )
           : null;
@@ -599,7 +612,7 @@ export function applyRulesToMessages(
       }
     }
 
-    return {
+    return preserve(msg, {
       ...msg,
       folder: nextFolder,
       ...(moveTo ? {moveTo} : {}),
@@ -615,13 +628,13 @@ export function applyRulesToMessages(
       isRead: nextRead,
       isStarred: nextStarred,
       labels: nextLabels.length > 0 ? nextLabels : undefined,
-    };
+    });
   });
 
-  const nextRules = rules.map((r) => ({
-    ...r,
-    hitCount: hitMap.get(r.id) || 0,
-  }));
+  const nextRules = rules.map((r) => {
+    const hitCount = hitMap.get(r.id) || 0;
+    return r.hitCount === hitCount ? r : {...r, hitCount};
+  });
 
   return {messages: nextMessages, rules: nextRules};
 }

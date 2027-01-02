@@ -199,6 +199,8 @@ import {
   importEncryptedBackup,
   replaceEncryptedHtmlBatch,
   loadEncrypted,
+  loadEncryptedMessages,
+  saveEncryptedMessages,
   loadEncryptedHtml,
   saveEncrypted,
   saveEncryptedHtmlBatch,
@@ -444,7 +446,7 @@ export default function App() {
     let active = true;
     void migrateLegacyFokuspostData().then(() => migrateAndroidVault()).then(() => Promise.all([
       loadEncrypted<MailAccount[]>(STORAGE_KEYS.accounts, LEGACY_KEYS.accounts),
-      loadEncrypted<MailMessage[]>(STORAGE_KEYS.messages, LEGACY_KEYS.messages),
+      loadEncryptedMessages(LEGACY_KEYS.messages),
       loadEncrypted<SortingRule[]>(STORAGE_KEYS.rules, LEGACY_KEYS.rules),
       loadEncrypted<Partial<AppSettings>>(STORAGE_KEYS.settings, LEGACY_KEYS.settings),
       loadEncrypted<SenderProfile[]>(STORAGE_KEYS.senders),
@@ -609,7 +611,7 @@ export default function App() {
         const {bodyHtml: _omit, ...rest} = m;
         return {...rest, hasHtmlBody: true};
       });
-      void saveEncrypted(STORAGE_KEYS.messages, light).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
+      void saveEncryptedMessages(light).catch(() => { showToast({title: 'Lokale Daten konnten nicht sicher gespeichert werden'}); });
     }, 700);
     return () => {
       if (messagesSaveTimerRef.current) {
@@ -930,8 +932,8 @@ export default function App() {
         applyFolderActions,
         accounts: accountsRef.current,
       });
-      setMessages(res.messages);
-      setRules(res.rules);
+      setMessages((prev) => prev.length === res.messages.length && prev.every((m, i) => m === res.messages[i]) ? prev : res.messages);
+      setRules((prev) => prev.length === res.rules.length && prev.every((r, i) => r === res.rules[i]) ? prev : res.rules);
     },
     []
   );
@@ -1199,6 +1201,7 @@ export default function App() {
     messages,
     activeAccountId,
     activeFolder,
+    activeMailbox,
     activeView,
     settings.focusedInboxEnabled,
     quickFilter,
@@ -1215,7 +1218,7 @@ export default function App() {
   }, [activeFolder, activeView, activeAccountId, quickFilter, searchQuery, hasActiveFilters]);
 
   // Grouped by day (progressively windowed for 60 FPS Android WebView scrolling)
-  const {groupedMessages, threadMetaById, threadDisplayCount} = useMemo(() => {
+  const {orderedThreadMessages, threadMetaById} = useMemo(() => {
     const meta = new Map<string, {count: number; unreadCount: number}>();
     let orderedList: MailMessage[] = visibleMessages;
     if (settings.threadConversations !== false) {
@@ -1227,8 +1230,12 @@ export default function App() {
         return g.latest;
       });
     }
+    return {orderedThreadMessages: orderedList, threadMetaById: meta};
+  }, [visibleMessages, settings.threadConversations]);
+  const threadDisplayCount = orderedThreadMessages.length;
+  const groupedMessages = useMemo(() => {
     const groups: Array<{label: string; items: MailMessage[]}> = [];
-    const slice = orderedList.slice(0, visibleLimit);
+    const slice = orderedThreadMessages.slice(0, visibleLimit);
     for (const msg of slice) {
       const label = getDateGroupLabel(msg.receivedAt);
       const last = groups[groups.length - 1];
@@ -1238,12 +1245,8 @@ export default function App() {
         groups.push({label, items: [msg]});
       }
     }
-    return {
-      groupedMessages: groups,
-      threadMetaById: meta,
-      threadDisplayCount: orderedList.length,
-    };
-  }, [visibleMessages, visibleLimit, settings.threadConversations]);
+    return groups;
+  }, [orderedThreadMessages, visibleLimit]);
 
   const contacts = useMemo(
     () => extractContacts(messages, accounts),
@@ -3163,11 +3166,13 @@ export default function App() {
           const cachedUids = extractMailboxUids(workingMessages, acc.id, mailbox.path, 500);
           let localMailboxCount = 0;
           let baselineHighestUid = prevMeta?.highestUid;
+          let cachedHighestUid: number | undefined;
           let baselineNewestAtMs: number | undefined;
           for (const m of workingMessages) {
             if (!messageBelongsToMailbox(m.id, acc.id, mailbox.path)) continue;
             localMailboxCount += 1;
             const uidNum = parseMailboxUid(m.id, acc.id, mailbox.path);
+            if (uidNum !== undefined && (cachedHighestUid === undefined || uidNum > cachedHighestUid)) cachedHighestUid = uidNum;
             if (uidNum !== undefined && (baselineHighestUid === undefined || uidNum > baselineHighestUid)) {
               baselineHighestUid = uidNum;
             }
@@ -3265,7 +3270,8 @@ export default function App() {
 
           // When excluding already-cached UIDs on refresh, always start at offset 0 of the
           // missing/new UIDs so zero already-downloaded email bodies are transferred over mobile data.
-          const useDelta = Capacitor.isNativePlatform() && Boolean(options?.silent) && !options?.loadMore && !options?.forceFull && !uidNamespaceChanged && !isInitialEmpty && baselineHighestUid !== undefined && Boolean(verifiedUidValidity && verifiedUidValidity === prevMeta?.uidValidity);
+          const useDelta = Capacitor.isNativePlatform() && Boolean(options?.silent) && !options?.loadMore && !options?.forceFull && !uidNamespaceChanged && !isInitialEmpty && cachedHighestUid !== undefined && Boolean(verifiedUidValidity && verifiedUidValidity === prevMeta?.uidValidity);
+          if (useDelta) seenHighestUid = cachedHighestUid;
           const useExcludeUids = !useDelta && !uidNamespaceChanged && !options?.loadMore && !options?.forceFull && cachedUids.length > 0;
           const startOffset = options?.loadMore
             ? Math.max(prevMeta?.nextOffset ?? 0, localMailboxCount)

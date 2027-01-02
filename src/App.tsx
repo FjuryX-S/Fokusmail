@@ -25,7 +25,6 @@ import {
   Menu,
   Moon,
   PenSquare,
-  Receipt,
   RefreshCw,
   Search,
   Send,
@@ -109,7 +108,8 @@ import {
   needsServerSortingPrompt,
 } from './lib/serverSorting';
 import {newFolderPath, serverFolderFor} from './lib/serverFolders';
-import {simplifyStoredViews, viewsWithContent} from './lib/filterViews';
+import {simplifyStoredViews, viewsWithContent, REMOVED_VIEWS} from './lib/filterViews';
+import {migrateLegacyInvoiceFolders, normalizeLegacyRules} from './lib/legacyFolders';
 import {createMailbox} from './lib/imapClient';
 import type {CreateFolderResult} from './components/NewFolderForm';
 import {
@@ -274,7 +274,6 @@ const FOLDER_ITEMS: Array<{
   {id: 'starred', label: 'Markiert', Icon: Star},
   {id: 'sent', label: 'Gesendet', Icon: Send},
   {id: 'drafts', label: 'Entwürfe', Icon: FileEdit},
-  {id: 'invoices', label: 'Rechnungen', Icon: Receipt},
   {id: 'archive', label: 'Archiv', Icon: Archive},
   {id: 'spam', label: 'Spam', Icon: ShieldAlert},
   {id: 'trash', label: 'Papierkorb', Icon: Trash2},
@@ -463,14 +462,16 @@ export default function App() {
       ) {
         serverSyncRef.current = savedServerSync;
       }
-      const loadedAcc = savedAcc ?? DEFAULT_ACCOUNTS;
+      const migrated = migrateLegacyInvoiceFolders(savedAcc ?? DEFAULT_ACCOUNTS, savedMsg ?? DEFAULT_MESSAGES, savedRules ?? DEFAULT_RULES, serverSyncRef.current);
+      serverSyncRef.current = migrated.state;
+      const loadedAcc = migrated.accounts;
       const loadedSettings: AppSettings = savedSettings
         ? {
             ...DEFAULT_SETTINGS,
             ...savedSettings,
             viewOrder:
               savedSettings.viewOrder && savedSettings.viewOrder.length > 0
-                ? savedSettings.viewOrder
+                ? savedSettings.viewOrder.filter((v) => !REMOVED_VIEWS.includes(v))
                 : DEFAULT_SETTINGS.viewOrder,
             ...simplifyStoredViews(
               savedSettings.visibleViews && savedSettings.visibleViews.length > 0
@@ -480,9 +481,9 @@ export default function App() {
             ),
           }
         : DEFAULT_SETTINGS;
-      const loadedRules = savedRules ?? DEFAULT_RULES;
+      const loadedRules = migrated.rules;
       const loadedSenders = savedSenders ?? DEFAULT_SENDERS;
-      const loadedMsgs = savedMsg ?? DEFAULT_MESSAGES;
+      const loadedMsgs = migrated.messages;
       const evaluated = applyRulesToMessages(
         loadedMsgs,
         loadedRules,
@@ -1019,7 +1020,6 @@ export default function App() {
     let relevantTotal = 0;
     let otherTotal = 0;
     let drafts = 0;
-    let invoices = 0;
     let spam = 0;
 
     for (let i = 0; i < messages.length; i++) {
@@ -1031,7 +1031,6 @@ export default function App() {
       if (pendingFollowUpIds.has(m.id)) viewCounts.follow_ups += 1;
 
       if (m.folder === 'drafts') drafts += 1;
-      else if (m.folder === 'invoices') invoices += 1;
       else if (m.folder === 'spam') spam += 1;
 
       if (m.folder === 'inbox' && !m.snoozedUntil) {
@@ -1065,7 +1064,6 @@ export default function App() {
       otherTotal,
       starred: viewCounts.starred,
       drafts,
-      invoices,
       spam,
       viewCounts,
     };
@@ -1086,7 +1084,7 @@ export default function App() {
     }
     return merged.filter(
       (id) =>
-        settings.visibleViews.includes(id) &&
+        !REMOVED_VIEWS.includes(id) && settings.visibleViews.includes(id) &&
         !(settings.focusedInboxEnabled && PRIMARY_TAB_VIEWS.has(id))
     );
   }, [settings.viewOrder, settings.visibleViews, settings.focusedInboxEnabled]);
@@ -2966,7 +2964,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
       hitCount: 0,
     };
-    const nextRules = [rule, ...rules];
+    const nextRules = normalizeLegacyRules([rule, ...rules]);
     reapplyRules(messages, nextRules, settings.sortingSensitivity, senderProfiles, true);
     const folder = rule.actions?.serverFolder;
     if (folder) {
@@ -2980,6 +2978,17 @@ export default function App() {
       );
     }
     showToast({title: 'Sortierregel gespeichert & angewendet'});
+  };
+
+  const handleSetRuleFolder = (id: string, path: string) => {
+    if (!accounts.some((a) => a.mailboxes?.some((box) => box.role === 'other' && box.path === path))) return;
+    const nextRules = rules.map((rule) => rule.id === id
+      ? {...rule, legacyInvoiceFolder: undefined, actions: {...rule.actions, targetFolder: undefined, serverFolder: path}}
+      : rule);
+    setRules(nextRules);
+    setAccounts((prev) => prev.map((a) => a.mailboxes?.some((b) => b.path === path && !b.enabled)
+      ? {...a, mailboxes: a.mailboxes.map((b) => b.path === path ? {...b, enabled: true} : b)} : a));
+    showToast({title: 'Serverordner gespeichert', description: 'Gilt für neue Mails. Für vorhandene Mails Regeln erneut anwenden.'});
   };
 
   const handleToggleRule = (id: string) => {
@@ -4275,7 +4284,9 @@ export default function App() {
       ? payload.accounts
       : accounts;
     const nextSettings: AppSettings = payload.settings
-      ? {...DEFAULT_SETTINGS, ...payload.settings}
+      ? {...DEFAULT_SETTINGS, ...payload.settings,
+          ...simplifyStoredViews(payload.settings.visibleViews ?? DEFAULT_SETTINGS.visibleViews, payload.settings.viewsRevision),
+          viewOrder: (payload.settings.viewOrder ?? DEFAULT_SETTINGS.viewOrder).filter((v) => !REMOVED_VIEWS.includes(v))}
       : settings;
     const nextSenders = Array.isArray(payload.senderProfiles)
       ? payload.senderProfiles
@@ -4301,13 +4312,14 @@ export default function App() {
 
     if (importedMessages) await replaceEncryptedHtmlBatch(nextHtmlBodies);
 
-    persistServerSync(EMPTY_SYNC_STATE);
-    setAccounts(nextAcc);
+    const migrated = migrateLegacyInvoiceFolders(nextAcc, nextMsgs, nextRules, EMPTY_SYNC_STATE);
+    persistServerSync(migrated.state);
+    setAccounts(migrated.accounts);
     setOutbox(nextOutbox);
     setSettings(nextSettings);
     setSenderProfiles(nextSenders);
     setSuggestions(nextSuggestions);
-    reapplyRules(nextMsgs, nextRules, nextSettings.sortingSensitivity, nextSenders);
+    reapplyRules(migrated.messages, migrated.rules, nextSettings.sortingSensitivity, nextSenders);
     setSelectedMailId(null);
     clearSelection();
   };
@@ -4626,11 +4638,9 @@ export default function App() {
                   ? counts.starred
                   : id === 'drafts'
                     ? counts.drafts
-                    : id === 'invoices'
-                      ? counts.invoices
-                      : id === 'spam'
-                        ? counts.spam
-                        : 0;
+                    : id === 'spam'
+                      ? counts.spam
+                      : 0;
             return (
               <button
                 key={id}
@@ -4677,7 +4687,7 @@ export default function App() {
           <div>
             <div className="px-3.5 mb-1.5 flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-[var(--md-text-muted)]">
-                Ordner & Unterordner
+                Serverordner & Unterordner
               </span>
               <button
                 type="button"
@@ -6036,6 +6046,7 @@ export default function App() {
             onToggleFocusedInbox={(v) => updateSettings({focusedInboxEnabled: v})}
             onAddRule={handleAddRule}
             onToggleRule={handleToggleRule}
+            onSetRuleFolder={handleSetRuleFolder}
             onDeleteRule={handleDeleteRule}
             onApplyAllRules={handleApplyAllRules}
             onAcceptSuggestion={handleAcceptSuggestion}

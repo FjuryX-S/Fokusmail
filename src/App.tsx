@@ -3795,7 +3795,7 @@ export default function App() {
           password: string;
           keywordMode: 'fokusmail' | 'thunderbird' | 'off';
         }> = [];
-        if (enabled && settings.notificationScope !== 'off' && settings.notificationScope !== 'priority_only') {
+        if (enabled && settings.notificationScope !== 'off') {
           for (const acc of accounts) {
             if (!acc.enabled) continue;
             const creds = await loadAccountCredentials(acc.id);
@@ -3817,6 +3817,7 @@ export default function App() {
           intervalMinutes,
           showPreview: settings.notificationPreview,
           notificationScope: settings.notificationScope,
+          classificationPolicy: JSON.stringify({sensitivity: settings.sortingSensitivity, rules, senderProfiles}),
           quietHoursEnabled: settings.quietHoursEnabled,
           quietHoursStart: settings.quietHoursStart,
           quietHoursEnd: settings.quietHoursEnd,
@@ -3854,7 +3855,7 @@ export default function App() {
       });
     }, intervalMinutes * 60_000);
     return () => window.clearInterval(timer);
-  }, [vaultReady, settings.backgroundSyncEnabled, settings.backgroundSyncMinutes, settings.notificationPreview, settings.notificationScope, settings.quietHoursEnabled, settings.quietHoursStart, settings.quietHoursEnd, accounts]);
+  }, [vaultReady, settings.backgroundSyncEnabled, settings.backgroundSyncMinutes, settings.notificationPreview, settings.notificationScope, settings.quietHoursEnabled, settings.quietHoursStart, settings.quietHoursEnd, settings.sortingSensitivity, rules, senderProfiles, accounts]);
 
   const handleSyncAll = async () => {
     await syncAccounts(accounts);
